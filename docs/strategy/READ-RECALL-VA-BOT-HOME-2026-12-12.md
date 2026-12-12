@@ -78,22 +78,62 @@ Owner muốn **viền nền nhẹ**, không phải nền đặc. Ba mức, đo b
 **Đánh đổi đã chấp nhận (đã chốt):** `recency` **không** tính `accuracy`. Từ sai nhiều mà vừa ôn
 vẫn "vững". Chấp nhận vì `accuracy` **vẫn còn** trong tab Nhớ + `WordMiniPop`.
 
-## A5. Phản ứng nhanh đổi trạng thái — cái owner hỏi
+## A5. Phản ứng nhanh đổi trạng thái — **sửa lại: API dự kiến ≠ hành vi hiện tại**
 
-Yêu cầu: *"cho phép phản ứng nhanh để đổi trạng thái"*. Đề nghị **chạm một lần vào từ** mở
-`WordMiniPop` (đã có) với **3 nút lớn**, không mở sheet đầy đủ:
+> **⚠️ ĐÍNH CHÍNH (HUB bắt ở `1553714a`).** Bản đầu tôi viết *"`startReview(onlyWord:)`"* và
+> *"Quên rồi: `recency` **không** đổi"*. **Cả hai SAI.** Đo lại trên cây:
 
-| Nút | Làm gì | Đổi gì trong dữ liệu |
+| Tôi khai | Sự thật đo được |
+|---|---|
+| `startReview(onlyWord: id)` | **KHÔNG có** `onlyWord`. `memory_controller.dart:534` chỉ nhận `mode, maxCards, stageFilter, shuffle, showMeaningFirst, allowRateBeforeFlip` |
+| "Quên rồi: chỉ giảm `accuracy`, `recency` **không** đổi" | **SAI.** `MemoryItem.markIncorrect()` (`memory_item.dart:178-194`) đặt **`lastReviewedAt: DateTime.now()`** ⇒ `recency` về **~1,00** ⇒ từ **thành xanh** ngay sau khi bấm "Quên" |
+
+**Vì sao sai nặng:** nếu không sửa, người dùng bấm **"Quên rồi"** và từ **sáng xanh** — đúng
+ngược ý nghĩa. Đây không phải chi tiết nhỏ, nó **đảo nghĩa** cả tính năng.
+
+### Phân biệt rõ: API hiện tại · API dự kiến · hành vi mong muốn
+
+| | Hiện tại (đo được) | Dự kiến (nếu làm) |
 |---|---|---|
-| **Ôn ngay** | `startReview(onlyWord: id)` | cộng 1 nhịp ôn ⇒ `recency` về 1,00 ⇒ **xanh ngay** |
-| **Quên rồi** | đánh dấu sai | `accuracy` giảm, `recency` **không** đổi (giữ nguyên vùng màu) |
-| **Để sau** | đóng popup | **không ghi gì** — "*Để sau*" phải thật là không làm gì |
+| Ôn một từ cụ thể | **không có** — `startReview` mở phiên theo `mode`/`stageFilter`, không lọc id | thêm `onlyWord` **hoặc** một hàm riêng; **chưa quyết** |
+| Mở phiên ôn có = đã trả lời? | **KHÔNG** — mở phiên **không** cập nhật `lastReviewedAt` | — |
+| Trả lời **sai** | `markIncorrect()`: `lastReviewedAt = now`, `stage = demoted`, `ease −0,2`, `nextReview +1 h` | **cần quyết** (xem dưới) |
+| Trả lời **đúng** | `markCorrect()`: **cũng** đặt `lastReviewedAt = now` | — |
 
-**Luật:** nút **Ôn ngay** phải dùng `onlyWord` — đã đo: `startReview` **không lọc id**, và `addWord`
-**chặn trùng** nên nút "Thêm vào Nhớ" cũ là **no-op**. Đây là lỗi có thật, đã ghi ở bản bàn giao.
+### Ba quy tắc **cần owner/HUB quyết** (tôi không tự chọn)
 
-**Chống bấm nhầm:** 3 nút ≥ 48 dp (Material), **không** đặt "Quên rồi" cạnh "Ôn ngay" mà không có
-khoảng cách — đỏ cạnh xanh dễ bấm sai.
+Đây là quyết định **nghĩa của màu**, không phải kỹ thuật:
+
+| | Quy tắc | Màu sau khi bấm "Quên rồi" | Hệ quả |
+|---|---|---|---|
+| **①** | `recency` = **lần ôn cuối, bất kể đúng sai** (như hiện tại) | **XANH ngay** | Đơn giản, khớp dữ liệu; nhưng "Quên" lại thành xanh — **phản trực giác** |
+| **②** | `recency` = **lần trả lời ĐÚNG cuối** ⇒ cần thêm trường `lastCorrectAt` | **ĐỎ** (giữ nguyên) | Đúng nghĩa "trí nhớ"; **thêm trường + migrate dữ liệu cũ** |
+| **③** | Sai ⇒ **hạ một vùng** bất kể thời gian | **vàng→đỏ** | Trực quan; nhưng **không** còn là hàm `recency` thuần ⇒ phá "một công thức" |
+
+**Khuyến nghị ②** — đúng nghĩa nhất, và **cần migrate**: dữ liệu cũ không có `lastCorrectAt`;
+fallback về `lastReviewedAt` khi trường vắng (không mất dữ liệu, nhưng lần đọc đầu tiên có thể
+lệch cho tới lần ôn kế tiếp).
+
+### Hệ quả cho thiết kế nút
+
+- Nút **"Quên rồi"** hiện **không** đổi màu như tôi hứa. Nếu chọn ②, phải **thêm trường** trước.
+- Nút **"Ôn ngay"** **không tồn tại** về API — phải làm `onlyWord` trước.
+- Nút **"Để sau"**: **không ghi gì** — cái này đúng, `markIncorrect` không được gọi.
+
+### Câu tôi **rút lại**
+
+> ~~"Đồng bộ một index ⇒ **không thể lệch màu** giữa hai tab."~~
+
+Dùng chung index thì hai tab **không lệch nhau về công thức**. Nhưng **không** hứa màu **nhất quán
+với ý nghĩa** — vì ý nghĩa còn **chưa được quyết** (① hay ②). Một hàm sai dùng chung thì sai
+**đồng đều** ở cả hai tab. Đó không phải điều tốt.
+
+### Chưa kiểm
+
+- **ĐÃ KIỂM** `markCorrect()` (`memory_item.dart:148-176`): **cũng đặt** `lastReviewedAt` (cùng
+  `_copyWith`), tăng `correctCount`, lên stage khi đủ `requiredCorrectReviews`. ⇒ **cả đúng lẫn sai
+  đều làm `recency` về ~1,00** — đây chính là gốc của vấn đề, không phải chỉ riêng `markIncorrect`.
+- Chưa có **test Dart** cho bất kỳ luật nào ở trên.
 
 ## A6. Đường nối — chính xác từng file (đã đo)
 

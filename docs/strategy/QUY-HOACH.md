@@ -255,7 +255,7 @@ grep -rc "context.uiText(" lib/ --include=*.dart | awk -F: '{s+=$2} END {print s
 | Tài liệu | Liên quan |
 |---|---|
 | `NOBEL-G-FORMULA.md` | công thức g · §10 bốn lớp nền · §12 quạt gấp · §15b/c/d mặt bằng |
-| `ADR-0101` D19–D21 | bỏ Home · từ vựng phòng/cửa · gương vào Nhớ |
+| `ADR-0102` D19–D21 | bỏ Home · từ vựng phòng/cửa · gương vào Nhớ |
 | `KANBAN.md` | 317 card, nguồn sự thật về trạng thái |
 | `GOVERNANCE.md` | luật cập nhật KANBAN (chỉ đổi trạng thái + append lịch sử) |
 

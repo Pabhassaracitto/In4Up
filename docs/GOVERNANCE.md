@@ -77,7 +77,7 @@ Lưu ý thêm:
 
 ## 3b. Năm trạng thái — và vì sao "đang làm" phải tách
 
-> Chốt 2026-12-11 (ADR-0101 D24). Đo trước khi tách: **99 card `🔨 doing`, trong đó 82 ô trạng thái đã ghi rõ "chờ …"** (chờ nghiệm thu máy, chờ CI, chờ review) và 93 ô có "chờ/còn/cần/chưa". Chỉ **6 ô** thật sự mơ hồ.
+> Chốt 2026-12-11 (ADR-0102 D24). Đo trước khi tách: **99 card `🔨 doing`, trong đó 82 ô trạng thái đã ghi rõ "chờ …"** (chờ nghiệm thu máy, chờ CI, chờ review) và 93 ô có "chờ/còn/cần/chưa". Chỉ **6 ô** thật sự mơ hồ.
 
 | Emoji | Trạng thái | Nghĩa chính xác | Ai đang chờ? |
 |---|---|---|---|

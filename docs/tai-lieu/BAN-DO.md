@@ -160,7 +160,7 @@ là đúng **vào ngày nó được viết**; người đọc hôm nay tra bả
 | Loại | Tuổi thọ | Ví dụ | Chỗ đúng |
 |---|---|---|---|
 | **Sự thật** — còn đúng tới khi bị sửa | sống | `KANBAN.md` · `GOVERNANCE.md` · `QUY-HOACH.md` | gốc, luôn cập nhật |
-| **Quyết định** — đóng băng khi chốt | vĩnh viễn | `ADR-0101` D19–D24 | `docs/adr/`, **không sửa**, chỉ thêm |
+| **Quyết định** — đóng băng khi chốt | vĩnh viễn | `ADR-0102` D19–D24 | `docs/adr/`, **không sửa**, chỉ thêm |
 | **Vết** — chỉ để tra khi cần | chết sau 30 ngày | audit · bàn giao · mail · báo cáo | `docs/Bangiao/` · `docs/reports/` |
 
 **Luật:** một file chỉ được ở **một** loại. `AUDIT-...` không được nằm cùng chỗ với `GOVERNANCE`.

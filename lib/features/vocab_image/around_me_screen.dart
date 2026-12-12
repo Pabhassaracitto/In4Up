@@ -323,13 +323,13 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
             OutlinedButton.icon(
               key: const ValueKey('around-crop'),
               onPressed: _busy || _removing ? null : _cropSubject,
-              icon: const Icon(Icons.crop_size_outlined, size: 18),
+              icon: const Icon(Icons.crop_outlined, size: 18),
               label: Text(context.uiText('Crop vật chính')),
             ),
             OutlinedButton.icon(
               key: const ValueKey('around-remove-bg'),
               onPressed: _busy || _removing || _photo == null ? null : _removeBackground,
-              icon: const Icon(Icons.bg_remove_outlined, size: 18),
+              icon: const Icon(Icons.auto_fix, size: 18),
               label: Text(context.uiText('Tách nền')),
             ),
             if (_croppedPhoto != null || _cutoutBytes != null)
@@ -356,7 +356,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
         if (_removing)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 4),
-            child: LinearProgressIndicator(strokeWidth: 2),
+            child: LinearProgressIndicator(minHeight: 4),
           ),
       ],
     );
@@ -613,7 +613,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (_photo != null) ..._buildPhotoPreview(context),
+            if (_photo != null) _buildPhotoPreview(context),
             Wrap(
               spacing: AppSpacing.sm,
               children: [

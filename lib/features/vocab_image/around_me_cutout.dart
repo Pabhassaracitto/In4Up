@@ -17,7 +17,6 @@
 //     ⇒ trả null, caller GIỮ ẢNH GỐC — không làm mất ảnh người dùng.
 
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
 
 import 'package:image/image.dart' as img;
 
@@ -55,8 +54,13 @@ Uint8List? cropAroundMeImage(
     if (x < 0 || y < 0 || x + w > decoded.width || y + h > decoded.height) {
       return null;
     }
-    final rect = Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble());
-    final cropped = img.cropImage(decoded, rect);
+    final cropped = img.copyCrop(
+      decoded,
+      x: x,
+      y: y,
+      width: w,
+      height: h,
+    );
     if (cropped == null || cropped.width < 1 || cropped.height < 1) return null;
     return Uint8List.fromList(
       img.encodeJpg(cropped, quality: kAroundMeCutoutJpegQuality),

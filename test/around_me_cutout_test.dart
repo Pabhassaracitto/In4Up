@@ -4,7 +4,7 @@
 // Pure-Dart helpers (không Flutter) ⇒ test nhanh, chạy trong worker isolate
 // qua `compute` (đúng chuẩn hoá ảnh ADR-0097).
 
-import 'dart:foundation';
+import 'package:flutter/foundation.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -87,7 +87,7 @@ void main() {
   group('normalizeAroundMeCutoutPng', () {
     test('PNG alpha giữ kênh alpha', () {
       final png = Uint8List.fromList(
-        img.encodePng(img.Image(width: 100, height: 100, channels: 4)),
+        img.encodePng(img.Image(width: 100, height: 100, numChannels: 4)),
       );
       final out = normalizeAroundMeCutoutPng(png);
       expect(out, isNotNull);
@@ -97,7 +97,7 @@ void main() {
 
     test('PNG lớn ⇒ thu nhỏ cạnh dài', () {
       final png = Uint8List.fromList(
-        img.encodePng(img.Image(width: 4000, height: 500, channels: 4)),
+        img.encodePng(img.Image(width: 4000, height: 500, numChannels: 4)),
       );
       final out = normalizeAroundMeCutoutPng(png);
       expect(out, isNotNull);

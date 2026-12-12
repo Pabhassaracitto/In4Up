@@ -26,6 +26,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../mascot_skin_preference.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sagittal_oral_geometry.dart';
+import '../domain/sagittal_tongue_contour.dart';
 import '../domain/sara_expressive_rig.dart';
 import '../domain/viseme_event.dart';
 import 'sara_portrait_mesh.dart';
@@ -1459,29 +1460,6 @@ class SaraArticulatoryPainter extends CustomPainter {
       return path;
     }
 
-    Path smoothClosed(List<Offset> p) {
-      final path = Path();
-      if (p.length < 3) return path;
-      final n = p.length;
-      path.moveTo(p[0].dx, p[0].dy);
-      for (var i = 0; i < n; i++) {
-        final p0 = p[(i - 1 + n) % n];
-        final p1 = p[i];
-        final p2 = p[(i + 1) % n];
-        final p3 = p[(i + 2) % n];
-        path.cubicTo(
-          p1.dx + (p2.dx - p0.dx) / 6.0,
-          p1.dy + (p2.dy - p0.dy) / 6.0,
-          p2.dx - (p3.dx - p1.dx) / 6.0,
-          p2.dy - (p3.dy - p1.dy) / 6.0,
-          p2.dx,
-          p2.dy,
-        );
-      }
-      path.close();
-      return path;
-    }
-
     Path poly(List<SagittalPoint> list) {
       final o = pts(list);
       final path = Path()..moveTo(o.first.dx, o.first.dy);
@@ -1588,11 +1566,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     final tipDraw = tipP;
     final postDorsum = rootP.lerpTo(dorsumDraw, 0.46);
     final preBlade = dorsumDraw.lerpTo(bladeP, 0.52);
-    final apexFront = SagittalPoint(
-      math.max(tipDraw.x, subTipP.x) + 0.006,
-      tipDraw.y * 0.62 + subTipP.y * 0.38,
-    );
-    final organicTonguePts = pts(<SagittalPoint>[
+    final outline = <SagittalPoint>[
       pharynxRoot,
       rootP,
       postDorsum,
@@ -1600,14 +1574,20 @@ class SaraArticulatoryPainter extends CustomPainter {
       preBlade,
       bladeP,
       tipDraw,
-      apexFront,
       subTipP,
       subMidP,
       baseLowP,
       hyoidBase,
-    ]);
-
-    final tongueLoop = smoothClosed(organicTonguePts);
+    ];
+    final tongueLoop = Path()
+      ..moveTo(px(outline.first).dx, px(outline.first).dy);
+    for (final segment in roundedTongueContour(outline, tipIndex: 6)) {
+      final c1 = px(segment.control1),
+          c2 = px(segment.control2),
+          end = px(segment.end);
+      tongueLoop.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+    }
+    tongueLoop.close();
     final tongueBounds = Rect.fromLTWH(w * 0.24, h * 0.28, w * 0.60, h * 0.48);
     canvas.drawPath(
       tongueLoop,

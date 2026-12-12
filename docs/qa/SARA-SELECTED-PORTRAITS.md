@@ -5,7 +5,8 @@ This is asset/code completion, **not a claim of physical-device acceptance**.
 
 ## Active set (4)
 
-- `origin_lotus_boy`: approved jade/water fusion with lotus-leaf calyx body.
+- `origin_lotus_boy`: original selected jade/water fusion with a compact petal collar.
+  Owner rejected the subsequently added leaf body; do not restore that revision.
 - `sara_bodhi_girl`: approved female portrait, complete neck/shoulders/hoodie.
 - `mitta_bodhi_boy`: matching male bust, with his boom microphone retained.
 - `in4up_signature`: approved fish-bodied In4Up, visible rear fin.
@@ -61,3 +62,38 @@ Physical Android/iOS/Windows visual and screen-reader QA remains deferred to
 the combined beta: alpha edges on real pages, fin-root seam during movement,
 perceived distraction, lip alignment with actual TTS, 200% text, native WebView
 layering and touch/keyboard interactions. Do not infer those from widget tests.
+
+## Owner revision: restored lotus, comparison and articulation preview
+
+- The restored lotus is a direct RGBA resize of
+  `brand/chatbot-concepts/revision-unified-jade-water-lotus.png`, not a new
+  generation or background key. Its larger head has its own remeasured UVs.
+  `scripts/mascot/prepare_selected_portraits.py` now preserves that selection.
+- Both preview pages show explicit **BẢN CŨ / BẢN MỚI** In4Up references.
+  The old reference is comparison-only, never a restored runtime preference.
+- The anatomy preview (`live-preview`, port 8765) uses current production
+  eye, mouth and jaw coordinates for all four runtime skins, including
+  Sara (06) and Mitta (09A). Deleted lotus/pink-child tiles and stale missing
+  asset routes were removed; tutor/bird/water-spirit concepts stay labelled
+  as concepts, not app additions. Run `python3 scripts/mascot/check_preview_calibration.py`.
+- The gallery/reading mock (`live-selected`, port 8766) uses the same runtime
+  images but does **not** implement lip-sync or TTS.
+- Both the JS sagittal mock and Flutter painter remove the extra apex vertex.
+  A bounded cubic outline connects the sampled tip to the underside using a
+  small rounded cap, retaining geometry-owned contacts and continuous poses.
+  `sagittal_tongue_contour_test.dart` checks all visemes and interpolated poses
+  for exact contact endpoints, tangents and bounded cap excursions.
+- The anatomy mock's HUD also keeps 48px buttons without shrinking and does
+  not fade while keyboard-focused. This is not device accessibility acceptance.
+
+Local evidence: headless Chromium loaded all 16 anatomy candidates without
+missing images or JS errors; inspected Sara blink, Mitta open-mouth, restored
+lotus, In4Up comparison and sagittal poses. Gallery checks passed tail motion,
+48px targets, centered HUD, reduced-motion/focus gating and 390px layout.
+Flutter tests/analyze require CI (no Flutter SDK locally); browser checks are
+not evidence of Flutter rendering, audio sync, or physical-device QA.
+
+Design advice only, not blanket redraw approval: use a softly horizontal
+lower chest edge for human busts, like Bảo Châu, with natural shoulder sides;
+keep humans and mascots available in compact groups. No tutor portraits were
+recropped and no group was removed while awaiting the Owner's decision.

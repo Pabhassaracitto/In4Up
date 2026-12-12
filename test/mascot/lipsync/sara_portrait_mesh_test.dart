@@ -94,9 +94,13 @@ void main() {
         expect(skin.jawBottomLockY, lessThanOrEqualTo(1.0), reason: skin.name);
       }
 
-      // New complete-bust portraits share a calibrated seam near y=.59.
+      // Human/fish busts and the restored, larger lotus head have different UVs.
       for (final skin in MascotSkin.values) {
-        expect(skin.mouthCenterY, inInclusiveRange(.57, .61));
+        expect(
+            skin.mouthCenterY,
+            skin == MascotSkin.originLotusBoy
+                ? inInclusiveRange(.69, .72)
+                : inInclusiveRange(.57, .61));
       }
     });
   });

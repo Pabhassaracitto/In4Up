@@ -2,7 +2,7 @@
 //
 // Quản lý bộ sưu tập 4 diện mạo chính thức không khung của linh vật Sara & I4U:
 //   1. `originLotusBoy` (MẶC ĐỊNH — Sen ngọc–nước dung hợp):
-//      cánh sen ngọc–nước, thân đài/lá sen.
+//      cánh sen ngọc–nước, cổ cánh sen gọn (không thân lá).
 //   2. `saraBodhiGirl` (06 · Sara Cô bé Bồ Đề — Đời & Đạo giao thoa):
 //      cô bạn học Pixar ấm áp đeo tai nghe Hi-Fi kem vàng, cài lá Bồ Đề phát sáng.
 //   3. `mittaBodhiBoy` (09A · Mitta — Bạn nam Bồ Đề đeo tai nghe có mic):
@@ -26,7 +26,7 @@ const String kMascotSkinPrefKey = 'mascot_skin_v1';
 
 /// Bốn diện mạo chính thức (đều tách nền không khung 100%) của linh vật I4U / Sara.
 enum MascotSkin {
-  /// Sen ngọc–nước dung hợp với thân đài/lá sen (Owner chọn).
+  /// Sen ngọc–nước dung hợp bản chọn ban đầu, không thân lá bổ sung.
   originLotusBoy,
 
   /// Phiên bản Đời & Đạo giao thoa (06): cô bạn học đeo tai nghe cài lá Bồ Đề vàng.
@@ -90,7 +90,7 @@ enum MascotSkin {
 
   /// Tọa độ X chuẩn hóa (0..1) khóe trong môi trái.
   double get mouthLeftX => switch (this) {
-        MascotSkin.originLotusBoy => 0.4414,
+        MascotSkin.originLotusBoy => 0.4375,
         MascotSkin.saraBodhiGirl => 0.426,
         MascotSkin.mittaBodhiBoy => 0.437,
         MascotSkin.in4upSignature => 0.44375,
@@ -98,7 +98,7 @@ enum MascotSkin {
 
   /// Tọa độ X chuẩn hóa (0..1) khóe trong môi phải.
   double get mouthRightX => switch (this) {
-        MascotSkin.originLotusBoy => 0.5586,
+        MascotSkin.originLotusBoy => 0.5625,
         MascotSkin.saraBodhiGirl => 0.58,
         MascotSkin.mittaBodhiBoy => 0.594,
         MascotSkin.in4upSignature => 0.55625,
@@ -112,7 +112,7 @@ enum MascotSkin {
 
   /// Tọa độ Y chuẩn hóa (0..1) của tâm khe miệng trên khung 512×512.
   double get mouthCenterY => switch (this) {
-        MascotSkin.originLotusBoy => 0.5957,
+        MascotSkin.originLotusBoy => 0.703125,
         MascotSkin.saraBodhiGirl => 0.584,
         MascotSkin.mittaBodhiBoy => 0.584,
         MascotSkin.in4upSignature => 0.596,
@@ -120,7 +120,7 @@ enum MascotSkin {
 
   /// Độ cong nhếch lên của hai khóe cười so với tâm môi trên ảnh 512×512.
   double get mouthCornerLiftY => switch (this) {
-        MascotSkin.originLotusBoy => 0.0156,
+        MascotSkin.originLotusBoy => 0.016,
         MascotSkin.saraBodhiGirl => 0.012,
         MascotSkin.mittaBodhiBoy => 0.019,
         MascotSkin.in4upSignature => 0.0176,
@@ -128,7 +128,7 @@ enum MascotSkin {
 
   /// Tọa độ Y khóa chân mũi / gò má trên (lưới không biến dạng phía trên mốc này).
   double get noseLockY => switch (this) {
-        MascotSkin.originLotusBoy => 0.548,
+        MascotSkin.originLotusBoy => 0.646,
         MascotSkin.saraBodhiGirl => 0.527,
         MascotSkin.mittaBodhiBoy => 0.525,
         MascotSkin.in4upSignature => 0.548,
@@ -136,7 +136,7 @@ enum MascotSkin {
 
   /// Tọa độ Y đáy cằm 3D thực tế trên ảnh 512×512 (hạ xuống tự nhiên theo jawOpen).
   double get chinBottomY => switch (this) {
-        MascotSkin.originLotusBoy => 0.72,
+        MascotSkin.originLotusBoy => 0.835,
         MascotSkin.saraBodhiGirl => 0.684,
         MascotSkin.mittaBodhiBoy => 0.686,
         MascotSkin.in4upSignature => 0.696,
@@ -144,7 +144,7 @@ enum MascotSkin {
 
   /// Biên dưới khóa lưới dưới cằm.
   double get jawBottomLockY => switch (this) {
-        MascotSkin.originLotusBoy => 0.765,
+        MascotSkin.originLotusBoy => 0.875,
         MascotSkin.saraBodhiGirl => 0.728,
         MascotSkin.mittaBodhiBoy => 0.735,
         MascotSkin.in4upSignature => 0.75,
@@ -212,7 +212,7 @@ enum MascotSkin {
 
   /// Tọa độ X tâm mắt trái chuẩn hóa (đã hiệu chuẩn trực tiếp theo tròng mắt thật).
   double get eyeLeftCx => switch (this) {
-        MascotSkin.originLotusBoy => 0.394,
+        MascotSkin.originLotusBoy => 0.378,
         MascotSkin.saraBodhiGirl => 0.405,
         MascotSkin.mittaBodhiBoy => 0.414,
         MascotSkin.in4upSignature => 0.4,
@@ -223,7 +223,7 @@ enum MascotSkin {
 
   /// Tọa độ Y tâm hốc mắt chuẩn hóa (nằm dưới chân mày để khi chớp không chạm mày).
   double get eyeCenterY => switch (this) {
-        MascotSkin.originLotusBoy => 0.479,
+        MascotSkin.originLotusBoy => 0.565,
         MascotSkin.saraBodhiGirl => 0.439,
         MascotSkin.mittaBodhiBoy => 0.439,
         MascotSkin.in4upSignature => 0.489,
@@ -231,7 +231,7 @@ enum MascotSkin {
 
   /// Bề rộng chuẩn hóa của mỗi hốc mắt.
   double get eyeWidthRatio => switch (this) {
-        MascotSkin.originLotusBoy => 0.135,
+        MascotSkin.originLotusBoy => 0.14,
         MascotSkin.saraBodhiGirl => 0.125,
         MascotSkin.mittaBodhiBoy => 0.12,
         MascotSkin.in4upSignature => 0.14,
@@ -239,7 +239,7 @@ enum MascotSkin {
 
   /// Chiều cao chuẩn hóa của mỗi hốc mắt.
   double get eyeHeightRatio => switch (this) {
-        MascotSkin.originLotusBoy => 0.12,
+        MascotSkin.originLotusBoy => 0.125,
         MascotSkin.saraBodhiGirl => 0.1,
         MascotSkin.mittaBodhiBoy => 0.1,
         MascotSkin.in4upSignature => 0.14,

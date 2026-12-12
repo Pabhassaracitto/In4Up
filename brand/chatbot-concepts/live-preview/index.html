@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>In4Up — Live Preview Răng Cố Định Xương Hàm · Chớp Mắt Tự Nhiên · Mặt Cắt Dọc & Ngang</title>
+<style>
+  :root {
+    --bg: #080d16;
+    --card: #111827;
+    --stroke: rgba(148, 163, 184, 0.2);
+    --jade: #53d6bd;
+    --gold: #f4c95d;
+    --ivory: #f4f1ea;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 18% 0%, #102033 0%, #080d16 62%);
+    color: var(--ivory);
+    min-height: 100vh;
+    padding: 16px 14px 36px;
+    display: flex;
+    justify-content: center;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 1260px;
+    display: grid;
+    grid-template-columns: 1fr 404px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .wrap { grid-template-columns: 1fr; justify-items: center; }
+  }
+  .panel {
+    background: rgba(17, 24, 39, 0.88);
+    border: 1px solid var(--stroke);
+    border-radius: 22px;
+    padding: 18px 20px;
+    backdrop-filter: blur(16px);
+    width: 100%;
+  }
+  h1 { font-size: 19px; font-weight: 700; margin-bottom: 5px; letter-spacing: -0.01em; }
+  .lead { font-size: 12.8px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+  .engine-tag {
+    display: inline-block;
+    background: rgba(83, 214, 189, 0.14);
+    border: 1px solid rgba(83, 214, 189, 0.38);
+    color: #99f6e4;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .sec-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--jade);
+    margin: 13px 0 7px;
+  }
+  .mascot-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+  }
+  @media (max-width: 680px) {
+    .mascot-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .m-btn {
+    background: rgba(11, 18, 30, 0.88);
+    border: 1.5px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    padding: 7px 5px;
+    color: var(--ivory);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: all 0.16s ease;
+  }
+  .m-btn:hover { border-color: rgba(83, 214, 189, 0.55); transform: translateY(-1px); }
+  .m-btn.active {
+    border-color: var(--jade);
+    background: rgba(83, 214, 189, 0.13);
+    box-shadow: 0 0 0 1px rgba(83, 214, 189, 0.28);
+  }
+  .m-btn img { width: 50px; height: 50px; object-fit: contain; pointer-events: none; }
+  .m-btn .m-title { font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.2; }
+  .m-btn .m-sub { font-size: 10px; color: var(--muted); text-align: center; }
+
+  .mirror-box {
+    background: rgba(11, 17, 29, 0.86);
+    border: 1px solid rgba(83, 214, 189, 0.24);
+    border-radius: 18px;
+    padding: 12px;
+    margin-top: 6px;
+  }
+  .stage-strip {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .stage-card {
+    width: 196px;
+    height: 196px;
+    border-radius: 16px;
+    background: repeating-conic-gradient(#121b2b 0% 25%, #19253a 0% 50%) 50% / 22px 22px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .stage-card.anatomy-bg {
+    background: radial-gradient(circle at 50% 45%, #102136 0%, #07101e 100%);
+  }
+  .stage-card canvas { width: 188px; height: 188px; }
+  .stage-cap {
+    position: absolute;
+    top: 6px;
+    left: 7px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(8, 13, 22, 0.78);
+    color: #99f6e4;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(83, 214, 189, 0.3);
+  }
+  .mirror-badge {
+    position: absolute;
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(8, 13, 22, 0.84);
+    color: var(--gold);
+    padding: 3px 5px;
+    border-radius: 8px;
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: var(--ivory);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 34px;
+    transition: all 0.15s ease;
+  }
+  .pill:hover { border-color: rgba(83, 214, 189, 0.55); }
+  .pill.active {
+    background: rgba(83, 214, 189, 0.18);
+    border-color: var(--jade);
+    color: #a7f3d0;
+  }
+  .pill.gold-btn {
+    border-color: rgba(244, 201, 93, 0.48);
+    color: var(--gold);
+  }
+  .spoken-bar {
+    margin-top: 8px;
+    font-size: 12.2px;
+    color: #e2e8f0;
+    background: rgba(20, 32, 50, 0.75);
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    line-height: 1.45;
+  }
+  .spoken-bar strong { color: var(--gold); }
+
+  .phone {
+    width: 396px;
+    height: 786px;
+    border-radius: 48px;
+    padding: 12px;
+    background: linear-gradient(145deg, #283347, #151c28);
+    box-shadow: 0 26px 60px rgba(0,0,0,0.55), inset 0 0 0 2px rgba(148, 163, 184, 0.28);
+    position: sticky;
+    top: 14px;
+    user-select: none;
+  }
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 38px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  .screen.theme-dark { background: #090d16; color: #eeeae0; }
+  .screen.theme-sepia { background: #f5efe2; color: #231e18; }
+  .screen.theme-light { background: #f8fafc; color: #0f172a; }
+  .screen.theme-oled { background: #000000; color: #f1f5f9; }
+
+  .status-bar {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.78;
+    flex-shrink: 0;
+  }
+  .island { width: 102px; height: 22px; background: #04060b; border-radius: 99px; }
+  .app-bar {
+    margin: 4px 14px 8px;
+    padding: 8px 13px;
+    border-radius: 14px;
+    background: rgba(128, 140, 160, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .app-bar img { width: 28px; height: 28px; object-fit: contain; }
+
+  .reader-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 20px 104px;
+    line-height: 1.66;
+    font-size: 15px;
+  }
+  .reader-scroll h2 { font-size: 16px; margin: 4px 0 9px; color: #f4c95d; }
+  .theme-sepia .reader-scroll h2 { color: #92400e; }
+  .theme-light .reader-scroll h2 { color: #0f766e; }
+  .reader-scroll p { margin-bottom: 11px; }
+  .vi-line { color: #86efc6; }
+  .theme-sepia .vi-line { color: #15705c; }
+  .theme-light .vi-line { color: #0d9488; }
+  .hl { background: rgba(83, 214, 189, 0.18); padding: 1px 6px; border-radius: 6px; }
+  .theme-sepia .hl { background: rgba(217, 169, 78, 0.28); }
+
+  .tab-bar {
+    position: absolute;
+    left: 12px; right: 12px; bottom: 12px;
+    height: 50px;
+    border-radius: 22px;
+    background: rgba(15, 23, 38, 0.88);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    z-index: 5;
+  }
+  .theme-sepia .tab-bar { background: rgba(235, 227, 209, 0.92); color: #5c4f3f; }
+  .theme-light .tab-bar { background: rgba(241, 245, 249, 0.92); color: #475569; }
+  .tab-bar span.on { color: var(--jade); }
+  .theme-sepia .tab-bar span.on, .theme-light .tab-bar span.on { color: #0f766e; }
+
+  /* Frameless Floating Mascot + Pure-Icon Auto-Fading Capsule */
+  .floating-dock {
+    position: absolute;
+    right: 12px;
+    bottom: 70px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .floating-dock:active { cursor: grabbing; }
+  .mascot-actor {
+    width: 124px;
+    height: 124px;
+    transition: width 0.22s ease, height 0.22s ease, opacity 0.22s ease;
+  }
+  .mascot-actor canvas { width: 100%; height: 100%; display: block; }
+
+  .mini-hud-pill {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: rgba(13, 22, 36, 0.82);
+    border: 1px solid rgba(83, 214, 189, 0.42);
+    backdrop-filter: blur(10px);
+    transition: opacity 0.36s ease, transform 0.25s ease;
+  }
+  .mini-hud-pill:focus-within { opacity: 1; pointer-events: auto; transform: none; }
+  .icon-btn:focus-visible { outline: 2px solid #99f6e4; outline-offset: 1px; }
+  .mini-hud-pill.faded:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-2px);
+  }
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .icon-btn:hover, .icon-btn.on {
+    color: var(--jade);
+    background: rgba(83, 214, 189, 0.16);
+  }
+  .icon-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<style>.in4up-comparison{margin:24px 0;padding:20px;border:1px solid #52766d66;border-radius:18px;background:#162b29;color:#e8f4ef}.in4up-comparison h2{margin:0 0 8px;font-size:20px}.in4up-comparison p{line-height:1.5;color:#bfd0c9}.comparison-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:680px;margin:auto}.comparison-pair figure{margin:0;text-align:center;min-width:0}.comparison-pair img{display:block;width:100%;max-width:280px;aspect-ratio:1;object-fit:contain;margin:auto;background:repeating-conic-gradient(#354944 0% 25%,#40564f 0% 50%) 50%/20px 20px;border-radius:14px}.comparison-pair figcaption{padding:12px 0;font-size:13px;line-height:1.5}.comparison-pair strong{display:block;letter-spacing:.09em}</style></head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="engine-tag">✓ Răng trên cố định xương sọ + khía kẽ răng · Chớp mắt 0% nhíu mày · Tóc đứng yên · Đủ Mặt cắt Dọc & Ngang</div>
+      <h1>Preview giải phẫu — Ảnh & mốc khuôn mặt đã đồng bộ</h1>
+      <p class="lead">Sen ngọc–nước trở lại bản dung hợp không thân lá. Sara Bồ Đề và Mitta dùng tọa độ mắt/miệng của ảnh cận ngực hiện tại. Đầu lưỡi mặt cắt dọc được bo mềm, bỏ đỉnh nhọn phụ. <strong>Đây là mô phỏng web, không phải kiểm chứng Flutter hay thiết bị thật.</strong></p>
+
+<section class="in4up-comparison" aria-labelledby="comparison-title">
+<h2 id="comparison-title">In4Up — đối chiếu cũ / mới</h2>
+<p>Cùng khung ảnh 512 × 512. Bản cũ chỉ để đối chiếu, không thêm lại vào bộ chọn trong app.</p>
+<div class="comparison-pair">
+<figure><img src="/assets/in4up-before.webp" alt="In4Up cũ: linh vật nhỏ, chưa có đuôi cá phía sau"><figcaption><strong>BẢN CŨ</strong> · Trước chỉnh sửa</figcaption></figure>
+<figure><img src="assets/m09.webp" alt="In4Up mới: thân cá ngọc và đuôi cá phía sau"><figcaption><strong>BẢN MỚI</strong> · Có thân & đuôi cá</figcaption></figure>
+</div></section>
+      <div class="sec-label">1. Chọn nhân vật (4 diện mạo hiện tại · 10 gia sư và 2 linh vật ý tưởng)</div>
+      <div class="mascot-grid" id="compactGrid" style="margin-bottom:7px;"></div>
+      <div class="mascot-grid" id="tutorGrid"></div>
+
+      <div class="sec-label">2. Chọn góc quan sát giải phẫu (Chính diện · Mặt cắt dọc · Mặt cắt ngang · Xem cả 3 cùng lúc)</div>
+      <div class="pill-row" id="viewModeRow" style="margin-bottom:8px;">
+        <button class="pill active" data-view="all">🪟 Xem cả 3 góc cùng lúc</button>
+        <button class="pill" data-view="front">👤 Chính diện 3D</button>
+        <button class="pill" data-view="sagittal">📐 Mặt cắt dọc (Lưỡi – Răng – Ngạc)</button>
+        <button class="pill" data-view="transverse">🧭 Mặt cắt ngang (Cung hàm & Lưỡi)</button>
+      </div>
+
+      <div class="mirror-box">
+        <div class="stage-strip" id="stageStrip">
+          <div class="stage-card" id="cardFront">
+            <span class="stage-cap">Chính diện 3D</span>
+            <canvas id="mirrorCanvas" width="320" height="320"></canvas>
+            <div class="mirror-badge" id="visemeLabel">Đang tự động đọc mẫu</div>
+          </div>
+          <div class="stage-card anatomy-bg" id="cardSagittal">
+            <span class="stage-cap">Mặt cắt dọc (Sagittal)</span>
+            <canvas id="sagittalCanvas" width="320" height="320"></canvas>
+            <div class="mirror-badge" id="sagittalBadge">TMJ xoay hàm dưới · răng trên cố định</div>
+          </div>
+          <div class="stage-card anatomy-bg" id="cardTransverse">
+            <span class="stage-cap">Mặt cắt ngang (Transverse)</span>
+            <canvas id="transverseCanvas" width="320" height="320"></canvas>
+            <div class="mirror-badge" id="transverseBadge">Cung răng ngựa & tiếp xúc lưỡi–lợi</div>
+          </div>
+        </div>
+
+        <div class="pill-row" id="visemeRow">
+          <button class="pill active" data-v="auto">▶ Đọc chuỗi câu mẫu</button>
+          <button class="pill" data-v="sil">😊 Nghỉ (khép môi)</button>
+          <button class="pill" data-v="bb">🗣️ /b/ Mím → nhả hữu thanh</button>
+          <button class="pill" data-v="pp">💨 /p/ Mím → bật hơi /pʰ/</button>
+          <button class="pill" data-v="aa">😮 /ɑː/ Mở hàm tự nhiên</button>
+          <button class="pill" data-v="ih">😁 /iː/ Bè khóe · nâng lưỡi</button>
+          <button class="pill" data-v="ou">😗 /uː/ Chu tròn gọn</button>
+          <button class="pill" data-v="ff">😬 /f·v/ Răng chạm môi dưới</button>
+          <button class="pill" data-v="th">🌬️ /θ·ð/ Khe xát sau răng</button>
+          <button class="pill" data-v="dd">👅 /t·d/ Chạm gờ lợi</button>
+          <button class="pill" data-v="ss">🐍 /s·z/ Rãnh xì giữa</button>
+          <button class="pill" data-v="kk">🗣️ /k·g/ Chạm ngạc mềm</button>
+          <button class="pill" id="speedBtn" type="button" title="Đổi tốc độ đọc để soi kỹ chuyển động">🐢 Tốc độ: 1.0× Chuẩn</button>
+          <button class="pill gold-btn" id="blinkNowBtn" type="button">👁️ Bấm thử Chớp mắt</button>
+        </div>
+        <div class="spoken-bar" id="spokenInfo">
+          Chế độ <strong>Luyện phát âm Shadowing</strong>: nhịp chuyển êm & giữ đủ lâu để quan sát đồng bộ cả 3 khung — hoặc bấm từng âm bên trên để xem <strong>vòng lặp luyện 1 âm (2.6s)</strong>!
+        </div>
+      </div>
+
+      <div class="sec-label">3. Chế độ sử dụng trong App I4U (Đọc TTS vs Luyện Shadowing) & Thanh Icon tự mờ sau 3.4s</div>
+      <div class="pill-row" id="contextRow" style="margin-bottom:7px;">
+        <button class="pill" data-ctx="normal">📖 Chế độ Đọc theo TTS (Mượt tự nhiên · biên độ dịu · ẩn icon Mặt cắt)</button>
+        <button class="pill active" data-ctx="speak">🎙️ Chế độ Luyện phát âm Shadowing (Rõ điểm cấu âm · nhịp thong thả dễ nhại theo)</button>
+      </div>
+      <div class="pill-row" id="sizeRow" style="margin-bottom:7px;">
+        <button class="pill" data-size="56">Thu gọn 1× (56 dp)</button>
+        <button class="pill active" data-size="124">Vừa 1.5× (124 dp)</button>
+        <button class="pill" data-size="172">Lớn 2× (172 dp)</button>
+        <button class="pill" data-size="218">Đại 3× (218 dp)</button>
+      </div>
+      <div class="pill-row" id="themeRow">
+        <button class="pill active" data-theme="theme-dark">Biển sâu In4Up (#090D16)</button>
+        <button class="pill" data-theme="theme-sepia">Giấy ấm Sepia (#F5EFE2)</button>
+        <button class="pill" data-theme="theme-light">Sáng dịu (#F8FAFC)</button>
+        <button class="pill" data-theme="theme-oled">OLED Đen (#000000)</button>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen theme-dark" id="phoneScreen">
+        <div class="status-bar">
+          <span>09:41</span>
+          <div class="island"></div>
+          <span>5G · 100%</span>
+        </div>
+        <div class="app-bar">
+          <span id="barTitle">03D · Cậu bé tóc sen</span>
+          <img id="barMini" src="assets/s01.webp" alt="mini" />
+        </div>
+        <div class="reader-scroll">
+          <h2>Không Khung · Thanh Icon Tự Mờ Gọn Thoáng</h2>
+          <p>Observe the floating companion: <span class="hl">“Breathe deeply and speak clearly to you.”</span> Upper teeth stay anchored to the upper jaw; only the lips uncover or cover them.</p>
+          <p class="vi-line">Đợi 3.4 giây không chạm: hàng icon dưới chân nhân vật sẽ <strong>tự mờ biến mất hoàn toàn</strong> để không chiếm chỗ. Hễ bạn <strong>chạm nhẹ hoặc kéo nhân vật</strong>, hàng icon sẽ hiện sáng trở lại ngay!</p>
+          <p class="vi-line">Ở màn đọc sách bình thường chỉ có 3 icon gọn nhẹ (<strong>Làm mờ · Đổi cỡ · Thu gọn</strong>); chỉ khi sang <strong>Chế độ Luyện phát âm</strong> mới hiện thêm icon <strong>Mặt cắt giải phẫu</strong>.</p>
+        </div>
+
+        <div class="floating-dock" id="floatDock">
+          <div class="mascot-actor" id="mascotActor">
+            <canvas id="phoneCanvas" width="320" height="320"></canvas>
+          </div>
+          <div class="mini-hud-pill" id="miniHud">
+            <!-- Only visible in Pronunciation/Speak mode (matches `showSagittalToggle` in MainShell) -->
+            <button type="button" class="icon-btn" id="hudXrayBtn" aria-pressed="false" title="Mặt cắt dọc lưỡi – răng (chỉ hiện ở Luyện phát âm)" style="display:none;">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <!-- Pure Icon: Ghost / Dim see-through (36%) -->
+            <button type="button" class="icon-btn" id="hudGhostBtn" aria-pressed="false" title="Làm mờ nhìn xuyên chữ (36%)">
+              <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            </button>
+            <!-- Pure Icon: Step Zoom -->
+            <button type="button" class="icon-btn" id="hudZoomBtn" title="Phóng to / Đổi cỡ">
+              <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+            <!-- Pure Icon: Collapse to compact 56dp orb -->
+            <button type="button" class="icon-btn" id="hudCollapseBtn" title="Thu gọn về 1×">
+              <svg viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <span>Nghe</span>
+          <span class="on" id="tabLabel">Đọc sách</span>
+          <span>Hiểu</span>
+          <span>Nhớ</span>
+          <span>Cài đặt</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const MASCOTS = [
+  // 4 current app skins; 11 and 14 remain concept candidates only
+  { id:'s01', group:'compact', title:'03D · Sen ngọc–nước',    sub:'Mặc định App', src:'assets/s01.webp', mLx:0.4375, mRx:0.5625, mCy:0.703125, lift:0.016, eyeLx:0.378, eyeCy:0.565, eyeW:0.14, eyeH:0.125, chinY:0.835, lockY:0.875, jawRx:0.175, skinRgb:[230,222,215], warm:false },
+  { id:'s03', group:'compact', title:'06 · Sara Bồ Đề',  sub:'Trong App',    src:'assets/s03.webp', mLx:0.426, mRx:0.58, mCy:0.584, lift:0.012, eyeLx:0.405, eyeCy:0.439, eyeW:0.125, eyeH:0.1, chinY:0.684, lockY:0.728, jawRx:0.162, skinRgb:[244,178,140], warm:true },
+  { id:'s06', group:'compact', title:'09A · Mitta',      sub:'Trong App',    src:'assets/s06.webp', mLx:0.437, mRx:0.594, mCy:0.584, lift:0.019, eyeLx:0.414, eyeCy:0.439, eyeW:0.12, eyeH:0.1, chinY:0.686, lockY:0.735, jawRx:0.156, skinRgb:[240,153,105], warm:true },
+  { id:'m09', group:'compact', title:'09B · In4Up',      sub:'Trong App',    src:'assets/m09.webp', mLx:0.44375, mRx:0.55625, mCy:0.596, lift:0.0176, eyeLx:0.4, eyeCy:0.489, eyeW:0.14, eyeH:0.14, chinY:0.696, lockY:0.75, jawRx:0.15, skinRgb:[235,217,191], warm:true },
+  { id:'m11', group:'compact', title:'11 · Giọt Nước',   sub:'Ý tưởng · chưa trong App',       src:'assets/m11.webp', mLx:0.425, mRx:0.575, mCy:0.7227, lift:0.0215, eyeLx:0.363, eyeCy:0.570, eyeW:0.152, eyeH:0.138, chinY:0.865, lockY:0.920, jawRx:0.142, skinRgb:[228,222,201], warm:false },
+  { id:'m14', group:'compact', title:'14 · Chim Sẻ',     sub:'Ý tưởng · chưa trong App',     src:'assets/m14.webp', mLx:0.455, mRx:0.545, mCy:0.5723, lift:0.0185, eyeLx:0.368, eyeCy:0.478, eyeW:0.146, eyeH:0.132, chinY:0.618, lockY:0.665, jawRx:0.115, skinRgb:[230,208,174], warm:true },
+
+  // 10 Chest-Up Tutors / Butlers / Guides / Readers (15 - 24) with pixel-calibrated eye sockets!
+  { id:'m15', group:'tutor', title:'15 · Minh Anh',    sub:'Gia sư phát âm',  src:'assets/m15.webp', mLx:0.431, mRx:0.567, mCy:0.5293, lift:0.0127, eyeLx:0.397, eyeCy:0.369, eyeW:0.106, eyeH:0.070, chinY:0.631, lockY:0.679, jawRx:0.128, skinRgb:[235,174,142], warm:true },
+  { id:'m16', group:'tutor', title:'16 · Bảo Nam',     sub:'Quản gia học tập',src:'assets/m16.webp', mLx:0.432, mRx:0.568, mCy:0.4316, lift:0.0145, eyeLx:0.422, eyeCy:0.288, eyeW:0.090, eyeH:0.054, chinY:0.518, lockY:0.566, jawRx:0.122, skinRgb:[246,194,154], warm:true },
+  { id:'m17', group:'tutor', title:'17 · Minh Triết',  sub:'Người đọc trầm ấm',src:'assets/m17.webp',mLx:0.428, mRx:0.564, mCy:0.4824, lift:0.0127, eyeLx:0.412, eyeCy:0.330, eyeW:0.084, eyeH:0.060, chinY:0.588, lockY:0.636, jawRx:0.125, skinRgb:[236,186,152], warm:true },
+  { id:'m18', group:'tutor', title:'18 · Linh Đan',    sub:'HDV giao tiếp',   src:'assets/m18.webp', mLx:0.431, mRx:0.567, mCy:0.5938, lift:0.0156, eyeLx:0.400, eyeCy:0.452, eyeW:0.114, eyeH:0.082, chinY:0.689, lockY:0.737, jawRx:0.126, skinRgb:[240,182,156], warm:true },
+  { id:'m19', group:'tutor', title:'19 · Nhã Uyên',    sub:'Quản gia thư viện',src:'assets/m19.webp',mLx:0.436, mRx:0.572, mCy:0.5781, lift:0.0117, eyeLx:0.394, eyeCy:0.402, eyeW:0.102, eyeH:0.068, chinY:0.682, lockY:0.730, jawRx:0.124, skinRgb:[233,175,140], warm:true },
+  { id:'m20', group:'tutor', title:'20 · Khôi Nguyên', sub:'Coach luyện nói', src:'assets/m20.webp', mLx:0.420, mRx:0.580, mCy:0.5430, lift:0.0145, eyeLx:0.414, eyeCy:0.380, eyeW:0.100, eyeH:0.060, chinY:0.666, lockY:0.720, jawRx:0.132, skinRgb:[222,151,109], warm:true },
+  { id:'m21', group:'tutor', title:'21 · Cô Từ Tâm',   sub:'Người đọc dịu hiền',src:'assets/m21.webp',mLx:0.430, mRx:0.566, mCy:0.5020, lift:0.0107, eyeLx:0.398, eyeCy:0.340, eyeW:0.098, eyeH:0.058, chinY:0.600, lockY:0.648, jawRx:0.124, skinRgb:[234,176,143], warm:true },
+  { id:'m22', group:'tutor', title:'22 · AI Nhân Bản', sub:'Quản gia In4Up',  src:'assets/m22.webp', mLx:0.424, mRx:0.576, mCy:0.5859, lift:0.0135, eyeLx:0.408, eyeCy:0.426, eyeW:0.102, eyeH:0.060, chinY:0.697, lockY:0.750, jawRx:0.130, skinRgb:[230,167,122], warm:true },
+  { id:'m23', group:'tutor', title:'23 · Bảo Châu',    sub:'Gia sư IPA',      src:'assets/m23.webp', mLx:0.429, mRx:0.565, mCy:0.5156, lift:0.0146, eyeLx:0.402, eyeCy:0.364, eyeW:0.102, eyeH:0.062, chinY:0.613, lockY:0.661, jawRx:0.125, skinRgb:[232,175,144], warm:true },
+  { id:'m24', group:'tutor', title:'24 · GS Hiền Triết',sub:'Bậc thầy ngữ pháp',src:'assets/m24.webp',mLx:0.406, mRx:0.594, mCy:0.5664, lift:0.0155, eyeLx:0.413, eyeCy:0.392, eyeW:0.086, eyeH:0.056, chinY:0.695, lockY:0.748, jawRx:0.142, skinRgb:[206,160,118], warm:true },
+];
+
+const K_COLS = 20, K_ML = 5, K_MC = 10, K_MR = 15, K_UP = 9, K_LO = 10, K_ROWS = 17, K_STRIDE = 21;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function buildSharedIndices() {
+  const idx = [];
+  function emitBand(rTop, rBot) {
+    for (let c = 0; c < K_COLS; c++) {
+      const tl = rTop * K_STRIDE + c, tr = tl + 1, bl = rBot * K_STRIDE + c, br = bl + 1;
+      idx.push(tl, tr, bl, tr, br, bl);
+    }
+  }
+  for (let r = 0; r < K_UP; r++) emitBand(r, r + 1);
+  for (let r = K_LO; r < K_ROWS - 1; r++) emitBand(r, r + 1);
+  return new Uint16Array(idx);
+}
+const SHARED_INDICES = buildSharedIndices();
+
+// Expressive 2.5D Split-Seam Portrait Mesh (`sara_portrait_mesh.dart` + chest-up tutor calibration) — r=0..6 100% RIGID!
+function buildSaraMesh(m, sizePx, rig) {
+  const mLeft = m.mLx, mRight = m.mRx;
+  const mCx = (mLeft + mRight) * 0.5, mCy = m.mCy;
+  const mWidth = mRight - mLeft, mHalfW = mWidth * 0.5;
+  const isTutor = m.group === 'tutor';
+
+  const uCols = new Float64Array(K_STRIDE);
+  uCols[0] = 0.0; uCols[1] = 0.13; uCols[2] = 0.25;
+  uCols[3] = mLeft - 0.072; uCols[4] = mLeft - 0.030;
+  uCols[K_ML] = mLeft;
+  for (let c = K_ML + 1; c < K_MR; c++) {
+    const frac = (c - K_ML) / (K_MR - K_ML);
+    uCols[c] = mLeft + mWidth * ((1.0 - Math.cos(Math.PI * frac)) * 0.5);
+  }
+  uCols[K_MR] = mRight;
+  uCols[16] = mRight + 0.030; uCols[17] = mRight + 0.072;
+  uCols[18] = 0.75; uCols[19] = 0.87; uCols[20] = 1.0;
+
+  const modeScale = rig.modeScale !== undefined ? rig.modeScale : 1.0; // 0.85 in TTS reading, 1.0 in Shadowing
+  const rawOpen = clamp(rig.jawOpen * modeScale * (1.0 - rig.lipPress), 0.0, 1.0);
+  // Labiodental /f, v/: modest natural slit so upper incisor rim gently touches inner lower lip — ZERO exaggerated tooth baring!
+  const biteSlit = rig.lipBite >= 0.22 ? (isTutor ? 0.19 : 0.16) * rig.lipBite : 0.0;
+  const effectiveOpen = clamp(Math.max(rawOpen, biteSlit), 0.0, 1.0);
+  const pressAmount = effectiveOpen < 0.10 ? clamp(rig.lipPress, 0.0, 1.0) : 0.0;
+
+  // Natural spoken-English jaw opening (clear oral cavity visibility without over-stretching the mandible!)
+  const openFactor = isTutor ? 0.56 : 0.48;
+  const apertureNorm = (mWidth * openFactor) * effectiveOpen;
+  // Upper lip lifts gently ONLY on lateral spread (/iː/), NEVER curling/sneering up on labiodental /f, v/!
+  const smileUpperLift = mWidth * ((isTutor ? 0.105 : 0.090) * rig.lipSpread * (1.0 - rig.lipRound) + 0.015 * rig.lipBite);
+  const openBlend = clamp((effectiveOpen + 0.35 * rig.lipSpread + 0.25 * rig.lipBite) * 3.0, 0.0, 1.0);
+
+  // Compact circular rounding on /uː/ (-44% tutor / -41% mascot), gentle natural spread on /iː, t, s/, firm gather on /p, b/
+  const roundScale = clamp(rig.lipRound * (0.92 + 0.08 * modeScale), 0, 1);
+  const spreadScale = clamp(rig.lipSpread * (0.88 + 0.12 * modeScale), 0, 1);
+  const horizMouthScale = 1.0
+    - (isTutor ? 0.44 : 0.41) * roundScale
+    + (isTutor ? 0.21 : 0.18) * spreadScale
+    - 0.11 * pressAmount
+    - 0.03 * rig.lipBite;
+  const cornerRelaxNorm = m.lift * clamp(
+    0.95 * roundScale + 0.38 * effectiveOpen + 0.48 * pressAmount - 0.24 * spreadScale,
+    -0.22,
+    0.98
+  );
+
+  const eyeCy = m.eyeCy, eyeH = m.eyeH;
+  const eyeBottomY = clamp(eyeCy + eyeH * 0.54, 0.0, mCy - m.lift - 0.036);
+  const chinY = m.chinY, jawLockY = m.lockY;
+
+  const vCount = K_ROWS * K_STRIDE;
+  const posPx = new Float32Array(vCount * 2);
+  const uv = new Float32Array(vCount * 2);
+
+  for (let c = 0; c <= K_COLS; c++) {
+    const u = uCols[c];
+    const mouthT = clamp((u - mCx) / mHalfW, -1.0, 1.0);
+    const tSq = mouthT * mouthT;
+    const vSeam = mCy - m.lift * tSq;
+    const inMouth = c > K_ML && c < K_MR;
+
+    const envUpper = inMouth ? Math.pow(1.0 - tSq, 0.95) * (1.0 - 0.10 * Math.exp(-tSq * 20.0)) : 0.0;
+    const envLower = inMouth ? Math.pow(1.0 - tSq, 0.82) : 0.0;
+    const uvInset = inMouth ? ((0.0028 * openBlend + 0.0022 * pressAmount) * (1.0 - tSq)) : 0.0;
+
+    const absT = Math.abs(u - mCx) / mHalfW;
+    const lipHorizW = absT <= 1.0 ? 1.0 : (absT < 1.32 ? 0.5 * (1.0 + Math.cos(Math.PI * ((absT - 1.0) / 0.32))) : 0.0);
+    const sJaw = clamp(Math.abs(u - mCx) / m.jawRx, 0.0, 1.0);
+    const jawWeightX = Math.pow(1.0 - sJaw * sJaw, 2);
+
+    const vRest = [
+      0.0, Math.min(0.22, eyeCy - eyeH * 1.65), eyeCy - eyeH * 1.05, eyeCy - eyeH * 0.48,
+      eyeCy, eyeBottomY,
+      eyeBottomY + (vSeam - eyeBottomY) * 0.38,
+      eyeBottomY + (vSeam - eyeBottomY) * 0.66,
+      eyeBottomY + (vSeam - eyeBottomY) * 0.86,
+      vSeam - uvInset, vSeam + uvInset,
+      vSeam + (chinY - vSeam) * 0.22,
+      vSeam + (chinY - vSeam) * 0.52,
+      vSeam + (chinY - vSeam) * 0.82,
+      chinY, jawLockY, 1.0
+    ];
+
+    const cornerW = absT <= 1.0 ? Math.pow(absT * absT, 1.6) : (absT < 1.32 ? 0.5 * (1.0 + Math.cos(Math.PI * ((absT - 1.0) / 0.32))) : 0.0);
+    const dyCorner = apertureNorm * 0.14 * cornerW;
+
+    // Compact symmetric circular O opening on /uː/ (pow 0.78 — compact rounded aperture)
+    const roundBell = inMouth ? Math.pow(1.0 - tSq, 0.78) : 0.0;
+    const roundUpperArch = mWidth * (isTutor ? 0.044 : 0.035) * roundScale * (1.0 - pressAmount) * roundBell;
+    const roundLowerCushion = mWidth * (isTutor ? 0.054 : 0.042) * roundScale * (1.0 - pressAmount) * roundBell;
+
+    // Natural labiodental lower-lip lift (/f, v/: lower lip rim gently meets the upper incisor edge without sneering!)
+    const biteTuck = rig.lipBite >= 0.22 ? mWidth * (isTutor ? 0.088 : 0.068) * rig.lipBite : 0.0;
+    const dyPressSeam = mWidth * 0.022 * pressAmount * envLower;
+
+    const dyUpperSeam = -(0.22 * apertureNorm + smileUpperLift + roundUpperArch) * envUpper + dyPressSeam + dyCorner;
+    const dyLowerSeam =  (0.78 * apertureNorm + roundLowerCushion) * envLower + dyPressSeam + dyCorner;
+    const chinDropCenter = 0.78 * apertureNorm + mWidth * 0.042 * rig.lipRound * (1.0 - pressAmount);
+    const chinPressLift = mWidth * (isTutor ? 0.048 : 0.038) * pressAmount;
+
+    for (let r = 0; r < K_ROWS; r++) {
+      const v0 = vRest[r];
+      let dx = 0.0, dy = 0.0;
+      // r = 0..6 is 100% RIGID -> ZERO hair/forehead/eyebrow pulsing!
+      if (r >= 7 && r <= 14) {
+        const lipVertW = (r === K_UP || r === K_LO) ? 1.0 : ((r === 8 || r === 11) ? 0.68 : 0.0);
+        const lipOnlyW = lipHorizW * lipVertW;
+        if (lipOnlyW > 0.0) {
+          dx += (u - mCx) * (horizMouthScale - 1.0) * lipOnlyW;
+          dy += cornerRelaxNorm * clamp(tSq * lipOnlyW, 0.0, 1.0);
+        }
+        if (r === 7) dy += dyUpperSeam * 0.18;
+        else if (r === 8) dy += dyUpperSeam * 0.72 + mWidth * 0.058 * pressAmount * envUpper;
+        else if (r === K_UP) dy += dyUpperSeam;
+        else if (r === K_LO) {
+          dy += dyLowerSeam - biteTuck * envLower;
+          if (biteTuck > 0) dx -= (u - mCx) * 0.12 * rig.lipBite * envLower;
+        } else if (r === 11) {
+          const lipFollow = inMouth ? (dyLowerSeam * 0.82) : (chinDropCenter * 0.58 * jawWeightX);
+          dy += lipFollow - mWidth * 0.068 * pressAmount * envLower - biteTuck * 0.80 * envLower;
+        } else if (r === 12) dy += (chinDropCenter * 0.56 - chinPressLift) * jawWeightX;
+        else if (r === 13) dy += (chinDropCenter * 0.46 - chinPressLift * 0.65) * jawWeightX;
+        else if (r === 14) dy += (chinDropCenter * 0.38 - chinPressLift * 0.30) * jawWeightX;
+      }
+      const idx2 = (r * K_STRIDE + c) * 2;
+      posPx[idx2]     = clamp(u + dx, 0.0, 1.0) * sizePx;
+      posPx[idx2 + 1] = clamp(v0 + dy, 0.0, 1.0) * sizePx;
+      uv[idx2]        = u;
+      uv[idx2 + 1]    = v0;
+    }
+  }
+
+  const upperPts = [], lowerPts = [];
+  for (let c = K_ML; c <= K_MR; c++) {
+    const ui2 = (K_UP * K_STRIDE + c) * 2, li2 = (K_LO * K_STRIDE + c) * 2;
+    upperPts.push({ x: posPx[ui2], y: posPx[ui2 + 1] });
+    lowerPts.push({ x: posPx[li2], y: posPx[li2 + 1] });
+  }
+  const midIdx = K_MC - K_ML;
+  const apH = Math.max(0, lowerPts[midIdx].y - upperPts[midIdx].y);
+  const apW = Math.abs(upperPts[upperPts.length - 1].x - upperPts[0].x);
+  const cx = (upperPts[midIdx].x + lowerPts[midIdx].x) * 0.5;
+  const cy = (upperPts[midIdx].y + lowerPts[midIdx].y) * 0.5;
+  return { posPx, uv, upperPts, lowerPts, apH, apW, cx, cy, jawDropPx: 0.78 * apertureNorm * sizePx, pressAmount };
+}
+
+const SIZE = 320;
+const cavityCanvas = document.createElement('canvas'); cavityCanvas.width = SIZE; cavityCanvas.height = SIZE;
+const cavCtx = cavityCanvas.getContext('2d');
+const blinkCanvas = document.createElement('canvas'); blinkCanvas.width = SIZE; blinkCanvas.height = SIZE;
+const blkCtx = blinkCanvas.getContext('2d');
+const glCanvas = document.createElement('canvas'); glCanvas.width = SIZE; glCanvas.height = SIZE;
+const gl = glCanvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+
+let glProg = null, posBuf = null, uvBuf = null, idxBuf = null, uResLoc = null;
+const glTextures = {};
+if (gl) {
+  const vsSrc = `attribute vec2 a_pos; attribute vec2 a_uv; uniform vec2 u_res; varying vec2 v_uv;
+    void main() { vec2 clip = (a_pos / u_res) * 2.0 - 1.0; gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0); v_uv = a_uv; }`;
+  const fsSrc = `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex;
+    void main() { vec4 c = texture2D(u_tex, v_uv); gl_FragColor = vec4(c.rgb * c.a, c.a); }`;
+  const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+  glProg = gl.createProgram();
+  gl.attachShader(glProg, comp(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(glProg, comp(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(glProg); gl.useProgram(glProg);
+  posBuf = gl.createBuffer(); uvBuf = gl.createBuffer(); idxBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, SHARED_INDICES, gl.STATIC_DRAW);
+  glProg._aPos = gl.getAttribLocation(glProg, 'a_pos');
+  glProg._aUv  = gl.getAttribLocation(glProg, 'a_uv');
+  uResLoc = gl.getUniformLocation(glProg, 'u_res');
+  gl.enableVertexAttribArray(glProg._aPos);
+  gl.enableVertexAttribArray(glProg._aUv);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.viewport(0, 0, SIZE, SIZE);
+}
+function getGlTexture(id, img) {
+  if (!gl) return null;
+  if (glTextures[id]) return glTextures[id];
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  glTextures[id] = tex;
+  return tex;
+}
+
+function strokeCatmullChain(ctx, pts, moveFirst) {
+  const n = pts.length;
+  if (moveFirst) ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = i > 0 ? pts[i - 1] : pts[0], p1 = pts[i], p2 = pts[i + 1], p3 = i + 2 < n ? pts[i + 2] : pts[n - 1];
+    ctx.bezierCurveTo(
+      p1.x + (p2.x - p0.x) / 6.0, p1.y + (p2.y - p0.y) / 6.0,
+      p2.x - (p3.x - p1.x) / 6.0, p2.y - (p3.y - p1.y) / 6.0,
+      p2.x, p2.y
+    );
+  }
+}
+
+// Bounded cubic controls and one rounded cap, as in sagittal_tongue_contour.dart.
+function strokeRoundedTongue(ctx, pts, tipIndex, radius) {
+  const n = pts.length;
+  const bounded = (p,a,b) => ({x:clamp(p.x,Math.min(a.x,b.x),Math.max(a.x,b.x)),y:clamp(p.y,Math.min(a.y,b.y),Math.max(a.y,b.y))});
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=0;i<n;i++) {
+    const a=pts[i], b=pts[(i+1)%n], prev=pts[(i-1+n)%n], next=pts[(i+2)%n];
+    let c1=bounded({x:a.x+(b.x-prev.x)/6,y:a.y+(b.y-prev.y)/6},a,b);
+    let c2=bounded({x:b.x-(next.x-a.x)/6,y:b.y-(next.y-a.y)/6},a,b);
+    if(i===tipIndex-1) c2={x:b.x-Math.min(radius*2,Math.abs(b.x-a.x)/2),y:b.y};
+    else if(i===tipIndex) {
+      const front=Math.max(a.x,b.x)+radius;
+      c1={x:front,y:a.y};c2={x:front,y:b.y};
+    } else if(i===tipIndex+1) c1={x:a.x-Math.min(radius*2,Math.abs(a.x-b.x)/2),y:a.y};
+    ctx.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y);
+  }
+  ctx.closePath();
+}
+
+// 1:1 Port of `_paintSkullAnchoredDentition` (`sara_articulatory_painter.dart`)
+function drawSkullAnchoredDentition(ctx, m, jawDropPx, rig) {
+  const skullCx = ((m.mLx + m.mRx) * 0.5) * SIZE;
+  const restMouthY = m.mCy * SIZE;
+  const mouthRestW = (m.mRx - m.mLx) * SIZE;
+  const roundClamp = clamp(rig.lipRound, 0.0, 1.0);
+  const biteClamp = clamp(rig.lipBite, 0.0, 1.0);
+
+  // Close rounded /uː/: protruding rounded lips project in front of the incisors so teeth stay completely occluded!
+  if (roundClamp >= 0.48) return;
+
+  // A. Mandible-attached lower incisor rim (hidden when lips pucker /uː/ or lower lip touches upper teeth /f, v/)
+  if (roundClamp < 0.42 && biteClamp < 0.35 && (jawDropPx > SIZE * 0.011 || rig.lipSpread > 0.35 || rig.sibilant)) {
+    const lowW = mouthRestW * 0.60;
+    const lowIncisalY = Math.max(restMouthY + SIZE * 0.0095, restMouthY + jawDropPx * 0.78);
+    const lowH = mouthRestW * 0.16;
+    ctx.beginPath();
+    for (let i = 0; i <= 18; i++) {
+      const t = (i / 18.0) * 2.0 - 1.0;
+      const px = skullCx + t * lowW * 0.5;
+      const py = lowIncisalY - lowH * 0.12 * (t * t);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(skullCx + lowW * 0.5, lowIncisalY + lowH);
+    ctx.lineTo(skullCx - lowW * 0.5, lowIncisalY + lowH);
+    ctx.closePath();
+    const lg = ctx.createLinearGradient(skullCx - lowW * 0.5, 0, skullCx + lowW * 0.5, 0);
+    lg.addColorStop(0.0, '#b5a49c'); lg.addColorStop(0.25, '#e8e0d4');
+    lg.addColorStop(0.75, '#e8e0d4'); lg.addColorStop(1.0, '#b5a49c');
+    ctx.fillStyle = lg; ctx.fill();
+
+    ctx.strokeStyle = 'rgba(155, 130, 120, 0.26)';
+    ctx.lineWidth = 0.9;
+    for (const uDiv of [-0.50, -0.17, 0.17, 0.50]) {
+      const gx = skullCx + uDiv * lowW * 0.5;
+      const gy = lowIncisalY - lowH * 0.12 * (uDiv * uDiv);
+      ctx.beginPath(); ctx.moveTo(gx, gy + 0.5); ctx.lineTo(gx, gy + lowH * 0.60); ctx.stroke();
+    }
+  }
+
+  // B. Skull-fixed 6-tooth maxillary arch (NEVER moves vertically or scales horizontally!)
+  const archW = mouthRestW * 0.78;
+  const incisalMidY = restMouthY + SIZE * 0.0046;
+  const crownH = mouthRestW * 0.26;
+  const gumY = incisalMidY - crownH;
+
+  function upperIncisalY(tNorm) {
+    const at = Math.abs(tNorm);
+    const arcLift = crownH * 0.20 * Math.pow(at, 1.8);
+    const latStep = at > 0.43 ? crownH * 0.048 : 0.0;
+    let notch = 0.0;
+    for (const dv of [0.0, 0.43, 0.78]) {
+      const dist = dv > 0 ? Math.abs(at - dv) : Math.abs(tNorm);
+      if (dist < 0.055) notch = Math.max(notch, crownH * 0.042 * (1.0 - dist / 0.055));
+    }
+    return incisalMidY - arcLift - latStep - notch;
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(skullCx - archW * 0.5, gumY);
+  ctx.lineTo(skullCx + archW * 0.5, gumY);
+  for (let s = 36; s >= 0; s--) {
+    const t = -1.0 + 2.0 * (s / 36.0);
+    ctx.lineTo(skullCx + t * archW * 0.5, upperIncisalY(t));
+  }
+  ctx.closePath();
+
+  const ug = ctx.createLinearGradient(skullCx - archW * 0.5, 0, skullCx + archW * 0.5, 0);
+  ug.addColorStop(0.0, '#bfb0a6'); ug.addColorStop(0.24, '#faf6ee');
+  ug.addColorStop(0.76, '#faf6ee'); ug.addColorStop(1.0, '#bfb0a6');
+  ctx.fillStyle = ug; ctx.fill();
+
+  // Clip grooves & upper-lip shadow strictly inside the dental arch
+  ctx.clip();
+  for (const dv of [-0.78, -0.43, 0.0, 0.43, 0.78]) {
+    const gx = skullCx + dv * archW * 0.5;
+    ctx.strokeStyle = dv === 0.0 ? 'rgba(162, 134, 122, 0.30)' : 'rgba(162, 134, 122, 0.24)';
+    ctx.lineWidth = 0.95;
+    ctx.beginPath(); ctx.moveTo(gx, gumY); ctx.lineTo(gx, upperIncisalY(dv)); ctx.stroke();
+  }
+
+  const shH = crownH * clamp(0.38 + 0.85 * roundClamp - 0.14 * biteClamp, 0.20, 1.30);
+  const sg = ctx.createLinearGradient(0, gumY, 0, gumY + Math.max(2, shH));
+  sg.addColorStop(0.0, `rgba(48, 18, 22, ${clamp(0.22 + 0.74 * roundClamp - 0.12 * biteClamp, 0.08, 0.96).toFixed(2)})`);
+  sg.addColorStop(1.0, `rgba(48, 18, 22, ${clamp(0.88 * roundClamp, 0.0, 0.90).toFixed(2)})`);
+  ctx.fillStyle = sg;
+  ctx.fillRect(skullCx - archW * 0.52, gumY, archW * 1.04, Math.max(2, shH));
+  ctx.restore();
+}
+
+// 1:1 Port of 100% Opaque Spherical 3D Eyelid Blink (0% eyebrow drop!)
+function drawNaturalBlink(ctx, m, blink) {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  if (blink <= 0.01) return;
+  const b = clamp(blink, 0.0, 1.0);
+  const eyeW = m.eyeW * SIZE, eyeH = m.eyeH * SIZE, cy = m.eyeCy * SIZE;
+  const isChibi = m.eyeH >= 0.10;
+  const [sr, sg, sb] = m.skinRgb;
+  const topCol = `rgb(${Math.min(255, Math.round(sr*1.04))},${Math.min(255, Math.round(sg*1.03))},${Math.min(255, Math.round(sb*1.02))})`;
+  const midCol = `rgb(${sr},${sg},${sb})`;
+  const botCol = `rgb(${Math.round(sr*0.85)},${Math.round(sg*0.80)},${Math.round(sb*0.78)})`;
+  const lashCol = m.warm ? 'rgba(40, 25, 20, 0.92)' : 'rgba(28, 52, 62, 0.92)';
+
+  const seamY = cy + eyeH * 0.28;
+  const topRim = cy - eyeH * 0.56, botRim = cy + eyeH * 0.56;
+  const upperEdgeMid = topRim + (seamY - topRim) * b;
+  const lowerEdgeMid = botRim - (botRim - seamY) * (b * 0.90);
+  const curveAmt = eyeH * (-0.20 * (1.0 - b) + 0.12 * b);
+
+  for (const exNorm of [m.eyeLx, 1.0 - m.eyeLx]) {
+    const ex = exNorm * SIZE;
+    const outerSign = exNorm < 0.5 ? -1.0 : 1.0;
+    ctx.save();
+    ctx.beginPath();
+    if (isChibi) {
+      ctx.ellipse(ex, cy, eyeW * 0.56, eyeH * 0.56, 0, 0, Math.PI * 2);
+    } else {
+      for (let k = 0; k <= 24; k++) {
+        const t = k / 24.0;
+        const px = ex + (t - 0.5) * eyeW * 1.08;
+        const py = cy + eyeH * 0.02 - eyeH * 0.55 * Math.sin(Math.PI * t);
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      for (let k = 24; k >= 0; k--) {
+        const t = k / 24.0;
+        const px = ex + (t - 0.5) * eyeW * 1.08;
+        const py = cy + eyeH * 0.02 + eyeH * 0.53 * Math.sin(Math.PI * t);
+        ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    ctx.clip();
+
+    const rg = ctx.createRadialGradient(ex, cy - eyeH * 0.20, eyeW * 0.06, ex, cy, Math.max(eyeW, eyeH) * 0.76);
+    rg.addColorStop(0.0, topCol); rg.addColorStop(0.68, midCol); rg.addColorStop(1.0, botCol);
+    ctx.fillStyle = rg;
+
+    const lashPts = [];
+    ctx.beginPath();
+    ctx.moveTo(ex - eyeW * 0.64, topRim - eyeH * 0.28);
+    ctx.lineTo(ex + eyeW * 0.64, topRim - eyeH * 0.28);
+    for (let k = 20; k >= 0; k--) {
+      const t = k / 20.0;
+      const px = ex + (t - 0.5) * eyeW * 1.18;
+      const arch = Math.sin(Math.PI * t);
+      const py = (topRim + (seamY - topRim) * b * 0.88) * (1.0 - arch) + (upperEdgeMid + curveAmt) * arch;
+      ctx.lineTo(px, py);
+      if (Math.abs(px - ex) <= eyeW * 0.51) lashPts.push({ x: px, y: py });
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    if (b > 0.12) {
+      ctx.beginPath();
+      ctx.moveTo(ex - eyeW * 0.64, botRim + eyeH * 0.28);
+      ctx.lineTo(ex + eyeW * 0.64, botRim + eyeH * 0.28);
+      for (let k = 20; k >= 0; k--) {
+        const t = k / 20.0;
+        const px = ex + (t - 0.5) * eyeW * 1.18;
+        const arch = Math.sin(Math.PI * t);
+        const py = botRim * (1.0 - arch) + (lowerEdgeMid + curveAmt * 0.65) * arch;
+        ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (b > 0.45) {
+      ctx.strokeStyle = `rgba(${Math.round(sr*0.64)},${Math.round(sg*0.54)},${Math.round(sb*0.50)},${(0.42*b).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.0, eyeH * 0.048);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex - eyeW * 0.42, cy - eyeH * 0.04);
+      ctx.quadraticCurveTo(ex, cy - eyeH * 0.44, ex + eyeW * 0.42, cy - eyeH * 0.04);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (lashPts.length >= 2) {
+      const lashW = Math.max(1.5, eyeH * (isChibi ? 0.075 : 0.105));
+      ctx.strokeStyle = lashCol;
+      ctx.lineWidth = lashW;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lashPts[0].x, lashPts[0].y);
+      for (let i = 1; i < lashPts.length; i++) ctx.lineTo(lashPts[i].x, lashPts[i].y);
+      ctx.stroke();
+
+      // Sleek tapered outer lash wing (tự nhiên thanh thoát cho cả nhân vật nam & nữ)
+      if (b > 0.30) {
+        const anchor = outerSign < 0 ? lashPts[lashPts.length - 1] : lashPts[0];
+        const wLen = eyeW * 0.065;
+        ctx.strokeStyle = m.warm ? `rgba(40,25,20,${(0.82*b).toFixed(2)})` : `rgba(28,52,62,${(0.82*b).toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.1, lashW * 0.78);
+        ctx.beginPath();
+        ctx.moveTo(anchor.x, anchor.y);
+        ctx.quadraticCurveTo(anchor.x + outerSign * wLen * 0.60, anchor.y + eyeH * 0.020 * b, anchor.x + outerSign * wLen, anchor.y - eyeH * 0.018);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function renderSplitSeamFrame(img, m, rig, blink) {
+  cavCtx.clearRect(0, 0, SIZE, SIZE);
+  if (!img || !img.complete || !img.naturalWidth) return;
+
+  const mesh = buildSaraMesh(m, SIZE, rig);
+
+  if (mesh.apH > 0.5 && mesh.upperPts.length >= 3) {
+    const pad = Math.max(1.2, SIZE * 0.008);
+    const up = mesh.upperPts.map((p, i, a) => ({ x: p.x, y: p.y - pad * ((i === 0 || i === a.length - 1) ? 0.35 : 1.0) }));
+    const dn = mesh.lowerPts.slice().reverse().map((p, i, a) => ({ x: p.x, y: p.y + pad * ((i === 0 || i === a.length - 1) ? 0.35 : 1.0) }));
+
+    cavCtx.save();
+    cavCtx.beginPath();
+    strokeCatmullChain(cavCtx, up, true);
+    cavCtx.lineTo(dn[0].x, dn[0].y);
+    strokeCatmullChain(cavCtx, dn, false);
+    cavCtx.closePath();
+    cavCtx.clip();
+
+    const topY = mesh.cy - mesh.apH * 0.7 - pad, botY = mesh.cy + mesh.apH * 0.7 + pad;
+    const g = cavCtx.createLinearGradient(mesh.cx, topY, mesh.cx, botY);
+    g.addColorStop(0, '#361418'); g.addColorStop(1, '#522024');
+    cavCtx.fillStyle = g;
+    cavCtx.fillRect(mesh.cx - mesh.apW, topY - 4, mesh.apW * 2, (botY - topY) + 8);
+
+    // Dental fricative /θ, ð/: tongue tip lightly behind/at upper incisal edge (subtle, never sticking far out!)
+    const isDental = rig.tongueTip > 0.60;
+    const isCloseBack = rig.lipRound > 0.55;
+    cavCtx.fillStyle = isDental ? '#e89094' : (isCloseBack ? '#8c3b44' : '#cf686e');
+    cavCtx.beginPath();
+    cavCtx.ellipse(
+      mesh.cx,
+      isDental ? (mesh.cy + mesh.apH * 0.18) : (mesh.cy + mesh.apH * 0.44 - rig.tongueBack * mesh.apH * 0.12),
+      mesh.apW * (isDental ? 0.28 : 0.35),
+      Math.max(1.8, mesh.apH * (isDental ? 0.32 : 0.44)),
+      0, 0, Math.PI * 2
+    );
+    cavCtx.fill();
+
+    drawSkullAnchoredDentition(cavCtx, m, mesh.jawDropPx, rig);
+    cavCtx.restore();
+  }
+
+  if (gl) {
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const tex = getGlTexture(m.id, img);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform2f(uResLoc, SIZE, SIZE);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.posPx, gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(glProg._aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.uv, gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(glProg._aUv, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.drawElements(gl.TRIANGLES, SHARED_INDICES.length, gl.UNSIGNED_SHORT, 0);
+  }
+
+  drawNaturalBlink(blkCtx, m, blink);
+  draw3dLipSurfaceOverlay(blkCtx, m, mesh, rig);
+}
+
+// Step-4 3D Lip Surface Overlay (drawn above WebGL lips for unmistakable /p·b/ press, /uː/ pucker protrusion, /f·v/ tooth-lip contact)
+function draw3dLipSurfaceOverlay(ctx, m, mesh, rig) {
+  if (!mesh || mesh.upperPts.length < 7) return;
+  const mid = Math.floor(mesh.upperPts.length / 2);
+  const seamRgb = m.warm ? '74, 28, 30' : '44, 58, 72';
+  const hiRgb   = m.warm ? '255, 226, 214' : '226, 240, 250';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (mesh.apH > 0.55) {
+    // Soft inner mucosal lip rim
+    const rAmt = clamp(rig.lipRound, 0, 1);
+    const bAmt = clamp(rig.lipBite, 0, 1);
+    ctx.strokeStyle = `rgba(${seamRgb}, ${(0.34 + 0.24 * rAmt).toFixed(2)})`;
+    ctx.lineWidth = 1.15 + 1.05 * rAmt;
+    ctx.beginPath();
+    strokeCatmullChain(ctx, mesh.upperPts, true);
+    ctx.lineTo(mesh.lowerPts[mesh.lowerPts.length - 1].x, mesh.lowerPts[mesh.lowerPts.length - 1].y);
+    strokeCatmullChain(ctx, mesh.lowerPts.slice().reverse(), false);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 1. /uː/ Warm 3D Vermilion Pucker Cushion (natural skin/lip tone — zero harsh white lines!)
+    if (rAmt > 0.32) {
+      const uL = mesh.upperPts[mid - 2], uM = mesh.upperPts[mid], uR = mesh.upperPts[mid + 2];
+      const lL = mesh.lowerPts[mid - 2], lM = mesh.lowerPts[mid], lR = mesh.lowerPts[mid + 2];
+      const pout = SIZE * 0.0085;
+      ctx.strokeStyle = `rgba(186, 92, 82, ${(0.34 * rAmt).toFixed(2)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(uL.x, uL.y - pout * 0.50);
+      ctx.quadraticCurveTo(uM.x, uM.y - pout * 0.95, uR.x, uR.y - pout * 0.50);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lL.x, lL.y + pout * 0.55);
+      ctx.quadraticCurveTo(lM.x, lM.y + pout * 1.05, lR.x, lR.y + pout * 0.55);
+      ctx.stroke();
+
+      // Subtle lateral corner dimples when lips pucker forward
+      const cL = mesh.upperPts[0], cR = mesh.upperPts[mesh.upperPts.length - 1];
+      ctx.strokeStyle = `rgba(${seamRgb}, ${(0.28 * rAmt).toFixed(2)})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(cL.x - 1.5, cL.y, 2.2, -1.1, 1.1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cR.x + 1.5, cR.y, 2.2, Math.PI - 1.1, Math.PI + 1.1); ctx.stroke();
+    }
+
+    // 2. /f·v/ Labiodental Upper-Incisor-on-Lower-Lip Contact Shadow & Soft Cushion Sheen
+    if (bAmt > 0.30) {
+      const pL = mesh.lowerPts[mid - 3], pM = mesh.lowerPts[mid], pR = mesh.lowerPts[mid + 3];
+      ctx.strokeStyle = `rgba(${seamRgb}, ${(0.52 * bAmt).toFixed(2)})`;
+      ctx.lineWidth = 1.65;
+      ctx.beginPath();
+      ctx.moveTo(pL.x, pL.y + 0.6);
+      ctx.quadraticCurveTo(pM.x, pM.y + 1.3, pR.x, pR.y + 0.6);
+      ctx.stroke();
+    }
+  } else {
+    // 3. Closed / Bilabial Pressed Seam (/p, b, m/ & natural rest seal — warm natural crease + corner dimples)
+    const pAmt = clamp(rig.lipPress, 0, 1);
+    ctx.strokeStyle = `rgba(${seamRgb}, ${(0.22 + 0.44 * pAmt).toFixed(2)})`;
+    ctx.lineWidth = 1.15 + 1.05 * pAmt;
+    ctx.beginPath();
+    strokeCatmullChain(ctx, mesh.upperPts, true);
+    ctx.stroke();
+
+    if (pAmt > 0.35) {
+      const cL = mesh.upperPts[0], cR = mesh.upperPts[mesh.upperPts.length - 1];
+      ctx.strokeStyle = `rgba(${seamRgb}, ${(0.28 * pAmt).toFixed(2)})`;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.arc(cL.x - 1.2, cL.y, 2.4, -1.0, 1.0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cR.x + 1.2, cR.y, 2.4, Math.PI - 1.0, Math.PI + 1.0); ctx.stroke();
+    }
+  }
+
+  // 4. Subtle Pedagogical Aspiration Puff (/pʰ/) in Shadowing mode so /p/ vs /b/ burst is unmistakable on Front 3D too!
+  const puff = clamp(rig.puffAmt || 0, 0, 1);
+  if (puff > 0.18 && (rig.modeScale === undefined || rig.modeScale > 0.92)) {
+    const cM = mesh.lowerPts[mid];
+    ctx.strokeStyle = `rgba(125, 232, 214, ${(0.68 * puff).toFixed(2)})`;
+    ctx.lineWidth = 1.8;
+    for (const dxOff of [-9, 0, 9]) {
+      ctx.beginPath();
+      ctx.moveTo(cM.x + dxOff * 0.45, cM.y + 3);
+      ctx.quadraticCurveTo(cM.x + dxOff * 0.95, cM.y + 3 + 9 * puff, cM.x + dxOff * 1.35, cM.y + 4 + 17 * puff);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ── Sagittal Cross-Section Renderer (Mặt cắt dọc giải phẫu cơ lưỡi – vòm ngạc – hàm dưới) ──
+const sagCanvas = document.getElementById('sagittalCanvas');
+const sCtx = sagCanvas.getContext('2d');
+
+function renderSagittalView(ctx, rig) {
+  const W = SIZE, H = SIZE;
+  ctx.clearRect(0, 0, W, H);
+
+  const open = clamp(rig.jawOpen * (1.0 - rig.lipPress), 0, 1);
+  const biteOpen = rig.lipBite >= 0.25 ? Math.max(open, 0.16 * rig.lipBite) : open;
+  const tmjX = W * 0.235, tmjY = H * 0.365;
+  const jawAng = biteOpen * 0.305; // Mandible rotates smoothly around TMJ (head faces RIGHT)
+
+  // 1. Dark anatomical pharyngeal & oral cavity lumen + stationary reference ticks
+  ctx.fillStyle = '#081222';
+  ctx.beginPath();
+  ctx.roundRect(W * 0.11, H * 0.11, W * 0.78, H * 0.78, 24);
+  ctx.fill();
+
+  // Subtle stationary skull reference lines (proves hard palate & upper incisor stay 100% fixed!)
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.15, H * 0.275); ctx.lineTo(W * 0.85, H * 0.275);
+  ctx.moveTo(W * 0.15, H * 0.462); ctx.lineTo(W * 0.85, H * 0.462);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Posterior pharyngeal wall (thành sau họng cố định)
+  ctx.strokeStyle = 'rgba(182, 114, 122, 0.42)';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.205, H * 0.24);
+  ctx.quadraticCurveTo(W * 0.195, H * 0.50, W * 0.215, H * 0.80);
+  ctx.stroke();
+
+  // Stationary upper facial profile (nasal tip -> subnasale -> philtrum) for instant visual orientation
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.74, H * 0.15);
+  ctx.quadraticCurveTo(W * 0.855, H * 0.255, W * 0.835, H * 0.305);
+  ctx.quadraticCurveTo(W * 0.785, H * 0.325, W * 0.780, H * 0.375);
+  ctx.stroke();
+
+  // 2. Hard Palate, Alveolar Ridge & Soft Velum (100% FIXED to upper skull maxilla!)
+  ctx.strokeStyle = '#dd8f92';
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.355, H * 0.295); // Hard-soft palate junction
+  ctx.bezierCurveTo(W * 0.44, H * 0.248, W * 0.57, H * 0.252, W * 0.655, H * 0.305); // Palatal vault
+  ctx.quadraticCurveTo(W * 0.695, H * 0.335, W * 0.716, H * 0.368); // Alveolar ridge (gờ lợi trên)
+  ctx.stroke();
+
+  // Soft palate (velum) & uvula — raises slightly to seal nasal port during oral obstruents
+  const velarSeal = clamp(rig.lipPress + rig.lipBite + rig.tongueBack * 0.85 + (rig.sibilant ? 0.8 : 0) + rig.tongueTip * 0.6, 0, 1);
+  const uvulaX = W * (0.268 - 0.032 * velarSeal);
+  const uvulaY = H * (0.435 - 0.048 * velarSeal);
+  ctx.strokeStyle = '#c87278';
+  ctx.lineWidth = 6.5;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.355, H * 0.295);
+  ctx.quadraticCurveTo(W * (0.302 - 0.015 * velarSeal), H * (0.342 - 0.025 * velarSeal), uvulaX, uvulaY);
+  ctx.stroke();
+
+  // 3. Rotating Mandible + Sublingual Floor + Lower Incisor (rotates around TMJ!)
+  function rotTMJ(x, y) {
+    const dx = x - tmjX, dy = y - tmjY;
+    const c = Math.cos(jawAng), s = Math.sin(jawAng);
+    return { x: tmjX + dx * c - dy * s, y: tmjY + dx * s + dy * c };
+  }
+  const loGum  = rotTMJ(W * 0.710, H * 0.562);
+  const loTip  = rotTMJ(W * 0.734, H * 0.474);
+  const loIn   = rotTMJ(W * 0.702, H * 0.482);
+  const loBack = rotTMJ(W * 0.740, H * 0.562);
+  const chinPt = rotTMJ(W * 0.758, H * 0.665);
+  const gonion = rotTMJ(W * 0.315, H * 0.615);
+
+  // Mandible bone silhouette
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(tmjX, tmjY);
+  ctx.lineTo(gonion.x, gonion.y);
+  ctx.quadraticCurveTo(W * 0.52, chinPt.y + H * 0.045, chinPt.x, chinPt.y);
+  ctx.stroke();
+  ctx.fillStyle = '#53d6bd';
+  ctx.beginPath(); ctx.arc(tmjX, tmjY, 4.5, 0, Math.PI * 2); ctx.fill();
+
+  // 4. Anatomical Curved Muscular Tongue (12-node closed Catmull-Rom loop — ZERO diamond corners!)
+  const wDentalFric = clamp((rig.tongueTip - 0.62) / 0.38, 0, 1);         // /θ, ð/ narrow slit behind/at upper incisor edge
+  const wAlveolarStop = clamp(rig.alveolar || 0, 0, 1);                   // /t, d/ flush seal on alveolar ridge
+  const wSibilant = clamp(rig.sibilantAmt !== undefined ? rig.sibilantAmt : (rig.sibilant ? 1 : 0), 0, 1); // /s, z/ narrow alveolar groove
+  const wPalatal = clamp(rig.lipSpread * (1 - wSibilant * 0.75) * (1 - wAlveolarStop * 0.85), 0, 1); // /iː/ high front dorsum
+  const wVelarStop = clamp((rig.tongueBack - 0.74) / 0.26, 0, 1);         // /k, g/ flush posterior dorsum seal on velum!
+  const wHighBack = clamp(rig.lipRound * 0.95, 0, 1);                     // /uː/ close-back rounded high posterior bunching
+  const wLowOpen = clamp(open * (1 - rig.tongueBack * 0.6), 0, 1);        // /ɑː/ natural open back-lowered tongue body
+
+  // Pharyngeal root (advances slightly on /iː, uː/, retracts gently toward pharynx on /ɑː/)
+  const rootX = W * (0.292 + 0.026 * wPalatal + 0.010 * wHighBack - 0.018 * wLowOpen - 0.014 * wVelarStop);
+  const rootY = H * (0.548 - 0.048 * wVelarStop - 0.032 * wHighBack + 0.036 * wLowOpen);
+
+  // Posterior dorsum: rises FLUSH against the soft palate (velum at H*0.300) on /k, g/, while /uː/ bunches high-back leaving an open vowel channel!
+  const postDorsX = W * (0.362 - 0.016 * wVelarStop - 0.012 * wHighBack + 0.024 * wPalatal);
+  const postDorsY = H * (0.442 - 0.142 * wVelarStop - 0.076 * wHighBack - 0.044 * wPalatal + 0.072 * wLowOpen);
+
+  // Mid palatal dorsum: arches high toward hard palate dome on /iː/, stays elevated on /k, uː/, lowers cleanly on /ɑː/
+  const midDorsX = W * (0.488 + 0.034 * wPalatal - 0.032 * wHighBack - 0.026 * wVelarStop);
+  const midDorsY = H * (0.416 - 0.108 * wPalatal - 0.082 * wVelarStop - 0.048 * wHighBack - 0.028 * wSibilant + 0.098 * wLowOpen);
+
+  // Anterior lamina / blade: curves smoothly up toward alveolar ridge on /t, s, ð, iː/, retracts down-back on /uː, k/
+  const bladeX = W * (0.598 + 0.030 * wDentalFric + 0.030 * wAlveolarStop + 0.026 * wSibilant + 0.020 * wPalatal - 0.038 * wHighBack - 0.024 * wVelarStop);
+  const bladeY = H * (0.448 - 0.102 * wAlveolarStop - 0.076 * wSibilant - 0.082 * wPalatal - 0.036 * wDentalFric + 0.096 * wLowOpen + 0.034 * wHighBack + 0.028 * wVelarStop);
+
+  // Rounded muscular tongue tip (apex):
+  // - /θ, ð/: approaches posterior face / lower edge of upper incisor leaving a narrow ~3px fricative slit (NOT sticking far out!)
+  // - /t, d/: presses FLUSH against alveolar ridge (W*0.706, H*0.366)
+  // - /s, z/: hovers cleanly below alveolar ridge (W*0.696, H*0.402) forming a visible narrow fricative air channel!
+  const restTipX = W * (0.664 - 0.045 * wHighBack - 0.032 * wVelarStop - 0.016 * wLowOpen);
+  const restTipY = loIn.y + H * (0.024 + 0.026 * wLowOpen + 0.020 * wHighBack - 0.020 * wPalatal);
+  const corSum = wDentalFric + wAlveolarStop + wSibilant;
+  const corWeight = clamp(corSum, 0, 1);
+  const corTargetX = corSum > 0.01
+    ? (W * 0.720 * wDentalFric + W * 0.706 * wAlveolarStop + W * 0.696 * wSibilant) / corSum
+    : restTipX;
+  const corTargetY = corSum > 0.01
+    ? (H * 0.468 * wDentalFric + H * 0.366 * wAlveolarStop + H * 0.402 * wSibilant) / corSum
+    : restTipY;
+  const tipX = restTipX + (corTargetX - restTipX) * corWeight;
+  const tipY = restTipY + (corTargetY - restTipY) * corWeight;
+
+  // Smooth rounded apex + monotonic sublingual ventral curve + rounded genioglossus muscular root -> 100% organic curves!
+  const apexUpper = { x: tipX, y: tipY };
+  const subTip    = { x: tipX - W * 0.028, y: Math.max(tipY + H * 0.040, loIn.y + H * 0.018) };
+  const antFloor  = { x: Math.min(subTip.x - W * 0.042, W * 0.592), y: loGum.y + H * 0.042 };
+  const midFloor  = { x: W * 0.492, y: loGum.y + H * 0.072 };
+  const postFloor = { x: W * 0.392, y: loGum.y + H * 0.084 };
+  const hyoidCurve= { x: W * 0.306, y: loGum.y + H * 0.060 };
+  const lowPharynx= { x: rootX - W * 0.014, y: (rootY * 0.48 + hyoidCurve.y * 0.52) };
+
+  const tonguePts = [
+    lowPharynx,
+    { x: rootX, y: rootY },
+    { x: postDorsX, y: postDorsY },
+    { x: midDorsX, y: midDorsY },
+    { x: bladeX, y: bladeY },
+    apexUpper,
+    subTip,
+    antFloor,
+    midFloor,
+    postFloor,
+    hyoidCurve,
+  ];
+
+  // Soft sublingual oral-floor muscular cushion between tongue base and mandible symphysis
+  ctx.fillStyle = 'rgba(150, 68, 80, 0.36)';
+  ctx.beginPath();
+  ctx.moveTo(hyoidCurve.x, hyoidCurve.y);
+  ctx.quadraticCurveTo(W * 0.54, chinPt.y + H * 0.02, loGum.x, loGum.y);
+  ctx.quadraticCurveTo(W * 0.58, midFloor.y, hyoidCurve.x, hyoidCurve.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Draw rounded muscular tongue body without an extra apex vertex
+  const tg = ctx.createLinearGradient(W * 0.30, H * 0.28, W * 0.66, H * 0.72);
+  tg.addColorStop(0.0, '#f29ea4');
+  tg.addColorStop(0.55, '#dc707a');
+  tg.addColorStop(1.0, '#a64250');
+  ctx.save();
+  strokeRoundedTongue(ctx, tonguePts, 5, W * .006);
+  ctx.fillStyle = tg;
+  ctx.fill();
+
+  // Internal genioglossus fan muscle fibers + dorsal mucosal sheen
+  ctx.clip();
+  const fanOrigin = { x: antFloor.x - W * 0.035, y: midFloor.y + H * 0.005 };
+  ctx.strokeStyle = 'rgba(116, 36, 50, 0.25)';
+  ctx.lineWidth = 1.5;
+  for (const target of [{ x: rootX + 12, y: rootY + 6 }, { x: postDorsX + 4, y: postDorsY + 10 }, { x: midDorsX, y: midDorsY + 10 }, { x: bladeX, y: bladeY + 8 }]) {
+    ctx.beginPath();
+    ctx.moveTo(fanOrigin.x, fanOrigin.y);
+    ctx.quadraticCurveTo((fanOrigin.x + target.x) * 0.48, (fanOrigin.y + target.y) * 0.52, target.x, target.y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 232, 234, 0.34)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  strokeCatmullChain(ctx, [{ x: rootX, y: rootY + 2 }, { x: postDorsX, y: postDorsY + 2 }, { x: midDorsX, y: midDorsY + 2 }, { x: bladeX, y: bladeY + 2 }, apexUpper], true);
+  ctx.stroke();
+  ctx.restore();
+
+  strokeRoundedTongue(ctx, tonguePts, 5, W * .006);
+  ctx.strokeStyle = 'rgba(255, 198, 202, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 5. Upper Incisor (100% FIXED TO SKULL MAXILLA!) & Rotating Lower Incisor
+  ctx.fillStyle = '#faf6ee';
+  ctx.strokeStyle = 'rgba(148,118,106,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.710, H * 0.362);
+  ctx.lineTo(W * 0.754, H * 0.362);
+  ctx.lineTo(W * 0.746, H * 0.462); // Fixed upper incisal edge!
+  ctx.lineTo(W * 0.718, H * 0.454);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#ebe3d5';
+  ctx.beginPath();
+  ctx.moveTo(loIn.x, loIn.y); ctx.lineTo(loTip.x, loTip.y);
+  ctx.lineTo(loBack.x, loBack.y); ctx.lineTo(loGum.x, loGum.y);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // 6. Upper & Lower Lips (natural relaxed upper lip on /f·v/; firm seal -> puff release on /p·b/; compact protrusion on /uː/)
+  const pSeal = clamp(rig.lipPress, 0, 1);
+  const restClose = clamp(1.0 - biteOpen * 3.2 - rig.lipBite * 2.0, 0, 1);
+  const lipTouch = Math.max(pSeal, restClose * 0.85);
+  const upProtrude = rig.lipRound * W * 0.056;
+  const upLift = (biteOpen * 0.024 + rig.lipSpread * 0.016 + rig.lipBite * 0.004) * H * (1 - pSeal);
+  const upLipX = W * 0.786 + upProtrude - pSeal * W * 0.006;
+  const upLipY = H * 0.426 - upLift + lipTouch * H * 0.016;
+
+  ctx.fillStyle = '#df8577';
+  ctx.beginPath();
+  ctx.ellipse(upLipX, upLipY, W * (0.039 + 0.011 * rig.lipRound), H * (0.044 - 0.006 * pSeal), -0.18 + 0.15 * rig.lipRound, 0, Math.PI * 2);
+  ctx.fill();
+
+  const loLipBase = rotTMJ(W * 0.786, H * 0.516);
+  const biteDx = -rig.lipBite * W * 0.044;
+  const biteDy = -rig.lipBite * H * 0.036;
+  const loLipX = loLipBase.x + upProtrude + biteDx - pSeal * W * 0.006;
+  const loLipY = loLipBase.y + biteDy - lipTouch * H * 0.022;
+  ctx.fillStyle = '#d6786a';
+  ctx.beginPath();
+  ctx.ellipse(loLipX, loLipY, W * (0.041 + 0.011 * rig.lipRound), H * (0.045 - 0.006 * pSeal), 0.22 - 0.13 * rig.lipRound, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 7. Aerodynamic Fricative Slit Streamlines (/θ·ð/, /s·z/, /f·v/), Plosive Aspiration Puff (/pʰ/), & Voicing Waves!
+  const puff = clamp(rig.puffAmt || 0, 0, 1);
+  if (wDentalFric > 0.35) {
+    // Narrow dental fricative airstream escaping right between tongue tip and upper incisor edge!
+    ctx.strokeStyle = `rgba(83, 214, 189, ${(0.82 * wDentalFric).toFixed(2)})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.64, H * 0.442);
+    ctx.quadraticCurveTo(W * 0.728, H * 0.463, W * 0.855, H * 0.470);
+    ctx.moveTo(W * 0.66, H * 0.452);
+    ctx.quadraticCurveTo(W * 0.735, H * 0.468, W * 0.845, H * 0.492);
+    ctx.stroke();
+  } else if (wSibilant > 0.35) {
+    // High-velocity alveolar sibilant jet stream (/s, z/)
+    ctx.strokeStyle = `rgba(83, 214, 189, ${(0.84 * wSibilant).toFixed(2)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.62, H * 0.382);
+    ctx.quadraticCurveTo(W * 0.71, H * 0.378, W * 0.855, H * 0.442);
+    ctx.stroke();
+  } else if (rig.lipBite > 0.40) {
+    // Labiodental fricative airstream (/f, v/) escaping between upper incisor rim & inner lower lip
+    ctx.strokeStyle = `rgba(83, 214, 189, ${(0.72 * rig.lipBite).toFixed(2)})`;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.69, H * 0.462);
+    ctx.quadraticCurveTo(W * 0.752, H * 0.468, W * 0.855, H * 0.462);
+    ctx.stroke();
+  }
+
+  // Aspirated puff burst (/pʰ/, /tʰ/, /kʰ/) on voiceless plosive release!
+  if (puff > 0.08) {
+    const px0 = W * 0.835, py0 = H * 0.468;
+    ctx.strokeStyle = `rgba(125, 232, 214, ${(0.88 * puff).toFixed(2)})`;
+    ctx.lineWidth = 2.2;
+    for (const dyOff of [-10, 0, 10]) {
+      ctx.beginPath();
+      ctx.moveTo(px0 - 4, py0 + dyOff * 0.35);
+      ctx.quadraticCurveTo(px0 + 14 * puff, py0 + dyOff * 0.8, px0 + 28 * puff, py0 + dyOff * 1.25);
+      ctx.stroke();
+    }
+  }
+
+  // Laryngeal vocal-fold vibration waves ((( ))) at lower pharynx for voiced sounds (/b/, /ð/, /v/, vowels)!
+  const voiceAmt = clamp(rig.voicedAmt || 0, 0, 1);
+  if (voiceAmt > 0.25) {
+    const vx = W * 0.248, vy = H * 0.775;
+    ctx.strokeStyle = `rgba(244, 201, 93, ${(0.70 * voiceAmt).toFixed(2)})`;
+    ctx.lineWidth = 1.6;
+    for (let r = 5; r <= 11; r += 3) {
+      ctx.beginPath();
+      ctx.arc(vx, vy, r, -0.7, 0.7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(244, 201, 93, ${(0.78 * voiceAmt).toFixed(2)})`;
+    ctx.font = '600 9.5px sans-serif';
+    ctx.fillText('Rung dây thanh', W * 0.285, H * 0.785);
+  }
+
+  // 8. Gold Articulation Target Glow & Unified Phonetic Badge
+  let cp = null;
+  if (puff > 0.22) cp = { x: W * 0.825, y: H * 0.468, txt: 'Nhả môi bật hơi mạnh /pʰ/ (vô thanh)' };
+  else if (rig.lipPress > 0.45) cp = { x: (upLipX + loLipX) * 0.5, y: (upLipY + loLipY) * 0.5, txt: voiceAmt > 0.3 ? 'Mím hai môi · rung dây thanh chuẩn bị nhả /b/' : 'Mím kín hai môi · nén hơi chuẩn bị bật /p/' };
+  else if (rig.lipBite > 0.45) cp = { x: W * 0.744, y: H * 0.464, txt: 'Rìa răng trên chạm nhẹ mép trong môi dưới /f·v/' };
+  else if (wDentalFric > 0.40) cp = { x: W * 0.728, y: H * 0.462, txt: 'Đầu lưỡi chạm nhẹ sau răng cửa trên tạo khe xát /θ·ð/' };
+  else if (wAlveolarStop > 0.40) cp = { x: W * 0.706, y: H * 0.366, txt: 'Đầu lưỡi chạm kín gờ lợi trên rồi bật /t·d/' };
+  else if (wSibilant > 0.40) cp = { x: W * 0.698, y: H * 0.382, txt: 'Phiến lưỡi sát lợi trên tạo khe gió xì hẹp /s·z/' };
+  else if (wVelarStop > 0.40) cp = { x: postDorsX, y: postDorsY - 2, txt: 'Lưng lưỡi sau nâng chạm khít ngạc mềm /k·g/' };
+  else if (wHighBack > 0.45) cp = { x: postDorsX + 6, y: postDorsY + 2, txt: 'Môi tròn thu gọn · thân lưỡi nâng lùi sau-trên /uː/' };
+  else if (wPalatal > 0.45) cp = { x: midDorsX, y: midDorsY - 3, txt: 'Thân lưỡi nâng cao sát ngạc cứng /iː/' };
+  else if (wLowOpen > 0.40) cp = { x: midDorsX, y: midDorsY + 4, txt: 'Hàm mở vừa tự nhiên · thân lưỡi hạ thấp /ɑː/' };
+
+  if (cp) {
+    ctx.fillStyle = 'rgba(244, 201, 93, 0.28)';
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, 11.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f4c95d';
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, 4.6, 0, Math.PI * 2); ctx.fill();
+    document.getElementById('sagittalBadge').textContent = cp.txt;
+  } else {
+    document.getElementById('sagittalBadge').textContent = 'Lưỡi nghỉ mềm mại · vòm ngạc & răng trên cố định';
+  }
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.68)';
+  ctx.font = '600 10.5px sans-serif';
+  ctx.fillText('Vòm ngạc cố định', W * 0.39, H * 0.205);
+  ctx.fillText('TMJ', tmjX - 11, tmjY - 9);
+}
+
+// ── Transverse Palatogram + Coronal Tongue Slice Renderer (Mặt cắt ngang cung hàm & rãnh lưỡi — ZERO confusing top ring!) ──
+const transCanvas = document.getElementById('transverseCanvas');
+const tCtx = transCanvas.getContext('2d');
+
+function renderTransverseView(ctx, rig) {
+  const W = SIZE, H = SIZE;
+  ctx.clearRect(0, 0, W, H);
+
+  // Dark card backdrop matching Sagittal
+  ctx.fillStyle = '#081222';
+  ctx.beginPath();
+  ctx.roundRect(W * 0.08, H * 0.08, W * 0.84, H * 0.84, 22);
+  ctx.fill();
+
+  const open = clamp(rig.jawOpen * (1.0 - rig.lipPress), 0, 1);
+  const wDentalFric = clamp((rig.tongueTip - 0.62) / 0.38, 0, 1);
+  const wAlvStop = clamp(rig.alveolar || 0, 0, 1);
+  const wSibilant = clamp(rig.sibilantAmt !== undefined ? rig.sibilantAmt : (rig.sibilant ? 1 : 0), 0, 1);
+  const wPalatal = clamp(rig.lipSpread * (1 - wSibilant * 0.75) * (1 - wAlvStop * 0.85), 0, 1);
+  const wVelar = clamp((rig.tongueBack - 0.74) / 0.26, 0, 1);
+  const wHighBack = clamp(rig.lipRound * 0.95, 0, 1);
+
+  // ── UPPER ZONE (y: 0.12..0.66): Occlusal Palatogram (Cung răng hàm trên & vùng lưỡi tiếp xúc) ──
+  const cx = W * 0.50, archCy = H * 0.46;
+  const archRx = W * 0.265, archRy = H * 0.255;
+
+  // Hard palate vault interior
+  ctx.fillStyle = 'rgba(54, 22, 28, 0.90)';
+  ctx.beginPath();
+  ctx.ellipse(cx, archCy - H * 0.01, archRx * 1.04, archRy * 1.04, 0, Math.PI * 0.94, Math.PI * 2.06);
+  ctx.lineTo(cx + archRx * 1.02, archCy + H * 0.11);
+  ctx.quadraticCurveTo(cx, archCy + H * 0.15, cx - archRx * 1.02, archCy + H * 0.11);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tongue body contour seen from above (changes width, front/back position, & central groove clearly!)
+  const tRx = archRx * (0.64 + 0.18 * wPalatal + 0.14 * wSibilant + 0.12 * wAlvStop - 0.10 * open - 0.06 * wHighBack);
+  const tFrontY = (archCy - archRy * 0.86) + H * (0.095 - 0.088 * wDentalFric - 0.068 * wAlvStop - 0.058 * wSibilant - 0.028 * wPalatal + 0.065 * wHighBack + 0.055 * wVelar + 0.050 * open);
+  const tBackY = archCy + H * 0.115;
+  const tMidY = (tFrontY + tBackY) * 0.5;
+  const tRy = Math.max(20, (tBackY - tFrontY) * 0.5);
+
+  const tg = ctx.createRadialGradient(cx, tMidY, 6, cx, tMidY, tRx * 1.1);
+  tg.addColorStop(0, open > 0.45 ? '#b9505c' : '#ec969b');
+  tg.addColorStop(1, '#a44250');
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.ellipse(cx, tMidY, tRx, tRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Central groove / air channel on dorsal tongue surface (/s·z/ sharp groove, /iː/ narrow central channel, /ɑː/ wide open bowl)
+  if (wSibilant > 0.35 || wPalatal > 0.40) {
+    const chW = wSibilant > 0.35 ? 8 : 16;
+    ctx.fillStyle = 'rgba(12, 26, 44, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(cx - chW * 0.5, tFrontY + 2, chW, (tBackY - tFrontY) * 0.84, chW * 0.5);
+    ctx.fill();
+  }
+
+  // Palatogram Contact Zones (Teal = lateral bracing leaving central air channel; Gold = complete/fricative target contact)
+  let badgeTxt = 'Thân lưỡi nghỉ · khoang miệng cân bằng';
+  if (wSibilant > 0.35) {
+    // Lateral margins seal along molars/premolars/canines, funneling air through narrow central groove!
+    ctx.fillStyle = 'rgba(83, 214, 189, 0.52)';
+    ctx.beginPath(); ctx.ellipse(cx - archRx * 0.73, archCy - H * 0.05, 12, 32, -0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + archRx * 0.73, archCy - H * 0.05, 12, 32,  0.26, 0, Math.PI * 2); ctx.fill();
+    // Focused central airflow jet arrow shooting straight out between central incisors!
+    ctx.strokeStyle = '#53d6bd'; ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, archCy + H * 0.06); ctx.lineTo(cx, archCy - archRy - H * 0.055);
+    ctx.moveTo(cx - 5, archCy - archRy - H * 0.032); ctx.lineTo(cx, archCy - archRy - H * 0.058); ctx.lineTo(cx + 5, archCy - archRy - H * 0.032);
+    ctx.stroke();
+    badgeTxt = 'Hai rìa lưỡi ép răng hàm · rãnh xì hẹp ở giữa /s·z/';
+  } else if (wAlvStop > 0.35) {
+    // Complete horseshoe seal (front alveolar ridge + both lateral molar rims)
+    ctx.strokeStyle = 'rgba(244, 201, 93, 0.68)';
+    ctx.lineWidth = 12; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(cx, archCy + H * 0.02, archRx * 0.78, archRy * 0.80, 0, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+    badgeTxt = 'Đầu & hai rìa lưỡi bịt kín gờ lợi trên /t·d/';
+  } else if (wDentalFric > 0.35) {
+    // Light dental contact right behind upper incisors + diffuse central fricative airflow
+    ctx.fillStyle = 'rgba(244, 201, 93, 0.45)';
+    ctx.beginPath(); ctx.ellipse(cx, archCy - archRy * 0.82, 28, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(83, 214, 189, 0.82)'; ctx.lineWidth = 2.0;
+    for (const dxOff of [-9, 0, 9]) {
+      ctx.beginPath(); ctx.moveTo(cx + dxOff * 0.6, archCy - archRy * 0.68); ctx.lineTo(cx + dxOff, archCy - archRy - H * 0.048); ctx.stroke();
+    }
+    badgeTxt = 'Chạm nhẹ mặt sau răng cửa · luồng hơi xát hẹp /θ·ð/';
+  } else if (wVelar > 0.35) {
+    // Posterior velar closure band across soft palate!
+    ctx.fillStyle = 'rgba(244, 201, 93, 0.56)';
+    ctx.beginPath(); ctx.ellipse(cx, archCy + H * 0.085, archRx * 0.82, 14, 0, 0, Math.PI * 2); ctx.fill();
+    badgeTxt = 'Lưng lưỡi sau nâng chặn khít ngạc mềm /k·g/';
+  } else if (wPalatal > 0.40) {
+    // High-front /iː/: broad lateral bracing on molars + narrow central palatal resonance channel!
+    ctx.fillStyle = 'rgba(83, 214, 189, 0.48)';
+    ctx.beginPath(); ctx.ellipse(cx - archRx * 0.75, archCy - H * 0.01, 13, 30, -0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + archRx * 0.75, archCy - H * 0.01, 13, 30,  0.18, 0, Math.PI * 2); ctx.fill();
+    badgeTxt = 'Hai rìa lưỡi nâng sát răng hàm · khe hẹp giữa /iː/';
+  } else if (wHighBack > 0.45) {
+    ctx.fillStyle = 'rgba(244, 201, 93, 0.34)';
+    ctx.beginPath(); ctx.ellipse(cx, archCy + H * 0.075, archRx * 0.66, 15, 0, 0, Math.PI * 2); ctx.fill();
+    badgeTxt = 'Thân lưỡi thu gọn lùi cao về phía sau /uː/';
+  } else if (open > 0.40) {
+    badgeTxt = 'Thân lưỡi hạ thấp · khoang miệng mở rộng /ɑː/';
+  } else if (rig.lipBite > 0.40) {
+    badgeTxt = 'Lưỡi nằm thấp · hơi xát qua khe răng–môi /f·v/';
+  } else if (rig.lipPress > 0.45 || (rig.puffAmt || 0) > 0.15) {
+    badgeTxt = (rig.puffAmt || 0) > 0.15 ? 'Hai môi bung mở bật luồng hơi /pʰ/' : 'Lưỡi nghỉ thấp · hai môi khép mím /p·b/';
+  }
+
+  // Draw 12 fixed maxillary teeth cleanly ON TOP of arch rim (zero mysterious floating rings!)
+  for (let i = 0; i < 12; i++) {
+    const frac = i / 11.0;
+    const ang = Math.PI * (1.04 + 0.92 * frac);
+    const tx = cx + Math.cos(ang) * archRx;
+    const ty = (archCy + H * 0.06) + Math.sin(ang) * archRy;
+    const isIncisor = i >= 4 && i <= 7;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(ang + Math.PI * 0.5);
+    ctx.fillStyle = '#faf6ee';
+    ctx.strokeStyle = 'rgba(148, 118, 106, 0.58)';
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.roundRect(isIncisor ? -7.5 : -8.5, -5.5, isIncisor ? 15 : 17, isIncisor ? 9.5 : 13, 3.5);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+  ctx.font = '600 10px sans-serif';
+  ctx.fillText('Răng cửa trên cố định', cx - 52, H * 0.145);
+
+  // ── LOWER MINI ZONE (y: 0.67..0.89): Real-Time Coronal Tongue Slice (Độ nâng/hạ & rãnh giữa thân lưỡi) ──
+  const corY = H * 0.795, corW = W * 0.56;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W * 0.16, H * 0.635); ctx.lineTo(W * 0.84, H * 0.635); ctx.stroke();
+
+  // Fixed coronal palatal vault arch
+  ctx.strokeStyle = '#dd8f92';
+  ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - corW * 0.5, corY + 6);
+  ctx.quadraticCurveTo(cx, corY - 34, cx + corW * 0.5, corY + 6);
+  ctx.stroke();
+
+  // Coronal tongue cross-section:
+  // - /iː/: high sides touching palate arch + narrow center gap
+  // - /s·z/: high sealed sides + deep central sibilant groove
+  // - /k·g/: high central dome touching palate vault!
+  // - /ɑː/: low flat wide-open oral space!
+  const sideLift = 18 * wPalatal + 20 * wSibilant + 19 * wAlvStop + 10 * wHighBack - 8 * open;
+  const centerLift = 12 * wPalatal - 4 * wSibilant + 20 * wAlvStop + 23 * wVelar + 15 * wHighBack - 12 * open;
+  ctx.fillStyle = '#dc707a';
+  ctx.beginPath();
+  ctx.moveTo(cx - corW * 0.44, corY + 14);
+  ctx.quadraticCurveTo(cx - corW * 0.28, corY - 4 - sideLift, cx, corY - 2 - centerLift);
+  ctx.quadraticCurveTo(cx + corW * 0.28, corY - 4 - sideLift, cx + corW * 0.44, corY + 14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sibilant / palatal central air dot in coronal slice
+  if (wSibilant > 0.35 || wPalatal > 0.40 || wDentalFric > 0.35) {
+    ctx.fillStyle = '#53d6bd';
+    ctx.beginPath();
+    ctx.arc(cx, corY - 12 - centerLift * 0.45, wSibilant > 0.35 ? 3.5 : 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.68)';
+  ctx.font = '600 9.5px sans-serif';
+  ctx.fillText('Độ nâng thân lưỡi & khe hơi (cắt ngang)', cx - 88, H * 0.90);
+  document.getElementById('transverseBadge').textContent = badgeTxt;
+}
+
+// ── UI State & Animation Loop ──
+const tutorGrid = document.getElementById('tutorGrid');
+const compactGrid = document.getElementById('compactGrid');
+const mirrorCanvas = document.getElementById('mirrorCanvas');
+const phoneCanvas = document.getElementById('phoneCanvas');
+const mCtx = mirrorCanvas.getContext('2d');
+const pCtx = phoneCanvas.getContext('2d');
+const barMini = document.getElementById('barMini');
+const barTitle = document.getElementById('barTitle');
+const visemeLabel = document.getElementById('visemeLabel');
+const spokenInfo = document.getElementById('spokenInfo');
+const floatDock = document.getElementById('floatDock');
+const mascotActor = document.getElementById('mascotActor');
+const miniHud = document.getElementById('miniHud');
+const hudXrayBtn = document.getElementById('hudXrayBtn');
+const hudGhostBtn = document.getElementById('hudGhostBtn');
+const hudZoomBtn = document.getElementById('hudZoomBtn');
+const hudCollapseBtn = document.getElementById('hudCollapseBtn');
+const screenEl = document.getElementById('phoneScreen');
+
+let currentMascot = MASCOTS[0];
+let currentImg = null;
+let visemeMode = 'auto';
+let appContextMode = 'speak'; // Default 'speak' (Shadowing) so all 3 panels run at comfortable pedagogical speed!
+let phoneSagittal = false;
+let manualBlinkStart = -9999;
+const imgCache = {};
+hudXrayBtn.style.display = 'inline-flex';
+document.getElementById('tabLabel').textContent = 'Luyện phát âm';
+
+function loadMascot(m) {
+  currentMascot = m;
+  barMini.src = m.src;
+  barTitle.textContent = m.title + ' · ' + m.sub;
+  if (!imgCache[m.id]) {
+    const im = new Image();
+    im.src = m.src;
+    imgCache[m.id] = im;
+  }
+  currentImg = imgCache[m.id];
+}
+
+MASCOTS.forEach((m, idx) => {
+  const btn = document.createElement('button');
+  btn.className = 'm-btn' + (idx === 0 ? ' active' : '');
+  btn.innerHTML = `<img src="${m.src}" alt="${m.id}"/><span class="m-title">${m.title}</span><span class="m-sub">${m.sub}</span>`;
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadMascot(m);
+  });
+  (m.group === 'tutor' ? tutorGrid : compactGrid).appendChild(btn);
+});
+loadMascot(currentMascot);
+
+// Phonetics-Expert English Viseme Table (unified accurate labels across all 3 panels!)
+const RIGS = {
+  sil: { jawOpen:0.00, lipRound:0.00, lipSpread:0.00, lipPress:0.16, lipBite:0.00, tongueTip:0.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.00, puffAmt:0.00, sibilant:false, plosive:'none', label:'😊 Nghỉ (sil — hai môi khép tự nhiên)' },
+  bb:  { jawOpen:0.00, lipRound:0.00, lipSpread:0.00, lipPress:1.00, lipBite:0.00, tongueTip:0.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.95, puffAmt:0.00, sibilant:false, plosive:'voiced', label:'🗣️ /b/ Mím hai môi · rung dây thanh → nhả nhẹ' },
+  pp:  { jawOpen:0.00, lipRound:0.00, lipSpread:0.00, lipPress:1.00, lipBite:0.00, tongueTip:0.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.00, puffAmt:0.00, sibilant:false, plosive:'aspirated', label:'💨 /p/ Mím kín hai môi → nhả bật hơi /pʰ/' },
+  aa:  { jawOpen:0.84, lipRound:0.00, lipSpread:0.06, lipPress:0.00, lipBite:0.00, tongueTip:0.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:1.00, puffAmt:0.00, sibilant:false, plosive:'none', label:'😮 /ɑː/ Mở hàm vừa tự nhiên · thân lưỡi hạ thấp' },
+  ih:  { jawOpen:0.24, lipRound:0.00, lipSpread:0.86, lipPress:0.00, lipBite:0.00, tongueTip:0.22, tongueBack:0.26, alveolar:0.00, sibilantAmt:0.00, voicedAmt:1.00, puffAmt:0.00, sibilant:false, plosive:'none', label:'😁 /iː/ Khóe môi mở nhẹ · hai rìa lưỡi nâng sát răng hàm' },
+  ou:  { jawOpen:0.24, lipRound:1.00, lipSpread:0.00, lipPress:0.00, lipBite:0.00, tongueTip:0.00, tongueBack:0.72, alveolar:0.00, sibilantAmt:0.00, voicedAmt:1.00, puffAmt:0.00, sibilant:false, plosive:'none', label:'😗 /uː/ Môi chu tròn thu gọn · lưỡi nâng lùi sau-trên' },
+  ff:  { jawOpen:0.11, lipRound:0.00, lipSpread:0.08, lipPress:0.00, lipBite:1.00, tongueTip:0.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.85, puffAmt:0.00, sibilant:false, plosive:'none', label:'😬 /f·v/ Rìa răng cửa trên chạm nhẹ mép trong môi dưới' },
+  th:  { jawOpen:0.21, lipRound:0.00, lipSpread:0.10, lipPress:0.00, lipBite:0.00, tongueTip:1.00, tongueBack:0.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.85, puffAmt:0.00, sibilant:false, plosive:'none', label:'🌬️ /θ·ð/ Đầu lưỡi chạm nhẹ sau răng cửa trên tạo khe xát' },
+  dd:  { jawOpen:0.18, lipRound:0.00, lipSpread:0.40, lipPress:0.00, lipBite:0.00, tongueTip:0.56, tongueBack:0.00, alveolar:1.00, sibilantAmt:0.00, voicedAmt:0.00, puffAmt:0.00, sibilant:false, plosive:'alveolar', label:'👅 /t·d/ Đầu lưỡi chạm kín gờ lợi trên rồi nhả bật' },
+  ss:  { jawOpen:0.11, lipRound:0.00, lipSpread:0.56, lipPress:0.00, lipBite:0.00, tongueTip:0.46, tongueBack:0.00, alveolar:0.00, sibilantAmt:1.00, voicedAmt:0.00, puffAmt:0.00, sibilant:true,  plosive:'none', label:'🐍 /s·z/ Hai rìa lưỡi ép răng hàm · khe gió xì giữa' },
+  kk:  { jawOpen:0.28, lipRound:0.00, lipSpread:0.04, lipPress:0.00, lipBite:0.00, tongueTip:0.00, tongueBack:1.00, alveolar:0.00, sibilantAmt:0.00, voicedAmt:0.00, puffAmt:0.00, sibilant:false, plosive:'velar', label:'🗣️ /k·g/ Lưng lưỡi sau nâng chạm khít ngạc mềm rồi bật' },
+};
+
+// Synchronized phrase sequence: base durations tuned for Shadowing (~1.3s-1.6s per target so eyes comfortably track all 3 panels!)
+const AUTO_SEQ = [
+  { v:'sil', dur:1150, word:'(Nghỉ)',   desc:'Hai môi khép tự nhiên' },
+  { v:'bb',  dur:1280, word:'Breathe',  desc:'/b/ Mím hai môi (rung dây thanh) → nhả nhẹ' },
+  { v:'ih',  dur:1420, word:'Breathe',  desc:'/iː/ Khóe môi mở nhẹ · thân lưỡi nâng sát ngạc cứng' },
+  { v:'th',  dur:1450, word:'Breathe',  desc:'/ð/ Đầu lưỡi chạm nhẹ mặt sau răng cửa trên tạo khe xát' },
+  { v:'ss',  dur:1360, word:'speak',    desc:'/s/ Hai rìa lưỡi ép răng hàm · khe gió xì ở giữa' },
+  { v:'pp',  dur:1320, word:'speak',    desc:'/p/ Mím kín hai môi → nhả bật hơi /pʰ/' },
+  { v:'dd',  dur:1280, word:'to',       desc:'/t/ Đầu lưỡi chạm gờ lợi trên rồi nhả sang /uː/' },
+  { v:'ou',  dur:1560, word:'you',      desc:'/uː/ Môi chu tròn thu gọn · lưỡi nâng lùi sau-trên' },
+  { v:'kk',  dur:1380, word:'calm',     desc:'/k/ Lưng lưỡi sau nâng chạm khít ngạc mềm rồi bật' },
+  { v:'aa',  dur:1520, word:'father',   desc:'/ɑː/ Mở hàm vừa tự nhiên · thân lưỡi hạ thấp' },
+  { v:'ff',  dur:1460, word:'every',    desc:'/v/ Rìa răng cửa trên chạm nhẹ mép trong môi dưới' },
+];
+
+const RIG_KEYS = ['jawOpen', 'lipRound', 'lipSpread', 'lipPress', 'lipBite', 'tongueTip', 'tongueBack', 'alveolar', 'sibilantAmt', 'voicedAmt', 'puffAmt'];
+const curRig = { jawOpen:0, lipRound:0, lipSpread:0, lipPress:0.16, lipBite:0, tongueTip:0, tongueBack:0, alveolar:0, sibilantAmt:0, voicedAmt:0, puffAmt:0, modeScale:1.0, sibilant:false };
+let playbackSpeed = 1.0;
+
+function quinticSmooth(t) {
+  const u = clamp(t, 0.0, 1.0);
+  return u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
+}
+
+function mixRigObjects(a, b, w) {
+  const out = {};
+  for (const k of RIG_KEYS) out[k] = (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * w;
+  out.sibilant = out.sibilantAmt > 0.45;
+  return out;
+}
+
+// Apply realistic 2-phase Stop-Plosive Closure -> Release Burst (/pʰ/, /b/, /t/, /k/)!
+function applyPlosiveDynamics(rigObj, plosiveKind, localT) {
+  if (!plosiveKind || plosiveKind === 'none') return;
+  if (plosiveKind === 'aspirated') {
+    // /p/: 0..0.52 firm voiceless closure -> 0.52..1.00 crisp lip burst + aspirated air puff /pʰ/!
+    if (localT > 0.52) {
+      const u = (localT - 0.52) / 0.48;
+      const ease = quinticSmooth(Math.min(1, u * 1.45));
+      rigObj.lipPress *= (1.0 - ease);
+      rigObj.jawOpen = Math.max(rigObj.jawOpen, 0.28 * Math.sin(Math.min(1, u * 1.15) * Math.PI));
+      rigObj.puffAmt = Math.sin(Math.min(1, u * 1.25) * Math.PI);
+    }
+  } else if (plosiveKind === 'voiced') {
+    // /b/: 0..0.55 voiced closure -> 0.55..1.00 gentle elastic voiced release (no harsh aspiration puff)
+    if (localT > 0.55) {
+      const u = (localT - 0.55) / 0.45;
+      const ease = quinticSmooth(Math.min(1, u * 1.4));
+      rigObj.lipPress *= (1.0 - ease);
+      rigObj.jawOpen = Math.max(rigObj.jawOpen, 0.18 * Math.sin(Math.min(1, u * 1.15) * Math.PI));
+    }
+  } else if (plosiveKind === 'velar') {
+    // /k/: 0..0.58 flush velar seal -> 0.58..1.00 dorsum release burst!
+    if (localT > 0.58) {
+      const u = (localT - 0.58) / 0.42;
+      rigObj.tongueBack *= (1.0 - 0.52 * quinticSmooth(u));
+      rigObj.puffAmt = 0.55 * Math.sin(u * Math.PI);
+    }
+  } else if (plosiveKind === 'alveolar') {
+    // /t/: 0..0.56 flush alveolar tip seal -> 0.56..1.00 crisp alveolar release!
+    if (localT > 0.56) {
+      const u = (localT - 0.56) / 0.44;
+      rigObj.alveolar *= (1.0 - 0.72 * quinticSmooth(u));
+      rigObj.puffAmt = 0.45 * Math.sin(u * Math.PI);
+    }
+  }
+}
+
+// C²-continuous coarticulated sampler (adapts tempo & amplitude between TTS mode and Shadowing mode!)
+function sampleAutoSequence(scaledMs) {
+  const tempoMult = appContextMode === 'speak' ? 1.0 : 0.54; // Shadowing: unhurried ~1.4s/phoneme; TTS: natural fluent speech ~0.75s
+  const n = AUTO_SEQ.length;
+  const durs = AUTO_SEQ.map(x => x.dur * tempoMult);
+  const total = durs.reduce((s, d) => s + d, 0);
+  let rem = ((scaledMs % total) + total) % total;
+  let idx = 0;
+  for (let i = 0; i < n; i++) {
+    if (rem < durs[i]) { idx = i; break; }
+    rem -= durs[i];
+  }
+  const prevStep = AUTO_SEQ[(idx - 1 + n) % n];
+  const currStep = AUTO_SEQ[idx];
+  const nextStep = AUTO_SEQ[(idx + 1) % n];
+  const pRig = RIGS[prevStep.v], cRig = RIGS[currStep.v], nRig = RIGS[nextStep.v];
+
+  const localT = rem / durs[idx];
+  let blended;
+  if (localT < 0.20) {
+    const w = quinticSmooth(0.5 + (localT / 0.20) * 0.5);
+    blended = mixRigObjects(pRig, cRig, w);
+  } else if (localT > 0.80) {
+    const w = quinticSmooth(((localT - 0.80) / 0.20) * 0.5);
+    blended = mixRigObjects(cRig, nRig, w);
+  } else {
+    blended = mixRigObjects(cRig, cRig, 0.0);
+  }
+
+  applyPlosiveDynamics(blended, cRig.plosive, clamp((localT - 0.14) / 0.72, 0, 1));
+
+  // Subtle organic micro-motion during steady vowel holds
+  const breath = 0.012 * Math.sin(scaledMs * 0.0048);
+  if (blended.jawOpen > 0.18) blended.jawOpen = clamp(blended.jawOpen + breath, 0, 1);
+  blended.modeScale = appContextMode === 'speak' ? 1.00 : 0.84;
+
+  return { rig: blended, step: currStep };
+}
+
+// 2.6-second Single-Phoneme Dictionary Loop (Rest -> Smooth Entry -> Clear Hold / Release -> Smooth Return to Rest!)
+function sampleSinglePhonemeLoop(key, scaledMs) {
+  const base = RIGS[key] || RIGS.sil;
+  if (key === 'sil') {
+    const r = mixRigObjects(RIGS.sil, RIGS.sil, 0);
+    r.modeScale = appContextMode === 'speak' ? 1.00 : 0.84;
+    return r;
+  }
+  const period = 2600; // 2.6s dictionary coaching loop recommended by phonetics review!
+  const t = ((scaledMs % period) + period) % period / period; // 0..1
+  let out;
+  if (t < 0.18) {
+    out = mixRigObjects(RIGS.sil, base, quinticSmooth(t / 0.18));
+  } else if (t < 0.78) {
+    out = mixRigObjects(base, base, 0);
+    const holdPhase = (t - 0.18) / 0.60; // 0..1 inside active demonstration window
+    applyPlosiveDynamics(out, base.plosive, holdPhase);
+  } else {
+    const endState = mixRigObjects(base, base, 0);
+    applyPlosiveDynamics(endState, base.plosive, 1.0);
+    out = mixRigObjects(endState, RIGS.sil, quinticSmooth((t - 0.78) / 0.22));
+  }
+  out.modeScale = appContextMode === 'speak' ? 1.00 : 0.84;
+  return out;
+}
+
+document.getElementById('blinkNowBtn').addEventListener('click', () => {
+  manualBlinkStart = performance.now();
+});
+
+const speedBtn = document.getElementById('speedBtn');
+speedBtn.addEventListener('click', () => {
+  playbackSpeed = playbackSpeed > 0.8 ? 0.55 : 1.0;
+  speedBtn.textContent = playbackSpeed > 0.8 ? '🐢 Tốc độ: 1.0× Chuẩn' : '🔍 Tốc độ: 0.55× Chậm soi kỹ';
+  speedBtn.classList.toggle('active', playbackSpeed < 0.8);
+});
+
+let lastFrameMs = performance.now();
+let animClockMs = 0;
+
+function tick(nowMs) {
+  const dt = Math.min(50, Math.max(1, nowMs - lastFrameMs));
+  lastFrameMs = nowMs;
+  animClockMs += dt * playbackSpeed;
+
+  let target = RIGS.sil;
+  if (visemeMode === 'auto') {
+    const sampled = sampleAutoSequence(animClockMs);
+    target = sampled.rig;
+    visemeLabel.textContent = sampled.step.desc;
+    const modeTag = appContextMode === 'speak' ? '🎙️ Shadowing' : '📖 Đọc TTS';
+    spokenInfo.innerHTML = `${modeTag} · <strong>“${sampled.step.word}”</strong> — <span>${sampled.step.desc}</span>`;
+  } else {
+    const base = RIGS[visemeMode] || RIGS.sil;
+    target = sampleSinglePhonemeLoop(visemeMode, animClockMs);
+    visemeLabel.textContent = base.label;
+  }
+
+  const alpha = 1.0 - Math.exp(-dt / 28.0);
+  for (const k of RIG_KEYS) curRig[k] += (target[k] - curRig[k]) * alpha;
+  curRig.modeScale = target.modeScale !== undefined ? target.modeScale : 1.0;
+  curRig.sibilant = curRig.sibilantAmt > 0.45;
+
+  // Natural 180ms blink every 4.6s OR slow-inspect 320ms manual blink when button clicked!
+  let blink = 0.0;
+  const dtManual = nowMs - manualBlinkStart;
+  if (dtManual >= 0 && dtManual < 340) {
+    blink = Math.sin((dtManual / 340) * Math.PI);
+  } else {
+    const autoPhase = nowMs % 4600;
+    if (autoPhase < 175) blink = Math.sin((autoPhase / 175) * Math.PI);
+  }
+
+  renderSplitSeamFrame(currentImg, currentMascot, curRig, blink);
+  renderSagittalView(sCtx, curRig);
+  renderTransverseView(tCtx, curRig);
+
+  // Mirror Front Canvas (zero rotation blur -> hair & skin crystal sharp!)
+  mCtx.clearRect(0, 0, SIZE, SIZE);
+  mCtx.drawImage(cavityCanvas, 0, 0);
+  mCtx.drawImage(glCanvas, 0, 0);
+  mCtx.drawImage(blinkCanvas, 0, 0);
+
+  // Phone Floating Actor (either Front 3D or Sagittal X-Ray when toggled in Speak mode)
+  pCtx.clearRect(0, 0, SIZE, SIZE);
+  if (phoneSagittal) {
+    renderSagittalView(pCtx, curRig);
+  } else {
+    pCtx.drawImage(cavityCanvas, 0, 0);
+    pCtx.drawImage(glCanvas, 0, 0);
+    pCtx.drawImage(blinkCanvas, 0, 0);
+  }
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// View Mode Selector (All 3 / Front / Sagittal / Transverse)
+document.querySelectorAll('#viewModeRow .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#viewModeRow .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const v = btn.dataset.view;
+    document.getElementById('cardFront').style.display      = (v === 'all' || v === 'front')      ? 'flex' : 'none';
+    document.getElementById('cardSagittal').style.display   = (v === 'all' || v === 'sagittal')   ? 'flex' : 'none';
+    document.getElementById('cardTransverse').style.display = (v === 'all' || v === 'transverse') ? 'flex' : 'none';
+  });
+});
+
+document.querySelectorAll('#visemeRow .pill[data-v]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#visemeRow .pill[data-v]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    visemeMode = btn.dataset.v;
+    animClockMs = 0;
+    if (visemeMode !== 'auto') {
+      spokenInfo.innerHTML = `Lặp mẫu 2.6s: <strong>${btn.textContent}</strong> — <span>Chuẩn bị → Vào khẩu hình → Giữ rõ / Nhả hơi → Thu về tự nhiên</span>`;
+    }
+  });
+});
+
+// Auto-Fading Pure-Icon HUD Pill (matches `_hudFadeAfter = 3400ms` in `MascotBubble`)
+let hudTimer = null;
+function wakeHud() {
+  miniHud.classList.remove('faded');
+  if (hudTimer) clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (!miniHud.contains(document.activeElement) && !floatDock.matches(':hover') && !dragging) miniHud.classList.add('faded');
+  }, 3400);
+}
+wakeHud();
+floatDock.addEventListener('focusin', wakeHud);
+floatDock.addEventListener('focusout', wakeHud);
+floatDock.addEventListener('pointerleave', wakeHud);
+
+// Context Mode Toggle: TTS Reading (fluent speech tempo + moderate amplitude) vs Shadowing (unhurried coaching tempo + X-Ray toggle)
+document.querySelectorAll('#contextRow .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#contextRow .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    appContextMode = btn.dataset.ctx;
+    const isSpeak = appContextMode === 'speak';
+    hudXrayBtn.style.display = isSpeak ? 'inline-flex' : 'none';
+    document.getElementById('tabLabel').textContent = isSpeak ? 'Luyện phát âm' : 'Đọc sách';
+    if (!isSpeak) {
+      phoneSagittal = false;
+      hudXrayBtn.classList.remove('on');
+      hudXrayBtn.setAttribute('aria-pressed', 'false');
+    }
+    wakeHud();
+  });
+});
+
+hudXrayBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  phoneSagittal = !phoneSagittal;
+  hudXrayBtn.classList.toggle('on', phoneSagittal);
+  hudXrayBtn.setAttribute('aria-pressed', String(phoneSagittal));
+  wakeHud();
+});
+
+let isGhost = false;
+hudGhostBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  isGhost = !isGhost;
+  mascotActor.style.opacity = isGhost ? '0.36' : '1.0';
+  hudGhostBtn.classList.toggle('on', isGhost);
+  hudGhostBtn.setAttribute('aria-pressed', String(isGhost));
+  wakeHud();
+});
+
+const SIZES = [56, 124, 172, 218];
+let curSize = 124;
+function setActorSize(px) {
+  curSize = Number(px);
+  mascotActor.style.width = curSize + 'px';
+  mascotActor.style.height = curSize + 'px';
+  document.querySelectorAll('#sizeRow .pill').forEach(b => b.classList.toggle('active', Number(b.dataset.size) === curSize));
+  wakeHud();
+}
+document.querySelectorAll('#sizeRow .pill').forEach(btn => {
+  btn.addEventListener('click', () => setActorSize(btn.dataset.size));
+});
+hudZoomBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const next = SIZES[(SIZES.indexOf(curSize) + 1) % SIZES.length];
+  setActorSize(next);
+});
+hudCollapseBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  setActorSize(56);
+});
+
+document.querySelectorAll('#themeRow .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#themeRow .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    screenEl.className = 'screen ' + btn.dataset.theme;
+  });
+});
+
+// Touching, hovering, or dragging the mascot immediately wakes the faded icon pill!
+floatDock.addEventListener('pointerenter', wakeHud);
+let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+floatDock.addEventListener('pointerdown', e => {
+  wakeHud();
+  if (e.target.closest('button')) return;
+  dragging = true;
+  floatDock.setPointerCapture(e.pointerId);
+  const rect = floatDock.getBoundingClientRect();
+  const sRect = screenEl.getBoundingClientRect();
+  origLeft = rect.left - sRect.left;
+  origTop = rect.top - sRect.top;
+  floatDock.style.right = 'auto';
+  floatDock.style.bottom = 'auto';
+  floatDock.style.left = origLeft + 'px';
+  floatDock.style.top = origTop + 'px';
+  startX = e.clientX;
+  startY = e.clientY;
+});
+floatDock.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  wakeHud();
+  const sRect = screenEl.getBoundingClientRect();
+  const w = floatDock.offsetWidth, h = floatDock.offsetHeight;
+  floatDock.style.left = Math.max(4, Math.min(sRect.width - w - 4, origLeft + (e.clientX - startX))) + 'px';
+  floatDock.style.top  = Math.max(40, Math.min(sRect.height - h - 62, origTop + (e.clientY - startY))) + 'px';
+});
+floatDock.addEventListener('pointerup', () => { dragging = false; });
+</script>
+</body>
+</html>

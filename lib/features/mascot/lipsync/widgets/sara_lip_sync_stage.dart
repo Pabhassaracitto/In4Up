@@ -433,7 +433,10 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
       showCompanionGestures: showGestures,
       viseme: art.$1,
       articulation: art.$2,
-      geometry: _coord.isActive ? _coord.targetGeometry : null,
+      // A paused coordinator is still active. Manual inspection owns rig,
+      // labels AND anatomy; never override it with the frozen media clock.
+      geometry:
+          _scrubIndex == null && _coord.isActive ? _coord.targetGeometry : null,
     );
 
     final hasTouchHandler =

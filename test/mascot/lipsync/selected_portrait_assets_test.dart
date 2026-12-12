@@ -47,6 +47,43 @@ void main() {
     }
   });
 
+  test('anatomy mock shares current production face and jaw UVs', () {
+    final html = File('brand/chatbot-concepts/live-preview/index.html')
+        .readAsStringSync();
+    const ids = {
+      MascotSkin.originLotusBoy: 's01',
+      MascotSkin.saraBodhiGirl: 's03',
+      MascotSkin.mittaBodhiBoy: 's06',
+      MascotSkin.in4upSignature: 'm09',
+    };
+    for (final skin in MascotSkin.values) {
+      final row =
+          RegExp("\\{ id:'${ids[skin]}'.*?\\},").firstMatch(html)!.group(0)!;
+      final fields = {
+        'mLx': skin.mouthLeftX,
+        'mRx': skin.mouthRightX,
+        'mCy': skin.mouthCenterY,
+        'lift': skin.mouthCornerLiftY,
+        'eyeLx': skin.eyeLeftCx,
+        'eyeCy': skin.eyeCenterY,
+        'eyeW': skin.eyeWidthRatio,
+        'eyeH': skin.eyeHeightRatio,
+        'chinY': skin.chinBottomY,
+        'lockY': skin.jawBottomLockY,
+        'jawRx': skin.jawCheekRx,
+      };
+      for (final entry in fields.entries) {
+        final value =
+            RegExp('\\b${entry.key}:([0-9.]+)').firstMatch(row)!.group(1)!;
+        expect(double.parse(value), entry.value,
+            reason: '${skin.name}.${entry.key} must not use old head-only UVs');
+      }
+    }
+    for (final removed in ['s02', 's04', 's05']) {
+      expect(html, isNot(contains("id:'$removed'")));
+    }
+  });
+
   test('fish body cannot move the face when rear-fin texture is transformed',
       () async {
     final skin = MascotSkin.in4upSignature;

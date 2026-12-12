@@ -88,8 +88,19 @@ void main() {
     WidgetTester tester, {
     bool awaitingApproval = false,
   }) async {
-    await tester.ensureVisible(find.byKey(const ValueKey('around-save')));
-    await tester.tap(find.byKey(const ValueKey('around-save')));
+    final saveButton = find.byKey(const ValueKey('around-save'));
+    // Preview tools below the photo can push Save below the fold.
+    await tester.scrollUntilVisible(
+      saveButton,
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(saveButton);
     if (awaitingApproval) {
       // The busy indicator deliberately keeps animating behind the dialog.
       // Advance the route transition without waiting for all animation to stop.
@@ -316,8 +327,18 @@ void main() {
     await open(tester, collector);
     await fill(tester);
     // Trên môi trường test không có ML Kit ⇒ service trả null ⇒ fallback.
-    await tester.ensureVisible(find.byKey(const ValueKey('around-remove-bg')));
-    await tester.tap(find.byKey(const ValueKey('around-remove-bg')));
+    final removeButton = find.byKey(const ValueKey('around-remove-bg'));
+    await tester.scrollUntilVisible(
+      removeButton,
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(removeButton);
     await tester.pumpAndSettle();
     expect(
       find.text(

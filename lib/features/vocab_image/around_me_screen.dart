@@ -161,7 +161,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
       builder: (_) => _AroundMeCropOverlay(
         bytes: photo,
         onApply: _applyCrop,
-        onDismiss: () {},
+        onDismiss: () => Navigator.of(context).pop(),
       ),
     );
   }

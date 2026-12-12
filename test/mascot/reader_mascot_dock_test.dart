@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
@@ -74,5 +76,26 @@ void main() {
     );
     await tester.pumpWidget(host());
     expect(find.byKey(const Key('reader-mascot-target')), findsNothing);
+  });
+  testWidgets('reader target supports screen reader and keyboard activation',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    var taps = 0;
+    await tester.pumpWidget(host(tap: () => taps++));
+    await tester.pumpAndSettle();
+    final target = find.byKey(const Key('reader-mascot-target'));
+    final semanticTarget =
+        find.ancestor(of: target, matching: find.byType(Semantics)).first;
+    final node = tester.getSemantics(semanticTarget);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    tester.binding.pipelineOwner.semanticsOwner!
+        .performAction(node.id, SemanticsAction.tap);
+    expect(taps, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(taps, 2);
   });
 }

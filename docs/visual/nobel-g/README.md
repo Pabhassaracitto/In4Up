@@ -648,7 +648,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > (`memory_item.dart:116-125`) là **chuỗi Taylor 10 số hạng**, sai **80,3× ở 7 half-life**
 > (`0,628` thay vì `0,008`); với `stage=bloom`, từ bỏ **365 ngày** hiện **"vững"** (0,970)
 > trong khi đúng là **"đang phai"** (0,670). ⇒ **Sửa hàm mũ TRƯỚC, rồi mới vẽ.**
-> Chi tiết + 2 lỗi nữa (ngưỡng tuyệt đối · từ mới hiện ĐỎ): ADR-0101 **D29** ·
+> Chi tiết + 2 lỗi nữa (ngưỡng tuyệt đối · từ mới hiện ĐỎ): ADR-0102 **D29** ·
 > `docs/Bangiao/PROMPT-READ-RECALL-2026-12-11.md` (v3).
 >
 > ⚠️ **ĐÍNH CHÍNH LẦN HAI (v3) — "chuẩn hoá theo trần" cũng không cứu được.** `stage` chỉ tụt
@@ -657,7 +657,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > Đo: `bloom` acc=1 → **3 650 ngày** vẫn `0,7000`, vẫn "vững". Sàn/trần: seed 0,500 · sprout
 > 0,559 · … · bloom 0,700 ⇒ **không stage nào đi qua đủ 3 vùng**. Đây là **sai đơn vị đo**,
 > không phải sai ngưỡng. Đề xuất: tô theo **`recency`** (đã tự chuẩn hoá theo half-life riêng
-> từng stage ⇒ 6/6 stage đủ 3 vùng) — **chờ owner chốt**. ADR-0101 **D29c**.
+> từng stage ⇒ 6/6 stage đủ 3 vùng) — **chờ owner chốt**. ADR-0102 **D29c**.
 
 ### Quãng nhớ không phải màu thứ tư
 

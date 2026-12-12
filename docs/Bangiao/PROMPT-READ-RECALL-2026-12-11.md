@@ -262,14 +262,37 @@ chứ không phải "85% nhớ" — và **đó là quyết định thiết kế 
 
 ### ⏳ Việc chặn thứ hai — phải sửa TRƯỚC khi vẽ (dù chọn ① hay ②)
 
-**Chuẩn hoá tiếng Việt: `normalize()` không tồn tại trong Dart; `composeNfc` thì đúng với NFD
-chuẩn, hở đúng 4 tổ hợp khi thứ tự dấu không chuẩn.**
+**Chuẩn hoá tiếng Việt: `normalize()` không tồn tại trong Dart; `composeNfc` đúng khi thứ tự dấu
+hợp ccc, hở khi thứ tự dấu nghịch ccc.**
 
-| | |
-|---|---|
-| Prompt cũ (v1/v2/v3) ghi `normalize()` | **Dart core không có hàm này** ⇒ **không biên dịch**. Đã bỏ. |
-| `composeNfc` khi **thứ tự dấu đúng ccc** | **0 hỏng** — dùng được |
-| `composeNfc` khi **thứ tự dấu sai ccc** | **hỏng 30/75**, không phải 4/30 — xem khối dưới |
+> **⚠️ ĐÍNH CHÍNH LẦN SÁU — phép đếm của tôi KHÔNG tái lập được (HUB bắt ở `1553714a`).**
+> Tôi ghi *"9 chữ nền × 5 thanh × 2 thứ tự = 75"*. **Phép nhân đó ra 90, không phải 75.** Và
+> *"hở đúng 4 tổ hợp"* ở đầu mục thì **trái** với *"30/75"* ngay bảng dưới. Cả hai đều bị bỏ.
+>
+> **Phép đếm ĐÚNG (tái lập được):**
+>
+> | Nhóm | Số đầu vào |
+> |---|---|
+> | **6 nhóm CÓ biến âm** (`a`+trăng · `a`+mũ · `e`+mũ · `o`+mũ · `o`+móc · `u`+móc) × 5 thanh × **2 thứ tự dấu** | **60** |
+> | **3 nhóm KHÔNG biến âm** (`i` · `y` · `d`) × 5 thanh × **1** (không có thứ tự thứ hai) | **15** |
+> | **Tổng** | **75** |
+>
+> Nhóm không biến âm **không có** "hai thứ tự" — nên `9 × 5 × 2` là **sai công thức**. Đúng là
+> `6×5×2 + 3×5×1`.
+>
+> **Kết quả đo lại bằng script độc lập (chạy trên `_nfcPairs` 251 cặp):**
+> **75 đầu vào · hỏng 14** — không phải 30. Và 14 ấy **gồm hai loại khác bản chất**:
+> **LOẠI A — 10 lỗi THẬT** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`: `composeNfc` ≠ NFC, thiếu cặp `ơ`/`ư`+thanh)
+> · **LOẠI B — 4 ca còn lại thuộc 16 cặp CHÍNH SÁCH** (`ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`:
+> Unicode **không** tương đương). **Đừng lẫn hai loại** — HUB đã bắt đúng chỗ này.
+>
+> `ậ ặ ệ ộ` (nặng sau mũ/trăng) · `ờ ớ ở ỡ ợ` `ừ ứ ử ữ ự` (thanh/nặng trước móc)
+>
+> | | |
+> |---|---|
+> | Prompt cũ (v1/v2/v3) ghi `normalize()` | **Dart core không có hàm này** ⇒ **không biên dịch**. Đã bỏ. |
+> | `composeNfc` khi **thứ tự dấu hợp ccc** | **0 hỏng** |
+> | `composeNfc` khi **thứ tự dấu nghịch ccc** | **LOẠI A 10 lỗi thật** + **LOẠI B 16 cặp chính sách** |
 
 **❌ KHUYẾN NGHỊ CŨ (gọi hai lượt) — ĐÃ BỊ BÁC BỎ BẰNG SỐ.** Lặp lại không tạo ra phép gộp mà
 bảng không có: `ê` + `U+0323` vẫn là hai ký tự sau 3 lượt.
@@ -282,7 +305,7 @@ thuẫn** với bản bàn giao mục 4: thêm vào `_nfcPairs` là **sửa hàm
 
 | | Đường | Đổi `ShadowingTextScorer` (dùng chung)? |
 |---|---|---|
-| **A** | Thêm 30 cặp vào `_nfcPairs` | ⚠️ **CÓ** ⇒ **bắt buộc test hồi quy shadowing** + khai rõ trong PR |
+| **A** | Thêm **10 cặp LOẠI A** (bắt buộc) + **16 cặp LOẠI B** (tuỳ chọn) vào `_nfcPairs` | ⚠️ **CÓ** ⇒ **bắt buộc test hồi quy shadowing** + khai rõ trong PR |
 | **B** ⭐ | Hàm **cục bộ** `vietnameseMatchKey()` trong tab Đọc | ✅ **KHÔNG** |
 | **C** | Thêm tham số `khopTiengViet` vào `composeNfc` | ⚠️ tuỳ mặc định |
 
@@ -292,7 +315,7 @@ Nếu sau cần dùng chung thì nâng **B → A có kiểm soát**, lúc đó m
 
 **Đây là CHÍNH SÁCH SO KHỚP TIẾNG VIỆT, KHÔNG phải NFC.** Không khẳng định tương đương chuẩn tắc:
 `NFC('e\u0301\u0302') = 'é\u0302'` ≠ `ế` — sắc và mũ cùng ccc 230 nên Unicode **giữ nguyên**
-thứ tự. Chi tiết + 30 cặp: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
+thứ tự. Chi tiết + **10 cặp lỗi thật / 16 cặp chính sách**: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
 
 **Test khi làm:** quét **rộng hơn 75 ca** — 75 chỉ là **chữ thường, tiếng Việt**; phải thêm **chữ
 hoa**, **hai thứ tự**, và nêu rõ **chưa** phủ chuỗi trộn ngôn ngữ / Unicode ngoài tiếng Việt.
@@ -355,9 +378,9 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    >
    > | Tôi từng khai | Thực tế đo được |
    > |---|---|
-   > | "thiếu **4** tổ hợp (ặ·ậ·ệ·ộ)" | **30/75 đầu vào hỏng** — gồm `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ờ ớ ỡ ở ừ ứ ữ ử ợ ự ệ ộ ặ ậ` |
+   > | "thiếu **4** tổ hợp (ặ·ậ·ệ·ộ)" | **SAI.** Đếm đúng (`6×5×2 + 3×5×1`): **LOẠI A 10 lỗi thật** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`) + **LOẠI B 16 cặp chính sách** (`ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`) |
    > | "gọi `composeNfc` **hai lượt** là đủ" | **SAI.** Lặp chỉ hiệu quả nếu **bảng có** phép gộp. Bảng không có khoá `ê`+`U+0323` thì lượt 2, 3 **không đổi gì**. HUB dựng ca `e`+mũ+`U+0323` → 3 lượt vẫn ra `ê` + dấu rời |
-   > | gọi 30 cặp là **"sửa NFC"** | **SAI — đính chính thứ NĂM.** `NFC('e\u0301\u0302')='é\u0302'`, **không** phải `ế`: sắc và mũ cùng ccc 230 ⇒ **không tương đương chuẩn tắc**. 30 cặp là **chính sách so khớp tiếng Việt riêng**, phạm vi hữu hạn, **đổi cách so khớp**. Đừng đặt tên `normalizeNfc()` |
+   > | gọi các cặp dạng "thanh trước, biến âm sau" là **"sửa NFC"** | **SAI — đính chính thứ NĂM.** `NFC('e\u0301\u0302')='é\u0302'`, **không** phải `ế`: sắc và mũ cùng ccc 230 ⇒ **không tương đương chuẩn tắc**. 30 cặp là **chính sách so khớp tiếng Việt riêng**, phạm vi hữu hạn, **đổi cách so khớp**. Đừng đặt tên `normalizeNfc()` |
    >
    > **30 cặp chưa vào `lib/` · chưa có test Dart.** Khi vào phải test **cả hai thứ tự × cả chữ hoa/thường**. 75 ca chỉ phủ **tiếng Việt** — **không** chứng minh đúng cho toàn bộ Unicode.
    >
@@ -372,7 +395,8 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > — xem §B phía trên và `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
    >
    > **✅ Số đo đúng:** `_nfcPairs` có **251 cặp**; quét **75 đầu vào** (9 nền × 5 thanh × 2 thứ tự)
-   > ⇒ **30/75 hỏng** — `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ờ ớ ỡ ở ừ ứ ữ ử ợ ự ệ ộ ặ ậ`.
+   > ⇒ **LOẠI A 10 lỗi thật** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`) · **LOẠI B 16 cặp chính sách** (`ằ ắ ẵ ẳ ầ ấ ẫ
+   > ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`).
    >
    > | Thứ tự dấu đầu vào | Kết quả |
    > |---|---|
@@ -392,7 +416,7 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > và ở chính **test** nếu test viết `'e\u0302\u0323'`.
    >
    > **❌ Khuyến nghị "4 cặp" và "hai lượt" ở dòng này — CẢ HAI SAI.** Đã bị bác bỏ bằng số ở khối
-   > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **30/75 đầu vào hỏng**, và lặp lại **không** tạo ra phép gộp
+   > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **LOẠI A 10 lỗi thật + LOẠI B 16 cặp chính sách**, và lặp lại **không** tạo ra phép gộp
    > mà bảng không có. **Việc phải làm: áp 30 cặp THEO ĐƯỜNG A/B/C đã chọn** — khuyến nghị **B
    > (cục bộ)**, xem §B phía trên. Danh sách 30 cặp ở mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.
    > Bảng còn có cặp rác (`b\u{0323}`, `h\u{0323}`…) — vô hại nhưng chứng tỏ **không tin bằng mắt**.

@@ -78,4 +78,4 @@ Dùng để **hỏi nhiều model cùng lúc** về một quyết định lớn 
 
 ---
 
-*Liên quan: `docs/tai-lieu/BAN-DO.md` (bản đồ tài liệu) · `docs/GOVERNANCE.md §3b` · ADR-0101 D25.*
+*Liên quan: `docs/tai-lieu/BAN-DO.md` (bản đồ tài liệu) · `docs/GOVERNANCE.md §3b` · ADR-0102 D25.*

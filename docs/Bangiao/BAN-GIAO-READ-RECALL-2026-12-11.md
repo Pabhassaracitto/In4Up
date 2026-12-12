@@ -87,104 +87,93 @@ liệu, chỉ **không đưa lên gạch chân**.
 
 ---
 
-## 4. Chuẩn hoá tiếng Việt: **không phải NFC** — là **chính sách so khớp riêng**
+## 4. Chuẩn hoá tiếng Việt: **phải tách hai loại** — lỗi thật và chính sách
 
-> **⚠️ ĐÍNH CHÍNH LẦN NĂM — HUB bắt được lỗi về CHUẨN, không phải về số.**
-> Bốn lần trước tôi sai con số. Lần này tôi gọi sai **tên**: gọi tập 30 cặp là *"sửa NFC"*.
-> **Nó không phải NFC.** HUB chỉ đúng: hai thứ tự dấu **không tương đương chuẩn tắc**.
+> **⚠️ ĐÍNH CHÍNH LẦN SÁU (HUB bắt ở `1553714a`).** Tôi đã khai ba con số khác nhau, **cả ba
+> đều sai**: *"4 tổ hợp"* → *"30/75"* → và phép đếm *"9×5×2=75"* (**phép nhân ra 90**).
+> Nguyên nhân gốc: tôi **gộp hai chuyện khác bản chất** vào một con số. Dưới đây tách rõ.
 
-### Đo lại — khẳng định cũ của tôi SAI
+### Phép đếm tái lập được
 
-```python
-unicodedata.normalize('NFC', 'e\u0301\u0302')   # e + sắc + mũ  →  'é\u0302'  ← KHÔNG phải 'ế'
-unicodedata.normalize('NFC', 'e\u0302\u0301')   # e + mũ + sắc   →  'ế'
+| Nhóm | Số đầu vào |
+|---|---|
+| **6 nhóm CÓ biến âm** (`a`+trăng · `a`+mũ · `e`+mũ · `o`+mũ · `o`+móc · `u`+móc) × 5 thanh × **2 thứ tự** | **60** |
+| **3 nhóm KHÔNG biến âm** (`i` · `y` · `d`) × 5 thanh × **1** (không có thứ tự thứ hai) | **15** |
+| **Tổng** | **75** |
+
+Công thức đúng: **`6×5×2 + 3×5×1 = 75`**. Không phải `9×5×2` (=90). Nhóm không biến âm
+**không có** "hai thứ tự".
+
+---
+
+### LOẠI A — `composeNfc` **SAI so với chính NFC** (lỗi thật, 10 ca)
+
+Đây là **bug**, không phải chuyện chính sách. Unicode nói một đằng, hàm làm một nẻo:
+
+| Đầu vào | `composeNfc` cho | NFC đúng |
+|---|---|---|
+| `o` + móc`U+031B` + huyền`U+0300` | `ơ` + dấu rời | **`ờ`** |
+| `u` + móc`U+031B` + sắc`U+0301` | `ư` + dấu rời | **`ứ`** |
+
+**10 ca:** `ờ ớ ỡ ở ợ ừ ứ ữ ử ự`
+
+**Vì sao:** móc ccc **216** < huyền/sắc ccc **230** ⇒ Unicode sắp móc **trước** thanh rồi dựng sẵn.
+Bảng 251 cặp **thiếu** khoá cho 10 ca này.
+
+**Sửa lỗi A = thêm đúng 10 cặp** — đây là làm cho hàm **khớp NFC**, không đổi chính sách gì:
+
+```dart
+'ơ\u{0300}': 'ờ', 'ơ\u{0301}': 'ớ', 'ơ\u{0303}': 'ỡ', 'ơ\u{0309}': 'ở', 'ơ\u{0323}': 'ợ',
+'ư\u{0300}': 'ừ', 'ư\u{0301}': 'ứ', 'ư\u{0303}': 'ữ', 'ư\u{0309}': 'ử', 'ư\u{0323}': 'ự',
 ```
 
-Tôi từng viết *"`e` + sắc + mũ → `ế`"*. **Sai.** Chuẩn tắc Unicode **không** gộp trường hợp đó:
-sắc (`U+0301`) và mũ (`U+0302`) **cùng ccc = 230** ⇒ chuẩn hoá **giữ nguyên thứ tự gốc**.
-`é`+mũ và `ế` là **hai chuỗi khác nhau**, không tương đương chuẩn tắc.
+---
 
-### Vậy 30 cặp là gì — nói cho đúng
+### LOẠI B — hai thứ tự **KHÔNG tương đương chuẩn tắc** (chỉ là **chính sách** nếu gộp, 16 cặp)
+
+Đây **không phải bug**. Unicode nói rõ hai chuỗi **khác nhau**, và hàm đang làm **đúng**:
+
+```
+NFC('a' + huyền + trăng) = 'à' + trăng     ← KHÔNG phải 'ằ'
+NFC('a' + trăng + huyền) = 'ằ'
+```
+
+Vì huyền và trăng **cùng ccc 230** ⇒ Unicode **giữ nguyên** thứ tự ⇒ **hai chuỗi không tương
+đương chuẩn tắc**. Muốn gộp chúng thành một khoá tìm từ **là quyết định của In4Up**, không phải
+chuẩn Unicode.
+
+**16 cặp** (dạng "thanh trước, biến âm sau"): `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ` phối với
+`a ă â e ê o ô`
+
+**Nếu chọn gộp** (chính sách so khớp tiếng Việt): thêm 16 cặp dạng `'à\u{0306}': 'ằ'` …
+**Nếu không gộp:** không làm gì — hàm vẫn khớp chuẩn NFC sau khi sửa LOẠI A.
 
 | Cách gọi | Đúng? |
 |---|---|
-| ~~"Sửa chuẩn hoá NFC"~~ | ❌ **SAI** — NFC không gộp hai thứ tự này |
-| **"Chính sách so khớp tiếng Việt"** (`vietnameseMatchKey`) | ✅ **ĐÚNG** |
+| ~~"sửa NFC"~~ cho 16 cặp loại B | ❌ **SAI** — NFC không gộp hai thứ tự này |
+| **"chính sách so khớp tiếng Việt"** (`vietnameseMatchKey`) | ✅ đúng — nếu chọn gộp |
 
-Đây là **quy ước riêng của In4Up**, không phải Unicode, và nó **thay đổi cách so khớp**:
+---
 
-- **Phạm vi hữu hạn:** chỉ `a ă â e ê i o ô ơ u ư y đ` + 5 thanh. Chuỗi khác đi qua **nguyên vẹn**.
-- **Hai chuỗi khác nhau về chuẩn tắc sẽ coi là bằng nhau** ⇒ `é`+mũ **so bằng** `ế`.
-  Với tìm từ tiếng Việt là đúng ý; với ngữ cảnh cần phân biệt thì **sai**.
-- **Ảnh hưởng hàm dùng chung:** `ShadowingTextScorer.composeNfc` đang được shadowing dùng.
-  Thêm 30 cặp là **mở rộng hành vi hàm dùng chung**, không phải bản vá cục bộ cho tab Đọc.
+### Tổng kết — ba con số, không lẫn
 
-**Tên trong mã:** đặt `vietnameseMatchKey()` — **đừng** `normalizeNfc()`. Tên sai làm đời sau
-tưởng nó là chuẩn.
-
-### Số đo — và cái số 30 **không** chứng minh điều gì toàn cục
-
-| | |
-|---|---|
-| Đo được | **30/75** đầu vào hỏng **khi** có "thanh trước, biến âm sau" |
-| Gồm | `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ờ ớ ỡ ở ừ ứ ữ ử ợ ự ệ ộ ặ ậ` |
-| **KHÔNG chứng minh** | **tính đúng cho toàn bộ Unicode.** 75 ca chỉ phủ **tiếng Việt** |
-
-Bảng cũ **251 cặp** + **30 cặp** dưới ⇒ đo lại **0/75** · **0/146** ký tự Việt hoa/thường ·
-**0** từ thật. **Vẫn chỉ là tiếng Việt** — đừng đọc số 0 là "đúng mọi thứ".
-
-### 30 cặp — dạng "thanh trước, biến âm sau"
-
-```dart
-// CHÍNH SÁCH SO KHỚP TIẾNG VIỆT — không phải NFC.
-// Hai thứ tự dấu có ccc bằng nhau nên Unicode KHÔNG gộp; ta gộp CÓ CHỦ Ý để tìm từ.
-'à\u{0302}': 'ầ',  'à\u{0306}': 'ằ',  'á\u{0302}': 'ấ',  'á\u{0306}': 'ắ',
-'â\u{0323}': 'ậ',  'ã\u{0302}': 'ẫ',  'ã\u{0306}': 'ẵ',  'è\u{0302}': 'ề',
-'é\u{0302}': 'ế',  'ê\u{0323}': 'ệ',  'ò\u{0302}': 'ồ',  'ò\u{031B}': 'ờ',
-'ó\u{0302}': 'ố',  'ó\u{031B}': 'ớ',  'ô\u{0323}': 'ộ',  'õ\u{0302}': 'ỗ',
-'õ\u{031B}': 'ỡ',  'ù\u{031B}': 'ừ',  'ú\u{031B}': 'ứ',  'ă\u{0323}': 'ặ',
-'ũ\u{031B}': 'ữ',  'ả\u{0302}': 'ẩ',  'ả\u{0306}': 'ẳ',  'ẻ\u{0302}': 'ể',
-'ẽ\u{0302}': 'ễ',  'ọ\u{031B}': 'ợ',  'ỏ\u{0302}': 'ổ',  'ỏ\u{031B}': 'ở',
-'ụ\u{031B}': 'ự',  'ủ\u{031B}': 'ử',
-```
-
-### ⚠️ Chưa có trong app — phải nói rõ
-
-| | |
-|---|---|
-| 30 cặp nằm trong **app**? | **CHƯA.** Chỉ trong tài liệu. `lib/` **0 file** đổi |
-| Có **test Dart** tại head này? | **CHƯA.** Viết khi vào `lib/` |
-| Test bắt buộc | cả **hai thứ tự** × cả **chữ hoa / thường** |
-
-### Chọn cục bộ hay dùng chung — **chưa chốt, và tôi không tự chốt**
-
-HUB chỉ đúng chỗ tôi mâu thuẫn: tôi vừa nói *"sửa `composeNfc` sẽ đổi hành vi chung"*, vừa bảo
-*"thêm 30 cặp"* — mà không nói **thêm vào đâu**. Ba đường, **cần HUB/owner chọn**:
-
-| | Đường | Đổi hành vi chung? | Rủi ro |
+| | Số | Bản chất | Có phải sửa? |
 |---|---|---|---|
-| **A** | Thêm 30 cặp vào `_nfcPairs` của `ShadowingTextScorer` | ⚠️ **CÓ** — shadowing dùng chung | Mọi nơi gọi `composeNfc` đổi cách so khớp. **Phải có test hồi quy shadowing** |
-| **B** | Hàm **cục bộ** `vietnameseMatchKey()` trong tab Đọc, **không** đụng `composeNfc` | ✅ KHÔNG | Trùng lặp logic; hai nơi cùng xử lý tiếng Việt theo hai kiểu |
-| **C** | Tách lõi: `composeNfc` giữ nguyên + thêm tham số `khopTiengViet` | ⚠️ CÓ (mặc định đổi) hoặc không (mặc định tắt) | Sửa chữ ký hàm dùng chung |
+| **Đầu vào đã quét** | **75** | `6×5×2 + 3×5×1` | — |
+| **LOẠI A — lỗi thật** | **10** | `composeNfc` ≠ NFC | **Phải** — thêm 10 cặp |
+| **LOẠI B — chính sách** | **16 cặp** | Unicode không tương đương | **Tuỳ chọn** của owner |
 
-**Khuyến nghị của tôi: B** — làm cục bộ trước, vì:
-- Không đổi hành vi shadowing đang chạy ⇒ **không cần test hồi quy** cho phần chưa ai yêu cầu đổi
-- Nhánh này là **tài liệu**; quyết định đổi hàm dùng chung là việc của HUB, không phải của tôi
-- Nếu sau này cần dùng chung, nâng B → A **có kiểm soát** (lúc đó mới cần test hồi quy shadowing)
+**Tên trong mã:** nếu làm loại B, đặt `vietnameseMatchKey()` — **không** `normalizeNfc()`.
 
-**Nhưng nếu làm A**, bắt buộc thêm:
-1. **Test hồi quy shadowing** — mọi ca đang dùng `composeNfc` phải cho kết quả **không đổi**
-2. Nêu rõ trong PR đổi hành vi chung, không giấu trong "sửa lỗi tab Đọc"
+### ⚠️ Chưa có trong app
 
-### Không xem 75 ca là bằng chứng đầy đủ
+| | |
+|---|---|
+| 10 + 16 cặp nằm trong **app**? | **CHƯA.** Chỉ trong tài liệu. `lib/` **0 file** đổi |
+| Có **test Dart**? | **CHƯA** |
+| Test bắt buộc | cả **hai thứ tự** × cả **chữ hoa / thường**; quét **đủ 75** ca, không chỉ 4 hay 14 |
 
-75 ca = 9 chữ nền × 5 thanh × 2 thứ tự, **chỉ chữ thường**, **chỉ tiếng Việt**. Nó chứng minh:
-*"30 cặp này vá đúng 30 ca đã biết"*. Nó **không** chứng minh: chữ hoa (chưa quét), chuỗi trộn
-ngôn ngữ, Unicode ngoài tiếng Việt, hay tổ hợp 3 dấu trở lên. **Test thật phải rộng hơn 75.**
-
-**Việc của nhánh tài liệu (này):** nói đúng **bản chất** — chính sách so khớp riêng, phạm vi tiếng
-Việt, **không** phải NFC. **Việc của người sửa `lib/`:** chọn A/B/C, viết 30 cặp + test Dart
-(cả chữ **hoa/thường**, cả **hai thứ tự**).
+**75 ca chỉ phủ tiếng Việt** — **không** chứng minh đúng cho toàn bộ Unicode.
 
 ## 5. Những chỗ tôi đã SAI — ghi lại để không lặp
 
@@ -221,5 +210,5 @@ Việt, **không** phải NFC. **Việc của người sửa `lib/`:** chọn A/
 |---|---|
 | Toàn bộ chi tiết + nhật ký 3 vòng nghiệm thu | `docs/Bangiao/PROMPT-READ-RECALL-2026-12-11.md` |
 | Công thức gốc + luật η | `docs/strategy/NOBEL-G-FORMULA.md` |
-| Quyết định kiến trúc | `docs/adr/0101-nobel-g-formula-eta-va-in4up-pipeline.md` (D26–D29g) |
+| Quyết định kiến trúc | `docs/adr/0102-nobel-g-formula-eta-va-in4up-pipeline.md` (D26–D29g) |
 | Bản vẽ bấm thử | `docs/visual/prototype/tabs/index.html` |

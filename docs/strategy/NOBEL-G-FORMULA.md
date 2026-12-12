@@ -1,7 +1,23 @@
 # Bộ não phát triển In4Up — công thức g = η × λ × n × ln(γ)
 
-> **Trạng thái:** proposed — chờ owner duyệt (ADR-0101)
+> **Trạng thái:** proposed — chờ owner duyệt (ADR-0102)
 > **Phạm vi:** triết lý + cách đo + cách đặt tên điều hướng. **Không phải** đặc tả tính năng.
+>
+> ### ⚠️ Đây là **mô hình thiết kế / ẩn dụ**, KHÔNG phải kết quả thực nghiệm (HUB bắt ở `1553714a`)
+>
+> `g = η·λ·n·ln(γ)` là **cách nói một ý tưởng bằng ký hiệu** — để quyết định thiết kế cho nhất
+> quán. Nó **không** được kiểm bằng thực nghiệm, **không** có nghiên cứu nào cho ra dạng hàm này,
+> và **không** dùng để dự đoán. Ba giới hạn phải nói rõ:
+>
+> | Chỗ | Sự thật |
+> |---|---|
+> | `ln(γ)` | **không xác định** khi `γ ≤ 0` · **âm** khi `0 < γ < 1` ⇒ công thức chỉ có nghĩa khi `γ > 1`. Bảng *"nếu = 0"* dưới **không phải** toán học — đó là **ẩn dụ về hệ quả thiết kế**, đừng đọc như kết quả |
+> | `η = giờ tương tác / giờ mở` | **proxy hoạt động**, không đo trực tiếp *"thời gian hiểu"*. Đo được **hành vi**, không đo được **hiểu** |
+> | đổi `KnowledgeUnit` / interval | **không tự chứng minh** là đã học được. Đổi cấu trúc dữ liệu ≠ người học giỏi lên |
+>
+> **Các % theo mode trong tài liệu này là ƯỚC LƯỢNG.** Kết luận *"đầu tư Nhớ/Viết tốt hơn Xem"* là
+> **giả thuyết cần đo**, không phải kết luận từ dữ liệu. Muốn biến thành kết luận thì phải có phép
+> đo trước/sau trên người học thật.
 > **Bản trực quan:** `docs/visual/nobel-g/` — 12 slide · `index.html` · `README.md`
 > **Câu hỏi duy nhất của mọi quyết định:** *"Cái này đổi trạng thái hiểu biết, hay chỉ tạo nhiệt?"*
 
@@ -520,7 +536,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > không bao giờ lên xanh** (trần `seed` = 0,60 · `sprout` = 0,68) ⇒ phải chuẩn hoá theo
 > `recallCeiling = progressRatio×0.4 + 0.6`; **(b)** `totalReviews == 0` trả `0.0` ⇒
 > **từ mới hiện ĐỎ y như từ đã quên**. Chi tiết + cách sửa:
-> `docs/Bangiao/PROMPT-READ-RECALL-2026-12-11.md` (v3) · ADR-0101 **D29**.
+> `docs/Bangiao/PROMPT-READ-RECALL-2026-12-11.md` (v3) · ADR-0102 **D29**.
 >
 > ### ⚠️ ĐÍNH CHÍNH LẦN HAI — "chuẩn hoá theo trần" cũng **không cứu được** (v3)
 >
@@ -573,11 +589,12 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 >
 > Prompt v1–v3 ghi `normalize()` — **không tồn tại** trong Dart core. Hàm có sẵn
 > `ShadowingTextScorer.composeNfc` (bảng tay **251 cặp**) đo trên **75 đầu vào**
-> (9 chữ nền × 5 thanh × **2 thứ tự dấu**):
+> (`6×5×2 + 3×5×1` — **không** phải `9×5×2`):
 >
 > | | |
 > |---|---|
-> | **Hỏng** | **30/75** — `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ờ ớ ỡ ở ừ ứ ữ ử ợ ự ệ ộ ặ ậ` |
+> | **LOẠI A — lỗi THẬT** | **10/75**: `ờ ớ ỡ ở ợ ừ ứ ữ ử ự` — `composeNfc` ≠ NFC, thiếu cặp `ơ/ư`+thanh |
+> | **LOẠI B — chính sách** | **16 cặp**: `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ` — Unicode **không** tương đương, gộp là **quyết định của In4Up** |
 > | **Gốc** | móc `U+031B` ccc **216** · nặng `U+0323` ccc **220** · **mũ/trăng/huyền/sắc/ngã/hỏi đều ccc 230** ⇒ Unicode **không sắp lại** ⇒ cả hai thứ tự đều là input hợp lệ; bảng chỉ có dạng "biến âm trước" |
 >
 > **Ba lần tôi khai sai, cùng một chỗ:** (1) *"NFC và NFD ra hai khoá khác nhau"* — sai, NFD chuẩn
@@ -1052,7 +1069,7 @@ D19 chỉ nói **bỏ Home**, không nói gì về **khả năng tự thấy**. 
 
 ### Liên kết
 
-- ADR: [`docs/adr/0101-nobel-g-formula-eta-va-in4up-pipeline.md`](../adr/0101-nobel-g-formula-eta-va-in4up-pipeline.md)
+- ADR: [`docs/adr/0102-nobel-g-formula-eta-va-in4up-pipeline.md`](../adr/0102-nobel-g-formula-eta-va-in4up-pipeline.md)
 - Bản trực quan (13 slide): [`docs/visual/nobel-g/`](../visual/nobel-g/)
 - **Bản mẫu bấm thử:** [`docs/visual/prototype/index.html`](../visual/prototype/index.html) — chạy `python3 -m http.server 8090 --bind 0.0.0.0 --directory docs/visual/prototype`
 - Thẻ KANBAN: `NOBEL-ETA-001` · `NOBEL-RES-001` · `NOBEL-UI-001`

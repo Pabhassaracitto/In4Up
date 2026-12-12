@@ -111,7 +111,8 @@ HUB yêu cầu.
 
 ### Kết quả ĐO ĐƯỢC (tái lập bằng script trên)
 
-**76 đầu vào** (8 nhóm chữ Việt hợp lệ × 5 thanh × thứ tự dấu — **không** có `d×5` vì `đ` **không
+**76 đầu vào** (**6 nhóm biến âm** × (5 thanh × 2 thứ tự + 1 biến âm đơn) **+ 2 nhóm i/y** × 5 thanh
+= 66+10=**76** — **không** có `d×5` vì `đ` **không
 nhận** dấu thanh; đưa vào là làm hỏng phép đếm).
 
 | Loại | Số | Bản chất | Sửa |

@@ -71,6 +71,16 @@ void main() {
 
     test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
         () async {
+      expect(MascotSkin.values.length, 6);
+      // Mẫu mầm nắng đã gỡ bỏ: dữ liệu cũ tự động rơi an toàn về mặc định.
+      expect(
+        MascotSkin.fromId('sunny_bodhi_sprout'),
+        MascotSkin.originLotusBoy,
+      );
+      for (final s in MascotSkin.values) {
+        expect(s.hasTransparentCutout, isTrue, reason: s.name);
+      }
+
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
@@ -280,7 +290,7 @@ void main() {
       },
     );
 
-    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 6 mẫu linh vật',
+    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 7 mẫu linh vật',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -302,13 +312,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.waterLotusBoy);
 
+      await tester.tap(find.byKey(const Key('mascot-skin-in4up')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.in4upSignature);
+
       await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
-
-      await tester.tap(find.byKey(const Key('mascot-skin-bodhi-sprout')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.sunnyBodhiSprout);
 
       await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
       await tester.pumpAndSettle();
@@ -323,9 +333,59 @@ void main() {
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'mọi diện mạo đều không còn khung viền tròn hay nền hộp tối che chữ, làm mờ hợp lý khi dimmed',
+      (tester) async {
+        for (final skin in MascotSkin.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SaraArticulatoryView(
+                    rig: ArticulatoryRig7.sil,
+                    skinOverride: skin,
+                    dimmed: true,
+                    size: 54,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.byType(ClipOval), findsNothing, reason: skin.name);
+          expect(find.byType(Container), findsNothing, reason: skin.name);
+          final fade = tester.widget<AnimatedOpacity>(
+            find.byType(AnimatedOpacity),
+          );
+          expect(fade.opacity, closeTo(0.52, 0.01), reason: skin.name);
+          expect(tester.takeException(), isNull);
+        }
+
+        // Khi đang xử lý (busy=true) chỉ bật vầng sáng ngọc mềm phía sau đầu, vẫn không cắt ClipOval hay tạo Container.
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SaraArticulatoryView(
+                  rig: ArticulatoryRig7.sil,
+                  skinOverride: MascotSkin.in4upSignature,
+                  busy: true,
+                  size: 54,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(ClipOval), findsNothing);
+        expect(find.byType(Container), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
-  group('i18n 6 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+  group('i18n 7 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
     const sources = <String>[
       'Diện mạo linh vật',
       'Đổi diện mạo linh vật',
@@ -335,6 +395,9 @@ void main() {
       'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
       'Cậu bé tóc sen nước',
       'Cánh sen nước trong suốt phát sáng nhụy vàng',
+      'In4Up Không Nền',
+      'Không nền',
+      'Gọn thoáng không che chữ · búp mũi tên Bồ Đề ngọc vàng & tai nghe kính',
       'Sara Bồ Đề',
       'Đời & Đạo',
       'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',

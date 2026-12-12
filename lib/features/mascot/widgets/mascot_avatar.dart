@@ -98,6 +98,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   int _previewIndex = 0;
   bool _idleBlinkActive = false;
   bool _depsReady = false;
+  bool _disableAnimations = false;
   late final SaraIdleBlinkDriver _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
@@ -124,6 +125,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _depsReady = true;
+    _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _syncIdleBlink();
   }
 
@@ -166,7 +168,7 @@ class _MascotAvatarState extends State<MascotAvatar>
     if (_coord.isActive || widget.speaking || widget.listening) return false;
     if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
     if (!_displayPose.isRest) return false;
-    return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    return !_disableAnimations;
   }
 
   void _syncIdleBlink() {
@@ -446,7 +448,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-origin'),
                       skin: MascotSkin.originLotusBoy,
                       selected: current == MascotSkin.originLotusBoy,
-                      avatarSize: 52,
+                      avatarSize: 48,
                       onTap: () => _select(MascotSkin.originLotusBoy),
                     ),
                   ),
@@ -456,8 +458,18 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-water'),
                       skin: MascotSkin.waterLotusBoy,
                       selected: current == MascotSkin.waterLotusBoy,
-                      avatarSize: 52,
+                      avatarSize: 48,
                       onTap: () => _select(MascotSkin.waterLotusBoy),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-in4up'),
+                      skin: MascotSkin.in4upSignature,
+                      selected: current == MascotSkin.in4upSignature,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.in4upSignature),
                     ),
                   ),
                 ],
@@ -500,16 +512,6 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       selected: current == MascotSkin.mittaBodhiBoy,
                       avatarSize: 44,
                       onTap: () => _select(MascotSkin.mittaBodhiBoy),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
-                      key: const Key('mascot-skin-bodhi-sprout'),
-                      skin: MascotSkin.sunnyBodhiSprout,
-                      selected: current == MascotSkin.sunnyBodhiSprout,
-                      avatarSize: 44,
-                      onTap: () => _select(MascotSkin.sunnyBodhiSprout),
                     ),
                   ),
                   const SizedBox(width: 8),

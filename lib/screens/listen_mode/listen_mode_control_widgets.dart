@@ -6,7 +6,9 @@
 // vì private identifier là library-scoped. Chỉ di chuyển UI; hành vi không đổi.
 
 import 'package:flutter/services.dart';
-import 'package:in4up/core/language/localized_material.dart';
+// hide RepeatMode: Flutter widgets cũng export `RepeatMode` — chỉ giữ tên
+// của `models/repeat_mode.dart` (một nguồn sự thật của LISTEN-REPEAT-001).
+import 'package:in4up/core/language/localized_material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 import '../../providers/player_provider.dart';
 import '../../models/repeat_mode.dart';

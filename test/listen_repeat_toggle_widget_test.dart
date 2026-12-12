@@ -4,7 +4,7 @@
 // tab Nghe: icon/nhãn theo trạng thái, vùng chạm ≥48 dp, màn hẹp chuyển
 // hàng phụ và text lớn không tràn.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/models/repeat_mode.dart';
 import 'package:in4up/providers/player_provider.dart';

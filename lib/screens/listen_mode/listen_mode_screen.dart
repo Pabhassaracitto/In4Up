@@ -11,7 +11,9 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart' as material;
-import 'package:in4up/core/language/localized_material.dart';
+// hide RepeatMode: Flutter widgets cũng export `RepeatMode`
+// (repeating_animation_builder.dart) — model lặp của task dùng tên đó.
+import 'package:in4up/core/language/localized_material.dart' hide RepeatMode;
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';

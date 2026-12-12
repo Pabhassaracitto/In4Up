@@ -11,7 +11,7 @@
 //   4. Tương tác A–B / số lần hữu hạn / khoảng lặng — không hai chế độ mâu thuẫn.
 //   5. Bài trước/bài sau hoạt động hợp lý theo trạng thái.
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide RepeatMode;
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/models/playback_state.dart';
 import 'package:in4up/models/repeat_mode.dart';

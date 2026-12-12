@@ -10,7 +10,7 @@
 //      lượng âm học `.wav` RMS 20 ms và lò xo độc lập tần số quét
 //      (`smoothArticulatoryRigDt`).
 //   4. Kết xuất widget `SaraArticulatoryView` + `SaraArticulatoryPainter` với
-//      ảnh GPU thật (`ui.Image` + `ui.Vertices`) qua cả 5 diện mạo và 15 viseme,
+//      ảnh GPU thật (`ui.Image` + `ui.Vertices`) qua cả 4 diện mạo và 15 viseme,
 //      đảm bảo `Image.asset` tự tắt `Opacity(0.0)` khi lưới GPU hoạt động để
 //      không bị bóng ma cằm tĩnh phía sau mà vẫn giữ nguyên cây widget.
 
@@ -105,7 +105,7 @@ void main() {
     const canvasSize = Size(288, 288);
 
     test(
-        'trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 5 skin',
+        'trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 4 skin',
         () {
       for (final skin in MascotSkin.values) {
         final mesh = SaraPortraitMeshGeometry.build(
@@ -405,7 +405,7 @@ void main() {
       'SaraArticulatoryView — GPU Mesh + ẩn bóng cằm tĩnh + tương thích cây widget',
       () {
     testWidgets(
-        'vẽ không lỗi qua cả 5 diện mạo và 15 viseme với ui.Image thật; ẩn Image tĩnh khi lưới GPU đang nói',
+        'vẽ không lỗi qua cả 4 diện mạo và 15 viseme với ui.Image thật; ẩn Image tĩnh khi lưới GPU đang nói',
         (tester) async {
       final img = _createTestPortraitImage();
       addTearDown(img.dispose);
@@ -426,7 +426,9 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.byType(Image), findsOneWidget);
+        expect(find.byKey(ValueKey<String>(skin.id)), findsOneWidget);
+        expect(find.byType(Image),
+            findsNWidgets(skin.tailAssetPath == null ? 1 : 2));
         final restOpacity = tester.widget<Opacity>(
           find.byKey(const ValueKey<String>('sara-static-portrait-opacity')),
         );
@@ -456,7 +458,20 @@ void main() {
           await tester.pump();
           expect(tester.takeException(), isNull,
               reason: 'Lỗi vẽ ở ${skin.name} / ${viseme.name}');
-          expect(find.byType(Image), findsOneWidget);
+          expect(find.byKey(ValueKey<String>(skin.id)), findsOneWidget);
+          expect(find.byType(Image),
+              findsNWidgets(skin.tailAssetPath == null ? 1 : 2));
+          if (skin.tailAssetPath != null) {
+            final tail = find.byKey(ValueKey('tail-${skin.id}'));
+            expect(tail, findsOneWidget);
+            expect(
+                find.ancestor(
+                    of: tail,
+                    matching: find.byKey(
+                      const ValueKey<String>('sara-static-portrait-opacity'),
+                    )),
+                findsNothing);
+          }
           final speakOpacity = tester.widget<Opacity>(
             find.byKey(const ValueKey<String>('sara-static-portrait-opacity')),
           );

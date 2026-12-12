@@ -89,6 +89,16 @@ Uint8List? normalizeAroundMeCutout(Uint8List bytes) {
   }
 }
 
+/// Bộ nhớ đóng gói tham số crop cho `compute` (isolate-safe record).
+Uint8List? cropAroundMeImageArgs((
+  Uint8List bytes,
+  int x,
+  int y,
+  int w,
+  int h,
+) args) =>
+    cropAroundMeImage(args.$1, args.$2, args.$3, args.$4, args.$5);
+
 /// Ảnh tách nền (PNG alpha) có kích thước hợp lệ cho việc preview/lưu.
 /// Đảm bảo cạnh dài ≤ [kAroundMeCutoutMaxEdge]; ảnh đã nhỏ ⇒ giữ nguyên.
 /// Trả null khi không giải mã được (caller giữ ảnh gốc).

@@ -52,7 +52,7 @@ void main() {
 
     test('đáp ứng tiêu chuẩn với compute (isolate-safe record arg)', () async {
       final bytes = jpegOf(100, 100);
-      final out = await compute(cropAroundMeImage, (
+      final out = await compute(cropAroundMeImageArgs, (
         bytes,
         20,
         20,

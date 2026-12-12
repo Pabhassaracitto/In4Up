@@ -178,7 +178,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
       _cutoutMessage = null;
     });
     try {
-      final cropped = await compute(cropAroundMeImage, (
+      final cropped = await compute(cropAroundMeImageArgs, (
         photo,
         rect.left.round(),
         rect.top.round(),

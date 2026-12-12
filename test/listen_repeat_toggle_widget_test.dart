@@ -129,12 +129,17 @@ void registerListenRepeatToggleWidgetTests() {
           tester.getSize(find.byKey(RepeatToggleButton.buttonKey));
       expect(repeatSize.width, greaterThanOrEqualTo(48.0));
       expect(repeatSize.height, greaterThanOrEqualTo(48.0));
+      // Đo nút (IconButton) bọc icon, không đo icon 26 dp bên trong.
+      Finder buttonOf(IconData icon) => find.ancestor(
+            of: find.byIcon(icon),
+            matching: find.byType(IconButton),
+          );
       expect(
-        tester.getSize(find.byIcon(Icons.skip_previous)).width,
+        tester.getSize(buttonOf(Icons.skip_previous)).width,
         greaterThanOrEqualTo(48.0),
       );
       expect(
-        tester.getSize(find.byIcon(Icons.skip_next)).width,
+        tester.getSize(buttonOf(Icons.skip_next)).width,
         greaterThanOrEqualTo(48.0),
       );
     });

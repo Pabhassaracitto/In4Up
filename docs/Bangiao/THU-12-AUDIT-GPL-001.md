@@ -1,65 +1,70 @@
-# THƯ 12 — agent In4Up → HUB/owner In4Up: giấy phép GPL bị kéo vào app (2026-12-12)
+# THƯ 12 — agent In4Up → HUB/owner In4Up: kiểm kê giấy phép trước khi phát hành beta (2026-12-12)
 
 > CẤP VIỆC: `AUDIT-GPL-001`
-> TRẠNG THÁI: 📋 proposed — chưa nhận
+> TRẠNG THÁI: 📋 proposed — **CHƯA ĐƯỢC CẤP** (cần HUB cấp qua `docs/project/MAILBOX.md`)
 
-## Việc và bằng chứng
+> **⚠️ Bản sửa lần 2 — HUB bắt 4 chỗ tôi khai quá mức chứng cứ (2026-12-12).**
+> Bản 1 kết luận *"toàn app phải GPL"* và đề nghị *"đổi `full-gpl` → `lgpl` một dòng"*.
+> **Cả hai đều sai cách.** HUB đúng. Bản này viết lại theo đúng mức bằng chứng.
 
-Trong `pubspec.lock` có `ffmpeg_kit_flutter_new` **v4.6.8**. Bản này là **`full-gpl`**:
-`docs/plans/PLAN-047-cong-cu-am-thanh-video.md:466` ghi *"`full-gpl`, có `libmp3lame`"*, xác nhận
-trong `android/build.gradle` của plugin, và plugin **đã nằm trong** `packages/in4up_stt` từ trước
-PLAN-047.
+## Điều đã ĐO ĐƯỢC (sự thật kiểm lại được)
 
-Hệ quả pháp lý: FFmpeg bản `full-gpl` là **GPL**, kéo **nghĩa vụ phân phối mã nguồn** lên toàn bộ
-tác phẩm dẫn xuất khi phát hành app. Trong khi `LICENSE` của repo là **VipSound
-Source-Available (Non-Commercial)** — GPL **cấm thêm hạn chế** lên tác phẩm dẫn xuất, nên hai bên
-**xung khắc về nguyên tắc**. *(Đây là quan sát kỹ thuật, không phải ý kiến pháp lý; cần luật sư xác
-nhận trước khi phát hành thương mại.)*
+| | Bằng chứng |
+|---|---|
+| `ffmpeg_kit_flutter_new` **4.6.8** có trong cây | `pubspec.lock:396` — **`dependency: transitive`** qua `packages/in4up_stt` |
+| Mô tả package ghi **Full GPL** | Pub page của package; **chưa** kiểm binary thật |
+| Code **có** gọi `libx264` | `lib/features/media_tools/services/media_command_builder.dart:109` — `['-c:v','libx264','-c:a','aac']` |
+| `LICENSE` repo hạn chế thương mại | `LICENSE:1` — VipSound Source-Available (Non-Commercial) |
 
-Chính nhóm đã **lý luận đúng** chuyện này một lần, khi từ chối nhúng `libmpv`:
-`docs/project/beta-1.29.0/L2-hub-nghiem-thu.md:47-48` — *"mpv là GPLv2+ ⇒ tự nhúng libmpv kéo theo
-nghĩa vụ phân phối GPL, không đáng"*. Lý luận đó **áp dụng y hệt** cho `ffmpeg full-gpl` đang có
-sẵn. Đây là **bất đối xứng**, không phải phát hiện mới về nguyên tắc.
+## Điều **KHÔNG** được kết luận (tôi đã kết luận sai ở bản 1)
 
-Kèm hai việc nhỏ hơn, cùng tầng giấy phép:
+- ❌ **Không** kết luận *"toàn app chắc chắn phải GPL"*. Việc liên kết (dynamic/static), cấu hình
+  build, và giấy phép **từng binary** chưa kiểm. Đây là **rủi ro tuân thủ cần đối chiếu theo từng
+  cấu hình và hình thức phân phối**, không phải kết luận pháp lý.
+- ❌ **Không** ghi *"chỉ cần công bố nguồn là đủ"* — không đúng, và tôi đã không nên viết.
+- ❌ **Không** tự đổi `full-gpl → lgpl` một dòng: bản FFmpeg Kit `full` **không có x264** theo
+  [bảng upstream](https://github.com/arthenica/ffmpeg-kit#packages) ⇒ đổi là **mất chức năng**
+  đang dùng ở `media_command_builder.dart:109`.
+- ❌ **LGPL cũng có nghĩa vụ**, không phải "đổi tên xong là xoá hết".
 
-- **280 gói** trong `pubspec.lock` (69 phụ thuộc trực tiếp) — giấy phép MIT/BSD **bắt buộc** kèm
-  copyright notice khi phân phối. Flutter có sẵn `showLicensePage` phủ **tự động**; repo **không
-  dùng** (`grep -rn 'showLicensePage\|LicensePage' lib/` = rỗng).
-- **3 submodule** `third_party/` (`llama.cpp` **MIT**, `audio.cpp`, `sea-g2p`) chưa có
-  `THIRD_PARTY.md` ghi phiên bản + giấy phép. Submodule mang giấy phép theo khi clone nên **không
-  bắt buộc** chép lại — nhưng ghi 10 phút, giúp người sau.
+## Phạm vi: **kiểm kê trước, sửa sau**
 
-## Phạm vi
-
-1. **Quyết hướng, không tự sửa.** Đề nghị theo thứ tự (a) đổi `full-gpl` → **`lgpl`** nếu codec đang
-   dùng (mp3/aac/opus, LAME, Vorbis) đều có trong bản LGPL ⇒ **xoá cả vấn đề**, không cần thêm tài
-   liệu; (b) nếu buộc phải giữ `full-gpl` thì phải công bố nguồn theo GPL + ghi rõ trong app.
-   **Việc (a) đụng `pubspec.yaml` — nhánh tài liệu không tự làm.**
-2. **Thêm `showLicensePage`** (1 mục menu) — ~20 dòng `lib/`, phủ 280 gói đúng cách thay vì chép tay.
-3. **`THIRD_PARTY.md`** cho 3 submodule.
-4. **Cổng `tool/license_guard.py`**: `pubspec.lock` xuất hiện gói GPL/AGPL mà `THIRD_PARTY.md`
-   không có mục ⇒ **ĐỎ**. Luật bằng cổng, không bằng ghi chú. *(Việc này `tool/` — làm được ngay
-   khi HUB cấp mã.)*
-5. **Không** sửa `README`, `KANBAN` (ngoài dòng thẻ đã thêm), hộp thư, hay dòng `AGENT-SYNC` có sẵn.
+1. **Kiểm kê thật** — cho **từng cấu hình** Android / iOS / Linux / Windows:
+   plugin native, binary thực trong từng asset beta, **URL + phiên bản + configure flags + giấy
+   phép + nguồn tương ứng**.
+2. **Kiểm lệnh đang dùng**: MP3 / Opus / AAC / H.264 (`libx264`) và **lựa chọn fallback** nếu thiếu.
+   Ghi rõ thay đổi hành vi nếu có.
+3. **`showLicensePage`**: khảo sát vị trí + bổ sung **nếu phù hợp**. **KHÔNG** khẳng định nó tự
+   liệt kê đủ 280 gói / native / submodule — phải **kiểm nội dung thực**, cả `LICENSE`/notice
+   native và giấy phép dữ liệu, và có test.
+4. **`THIRD_PARTY`** dựa trên **thành phần thật được phân phối** — **không** chỉ 3 submodule.
+5. **`license_guard.py`: CHƯA viết.** Bằng chứng phản ví dụ, đã kiểm:
+   - tên `ffmpeg_kit_flutter_new` **không chứa** chuỗi `gpl` ⇒ `grep -i gpl pubspec.lock` **trượt**
+   - native variants tải qua **Gradle / CocoaPods / CMake**, không nằm trong `pubspec.lock`
+   - một guard chỉ kiểm **sự tồn tại** notice **không chứng minh tuân thủ**
+   ⇒ thiết kế **allowlist/manifest + test âm/dương** **sau khi** kiểm kê xong, không trước.
+6. **KHÔNG** sửa `mailbox` / `README` / `KANBAN` để vượt cổng. Không nhận / viết code trước khi
+   cổng cấp chính thức.
 
 ## Nghiệm thu
 
-- `grep -i 'gpl' pubspec.lock` **không** còn gói `full-gpl`, **hoặc** có `THIRD_PARTY.md` ghi rõ
-  nghĩa vụ và cách tuân thủ.
-- `showLicensePage` **mở được** trên máy thật/emulator và liệt kê **≥ 280** gói.
-- `THIRD_PARTY.md` có đủ 3 submodule: URL + giấy phép + phiên bản pin.
-- `python3 tool/license_guard.py --check` **exit 0** trên cây sạch; **exit 1** khi thêm một gói GPL
-  giả vào lock (test âm).
-- `flutter analyze` + cổng CI xanh trên SHA cuối; báo lệnh, exit code, số run. Không có Flutter thì
-  ghi **chưa kiểm**, không tuyên bố xanh.
-- **QA máy thật: chưa kiểm** — gộp vào QA beta, không build riêng.
+- Có **bảng kiểm kê** theo cấu hình × thành phần, mỗi dòng: tên · phiên bản · cách liên kết ·
+  giấy phép · nguồn/notice tương ứng · **đo được**, không suy.
+- Nêu rõ **cấu hình nào** có rủi ro và **vì sao**, kèm dẫn chứng; **không** kết luận pháp lý.
+- Với H.264: ghi rõ `libx264` lấy từ đâu trong **asset beta thật**, hoặc ghi **chưa kiểm**.
+- `showLicensePage` (nếu thêm): **nội dung thực** đã kiểm — không hứa "tự đủ".
+- `license_guard.py` (nếu viết): có **test âm** (thêm gói GPL giả ⇒ ĐỎ) và **test dương** (cây
+  sạch ⇒ XANH); và giải thích vì sao nó **không** chỉ kiểm sự tồn tại notice.
+- `flutter analyze` + cổng CI trên SHA cuối; báo lệnh/exit code/số run. Không có Flutter thì ghi
+  **chưa kiểm**.
+- **QA máy thật: chưa kiểm** — gộp vào QA beta, không build nhánh lẻ.
+- **Beta `1.40.0-Beta` đã phát hành TRƯỚC phát hiện này** — chưa kiểm nội dung/nguồn đi kèm các
+  asset đã phát hành. Trước lần phát hành beta **tiếp theo**, phải chốt căn cứ giấy phép/notice.
 
 ## Nhận việc
 
-Đọc thư này, kiểm ba lớp chống trùng theo `docs/project/MAILBOX.md`, chạy
-`python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-12-AUDIT-GPL-001.md` và
-`python3 tool/hop_thu.py --nhan AUDIT-GPL-001 --nhanh arena/<session-id>-in4up` với nhánh thật.
-Thêm dòng `AGENT-SYNC` của mình, commit và push chứng nhận **trước** khi code; mở PR sớm. Dòng báo
-cáo đầu tiên: **EM NHẬN `AUDIT-GPL-001` — nhánh của mình**. Không nhận nếu thấy có người đã nhận,
-card không còn `proposed`, hoặc PR trùng.
+**Chưa được cấp.** Thư này **chưa** nằm trong `docs/project/MAILBOX.md`. `--kiem-thu` exit 0 chỉ
+nghĩa là **đúng dạng**, **không** nghĩa là đã được cấp. Người nhận chỉ được bắt đầu sau khi:
+(1) HUB thêm dòng `THU-12` vào `MAILBOX.md`; (2) kiểm ba lớp chống trùng; (3) thêm dòng
+`AGENT-SYNC` của mình và push chứng nhận; (4) dòng báo cáo đầu tiên: **EM NHẬN `AUDIT-GPL-001` —
+nhánh của mình**.

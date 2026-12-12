@@ -10,17 +10,41 @@ loader Dart ở lane ICONIZE-001b phải đọc đúng format này):
   irregular_lemmas.json — copy từ tool/iconize/data/irregular_lemmas.json
 
 Nguồn dữ liệu (tải thủ công / git sparse clone — KHÔNG commit vào repo):
-  --brysbaert  Concreteness_ratings_Brysbaert_et_al_BRM.txt (Brysbaert et al.
-               2014, Behavior Research Methods — có cột SUBTLEX + Dom_Pos)
+  --lancaster  Lancaster Sensorimotor Norms (Lynott, Connell, Brysbaert,
+               Brand & Carney 2020, Behavior Research Methods 52) — CSV
+               39.707 từ, CC BY 4.0, phát hành chính thức tại osf.io/7emr6.
+               Thay cho Brysbaert et al. 2014 (CC BY-NC-ND 3.0 — điều khoản
+               ND không cho phân phối bản dẫn xuất; xem ATTRIBUTION.md).
+  --wordnet    thư mục WordNet 3.0 chứa index.noun / index.verb / index.adj
+               (Princeton WordNet — giấy phép WordNet 3.0 License, cho phép
+               phân phối lại kèm ghi chú bản quyền). Dùng để gán từ loại.
   --cldr       cldr-annotations-full/annotations/en/annotations.json
                (unicode-org/cldr-json)
   --twemoji    thư mục assets/svg của github.com/jdecked/twemoji
+  Xếp hạng tần suất: thư viện `wordfreq` (pip install wordfreq) — chỉ dùng
+  THỨ TỰ lúc build để cắt --max-icons, không đóng gói giá trị nào vào app.
 
-Luật chọn từ (ADR-0101, blueprint mục 10):
-  - Danh từ (Dom_Pos=Noun)      : Conc.M >= 4.0
-  - Tính từ (Dom_Pos=Adjective) : Conc.M >= 4.5
-  - Động từ: KHÔNG vào index v1 (chốt #1 — default giữ chữ; Action Pack = v2)
-  - Xếp hạng theo SUBTLEX giảm dần, cắt tại --max-icons (mặc định 2000)
+Điểm "concreteness" từ Lancaster = max cường độ 5 giác quan NGOẠI CẢM
+(Visual/Haptic/Auditory/Gustatory/Olfactory .mean, thang 0–5). Loại
+Interoceptive vì nó đẩy từ cảm xúc/trạng thái (happy, love, sleep) lên cao
+dù chúng phải giữ chữ. Điểm thô được map affine về thang lưu trữ sao cho
+ngưỡng chọn danh từ (raw 3.6) rơi đúng ngưỡng engine 4.0 và 5.0 giữ nguyên:
+  stored = 4.0 + (raw − 3.6) × (5.0 − 4.0) / (5.0 − 3.6)
+Engine Dart (iconize_engine.dart) giữ nguyên ngưỡng 4.0/4.5 — không đổi code.
+
+Từ loại: WordNet tagsense_cnt (tần suất sense gắn thẻ trong SemCor) quyết
+định POS trội; hòa → synset_cnt → ưu tiên NOUN > ADJ > VERB. Một bảng hiệu
+chỉnh biên tập nhỏ (tool/iconize/data/concreteness_overrides.json — tự soạn,
+không trích từ dataset nào) sửa các ca proxy/POS sai rõ ràng, có ghi lý do.
+
+Luật chọn từ vào icon_index (cập nhật theo nguồn mới):
+  - CHỈ danh từ: POS=NOUN và raw >= 3.6 (tương đương stored >= 4.0).
+  - Tính từ KHÔNG vào index v2-nguồn: thang ngoại cảm Lancaster không tách
+    được màu sắc/thuộc tính nên giữ chữ toàn bộ (ADR-0101 ngưỡng 4.5 giữ
+    nguyên phía engine — index không cấp key ADJ nên không kích hoạt).
+  - Động từ: KHÔNG vào index v1 (chốt #1 — default giữ chữ; Action Pack v2).
+  - Xếp hạng: điểm match → tần suất wordfreq giảm dần → alphabet, cắt tại
+    --max-icons (mặc định 2000).
 
 Mọi file .bin mở đầu bằng Magic Header 8 byte ASCII "ICNB0001" + u32 version.
 Little-endian toàn bộ. Chạy: python3 tool/iconize/build_icon_assets.py --help
@@ -40,44 +64,102 @@ MAGIC = b"ICNB0001"
 VERSION = 1
 
 POS_NOUN, POS_VERB, POS_ADJ, POS_OTHER = 0, 1, 2, 3
-POS_LABEL = {POS_NOUN: "NOUN", POS_ADJ: "ADJ"}  # chỉ 2 loại vào icon_index v1
+POS_LABEL = {POS_NOUN: "NOUN"}  # chỉ NOUN vào icon_index (xem docstring)
+POS_NAME_TO_CODE = {"NOUN": POS_NOUN, "VERB": POS_VERB, "ADJ": POS_ADJ,
+                    "OTHER": POS_OTHER}
 
-# Chỉ giữ concreteness >= ngưỡng này trong concreteness.bin (engine chỉ cần
-# membership quanh ngưỡng 4.0/4.5; từ mờ nghĩa hơn 3.5 chắc chắn giữ chữ).
-CONC_KEEP_MIN = 3.5
-CONC_NOUN_MIN = 4.0
-CONC_ADJ_MIN = 4.5
+# Ngưỡng trên thang RAW Lancaster (0–5, max 5 giác quan ngoại cảm).
+RAW_KEEP_MIN = 3.5   # chỉ giữ trong concreteness.bin từ raw >= 3.5
+RAW_NOUN_MIN = 3.6   # danh từ vào index khi raw >= 3.6 (stored = 4.0)
+
+
+def rescale(raw: float) -> float:
+    """Map thang raw Lancaster → thang stored khớp ngưỡng engine 4.0."""
+    return 4.0 + (raw - 3.6) * (5.0 - 4.0) / (5.0 - 3.6)
+
 
 SKIN_TONES = set(range(0x1F3FB, 0x1F400))
 REGIONAL = set(range(0x1F1E6, 0x1F200))
 FE0F = 0xFE0F
 
+# 5 cột giác quan ngoại cảm của Lancaster (loại Interoceptive.mean).
+LANCASTER_EXTERNAL = [
+    "Visual.mean", "Haptic.mean", "Auditory.mean",
+    "Gustatory.mean", "Olfactory.mean",
+]
 
-def parse_brysbaert(path: Path):
-    """→ dict word -> (conc: float, pos: int, subtlex: int). Chỉ từ đơn."""
+
+def load_overrides(path: Path):
+    """→ (pos_override: dict word->int, conc_override: dict word->float)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    pos = {w: POS_NAME_TO_CODE[p] for w, p in data.get("pos", {}).items()}
+    conc = {w: float(v) for w, v in data.get("conc_raw", {}).items()}
+    return pos, conc
+
+
+def load_wordnet(wn_dir: Path):
+    """→ dict pos_letter -> {lemma: (tagsense_cnt, synset_cnt)}."""
     out = {}
-    pos_map = {"Noun": POS_NOUN, "Verb": POS_VERB, "Adjective": POS_ADJ}
-    with path.open(encoding="utf-8", errors="replace") as f:
-        header = f.readline().rstrip("\r\n").split("\t")
-        idx = {name: i for i, name in enumerate(header)}
-        for line in f:
-            cols = line.rstrip("\r\n").split("\t")
-            if len(cols) < len(header):
-                continue
-            word = cols[idx["Word"]].strip().lower()
-            if cols[idx["Bigram"]] != "0":  # bỏ cụm 2 từ
-                continue
+    for letter, fname in (("n", "index.noun"), ("v", "index.verb"),
+                          ("a", "index.adj")):
+        table = {}
+        with (wn_dir / fname).open(encoding="utf-8") as f:
+            for line in f:
+                if line.startswith(" "):  # phần license đầu file
+                    continue
+                parts = line.split()
+                lemma = parts[0]
+                if "_" in lemma:  # cụm nhiều từ — ngoài phạm vi
+                    continue
+                p_cnt = int(parts[3])
+                tagsense = int(parts[5 + p_cnt])
+                synsets = int(parts[2])
+                table[lemma] = (tagsense, synsets)
+        out[letter] = table
+    return out
+
+
+def dominant_pos(word: str, wn, pos_override) -> int:
+    """POS trội theo WordNet tagsense; hòa → synset; ưu tiên N > ADJ > V."""
+    forced = pos_override.get(word)
+    if forced is not None:
+        return forced
+    cands = []
+    for letter, code, prio in (("n", POS_NOUN, 0), ("a", POS_ADJ, 1),
+                               ("v", POS_VERB, 2)):
+        entry = wn[letter].get(word)
+        if entry is not None:
+            cands.append((-entry[0], -entry[1], prio, code))
+    if not cands:
+        return POS_OTHER
+    cands.sort()
+    return cands[0][3]
+
+
+def parse_lancaster(path: Path, wn, pos_override, conc_override):
+    """→ dict word -> (raw_conc: float, pos: int, freq: int). Chỉ từ đơn."""
+    try:
+        from wordfreq import zipf_frequency
+    except ImportError:
+        sys.exit("Thiếu thư viện wordfreq — chạy: pip install wordfreq")
+    import csv
+
+    out = {}
+    with path.open(newline="", encoding="utf-8", errors="replace") as f:
+        for row in csv.DictReader(f):
+            word = row["Word"].strip().lower()
             if not re.fullmatch(r"[a-z][a-z'-]*", word):
                 continue
             try:
-                conc = float(cols[idx["Conc.M"]])
-                subtlex = int(float(cols[idx["SUBTLEX"]]))
-            except ValueError:
+                raw = max(float(row[c]) for c in LANCASTER_EXTERNAL)
+            except (ValueError, KeyError):
                 continue
-            pos = pos_map.get(cols[idx["Dom_Pos"]].strip(), POS_OTHER)
-            prev = out.get(word)
-            if prev is None or subtlex > prev[2]:
-                out[word] = (conc, pos, subtlex)
+            raw = conc_override.get(word, raw)
+            if word in out:  # Lancaster không trùng từ; phòng hộ tất định
+                continue
+            pos = dominant_pos(word, wn, pos_override)
+            freq = int(zipf_frequency(word, "en") * 1000)
+            out[word] = (raw, pos, freq)
     return out
 
 
@@ -120,16 +202,12 @@ def score(word: str, tts: str, kws: set[str]) -> int:
     return 0
 
 
-def pick_icons(bry, cldr, twemoji_dir: Path, max_icons: int):
+def pick_icons(src, cldr, twemoji_dir: Path, max_icons: int):
     """→ (index: dict key->icon_name, bundle: dict icon_name->svg_path)."""
-    # ứng viên: (−score, −subtlex, số codepoint, tên file) để sort tất định
+    # ứng viên: (−score, −freq, số codepoint, tên file) để sort tất định
     candidates = []
-    for word, (conc, pos, subtlex) in bry.items():
-        if pos == POS_NOUN and conc >= CONC_NOUN_MIN:
-            pass
-        elif pos == POS_ADJ and conc >= CONC_ADJ_MIN:
-            pass
-        else:
+    for word, (raw, pos, freq) in src.items():
+        if pos != POS_NOUN or raw < RAW_NOUN_MIN:
             continue
         best = None
         for emoji, (tts, kws) in cldr.items():
@@ -145,8 +223,8 @@ def pick_icons(bry, cldr, twemoji_dir: Path, max_icons: int):
             if best is None or key < best[0]:
                 best = (key, svg)
         if best is not None:
-            candidates.append((-best[0][0], subtlex, word, pos, best[1]))
-    # ưu tiên: score cao → SUBTLEX cao → chữ cái (tất định)
+            candidates.append((-best[0][0], freq, word, pos, best[1]))
+    # ưu tiên: score cao → tần suất wordfreq cao → chữ cái (tất định)
     candidates.sort(key=lambda t: (-t[0], -t[1], t[2]))
     index: dict[str, str] = {}
     bundle: dict[str, Path] = {}
@@ -164,11 +242,11 @@ def _header(count: int) -> bytes:
     return MAGIC + struct.pack("<II", VERSION, count)
 
 
-def write_concreteness(path: Path, bry):
+def write_concreteness(path: Path, src):
     rows = sorted(
-        (w, conc, pos)
-        for w, (conc, pos, _f) in bry.items()
-        if conc >= CONC_KEEP_MIN
+        (w, rescale(raw), pos)
+        for w, (raw, pos, _f) in src.items()
+        if raw >= RAW_KEEP_MIN
     )
     blob = bytearray()
     offsets = []
@@ -176,7 +254,7 @@ def write_concreteness(path: Path, bry):
         offsets.append(len(blob))
         wb = w.encode("utf-8")
         blob += struct.pack("<H", len(wb)) + wb
-        blob += struct.pack("<BB", round(conc * 10), pos)
+        blob += struct.pack("<BB", min(50, round(conc * 10)), pos)
     out = _header(len(rows)) + struct.pack(f"<{len(rows)}I", *offsets) + blob
     path.write_bytes(out)
     return len(rows)
@@ -243,6 +321,15 @@ def _lookup_sorted(b: bytes, key: bytes):
     return None
 
 
+def _all_keys(b: bytes):
+    count = struct.unpack_from("<I", b, 12)[0]
+    blob0 = 16 + 4 * count
+    for i in range(count):
+        rec = blob0 + struct.unpack_from("<I", b, 16 + 4 * i)[0]
+        klen = struct.unpack_from("<H", b, rec)[0]
+        yield b[rec + 2 : rec + 2 + klen].decode("utf-8")
+
+
 def verify(out_dir: Path):
     conc = (out_dir / "concreteness.bin").read_bytes()
     idx = (out_dir / "icon_index.bin").read_bytes()
@@ -256,11 +343,21 @@ def verify(out_dir: Path):
     c10, pos = struct.unpack_from("<BB", conc, p)
     assert c10 >= 40 and pos == POS_NOUN, f"cat: conc={c10/10} pos={pos}"
     assert _lookup_sorted(conc, b"freedom") is None, "'freedom' phải bị loại"
+    # kiss: hợp đồng test bridge — POS=VERB (giữ chữ khi không hint) nhưng
+    # stored >= 4.0 để posHint NOUN mở đường cho icon user.
+    p = _lookup_sorted(conc, b"kiss")
+    assert p is not None, "concreteness: thiếu 'kiss'"
+    c10, pos = struct.unpack_from("<BB", conc, p)
+    assert pos == POS_VERB and c10 >= 40, f"kiss: conc={c10/10} pos={pos}"
 
     p = _lookup_sorted(idx, b"cat|NOUN")
     assert p is not None, "icon_index: thiếu 'cat|NOUN'"
     icon_id = struct.unpack_from("<H", idx, p)[0]
     assert icon_id < n_icons
+    assert _lookup_sorted(idx, b"taste|NOUN") is not None, "thiếu 'taste|NOUN'"
+    assert _lookup_sorted(idx, b"kiss|NOUN") is None, "'kiss|NOUN' phải vắng"
+    assert not any(k.endswith("|ADJ") for k in _all_keys(idx)), \
+        "index v2-nguồn không được chứa khóa ADJ"
     # đọc SVG của cat từ bundle
     toc_at = 16 + 14 * icon_id
     d_off, d_len, _n_off, _n_len = struct.unpack_from("<IIIH", pack, toc_at)
@@ -282,7 +379,10 @@ def verify(out_dir: Path):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--brysbaert", type=Path, required=True)
+    ap.add_argument("--lancaster", type=Path, required=True,
+                    help="CSV Lancaster Sensorimotor Norms (39.707 từ)")
+    ap.add_argument("--wordnet", type=Path, required=True,
+                    help="thư mục WordNet 3.0 (index.noun/verb/adj)")
     ap.add_argument("--cldr", type=Path, required=True)
     ap.add_argument("--twemoji", type=Path, required=True, help="thư mục assets/svg")
     ap.add_argument("--out", type=Path, default=Path("assets/iconize"))
@@ -290,20 +390,25 @@ def main() -> int:
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
-    bry = parse_brysbaert(args.brysbaert)
+    data_dir = Path(__file__).parent / "data"
+    pos_override, conc_override = load_overrides(
+        data_dir / "concreteness_overrides.json")
+    wn = load_wordnet(args.wordnet)
+    src = parse_lancaster(args.lancaster, wn, pos_override, conc_override)
     cldr = parse_cldr(args.cldr)
-    print(f"Brysbaert: {len(bry)} từ đơn · CLDR: {len(cldr)} emoji chú giải")
+    print(f"Lancaster: {len(src)} từ đơn · CLDR: {len(cldr)} emoji chú giải · "
+          f"override: {len(pos_override)} POS + {len(conc_override)} conc")
 
-    index, bundle = pick_icons(bry, cldr, args.twemoji, args.max_icons)
+    index, bundle = pick_icons(src, cldr, args.twemoji, args.max_icons)
     print(f"Match được {len(index)} khóa lemma|POS → {len(bundle)} icon duy nhất")
 
     icon_ids = write_icons_bundle(args.out / "icons_bundle.bin", bundle)
     write_icon_index(args.out / "icon_index.bin", index, icon_ids)
-    n = write_concreteness(args.out / "concreteness.bin", bry)
-    print(f"concreteness.bin giữ {n} từ (Conc.M >= {CONC_KEEP_MIN})")
+    n = write_concreteness(args.out / "concreteness.bin", src)
+    print(f"concreteness.bin giữ {n} từ (raw >= {RAW_KEEP_MIN})")
 
-    src = Path(__file__).parent / "data" / "irregular_lemmas.json"
-    shutil.copyfile(src, args.out / "irregular_lemmas.json")
+    shutil.copyfile(data_dir / "irregular_lemmas.json",
+                    args.out / "irregular_lemmas.json")
 
     for f in sorted(args.out.iterdir()):
         print(f"  {f.name:24} {f.stat().st_size:>9,} B")

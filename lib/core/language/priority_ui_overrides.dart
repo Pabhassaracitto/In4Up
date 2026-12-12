@@ -10948,12 +10948,12 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '表情圖示：Twemoji — © 2020 Twitter, Inc 及其他貢獻者，由 Jdecked 維護；圖形依 CC-BY 4.0 授權發布。',
     'si': 'ඉමෝජි චිත්‍ර: Twemoji — © 2020 Twitter, Inc සහ වෙනත් දායකයින්, Jdecked විසින් නඩත්තු කෙරේ; චිත්‍ර CC-BY 4.0 බලපත්‍රය යටතේ නිකුත් කර ඇත.',
   },
-  'Độ cụ thể từ vựng: Brysbaert, Warriner & Kuperman (2014), Concreteness ratings for 40 thousand English word lemmas, Behavior Research Methods 46 — kèm xếp hạng tần suất SUBTLEX.': {
-    'en': 'Word concreteness: Brysbaert, Warriner & Kuperman (2014), Concreteness ratings for 40 thousand English word lemmas, Behavior Research Methods 46 — with SUBTLEX frequency ranking.',
-    'hi': 'शब्द मूर्तता: Brysbaert, Warriner & Kuperman (2014), Concreteness ratings for 40 thousand English word lemmas, Behavior Research Methods 46 — SUBTLEX आवृत्ति रैंकिंग सहित।',
-    'zh': '词汇具体度：Brysbaert、Warriner 与 Kuperman（2014），Concreteness ratings for 40 thousand English word lemmas，Behavior Research Methods 46 — 含 SUBTLEX 词频排序。',
-    'zh_TW': '詞彙具體度：Brysbaert、Warriner 與 Kuperman（2014），Concreteness ratings for 40 thousand English word lemmas，Behavior Research Methods 46 — 含 SUBTLEX 詞頻排序。',
-    'si': 'වචන සංයුක්තතාව: Brysbaert, Warriner & Kuperman (2014), Concreteness ratings for 40 thousand English word lemmas, Behavior Research Methods 46 — SUBTLEX සංඛ්‍යාත ශ්‍රේණිගත කිරීම සමඟ.',
+  'Độ cụ thể từ vựng: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, giấy phép CC-BY 4.0; từ loại từ Princeton WordNet 3.0.': {
+    'en': 'Word concreteness: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 licence; part-of-speech from Princeton WordNet 3.0.',
+    'hi': 'शब्द मूर्तता: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 लाइसेंस; शब्द-भेद Princeton WordNet 3.0 से।',
+    'zh': '词汇具体度：Lancaster Sensorimotor Norms——Lynott、Connell、Brysbaert、Brand 与 Carney（2020），Behavior Research Methods 52，CC-BY 4.0 许可；词性来自 Princeton WordNet 3.0。',
+    'zh_TW': '詞彙具體度：Lancaster Sensorimotor Norms——Lynott、Connell、Brysbaert、Brand 與 Carney（2020），Behavior Research Methods 52，CC-BY 4.0 授權；詞性來自 Princeton WordNet 3.0。',
+    'si': 'වචන සංයුක්තතාව: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 බලපත්‍රය; පද වර්ග Princeton WordNet 3.0 වෙතින්.',
   },
   'Map từ sang emoji dẫn xuất lúc build từ Unicode CLDR (Unicode License v3) — dữ liệu CLDR không đóng gói trong app.': {
     'en': 'Word-to-emoji mapping derived at build time from Unicode CLDR (Unicode License v3) — CLDR data is not bundled in the app.',

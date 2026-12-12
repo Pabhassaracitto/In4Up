@@ -91,7 +91,7 @@ class IconizeAttributionBody extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           context.uiText(
-            'Độ cụ thể từ vựng: Brysbaert, Warriner & Kuperman (2014), Concreteness ratings for 40 thousand English word lemmas, Behavior Research Methods 46 — kèm xếp hạng tần suất SUBTLEX.',
+            'Độ cụ thể từ vựng: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, giấy phép CC-BY 4.0; từ loại từ Princeton WordNet 3.0.',
           ),
           style: body,
         ),

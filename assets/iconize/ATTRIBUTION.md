@@ -1,53 +1,73 @@
-# Attribution — assets/iconize (ICONIZE-001, ADR-0101)
+# Ghi công & giấy phép — assets/iconize (ICONIZE-001)
 
-Nội dung thư mục này do `tool/iconize/build_icon_assets.py` sinh ra.
-KHÔNG sửa tay — chạy lại tool để tái sinh (output tất định).
+Nội dung ghi công hiển thị TRONG APP tại sheet "Mật độ icon hóa" →
+"Nguồn icon & giấy phép" (widget `IconizeAttributionBody` — nhúng lại được
+ở màn About khi màn đó ra đời). File này là bản đầy đủ phía repo.
 
-## icons_bundle.bin
+## 1. Twemoji — đồ họa icon (BUNDLE trong app)
 
-SVG từ **Twemoji** (https://github.com/jdecked/twemoji)
-— Copyright 2020 Twitter, Inc and other contributors; duy trì bởi Jdecked
-và cộng đồng. Đồ họa phát hành theo **CC-BY 4.0**
-(https://creativecommons.org/licenses/by/4.0/).
-Dòng attribution này PHẢI xuất hiện trong màn About của app khi tính năng
-Iconize phát hành (tiêu chí nghiệm thu Khối E, blueprint mục 7.2).
+- Nguồn: <https://github.com/jdecked/twemoji> (fork duy trì cộng đồng).
+- © 2020 Twitter, Inc và cộng đồng đóng góp; duy trì bởi Jdecked.
+- Giấy phép đồ họa: **CC-BY 4.0** — <https://creativecommons.org/licenses/by/4.0/>.
+- Dạng đóng gói: SVG gốc, không sửa đổi, gói trong `icons_bundle.bin`.
 
-## concreteness.bin (kèm xếp hạng tần suất SUBTLEX)
+## 2. Lancaster Sensorimotor Norms — điểm cụ thể từ vựng (DẪN XUẤT, bundle)
 
-Dẫn xuất từ: Brysbaert, M., Warriner, A.B., & Kuperman, V. (2014).
-*Concreteness ratings for 40 thousand generally known English word lemmas.*
-Behavior Research Methods, 46, 904–911. Citation bắt buộc giữ nguyên.
+- Nguồn: Lynott, D., Connell, L., Brysbaert, M., Brand, J., & Carney, J.
+  (2020). *The Lancaster Sensorimotor Norms: multidimensional measures of
+  perceptual and action strength for 39,707 English words.* Behavior
+  Research Methods, 52, 1271–1291.
+- Phát hành chính thức: <https://osf.io/7emr6/> — giấy phép **CC BY 4.0**
+  (cho phép phân phối bản dẫn xuất kèm ghi công).
+- Dạng đóng gói: `concreteness.bin` lưu điểm DẪN XUẤT = max cường độ
+  5 giác quan ngoại cảm (Visual/Haptic/Auditory/Gustatory/Olfactory),
+  map affine về thang ngưỡng engine (xem `tool/iconize/build_icon_assets.py`),
+  kèm bảng hiệu chỉnh biên tập tự soạn
+  (`tool/iconize/data/concreteness_overrides.json`).
+- **Lịch sử nguồn**: bản build trước dùng Brysbaert, Warriner & Kuperman
+  (2014) — xác minh vòng nghiệm thu 10/2026 cho thấy giấy phép gốc là
+  **CC BY-NC-ND 3.0** (crr.ugent.be/archives/1330): điều khoản ND không cho
+  phân phối bản dẫn xuất → đã thay nguồn theo quyết định owner. Không còn
+  dữ liệu Brysbaert 2014 hay SUBTLEX nào trong asset đóng gói.
 
-**Điều khoản phân phối — XÁC MINH 2026-12-11 (nghiệm thu HUB #355 vòng 2
-mục 5), không còn ghi chung chung "miễn phí cho nghiên cứu":**
+## 3. Princeton WordNet 3.0 — từ loại (DẪN XUẤT, bundle)
 
-- Trang phát hành của nhóm tác giả (crr.ugent.be/archives/1330, bản lưu
-  web.archive.org/web/20230925032140/http://crr.ugent.be/archives/1330)
-  ghi giấy phép **CC BY-NC-ND 3.0 Unported**. Mirror GitHub
-  `ArtsEngine/concreteness` (nguồn tải của build tool) **không có file
-  LICENSE** → không cấp thêm quyền gì.
-- NC-ND = phi thương mại + **không phân phối bản dẫn xuất**.
-  `concreteness.bin` là bản dẫn xuất (lọc ≥3.5, làm tròn ×10, gộp POS)
-  được đóng gói trong app ⇒ **trạng thái phân phối: CHỜ OWNER QUYẾT**,
-  các phương án: (a) xin phép tác giả qua email — tiền lệ: wordfreq đã
-  được Marc Brysbaert cho phép phân phối SUBTLEX "for any purpose" qua
-  email (github.com/rspeer/wordfreq, mục License); (b) thay nguồn bằng
-  Lancaster Sensorimotor Norms 2020 — **CC BY 4.0** trên OSF
-  (osf.io/7emr6), cho dẫn xuất + phân phối, cần rebuild asset; (c) không
-  bundle, nhận bảng do người dùng tự cung cấp.
-- SUBTLEX-US: app **không bundle** giá trị tần suất — build tool chỉ dùng
-  THỨ TỰ xếp hạng để cắt top icon. Giấy phép nguồn ghi không thống nhất
-  (OpenLexicon: CC BY-SA; trang OSF chính thức osf.io/djpqz: "Other");
-  ghi nhận ở đây để minh bạch mức phơi nhiễm (chỉ thứ tự, không dữ liệu).
+- Nguồn: WordNet 3.0, Princeton University — <https://wordnet.princeton.edu/>.
+- Giấy phép: **WordNet 3.0 License** (BSD-style, cho phép dùng/sao chép/phân
+  phối bản dẫn xuất với điều kiện giữ ghi chú). Ghi chú bắt buộc:
+  > WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.
+  > THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON UNIVERSITY
+  > MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED.
+- Dạng đóng gói: byte POS trong `concreteness.bin` dẫn xuất từ tần suất
+  sense (`tagsense_cnt`) của index.noun/index.verb/index.adj.
 
-## icon_index.bin
+## 4. Unicode CLDR — map từ → emoji (CHỈ DÙNG LÚC BUILD, không bundle)
 
-Map lemma→emoji dẫn xuất lúc build từ **Unicode CLDR** annotations
-(https://github.com/unicode-org/cldr-json) — Unicode License v3
-(https://www.unicode.org/license.txt). Dữ liệu CLDR chỉ dùng lúc build,
-không bundle trong app.
+- Nguồn: <https://github.com/unicode-org/cldr-json>
+  (cldr-annotations-full, en).
+- Giấy phép: **Unicode License v3** — <https://www.unicode.org/license.txt>.
+- Annotations chỉ dùng lúc build để chọn icon cho từ; không có dữ liệu CLDR
+  nào được đóng gói trong app.
 
-## irregular_lemmas.json
+## 5. wordfreq — xếp hạng tần suất (CHỈ DÙNG LÚC BUILD, không bundle)
 
-Bảng curated của dự án In4Up (nguồn: `tool/iconize/data/irregular_lemmas.json`),
-cùng giấy phép với repo.
+- Nguồn: thư viện Python `wordfreq` (Robyn Speer) — pip, bản ghi trong
+  `tool/iconize/README.md`.
+- Chỉ dùng THỨ TỰ tần suất lúc build để cắt `--max-icons`; không giá trị
+  tần suất nào được đóng gói trong app.
+
+## 6. Ảnh người dùng gán cho từ vựng
+
+- Là tài sản của người dùng, chỉ lưu cục bộ trên máy (Hive/local storage),
+  không thuộc phạm vi ghi công này.
+
+## Bảng tóm tắt
+
+| Nguồn | Giấy phép | Vai trò | Bundle? |
+|---|---|---|---|
+| Twemoji (jdecked) | CC-BY 4.0 | SVG icon | ✔ `icons_bundle.bin` |
+| Lancaster Sensorimotor Norms 2020 | CC BY 4.0 | điểm cụ thể (dẫn xuất) | ✔ `concreteness.bin` |
+| Princeton WordNet 3.0 | WordNet License | từ loại (dẫn xuất) | ✔ byte POS |
+| Unicode CLDR annotations | Unicode License v3 | map từ→emoji lúc build | ✘ |
+| wordfreq | (thư viện build) | thứ tự tần suất lúc build | ✘ |
+| Ảnh người dùng | của người dùng | icon ưu tiên tầng 1 | cục bộ |

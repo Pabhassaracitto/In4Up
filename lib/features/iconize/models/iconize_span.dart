@@ -54,7 +54,7 @@ class IconizeSpan {
   /// Nhãn POS chuẩn hóa ("NOUN"/"ADJ" trong v1).
   final String pos;
 
-  /// Điểm concreteness của lemma (thang 1.0–5.0, Brysbaert).
+  /// Điểm concreteness của lemma (thang stored ~3.9–5.0, dẫn xuất Lancaster).
   final double concreteness;
 
   /// Tham chiếu icon dạng `bundle:<tên-codepoint>`, ví dụ "bundle:1f408".

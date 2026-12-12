@@ -12457,3 +12457,18 @@ rename class công khai vì private identifier là library-scoped:
     giá trị; sửa luôn dòng "(CC0)" ghi nhầm trong tool/iconize/README.
     Ghi đủ vào ATTRIBUTION.md + test mở/đọc sheet ghi công từ UI thật.
     3 file test mới nối vào step CI ICONIZE.
+  - 2026-12-11: **owner quyết vòng 3: duyệt nam châm (nhãn gắn theo ủy
+    quyền) + chọn phương án (b) giấy phép → THAY NGUỒN concreteness.**
+    Lancaster Sensorimotor Norms 2020 (CC BY 4.0, osf.io/7emr6) thay
+    Brysbaert 2014; từ loại = WordNet 3.0 tagsense trội; xếp hạng =
+    wordfreq 3.1.1 (chỉ thứ tự, build-only). Proxy điểm = max 5 giác
+    quan NGOẠI CẢM (loại Interoceptive — chặn happy/love/sleep), map
+    affine raw 3.6 → stored 4.0 nên engine GIỮ NGUYÊN ngưỡng 4.0/4.5
+    (không đổi code Dart). Bảng hiệu chỉnh biên tập mới
+    tool/iconize/data/concreteness_overrides.json (heart, từ thời gian,
+    số đếm, màu sắc, kiss/walk/train/fire/ring — mỗi nhóm kèm lý do).
+    Index v2-nguồn CHỈ danh từ (1227 khóa / 751 icon; 17 khóa ADJ cũ
+    bỏ — thang ngoại cảm không tách được màu sắc). Rebuild 3 bin; bộ
+    vàng 53 câu + hợp đồng kiss/taste/freedom mô phỏng đạt 0 fail trên
+    bin thật TRƯỚC khi đẩy. Attribution trong app + i18n ×5 locale +
+    ATTRIBUTION.md + tool README cập nhật theo nguồn mới.

@@ -7,7 +7,8 @@
 // (nguyên tắc #1/#2 của blueprint). Chạy SAU dịch + glossary restore.
 //
 // Phạm vi sau lane 001c:
-//   - `en*`: xử lý đầy đủ; POS mặc định từ Dom_Pos (Brysbaert), bề mặt nào
+//   - `en*`: xử lý đầy đủ; POS mặc định từ bảng concreteness (Lancaster
+//     + WordNet — xem tool/iconize), bề mặt nào
 //     có sẵn phân tích cú pháp (sentence_structure/grammar) truyền
 //     [posHint] để sửa case động từ bị Dom_Pos gán danh từ ("taste") —
 //     engine KHÔNG tự chạy phân tích câu mới (blueprint mục 3.4).
@@ -148,7 +149,7 @@ class DefaultIconizeEngine implements IconizeEngine {
     }
     final lemma = lemmatizer.lemma(lower, isKnown: concreteness.contains);
     var resolved = _resolve(lemma, forcedPos: hinted);
-    // Second-chance cho số nhiều có mặt trong Brysbaert dưới dạng plural
+    // Second-chance cho số nhiều có entry riêng trong bảng concreteness
     // ("drums" là entry riêng → lemmatizer giữ nguyên → index chỉ có
     // "drum|NOUN"): thử lại dạng cắt đuôi, index vẫn là cổng cuối.
     if (resolved == null && lemma == lower) {

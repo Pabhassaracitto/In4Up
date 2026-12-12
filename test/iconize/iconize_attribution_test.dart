@@ -1,7 +1,7 @@
 // ICONIZE-001 — nghiệm thu HUB #355 vòng 2 mục 5: ghi công phải MỞ ĐƯỢC
 // và ĐỌC ĐƯỢC từ UI thật (sheet mật độ → hàng "Nguồn icon & giấy phép"),
 // đủ 4 khoản của assets/iconize/ATTRIBUTION.md: Twemoji CC-BY 4.0,
-// Brysbaert 2014 (+SUBTLEX), CLDR build-only, ảnh cá nhân on-device.
+// Lancaster 2020 (CC BY 4.0) + WordNet 3.0, CLDR build-only, ảnh cá nhân on-device.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +49,8 @@ void main() {
     // 4 khoản bắt buộc — khớp chuỗi ổn định mọi locale.
     expect(find.textContaining('Twemoji'), findsWidgets);
     expect(find.textContaining('CC-BY 4.0'), findsWidgets);
-    expect(find.textContaining('Brysbaert'), findsOneWidget);
+    expect(find.textContaining('Lancaster'), findsOneWidget);
+    expect(find.textContaining('WordNet'), findsOneWidget);
     expect(find.textContaining('CLDR'), findsOneWidget);
     // 2 link chip (trang Twemoji + giấy phép) hiển thị.
     expect(find.byIcon(Icons.open_in_new_rounded), findsNWidgets(2));
@@ -63,7 +64,7 @@ void main() {
       )),
     ));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Brysbaert'), findsOneWidget);
+    expect(find.textContaining('Lancaster'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

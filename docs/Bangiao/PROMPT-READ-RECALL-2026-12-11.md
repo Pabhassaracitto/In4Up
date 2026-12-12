@@ -408,7 +408,8 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > **✅ Số đo đúng** (`python3 tool/do_nfc_viet.py`): `_nfcPairs` **251 cặp**; quét **76 đầu vào**
    > (**6 nhóm biến âm** × (5 thanh × 2 thứ tự **+ 1** biến âm đơn) **+ 2 nhóm `i`/`y`** × 5 thanh
    > = 66 + 10 = **76**; **không** `đ×5` — `đ` không nhận thanh; **không** `8×5×2`=80,
-   > **không** `9×5×2`=90) ⇒ **(1) 14 ca lệch NFC thật**
+   > **không** `9×5×2`=90) ⇒ **(1) 14 ca lệch NFC thật, CHỮ THƯỜNG**
+   > (**14 ca nữa ở chữ HOA — cùng nguyên nhân ⇒ 28 ca cả hai kiểu chữ**)
    > (`ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự`) · **(2) 16 cặp** cùng-ccc **không tương đương chuẩn tắc**.
    >
    > | Thứ tự dấu đầu vào | Kết quả |

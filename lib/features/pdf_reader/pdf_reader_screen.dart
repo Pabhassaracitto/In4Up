@@ -806,6 +806,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                             ),
                           PdfTtsBar(
                             controller: _controller,
+                            // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
+                            // ⇒ thanh không được cộng `padding.bottom` lần nữa.
+                            insetBottom: false,
                             onUserInteraction: () => _showChrome(),
                             showWordlistPanel: _showWordlistPanel,
                             onToggleWordlist: () {
@@ -826,8 +829,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               Positioned(
                 // Neo vào safe area + chiều cao thật của thanh chrome thay vì
                 // số đo cứng 92/20 (khi chrome ẩn, thanh chọn đè lên FAB).
-                bottom: MediaQuery.of(context).padding.bottom +
-                    (_showBottomChrome ? 84 : 16),
+                // SAFE-EDGE-001: dùng helper để nhất quán (nav bar + clamp,
+                // và không cộng đúp nếu sau này dock đổi cách chừa).
+                bottom: bottomInsetOffset(
+                  context,
+                  _showBottomChrome ? 84 : 16,
+                ),
                 left: 16,
                 right: 16,
                 child: _SelectionBar(

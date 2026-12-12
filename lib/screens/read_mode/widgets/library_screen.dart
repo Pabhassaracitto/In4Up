@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
@@ -670,8 +671,11 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: Padding(
+          // SAFE-EDGE-001: `max(nav, bàn phím)` — trước đây chỉ cộng bàn phím,
+          // nên máy KHÔNG có bàn phím mở (dán tay, bấm từ clipboard) thì đáy
+          // sheet sát gesture bar; cộng cả hai thì lại hở khi bàn phím mở.
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            bottom: keyboardAwareBottomOffset(sheetCtx, 0),
             left: 20,
             right: 20,
             top: 20,
@@ -863,25 +867,31 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(),
-          if (showBack) _buildActiveReadingBanner(),
-          _buildTabBar(),
-          // Search bar — hiện khi _isSearching = true
-          if (_isSearching) _buildSearchBar(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabCtrl,
-              children: [
-                _buildRecentTab(),
-                _buildCloudTab(),
-                _buildDeviceTab(),
-              ],
+      // SAFE-EDGE-001: màn Thư viện văn bản không có `AppBar` (header tự dựng)
+      // và mở như route toàn màn hình ⇒ không có gì chừa status bar: tiêu đề +
+      // nút Quay lại nằm dưới vùng giờ/pin. Chừa đúng MỘT lần ở đây.
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(),
+            if (showBack) _buildActiveReadingBanner(),
+            _buildTabBar(),
+            // Search bar — hiện khi _isSearching = true
+            if (_isSearching) _buildSearchBar(),
+            Expanded(
+              child: TabBarView(
+                controller: _tabCtrl,
+                children: [
+                  _buildRecentTab(),
+                  _buildCloudTab(),
+                  _buildDeviceTab(),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: ScaleTransition(
         scale: _fabScale,

@@ -199,4 +199,214 @@ void main() {
       expect(true, isTrue);
     });
   });
+  // ══════════════════════════════════════════════════════════════════════════
+  // SAFE-EDGE-001 (THƯ 19) — phần nối tiếp của SAFE-INSET-001.
+  //
+  // Ba lỗ hổng mà bộ test cũ KHÔNG bắt được, nay pin bằng số:
+  //   1. `padding` = 0 trong khi `viewPadding` ≠ 0 (thanh hệ thống ẩn / bị ô
+  //      đáy của Scaffold ăn mất) ⇒ phải có helper đọc viewPadding cho overlay
+  //      root, ngăn kéo, route toàn màn hình.
+  //   2. Bàn phím: `base + nav + keyboard` là cộng đúp; đúng là
+  //      `base + max(nav, keyboard)`.
+  //   3. Cutout NGANG nằm ở `displayFeatures` chứ không ở `padding`.
+  // ══════════════════════════════════════════════════════════════════════════
+  group('SAFE-EDGE-001 — viewPadding / bàn phím / cutout ngang', () {
+    Widget host(MediaQueryData data, Widget child) => MediaQuery(
+          data: data,
+          child: Directionality(textDirection: TextDirection.ltr, child: child),
+        );
+
+    testWidgets('viewInset đọc viewPadding, không bị padding=0 che mất',
+        (tester) async {
+      late double viewInset;
+      late double padded;
+      await tester.pumpWidget(host(
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 0),
+          viewPadding: EdgeInsets.only(bottom: 34),
+        ),
+        Builder(builder: (context) {
+          viewInset = systemBottomViewInset(context);
+          padded = systemBottomInset(context);
+          return const SizedBox.shrink();
+        }),
+      ));
+      expect(viewInset, 34,
+          reason: 'overlay root/route toàn màn hình vẫn phải thấy thanh cử chỉ');
+      expect(padded, 0,
+          reason: 'trong Scaffold.body, padding đã trừ phần cụm đáy đã ăn');
+    });
+
+    testWidgets('bàn phím: base + max(nav, keyboard) — KHÔNG cộng dồn',
+        (tester) async {
+      late double withKeyboard;
+      late double withoutKeyboard;
+      await tester.pumpWidget(host(
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 34),
+          viewPadding: EdgeInsets.only(bottom: 34),
+          viewInsets: EdgeInsets.only(bottom: 300),
+        ),
+        Builder(builder: (context) {
+          withKeyboard = keyboardAwareBottomOffset(context, 16);
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pumpWidget(host(
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 34),
+          viewPadding: EdgeInsets.only(bottom: 34),
+        ),
+        Builder(builder: (context) {
+          withoutKeyboard = keyboardAwareBottomOffset(context, 16);
+          return const SizedBox.shrink();
+        }),
+      ));
+      expect(withKeyboard, 316, reason: '16 + max(34, 300) — không phải 350');
+      expect(withoutKeyboard, 50, reason: '16 + 34');
+    });
+
+    testWidgets('BottomSafeArea keyboardAware nâng lên trên bàn phím',
+        (tester) async {
+      await tester.pumpWidget(host(
+        // Máy Android: nav bar 34, bàn phím 300 — `padding.bottom` về 0 khi
+        // bàn phím phủ vùng thanh điều hướng (đúng dữ liệu thật của Flutter).
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 0),
+          viewPadding: EdgeInsets.only(bottom: 34),
+          viewInsets: EdgeInsets.only(bottom: 300),
+        ),
+        const BottomSafeArea(
+          keyboardAware: true,
+          child: SizedBox(height: 50, key: Key('dock')),
+        ),
+      ));
+      final padding = tester.widget<Padding>(find.byType(Padding).first);
+      expect((padding.padding as EdgeInsets).bottom, 300,
+          reason: 'dock có ô nhập phải nằm trên bàn phím, không phải 300+34');
+    });
+
+    testWidgets('BottomSafeArea mặc định KHÔNG đổi hành vi cũ', (tester) async {
+      await tester.pumpWidget(host(
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 24),
+          viewPadding: EdgeInsets.only(bottom: 34),
+          viewInsets: EdgeInsets.only(bottom: 300),
+        ),
+        const BottomSafeArea(child: SizedBox(height: 50)),
+      ));
+      final padding = tester.widget<Padding>(find.byType(Padding).first);
+      expect((padding.padding as EdgeInsets).bottom, 24,
+          reason: 'thanh không có ô nhập: không bị đẩy lên khi bàn phím mở');
+    });
+
+    testWidgets('cutout NGANG: chỉ tính displayFeature lọt vào cửa sổ',
+        (tester) async {
+      late double left;
+      late double right;
+      await tester.pumpWidget(host(
+        const MediaQueryData(
+          size: Size(800, 400),
+          padding: EdgeInsets.zero,
+          viewPadding: EdgeInsets.zero,
+          displayFeatures: <DisplayFeature>[
+            // Tai thỏ dọc bên trái, lọt vào cửa sổ 30 px.
+            DisplayFeature(
+              bounds: Rect.fromLTWH(0, 0, 30, 400),
+              type: DisplayFeatureType.cutout,
+              state: DisplayFeatureState.unknown,
+            ),
+            // Feature nằm NGOÀI cửa sổ (toạ độ màn hình khác) — phải bị bỏ qua.
+            DisplayFeature(
+              bounds: Rect.fromLTWH(2000, 0, 40, 400),
+              type: DisplayFeatureType.cutout,
+              state: DisplayFeatureState.unknown,
+            ),
+          ],
+        ),
+        Builder(builder: (context) {
+          left = systemHorizontalInset(context, left: true);
+          right = systemHorizontalInset(context, left: false);
+          return const SizedBox.shrink();
+        }),
+      ));
+      expect(left, 30, reason: 'cạnh trái phải chừa tai thỏ');
+      expect(right, 0, reason: 'feature ngoài cửa sổ KHÔNG được tạo khoảng trống');
+    });
+  });
+
+  // ── Quét nguồn: các điểm neo đáy đã sửa KHÔNG được quay lại số cứng ──────
+  group('SAFE-EDGE-001 — quét nguồn (neo đáy không hardcode)', () {
+    String codeOnly(String path) {
+      final file = File(path);
+      expect(file.existsSync(), isTrue, reason: 'Thiếu file: $path');
+      return file
+          .readAsLinesSync()
+          .map((line) {
+            final index = line.indexOf('//');
+            return index >= 0 ? line.substring(0, index) : line;
+          })
+          .join('\n');
+    }
+
+    test('Read mode: chip Thoát Focus + pill Focus cộng inset thật', () {
+      final code = codeOnly('lib/screens/read_mode/read_mode_screen.dart');
+      expect(RegExp(r'bottom:\s*24\s*,').hasMatch(code), isFalse,
+          reason: 'chip "Thoát Focus" neo đáy 24 cứng ⇒ nằm sau gesture bar');
+      expect(RegExp(r'bottom:\s*98\s*,').hasMatch(code), isFalse,
+          reason: 'pill "Focus" neo đáy 98 cứng ⇒ sai trên máy có nav bar');
+      expect(code.contains('keyboardAwareBottomOffset'), isTrue);
+    });
+
+    test('Overlay root (thanh chọn từ) cộng inset', () {
+      final code =
+          codeOnly('lib/screens/read_mode/widgets/floating_text_actions.dart');
+      expect(RegExp(r'bottom:\s*100\s*,').hasMatch(code), isFalse,
+          reason: 'overlay gắn root nên padding KHÔNG bị Scaffold cắt');
+      expect(code.contains('keyboardAwareBottomOffset'), isTrue);
+    });
+
+    test('Tour linh vật: card không nằm sau thanh điều hướng', () {
+      final code =
+          codeOnly('lib/features/mascot/widgets/mascot_tour_overlay.dart');
+      expect(RegExp(r'bottom:\s*24\s*,').hasMatch(code), isFalse,
+          reason: 'card tour neo đáy 24 cứng trong OverlayEntry root');
+      expect(code.contains('keyboardAwareBottomOffset'), isTrue);
+    });
+
+    test('PDF: thanh TTS không cộng đúp inset với BottomSafeArea', () {
+      final screen = codeOnly('lib/features/pdf_reader/pdf_reader_screen.dart');
+      expect(screen.contains('insetBottom: false'), isTrue,
+          reason: 'dock đã bọc BottomSafeArea ⇒ thanh phải tắt inset riêng');
+      final bar = codeOnly('lib/features/pdf_reader/widgets/pdf_tts_bar.dart');
+      expect(bar.contains('insetBottom'), isTrue);
+    });
+
+    test('PDF: sheet ghi chú không cộng nav + bàn phím', () {
+      final code =
+          codeOnly('lib/features/pdf_reader/widgets/pdf_annotation_sheet.dart');
+      expect(
+          RegExp(r'viewInsets[^;]*padding\.bottom').hasMatch(code), isFalse,
+          reason: 'viewInsets.bottom + padding.bottom là cộng đúp');
+      expect(code.contains('keyboardAwareBottomOffset'), isTrue);
+    });
+
+    test('Thư viện văn bản + Thư viện nghe: có SafeArea ở body', () {
+      // Hai màn này KHÔNG có AppBar (header tự dựng) ⇒ nếu không bọc SafeArea
+      // thì tiêu đề/nút Quay lại nằm dưới status bar.
+      for (final path in const [
+        'lib/screens/read_mode/widgets/library_screen.dart',
+        'lib/screens/listen_mode/widgets/listen_library_screen.dart',
+      ]) {
+        final code = codeOnly(path);
+        expect(RegExp(r'body:\s*SafeArea\(').hasMatch(code), isTrue,
+            reason: '$path: body là Column tự dựng header ⇒ phải bọc SafeArea');
+      }
+    });
+  });
 }

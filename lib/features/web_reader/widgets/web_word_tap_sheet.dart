@@ -1,6 +1,7 @@
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/utils/system_insets.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
@@ -116,7 +117,10 @@ class WebWordTapSheet extends StatelessWidget {
             left: 20,
             right: 20,
             top: 16,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
+            // SAFE-EDGE-001: `max(nav, bàn phím)` — sheet có ô nhập nghĩa;
+            // đọc mỗi `padding.bottom` thì khi bàn phím mở nội dung cuối bị che,
+            // còn khi bàn phím đóng lại thiếu chỗ cho gesture bar.
+            bottom: keyboardAwareBottomOffset(context, 16),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

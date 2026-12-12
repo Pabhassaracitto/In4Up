@@ -318,7 +318,7 @@ void main() {
   testWidgets('background removal failure keeps original and notifies', (
     tester,
   ) async {
-    var writes = 0;
+    var writes = 0, removals = 0;
     final collector = AroundMeCollector(
       lookup: (_, language) => null,
       storePhoto: (_) async => 'local.jpg',
@@ -331,7 +331,10 @@ void main() {
       tester,
       collector,
       // Không có ML Kit trong test ⇒ service trả null ⇒ fallback.
-      remove: (_) async => null,
+      remove: (bytes) async {
+        removals++;
+        return null;
+      },
     );
     await fill(tester);
     // Trên môi trường test không có ML Kit ⇒ service trả null ⇒ fallback.
@@ -348,6 +351,8 @@ void main() {
     );
     await tester.tap(removeButton);
     await tester.pumpAndSettle();
+    // Tách nền phải được gọi (handler gắn vào nút).
+    expect(removals, 1);
     expect(
       find.text(
         'Background removal is not available on this device yet. The original image is kept unchanged.',

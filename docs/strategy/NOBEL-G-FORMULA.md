@@ -605,7 +605,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > không có (`ê`+`U+0323` vẫn rời sau 3 lượt).
 >
 > **14 ca canonical-reordering — phương án A/B/C CHƯA được chọn; khuyến nghị của tôi là B (hàm cục bộ, KHÔNG đổi hàm dùng chung), chờ owner quyết** (chi tiết:
-> `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). **Chưa sửa `lib/` — chưa có số 0 nào để báo.** Chỉ đo được tập hỏng trên 8 nhóm chữ Việt: **76 đầu vào · 14 lệch (1) · 16 cặp (2)**. **0/146** ký tự là con số của một script cũ **đã bị rút** — không dùng. Ký tự
+> `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). **Chưa sửa `lib/` — chưa có số 0 nào để báo.** Chỉ đo được tập hỏng trên 8 nhóm chữ Việt: **76 đầu vào (CHỮ THƯỜNG) · 14 lệch (1) · 16 cặp (2)** — **chữ HOA cũng 14 lệch ⇒ 28 ca cả hai kiểu chữ**. **0/146** ký tự là con số của một script cũ **đã bị rút** — không dùng. Ký tự
 > Việt hoa/thường · **0** từ thật. Test phải quét **76 đầu vào**, không phải 4 từ.
 >
 > **⚠️ Đính chính lần NĂM — sai về CHUẨN, không phải về số.** Tôi gọi các cặp cùng-ccc là *"sửa NFC"*.

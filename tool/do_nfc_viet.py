@@ -142,6 +142,40 @@ def quet(table: dict[str, str]) -> tuple[list, list, int]:
     return loai1, loai2, total
 
 
+def quet_hoa(table: dict[str, str]) -> tuple[list, list]:
+    """Đo CHỮ HOA — chạy CÙNG phép đo với chữ thường, chỉ đổi chữ nền sang hoa.
+
+    Vì sao phải đo: `composeNfc` CÓ xử lý hoa (`lowerBase` + `toUpperCase()`),
+    nhưng bảng chỉ có khoá chữ thường. Hỏng ở hoa là CÙNG nguyên nhân với thường
+    (thiếu khoá 2 dấu), không phải lỗi riêng của hoa — nhưng báo cáo "14 ca" mà
+    không nói "chữ thường" thì người đọc hiểu sai phạm vi.
+    """
+    l1: list[tuple[str, str, str]] = []
+    l2: list[tuple[str, str, str]] = []
+    for base, mod in GROUPS:
+        b = base.upper()
+        for ten, cp in MARKS.items():
+            if ten in ("mũ", "trăng", "móc"):
+                if mod is None or cp != mod:
+                    continue
+                seqs = [b + chr(cp)]
+            elif mod is None:
+                seqs = [b + chr(cp)]
+            else:
+                seqs = [b + chr(cp) + chr(mod), b + chr(mod) + chr(cp)]
+            if mod is not None and ten not in ("mũ", "trăng", "móc"):
+                s_t, s_s = b + chr(cp) + chr(mod), b + chr(mod) + chr(cp)
+                if unicodedata.normalize("NFC", s_t) != unicodedata.normalize("NFC", s_s):
+                    l2.append((s_t, unicodedata.normalize("NFC", s_t),
+                               unicodedata.normalize("NFC", s_s)))
+            for s in seqs:
+                want = unicodedata.normalize("NFC", s)
+                got = compose_nfc(s, table)
+                if got != want:
+                    l1.append((s, want, got))
+    return l1, l2
+
+
 def main() -> int:
     args = sys.argv[1:]
     table = doc_bang()
@@ -169,12 +203,24 @@ def main() -> int:
             print(f"      [{cp}] NFC={n1!r}  ≠  thứ tự đảo NFC={n2!r}")
         print(f"    tập đích: {' '.join(sorted({n2 for _, _, n2 in loai2}))}")
     print()
+    # ── CHỮ HOA: đo riêng. HUB chưa yêu cầu, nhưng nếu không đo thì báo cáo
+    #    "14 ca" bị hiểu là "14 ca cho mọi kiểu chữ" — SAI. Đo được thì phải đo.
+    hoa_loai1, hoa_loai2 = quet_hoa(table)
+    print(f"(1H) CHỮ HOA — cùng nguyên nhân bảng thiếu khoá 2 dấu : {len(hoa_loai1)}")
+    if hoa_loai1:
+        print(f"    tập ({len({w for _, w, _ in hoa_loai1})} ký tự): "
+              f"{' '.join(sorted({w for _, w, _ in hoa_loai1}))}")
+    print(f"(2H) CHỮ HOA cùng-ccc : {len(hoa_loai2)} cặp")
+    print("    ⇒ lỗi thật trên CẢ HAI kiểu chữ: "
+          f"{len(loai1)}+{len(hoa_loai1)} = {len(loai1)+len(hoa_loai1)} ca")
+    print()
     print("(3) NGOÀI PHẠM VI : CHƯA KIỂM.")
     print("    Công cụ này CHỈ đo:")
     print(f"      · {len(GROUPS)} nhóm chữ Việt hợp lệ (6 nhóm có biến âm + i/y), CHỮ THƯỜNG")
     print("      · 5 thanh; KHÔNG có 'đ' (đ không nhận thanh)")
-    print("    KHÔNG đo: chữ HOA, chữ ngoài tiếng Việt, từ thật trong kho,"
-          " hay hành vi của app.")
+    print("      · CHỮ HOA — đo riêng ở (1H)/(2H) cùng phép đo với chữ thường")
+    print("    KHÔNG đo: chữ ngoài tiếng Việt, chữ Việt có 1 dấu (đã kiểm tay: 0 hỏng),")
+    print("      tổ hợp không phải tiếng Việt (vd 'o'+ngã), từ thật trong kho, hành vi app.")
     print("    ⇒ KHÔNG suy ra được gì về 'chuẩn NFC toàn Unicode' hay về QA thiết bị.")
 
     if "--check" in args:

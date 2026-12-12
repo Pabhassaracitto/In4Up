@@ -49,6 +49,14 @@ def main() -> int:
     kiem("(1) ca lệch NFC thật", len(loai1), 14)
     kiem("(2) cặp cùng-ccc không tương đương", len(loai2), 16)
 
+    print("2b. CHỮ HOA — phạm vi thật là 28, không phải 14")
+    h1, h2 = d.quet_hoa(table)
+    kiem("(1H) ca lệch NFC chữ HOA", len(h1), 14)
+    kiem("(2H) cặp cùng-ccc chữ HOA", len(h2), 16)
+    kiem("tổng lỗi thật cả hai kiểu chữ", len(loai1) + len(h1), 28)
+    kiem("tập HOA = tập thường viết hoa",
+         {w for _, w, _ in h1}, {w.upper() for _, w, _ in loai1})
+
     print("3. tập ký tự của (1)")
     kiem("14 ký tự đích", "".join(sorted({w for _, w, _ in loai1})),
          "".join(sorted("ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự".split())))
@@ -84,8 +92,10 @@ def main() -> int:
         ("đầu vào đã quét", re.compile(r"^đầu vào đã quét\s*: 76$")),
         ("(1) lệch NFC thật", re.compile(r"^\(1\) .*: 14$")),
         ("(2) cùng ccc", re.compile(r"^\(2\) .*: 16$")),
+        ("(1H) chữ HOA", re.compile(r"^\(1H\) .*: 14$")),
+        ("(2H) chữ HOA", re.compile(r"^\(2H\) .*: 16 cặp$")),
     ]
-    kiem("mỗi nhãn khớp ĐÚNG MỘT dòng", [sum(1 for ln in lines if rx.match(ln)) for _, rx in MAU], [1, 1, 1, 1])
+    kiem("mỗi nhãn khớp ĐÚNG MỘT dòng", [sum(1 for ln in lines if rx.match(ln)) for _, rx in MAU], [1] * len(MAU))
     for nhan, rx in MAU:
         hit = [ln for ln in lines if rx.match(ln)]
         kiem(f"dòng '{nhan}' đúng số", len(hit) == 1, True)
@@ -134,7 +144,7 @@ def main() -> int:
     if loi:
         print(f"❌ {loi} ca hỏng")
         return 1
-    print("✅ tất cả đạt — ba con số 251 / 76 / 14 / 16 đã được khoá")
+    print("✅ tất cả đạt — khoá 251 / 76 / (1) thường 14 · HOA 14 = 28 / (2) 16 cặp")
     return 0
 
 

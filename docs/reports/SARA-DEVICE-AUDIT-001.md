@@ -127,10 +127,12 @@ Ghi nhận tối thiểu mỗi bước: action, timestamp, notification/overlay 
 
 **Tài liệu/ý tưởng:** `docs/plans/PLAN-053-linh-vat-ai-i4u.md`; `docs/adr/0041-linh-vat-ai-assistant-overlay-intent-registry.md`; `docs/adr/0099-linh-vat-render-2d-default-3d-ondemand.md`; `PROMPT_COUNCIL_I4U_MASCOT_DEVICE_ASSISTANT.md`; `docs/project/KANBAN.md` (MASCOT cards); `docs/plans/windows_screen_translate_plan.md`; `docs/plans/windows_screen_translate_w0_adr_draft.md`; `scripts/qa/screen_translate_linux_spike.sh`; `scripts/qa/screen_translate_tesseract_spike.py`. Tài liệu/prompt/spike là định hướng hoặc thử nghiệm, không phải bằng chứng runtime. Có lệch trạng thái ADR-0041 giữa PLAN-053 và file ADR; Owner/HUB nên reconcile trước khi coi các ý tưởng device-wide là quyết định đã phê duyệt.
 
-## Kết quả kiểm tra trong sandbox
+## Kết quả kiểm tra và giới hạn xác minh
 
 - Rà soát static `git grep` toàn repo cho `AccessibilityService`, `BIND_ACCESSIBILITY_SERVICE`, `NotificationListenerService`, ReplayKit, `getDisplayMedia` và các API capture desktop: không thấy Sara/accessibility screen-reading path trong source đã quét. Windows/Linux có spike/plans riêng; không thấy bridge sang Sara. Đây là negative search có giới hạn, không phải chứng minh hình thức không tồn tại.
-- Xác nhận lane ScreenTranslate, Cabin và `ACTION_PROCESS_TEXT` riêng như mô tả trên.
-- `python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md`: **OK**, thư hợp lệ.
-- `git diff --check`: **OK**.
-- Không chạy Flutter tests/analyze/build/device test: Flutter SDK, ADB và thiết bị không có trong sandbox. Do đó toàn bộ lifecycle/permission/visual QA máy thật: **CHƯA KIỂM**.
+- Xác nhận lane ScreenTranslate, Cabin, PDF OCR in-app và `ACTION_PROCESS_TEXT` riêng như mô tả trên.
+- `python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md`: **OK**, thư hợp lệ. `git diff --check`: **OK**.
+- **Local:** không chạy Flutter analyze/tests/build hay Android device test vì sandbox không có Flutter SDK/ADB/thiết bị. Lifecycle/permission/visual QA máy thật: **CHƯA KIỂM**.
+- **GitHub CI tự chạy trên report commit `6fbc91b8` (PR #360):** App Analyze + Locale Test run `48965127964` **SUCCESS, 8/8 jobs**; trong đó `Analyze full app`, `MASCOT-001/002`, `Screen translate tests`, build web và các regression jobs đều thành công. `build` run `48965123722` pass. PR identity sau khi khai đúng mã/nhánh run `48965682431` pass; nam-châm run `48965682489` pass.
+- **Cổng còn đỏ:** Design guard `48965127928` và Docs stats guard `48965127918` thất bại ở bước README stats. Tái hiện cục bộ bằng `python3 tool/refresh_readme_stats.py --check`: chỉ báo `README.md` thiếu/sai version `1.40.2+47`; base HUB cũng có `pubspec.yaml` `1.40.2+47` nhưng README không ghi version này. Diff task chỉ thêm receipt/report docs, không sửa README. Theo THU-17 và quyền sở hữu file nam-châm, không tự sửa README; do đó không tuyên bố toàn CI xanh và PR vẫn để draft/chờ HUB xử lý cổng.
+- Các CI test pass không thay cho kiểm tra lifecycle, quyền, retention/logging hay dữ liệu trên thiết bị thật; các mục đó vẫn **CHƯA KIỂM**.

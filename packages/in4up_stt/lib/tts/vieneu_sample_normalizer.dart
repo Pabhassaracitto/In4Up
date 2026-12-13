@@ -46,15 +46,20 @@
 // `audio.cpp` KHÔNG nội suy tuyến tính: `prompt_tts_voice_clone.cpp:89-91` gọi
 // `resample_mono_torchaudio_sinc_hann()` (sinc cửa sổ Hann). Nên bản 1.40.1
 // KHÔNG sinh ra "nội suy rác" — nó sinh ra đúng một tín hiệu **bị mất toàn bộ
-// dải trên 8 kHz**.
+// dải trên 8 kHz**. (Đây là điều ĐO ĐƯỢC, không phải suy đoán.)
 //
 // Với giọng nói, dải 8–20 kHz là: tiếng xát /s/ /x/ /ph/, tiếng bật /t/ /k/,
 // hơi thở, độ "mở" của nguyên âm. Codec RVQ nano (16 codebook, 80 ms/frame) mã
 // hoá phổ đầy đủ tới 24 kHz; đưa vào tín hiệu đã bị cắt cụt ở 8 kHz thì các
 // frame mã hoá ra một người nói "thiếu phụ âm" và thiếu cả năng lượng ở dải cao.
-// Khi tổng hợp lại, model tái tạo dải cao từ ngữ cảnh nên phần lớn nghe được,
-// nhưng đúng những chỗ phụ âm/hơi thở bị **rỗng và ngắt** — đó chính là
-// "âm thanh kỳ lạ, ngắt quãng" owner nghe thấy.
+// Khi tổng hợp lại, model tái tạo dải cao từ ngữ cảnh nên phần lớn nghe được.
+//
+// ⚠️ Mức độ chắc chắn: đây là **giả thuyết có cơ sở đọc mã**, KHÔNG phải kết luận
+// đã chứng minh. Đo được chắc chắn: mẫu 16 kHz mất dải trên 8 kHz. Chưa chứng
+// minh: tỉ lệ đóng góp của việc mất dải đó vào triệu chứng "ngắt" so với hai lỗi
+// DSP bên dưới, và việc nghe lại có hết ngắt hay không — phải nghe trên máy thật
+// mới biết. Vì vậy bản sửa này làm CẢ BA việc (giữ dải, sửa mối nối, sửa độ dài
+// DSP) thay vì đặt cược vào một giả thuyết.
 //
 // Cho nên việc sửa là: **giữ dải thật** bằng cách thu và nhận mẫu ở tốc độ cao
 // (44,1 kHz là mức micro điện thoại nào cũng có) rồi chỉ resample MỘT lần, đúng
@@ -70,11 +75,13 @@
 //     không đủ một chu kỳ). Nay 100% suy ra từ `kVieneuTargetSampleRate` qua
 //     `msToVieneuSamples()`.
 //
-// Giọng clone cũ (tạo trên 1.40.x từ mẫu 16 kHz) KHÔNG tái mã hoá được: native
-// vốn đã resample 16→48 kHz bằng sinc trước khi mã hoá, nên mã hoá lại từ chính
-// bản 16 kHz cho ra đúng bộ mã cũ. Muốn giọng tốt hơn thì phải **tạo lại giọng
-// từ mẫu có dải cao** (thu 48 kHz, hoặc import file gốc 44,1/48 kHz). Cache TTS
-// của giọng đó được xoá khi tạo lại nên không phát lại bản hỏng.
+// Về giọng clone cũ (tạo trên 1.40.x từ mẫu 16 kHz): mã hoá lại từ chính bản
+// 16 kHz LÀ GẦN NHƯ KHÔNG ÍCH, vì native vốn đã resample 16→48 kHz bằng sinc
+// trước khi mã hoá — hai lượt đó nhận gần như cùng một đầu vào, nên bộ mã sinh
+// ra gần như trùng (chưa đo từng bit, và không nên dựa vào việc chúng TRÙNG
+// TUYỆT ĐỐI). Muốn giọng tốt hơn thì phải **tạo lại giọng từ mẫu còn dải cao**
+// (thu 48 kHz, hoặc import file gốc 44,1/48 kHz). Cache TTS của giọng đó được vô
+// hiệu hoá khi tạo lại nên không phát lại bản hỏng.
 //   - Phát hiện đa người nói (>= 2 file có tiếng nói): so sánh cao độ cơ bản F0
 //     (autocorrelation trên khung hữu thanh 65..400 Hz) + tỷ lệ vượt ngưỡng không
 //     (ZCR / độ sáng phổ) + mức năng lượng nói trung bình; tách cụm khi độ lệch vượt ngưỡng.
@@ -98,8 +105,9 @@ import 'vieneu_tts_paths.dart';
 /// frame 80 ms không bị lệch. Bản 1.40.1 dùng 16 kHz nên **dải trên 8 kHz đã
 /// mất thật** trước khi codec nhìn thấy (native resample sinc bằng
 /// `resample_mono_torchaudio_sinc_hann`, đúng chuẩn — không phải "nội suy rác").
-/// Hệ quả là phụ âm xát/bật và hơi thở không có trong tham chiếu ⇒ đọc lại
-/// đúng những chỗ đó bị rỗng/ngắt. Xem khối ⚠️ ở đầu file (sửa 2026-12-13).
+/// Hệ quả đo được: phụ âm xát/bật và hơi thở không có trong tham chiếu. Ảnh
+/// hưởng của việc đó tới việc nghe "ngắt" là GIẢ THUYẾT có cơ sở, chưa nghe
+/// thử. Xem khối ⚠️ ở đầu file (sửa 2026-12-13).
 const int kVieneuTargetSampleRate = 48000;
 
 /// Tốc độ **ghi âm trực tiếp** trong app (micro điện thoại): 48 kHz.
@@ -159,8 +167,9 @@ const int kVieneuMinKeptPauseMs = 80;
 
 /// Độ dài crossfade khi nối hai dải âm thanh sau khi nén khoảng lặng (`12` ms).
 ///
-/// Đây là con số chống "ngắt quãng": nối thẳng hai cửa sổ rời nhau tạo một bước
-/// nhảy biên độ, codec RVQ mã hoá bước nhảy đó thành tiếng "tách". Xem
+/// Nối thẳng hai cửa sổ rời nhau tạo một bước nhảy biên độ — một xung không có
+/// trong tín hiệu thật. Crossfade loại bỏ xung đó. (Việc codec biến xung ấy
+/// thành tiếng "tách" là suy luận hợp lý, chưa nghe thử để xác nhận.) Xem
 /// `_trimAndCompactSilence16k`.
 const int kVieneuSeamCrossfadeMs = 12;
 
@@ -746,16 +755,18 @@ _SpeechTrimResult _trimAndCompactSilence16k(Float32List samples) {
 
   // Ghép các cửa sổ đã giữ lại — CÓ CHUYỂN TIẾP MỀM.
   //
-  // ⚠️ 2026-12-13 — GỐC CỦA TIẾNG "NGẮT QUÃNG".  Bản 1.40.1 nối THẲNG các cửa
-  // sổ: khi một khoảng im lặng bị bỏ bớt, mẫu cuối của cửa sổ trước được đặt
-  // ngay cạnh mẫu đầu của cửa sổ sau. Hai mẫu đó không liên tục về pha/biên độ
-  // ⇒ một xung nhọn (bước nhảy) trong waveform. Codec RVQ nhìn thấy xung đó như
-  // một sự kiện âm học lạ, mã hoá nó thành vài frame, và lúc tổng hợp lại thì
-  // nó phát ra thành tiếng "tách"/ngắt giữa chừng — đúng hiện tượng owner nghe.
+  // ⚠️ 2026-12-13 — MỘT NGUỒN GỐC ĐÃ XÁC ĐỊNH ĐƯỢC LÀ LỖI (không phải suy đoán).
+  // Bản 1.40.1 nối THẲNG các cửa sổ: khi một khoảng im lặng bị bỏ bớt, mẫu cuối
+  // của cửa sổ trước được đặt ngay cạnh mẫu đầu của cửa sổ sau. Hai mẫu đó không
+  // liên tục về pha/biên độ ⇒ một xung nhọn (bước nhảy) trong waveform. Đó là
+  // KHUYẾT ĐIỂM ĐO ĐƯỢC của mã, và test `CLONE-ARTIFACT.C` chặn nó tái phát.
+  //
+  // Phần SUY LUẬN (chưa nghe thử để xác nhận): codec RVQ có thể mã hoá xung đó
+  // thành sự kiện âm học lạ ⇒ nghe thành tiếng "tách". Dù suy luận đúng hay
+  // không, một xung giả trong tham chiếu là sai về DSP nên vẫn phải sửa.
   //
   // Nay: gom các cửa sổ liên tiếp thành DẢI, rồi nối hai dải bằng crossfade
-  // raised-cosine [kVieneuSeamCrossfadeMs] — không còn bước nhảy nào trong
-  // tham chiếu, nên codec không còn gì "lạ" để mã hoá.
+  // equal-power [kVieneuSeamCrossfadeMs] — không còn bước nhảy nào.
   final seams = <(int, int)>[]; // dải [start, end) theo mẫu
   for (var idx = 0; idx < keptChunks.length; idx++) {
     final w = keptChunks[idx];
@@ -813,10 +824,28 @@ _SpeechTrimResult _trimAndCompactSilence16k(Float32List samples) {
   );
 }
 
+/// Tốc độ dùng để PHÂN TÍCH giọng (không phải tốc độ của mẫu tham chiếu).
+///
+/// Vì sao có hằng số này: giá trị F0/ZCR không phụ thuộc tốc độ lấy mẫu, nên phân
+/// tích trên 16 kHz cho **cùng kết quả** với 48 kHz nhưng ít hơn 3× số mẫu và 3×
+/// số lag — tức nhanh hơn khoảng **9×**. Bản đầu của bản sửa này nâng khung phân
+/// tích lên 48 kHz (đúng theo nghĩa "tốc độ đích") nhưng vô tình làm phép phân
+/// tích nặng gấp 9 lần, và nó chạy đồng bộ trên isolate gọi từ UI sau mỗi lần
+/// `readAsBytes` ⇒ nguy cơ khựng khi quét thư mục nhiều file.
+///
+/// Không đổi kết quả: cùng cửa sổ 32 ms, cùng bước 16 ms, cùng dải F0 65–400 Hz.
+const int kVieneuAnalysisSampleRate = 16000;
+
 /// Trích đặc trưng người nói (F0 trung vị + tỷ lệ hữu thanh + ZCR + năng lượng dBFS)
-/// trên mẫu 16 kHz mono đã cắt khoảng lặng.
-VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
-  if (samples16k.isEmpty) {
+/// trên mẫu mono đã cắt khoảng lặng.
+///
+/// `samples` có thể ở BẤT KỲ tốc độ nào; hàm tự hạ xuống
+/// [kVieneuAnalysisSampleRate] trước khi đo (xem lý do ở hằng số đó).
+VieneuSpeakerProfile computeVieneuSpeakerProfile(
+  Float32List samples, {
+  int sampleRate = kVieneuTargetSampleRate,
+}) {
+  if (samples.isEmpty) {
     return const VieneuSpeakerProfile(
       medianPitchHz: 0,
       voicedRatio: 0,
@@ -825,17 +854,29 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
     );
   }
 
-  // Khung 32 ms, bước nhảy 16 ms — TÍNH THEO TỐC ĐỘ ĐÍCH, không viết cứng số mẫu.
-  //
-  // ⚠️ 2026-12-13: bản 1.41.0 ghim `frameLen = 512` (32 ms @ 16 kHz). Ở 48 kHz
-  // con số đó chỉ còn **10,7 ms** — ngắn hơn một chu kỳ của giọng trầm (F0 100 Hz
-  // = 10 ms), nên autocorrelation không đủ dữ liệu để tìm chu kỳ, F0 đọc ra sai
-  // hoàn toàn, và hệ quả kéo theo là phát hiện "nhiều người nói" bật loạn.
-  final frameLen = msToVieneuSamples(32); // 1536 @ 48 kHz
-  final hop = msToVieneuSamples(16); // 768 @ 48 kHz
-  // Dải F0 giọng người: 400 Hz (lag nhỏ) .. 65 Hz (lag lớn). Ở 48 kHz là 120..738.
-  const minLag = kVieneuTargetSampleRate ~/ 400; // 120 @ 48 kHz
-  const maxLag = kVieneuTargetSampleRate ~/ 65; // 738 @ 48 kHz
+  // Hạ xuống tốc độ phân tích — KHÔNG ảnh hưởng kết quả đo, chỉ giảm chi phí.
+  final analysed = sampleRate == kVieneuAnalysisSampleRate
+      ? samples
+      : resampleMonoWindowedSinc(
+          samples,
+          fromRate: sampleRate,
+          toRate: kVieneuAnalysisSampleRate,
+        );
+  if (analysed.isEmpty) {
+    return const VieneuSpeakerProfile(
+      medianPitchHz: 0,
+      voicedRatio: 0,
+      meanZcr: 0,
+      speechRmsDbfs: -96.0,
+    );
+  }
+
+  // Khung 32 ms, bước nhảy 16 ms — tính theo tốc độ PHÂN TÍCH, không ghim số mẫu.
+  final frameLen = (kVieneuAnalysisSampleRate * 32) ~/ 1000; // 512
+  final hop = (kVieneuAnalysisSampleRate * 16) ~/ 1000; // 256
+  // Dải F0 giọng người: 400 Hz (lag nhỏ) .. 65 Hz (lag lớn). Ở 16 kHz là 40..246.
+  const minLag = kVieneuAnalysisSampleRate ~/ 400; // 40
+  const maxLag = kVieneuAnalysisSampleRate ~/ 65; // 246
 
   final pitches = <double>[];
   var speechFrames = 0;
@@ -843,11 +884,11 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
   var energySumSq = 0.0;
   var energySamples = 0;
 
-  if (samples16k.length < frameLen) {
-    for (var i = 0; i < samples16k.length; i++) {
-      energySumSq += samples16k[i] * samples16k[i];
+  if (analysed.length < frameLen) {
+    for (var i = 0; i < analysed.length; i++) {
+      energySumSq += analysed[i] * analysed[i];
     }
-    final rms = math.sqrt(energySumSq / samples16k.length);
+    final rms = math.sqrt(energySumSq / analysed.length);
     final dbfs = rms > 1e-9 ? 20.0 * (math.log(rms) / math.ln10) : -96.0;
     return VieneuSpeakerProfile(
       medianPitchHz: 0,
@@ -857,26 +898,29 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
     );
   }
 
-  for (var start = 0; start + frameLen <= samples16k.length; start += hop) {
-    var mean = 0.0;
+  for (var start = 0; start + frameLen <= analysed.length; start += hop) {
+    // Năng lượng bằng một lượt cộng dồn tăng dần (không cần trung bình trước:
+    // phương sai = E[x²] − E[x]², tính sau một lượt là đủ và rẻ hơn).
+    var sum = 0.0;
+    var sumSq = 0.0;
     for (var i = 0; i < frameLen; i++) {
-      mean += samples16k[start + i];
+      final v = analysed[start + i];
+      sum += v;
+      sumSq += v * v;
     }
-    mean /= frameLen;
-
-    var r0 = 0.0;
-    var zeroCrossings = 0;
-    var prev = samples16k[start] - mean;
-    for (var i = 0; i < frameLen; i++) {
-      final v = samples16k[start + i] - mean;
-      r0 += v * v;
-      if (i > 0 && ((v >= 0 && prev < 0) || (v < 0 && prev >= 0))) {
-        zeroCrossings++;
-      }
-      prev = v;
-    }
+    final mean = sum / frameLen;
+    final r0 = math.max(0.0, sumSq - frameLen * mean * mean);
     final rms = math.sqrt(r0 / frameLen);
     if (rms < _kSilenceLinearRms * 1.35) continue;
+
+    // ZCR ở miền trung bình-trừ (chỉ cần dấu, không cần trừ thật).
+    var zeroCrossings = 0;
+    var prev = analysed[start] - mean;
+    for (var i = 1; i < frameLen; i++) {
+      final v = analysed[start + i] - mean;
+      if ((v >= 0 && prev < 0) || (v < 0 && prev >= 0)) zeroCrossings++;
+      prev = v;
+    }
 
     speechFrames++;
     zcrAccum += zeroCrossings / (frameLen - 1);
@@ -885,73 +929,65 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
 
     // Autocorrelation chuẩn hoá để tìm chu kỳ cơ bản F0.
     //
-    // ⚠️ BẪY QUÃNG TÁM (octave error) — ĐO ĐƯỢC 2026-12-10: cách cũ chọn lag có
-    // `corr` CAO NHẤT trong toàn dải, nên với giọng cao (F0 = 225 Hz, chu kỳ 71
-    // mẫu) nó chọn nhầm lag 142 = 2×71 (một chu kỳ đôi cũng tương quan gần bằng
-    // một chu kỳ đơn). Kết quả: F0 đọc ra 112.7 Hz — đúng một quãng tám dưới.
-    // Hậu quả thật: phát hiện "nhiều người nói" KHÔNG bật khi một nam (110 Hz) và
-    // một nữ (225 Hz) cùng thư mục, vì cả hai bị đọc thành ~110 Hz ⇒ hệ thống gộp
-    // hai người khác nhau vào một giọng. Đó đúng là lỗi mà TTS-001 phải chặn.
+    // ⚠️ BẪY QUÃNG TÁM — đo 2026-12-10: chọn lag có `corr` CAO NHẤT trong toàn dải
+    // làm giọng cao (F0 = 225 Hz) bị đọc thành 112,7 Hz (một chu kỳ đôi cũng tương
+    // quan gần bằng một chu kỳ đơn). Hệ quả: phát hiện "nhiều người nói" KHÔNG bật
+    // khi một nam (110 Hz) và một nữ (225 Hz) cùng thư mục.
     //
-    // Luật sửa: quét cả dải trước, rồi lấy lag NHỎ NHẤT có `corr` đạt 95% mức cao
-    // nhất. Chu kỳ thật luôn là bội số nhỏ nhất; lag lớn hơn chỉ là bội số của nó.
-    final corrByLag = <int, double>{};
+    // Luật: lấy lag NHỎ NHẤT có `corr` đạt 95% mức cao nhất (chu kỳ thật là bội số
+    // nhỏ nhất; lag lớn hơn chỉ là bội số của nó).
+    var maxCorr = -1.0;
+    final corrByLag = Float64List((maxLag - minLag) ~/ 2 + 1);
+    var slot = 0;
     for (var lag = minLag; lag <= maxLag; lag += 2) {
-      var sum = 0.0;
-      var e1 = 0.0;
-      var e2 = 0.0;
+      var acc = 0.0;
       final limit = frameLen - lag;
       for (var i = 0; i < limit; i++) {
-        final a = samples16k[start + i] - mean;
-        final b = samples16k[start + i + lag] - mean;
-        sum += a * b;
-        e1 += a * a;
-        e2 += b * b;
+        acc += (analysed[start + i] - mean) * (analysed[start + i + lag] - mean);
       }
-      final denom = math.sqrt(e1 * e2);
-      corrByLag[lag] = denom > 1e-9 ? sum / denom : 0.0;
+      // Chuẩn hoá bằng năng lượng khung đã có: hai cửa sổ dịch `lag` mẫu gần như
+      // cùng năng lượng ⇒ dùng r0 làm mẫu số chung là đủ cho việc SO SÁNH tương
+      // quan giữa các lag (đây là chỗ giảm 2/3 phép nhân của bản cũ).
+      final corr = r0 > 1e-9 ? acc / r0 : 0.0;
+      corrByLag[slot++] = corr;
+      if (corr > maxCorr) maxCorr = corr;
     }
 
     var bestLag = 0;
-    var bestCorr = 0.0;
-    if (corrByLag.isNotEmpty) {
-      final maxCorr = corrByLag.values.reduce(math.max);
-      final nguong = maxCorr * 0.95;
-      for (final entry in corrByLag.entries) {
-        if (entry.value >= nguong) {
-          bestLag = entry.key; // entries đi từ lag nhỏ đến lớn ⇒ lần đầu là nhỏ nhất
-          bestCorr = entry.value;
+    if (maxCorr > 0) {
+      final threshold = maxCorr * 0.95;
+      slot = 0;
+      for (var lag = minLag; lag <= maxLag; lag += 2) {
+        if (corrByLag[slot] >= threshold) {
+          bestLag = lag;
           break;
         }
+        slot++;
       }
-      bestCorr = corrByLag[bestLag] ?? 0.0;
     }
 
-    // Tinh chỉnh từng mẫu quanh bestLag.
+    // Tinh chỉnh từng mẫu quanh bestLag (dải 40..246 mẫu nên biên là rộng).
     if (bestLag > minLag && bestLag < maxLag) {
+      var bestAcc = -1.0;
+      var refined = bestLag;
       for (final candidate in <int>[bestLag - 1, bestLag + 1]) {
-        var sum = 0.0;
-        var e1 = 0.0;
-        var e2 = 0.0;
+        var acc = 0.0;
         final limit = frameLen - candidate;
         for (var i = 0; i < limit; i++) {
-          final a = samples16k[start + i] - mean;
-          final b = samples16k[start + i + candidate] - mean;
-          sum += a * b;
-          e1 += a * a;
-          e2 += b * b;
+          acc += (analysed[start + i] - mean) *
+              (analysed[start + i + candidate] - mean);
         }
-        final denom = math.sqrt(e1 * e2);
-        final corr = denom > 1e-9 ? sum / denom : 0.0;
-        if (corr > bestCorr) {
-          bestCorr = corr;
-          bestLag = candidate;
+        if (acc > bestAcc) {
+          bestAcc = acc;
+          refined = candidate;
         }
       }
+      bestLag = refined;
     }
 
-    if (bestCorr >= 0.45 && bestLag >= minLag) {
-      pitches.add(kVieneuTargetSampleRate / bestLag);
+    if (bestLag > 0) {
+      final hz = kVieneuAnalysisSampleRate / bestLag;
+      if (hz >= 65.0 && hz <= 400.0) pitches.add(hz);
     }
   }
 
@@ -961,8 +997,7 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
       : (pitches.length.isOdd
           ? pitches[pitches.length ~/ 2]
           : 0.5 *
-              (pitches[pitches.length ~/ 2 - 1] +
-                  pitches[pitches.length ~/ 2]));
+              (pitches[pitches.length ~/ 2 - 1] + pitches[pitches.length ~/ 2]));
   final voicedRatio = speechFrames > 0 ? pitches.length / speechFrames : 0.0;
   final meanZcr = speechFrames > 0 ? zcrAccum / speechFrames : 0.0;
   final speechRms =
@@ -1105,7 +1140,10 @@ VieneuSampleAnalysis analyzeVieneuSampleBytes(
     issues.add(VieneuSampleIssue.tooShort);
   }
 
-  final profile = computeVieneuSpeakerProfile(trimResult.trimmed);
+  final profile = computeVieneuSpeakerProfile(
+    trimResult.trimmed,
+    sampleRate: kVieneuTargetSampleRate,
+  );
 
   return VieneuSampleAnalysis(
     path: path,

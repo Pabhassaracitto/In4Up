@@ -387,8 +387,10 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     // (`moss_audio_tokenizer_nano_config()`). Native CÓ resample đúng chuẩn
     // (sinc Hann) — nhưng từ 16 kHz lên thì không có gì để phục hồi: toàn bộ dải
     // 8–24 kHz đã mất, tức phụ âm xát/bật và hơi thở biến mất khỏi tham chiếu.
-    // Codec mã hoá đúng cái người nói "thiếu phụ âm" đó, và lúc đọc lại chính
-    // những chỗ đó bị rỗng/ngắt — nguồn gốc tiếng ngắt quãng/rè owner nghe.
+    // Hệ quả đo được: phụ âm xát/bật và hơi thở KHÔNG có trong tham chiếu.
+    // ⚠️ Việc đó đóng góp bao nhiêu vào triệu chứng "ngắt quãng" owner nghe là
+    // GIẢ THUYẾT có cơ sở, chưa nghe thử để xác nhận — nên bản sửa này làm cả
+    // việc giữ dải, sửa mối nối và sửa độ dài DSP, không đặt cược một giả thuyết.
     //
     // Ghi 48 kHz ⇒ KHÔNG resample lần nào. Nếu thiết bị từ chối 48 kHz thì hạ
     // xuống 44,1 kHz (vẫn đủ dải tới 22 kHz) chứ không báo lỗi — chuẩn hoá sẽ tự
@@ -953,6 +955,15 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
           voiceId: candidate.voiceId,
           samplesDir: voiceSamplesDir.path,
         );
+        // Tạo lại THEO LÔ cũng phải vô hiệu hoá cache của chính giọng đó: cùng
+        // voiceId ⇒ cùng khoá cache, nên bản ghi cũ vẫn được phát lại nếu bỏ
+        // bước này. Dùng bộ sinh như đường tạo đơn lẻ.
+        try {
+          await TtsCache().bumpVoiceGeneration(candidate.voiceId);
+        } catch (e) {
+          debugPrint('Batch clone: không vô hiệu hoá được cache của '
+              '"${candidate.voiceId}": $e');
+        }
         createdCount++;
         lastCreatedId = candidate.voiceId;
         lastRefCodesPath = refCodesPath;
@@ -1124,18 +1135,21 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
         samplesDir: samplesDir,
       );
 
-      // ⚠️ 2026-12-13 — XOÁ CACHE AUDIO CỦA GIỌNG NÀY.
+      // ⚠️ 2026-12-13 — VÔ HIỆU HOÁ CACHE AUDIO CỦA GIỌNG NÀY.
       //
       // Khoá cache là `md5(engine_lang_voice_variant_speed_pitch_text)` — KHÔNG
-      // chứa nội dung mẫu hay lúc tạo. Người dùng tạo lại giọng cùng tên (hay
-      // đúng tên đã dùng) thì voiceId không đổi ⇒ mọi bản ghi do tham chiếu
-      // HỎNG cũ vẫn được phát lại, và lỗi "ngắt quãng" tái hiện y như chưa sửa.
-      // Xoá ngay sau khi tham chiếu mới đã sẵn sàng (clone hỏng ở trên ⇒ không
-      // xoá gì, để người dùng bấm lại được).
+      // chứa nội dung mẫu hay lúc tạo. Người dùng tạo lại giọng cùng tên thì
+      // voiceId không đổi ⇒ mọi bản ghi do tham chiếu HỎNG cũ vẫn được phát lại,
+      // và lỗi "ngắt quãng" tái hiện y như chưa sửa.
+      //
+      // Dùng `bumpVoiceGeneration` (không chỉ xoá tệp): nó tăng bộ sinh của
+      // giọng, nên một lượt tổng hợp đang chạy ghi cache SAU lệnh này cũng mang
+      // bộ sinh cũ và sẽ bị `TtsCache.get` loại bỏ. Muốn "xoá mà không để lại
+      // đường sống".
       try {
-        await TtsCache().clearVoice(voiceId);
+        await TtsCache().bumpVoiceGeneration(voiceId);
       } catch (e) {
-        debugPrint('Voice clone: không xoá được cache audio cũ của giọng: $e');
+        debugPrint('Voice clone: không vô hiệu hoá được cache cũ của giọng: $e');
       }
 
       // Chỉ dọn vùng tạm SAU KHI đã có ref codes; thất bại ở trên giữ nguyên

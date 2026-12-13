@@ -236,19 +236,55 @@ void registerVieneuCloneArtifactChecks() {
       }
     });
 
-    test('F2. cache audio bị xoá khi tạo lại giọng cùng tên (nếu không, lỗi cũ tái hiện)', () {
-      final cache = _codeOnly(_read('lib/features/tts/cache/tts_cache.dart'));
-      // Khoá cache là hash, KHÔNG chứa nội dung mẫu ⇒ phải xoá được theo voiceId.
-      expect(cache.contains('Future<void> clearVoice(String voiceId)'), isTrue);
-      // put() phải ghi phụ chú danh tính để dò ngược được.
-      expect(cache.contains(r"'voiceId': voiceId"), isTrue);
-      // ... và phải dọn cả phụ chú, không chỉ file audio.
-      expect(cache.contains(r"entity.path.length - '.json'.length"), isTrue);
-
+    test('F2. MỌI đường tạo lại giọng đều vô hiệu hoá cache bằng BỘ SINH', () {
+      // Test hành vi thật (ghi cache → bump → cache mất) nằm ở
+      // `test/tts_cache_voice_invalidation_test.dart`. Ở đây chỉ khoá hai điều
+      // mà test hành vi không bắt được: (a) CẢ HAI đường tạo giọng trong UI đều
+      // gọi, (b) dùng bộ sinh chứ không phải "xoá tệp rồi thôi".
       final section =
           _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
-      expect(section.contains('clearVoice(voiceId)'), isTrue,
-          reason: 'Tạo lại giọng phải xoá audio cache của chính giọng đó');
+      final bumpCalls = RegExp(r'bumpVoiceGeneration\(').allMatches(section).length;
+      expect(bumpCalls, greaterThanOrEqualTo(2),
+          reason: 'Phải có ở cả đường đơn lẻ và đường theo lô '
+              '(tạo lại theo thư mục cũng cùng voiceId ⇒ cùng khoá cache)');
+      expect(section.contains('bumpVoiceGeneration(candidate.voiceId)'), isTrue,
+          reason: 'Thiếu ở đường tạo hàng loạt');
+      expect(section.contains('bumpVoiceGeneration(voiceId)'), isTrue,
+          reason: 'Thiếu ở đường tạo đơn lẻ');
+    });
+
+    test('H. phân tích giọng chạy ở tốc độ PHÂN TÍCH, không phải 48 kHz', () {
+      // Nghiệm thu: "Phân tích F0 nặng hơn và đang chạy trên isolate gọi từ UI".
+      // Bản đầu nâng khung phân tích lên 48 kHz ⇒ nặng ~9× (3× số khung × 3× số
+      // lag). Đo bằng Python: 8 s ở 48 kHz mất 14,07 s; hạ xuống 16 kHz chỉ còn
+      // 0,94 s — **cùng** 499 khung và **cùng** F0 (124,0 Hz).
+      expect(kVieneuAnalysisSampleRate, 16000);
+      expect(kVieneuAnalysisSampleRate, lessThan(kVieneuTargetSampleRate),
+          reason: 'Đo F0 không cần 48 kHz; đo ở 48 kHz chỉ tốn CPU');
+      final code = _codeOnly(
+          _read('packages/in4up_stt/lib/tts/vieneu_sample_normalizer.dart'));
+      expect(code.contains('kVieneuAnalysisSampleRate'), isTrue);
+      // Khung/lag phải suy ra từ tốc độ PHÂN TÍCH.
+      expect(code.contains('(kVieneuAnalysisSampleRate * 32) ~/ 1000'), isTrue);
+      expect(code.contains('kVieneuAnalysisSampleRate ~/ 65'), isTrue);
+    });
+
+    test('I. F0 cho CÙNG kết quả khi vào bằng 48 kHz hay 16 kHz', () {
+      // Bất biến quan trọng nhất của tối ưu ở H: hạ tốc độ KHÔNG đổi kết quả đo.
+      final at48 = _synthVoicedSpeech(
+        sampleRate: 48000, f0Hz: 133.0, durationSec: 2.0, amplitude: 0.3);
+      final at16 = _synthVoicedSpeech(
+        sampleRate: 16000, f0Hz: 133.0, durationSec: 2.0, amplitude: 0.3);
+      final p48 = computeVieneuSpeakerProfile(at48, sampleRate: 48000);
+      final p16 = computeVieneuSpeakerProfile(at16, sampleRate: 16000);
+      expect(p48.medianPitchHz, closeTo(133.0, 6.0));
+      expect(p16.medianPitchHz, closeTo(133.0, 6.0));
+      expect(
+        (p48.medianPitchHz - p16.medianPitchHz).abs(),
+        lessThan(3.0),
+        reason: 'Hai đường vào phải ra cùng F0 (sai khác < 3 Hz)',
+      );
+      expect((p48.voicedRatio - p16.voicedRatio).abs(), lessThan(0.15));
     });
 
     test('G. mọi độ dài DSP suy ra từ tốc độ đích (không ghim số mẫu)', () {

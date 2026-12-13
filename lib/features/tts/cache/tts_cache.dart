@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// TTS-SPEED-001 — tốc độ/cao độ trong khoá cache của engine TRÊN MÁY
 /// (VieNeu, Piper).
@@ -34,10 +35,11 @@ class TtsCache {
   /// thư mục phải bị xoá một lần; nếu không, người dùng đã cập nhật app vẫn
   /// nghe lại giọng sai cho tới khi cache hết hạn theo dung lượng.
   ///
-  /// **v3 (2026-12-13)** — đổi vì lỗi "giọng clone ngắt quãng": mọi bản ghi do
-  /// tham chiếu 16 kHz của 1.40.x sinh ra đều hỏng theo cùng một kiểu, và khoá
-  /// cache không chứa gì về mẫu tham chiếu nên chúng sẽ sống tiếp qua bản cập
-  /// nhật. Dọn một lần rồi từ đây giữ sạch bằng [clearVoice] khi tạo lại giọng.
+  /// **v3 (2026-12-13)** — đổi vì lỗi "giọng clone ngắt quãng": bản ghi do tham
+  /// chiếu 16 kHz của 1.40.x sinh ra mang nội dung có khuyết điểm đã biết (mất
+  /// dải trên 8 kHz, mối nối có xung), và khoá cache không chứa gì về mẫu tham
+  /// chiếu nên chúng sẽ sống tiếp qua bản cập nhật. Dọn một lần, rồi từ đây giữ
+  /// sạch bằng [bumpVoiceGeneration] mỗi khi tạo/tạo lại giọng.
   static const int keyVersion = 3;
 
   /// Giới hạn kích thước cache TTS (MB). Khi vượt ngưỡng, xoá file DÙNG LÂU
@@ -49,10 +51,38 @@ class TtsCache {
   /// ≈ 45 phút VieNeu; vẫn nằm trong thư mục tạm (hệ điều hành dọn được).
   static const int maxCacheSizeMB = 256;
 
+  /// Tên tệp "bộ sinh giọng" của một voiceId.
+  ///
+  /// Vì sao dùng bộ sinh thay vì chỉ xoá theo `voiceId`: một lượt tổng hợp đang
+  /// chạy có thể ghi cache **sau** khi người dùng bấm tạo lại giọng, và phụ chú
+  /// `.json` có thể thiếu/hỏng. Cả hai đều để lại bản ghi cũ dùng lại được.
+  ///
+  /// Nay mỗi lần tạo/tạo lại giọng sẽ **tăng bộ sinh** của voiceId đó. Bộ sinh
+  /// được ghi vào phụ chú lúc `put` và được đối chiếu lúc `get`; bản ghi mang bộ
+  /// sinh cũ bị coi là KHÔNG có (và bị xoá) dù tệp còn nằm trên đĩa. Mutation
+  /// trong bộ nhớ đồng bộ nên không có khe hở dù hai tác vụ chạy xen kẽ.
+  static const String voiceGenerationFile = '_voice_generation.json';
+
+  /// Bộ sinh giọng đã cấp trong tiến trình này (voiceId → số hiện tại).
+  ///
+  /// Giữ ở bộ nhớ để `put` không phải đọc đĩa mỗi lần; `loadGeneration` vẫn đọc
+  /// đĩa cho tác vụ định kỳ/khác tiến trình.
+  final Map<String, int> _generations = <String, int>{};
+
   /// Khoá SharedPreferences ghi phiên bản khoá đang dùng trên máy này.
   static const String keyVersionPrefsKey = 'tts_cache_key_version';
 
   String? _cacheDir;
+
+  /// Trỏ cache sang một thư mục cụ thể — dùng cho TEST HÀNH VI (không có
+  /// `path_provider` trong môi trường test) và cho công cụ chẩn đoán.
+  ///
+  /// Không dùng trong luồng thật: đường thật luôn đi qua `getTemporaryDirectory`.
+  @visibleForTesting
+  void debugUseDirectory(String path) {
+    _cacheDir = path;
+    _generations.clear();
+  }
 
   Future<String> get _cachePath async {
     if (_cacheDir == null) {
@@ -135,6 +165,155 @@ class TtsCache {
     return md5.convert(utf8.encode(input)).toString();
   }
 
+  /// Bộ sinh ghi trong một phụ chú; `null` khi thiếu/hỏng (coi như KHÔNG khớp).
+  Future<int?> _readGeneration(String sidecarPath) async {
+    try {
+      final file = File(sidecarPath);
+      if (!await file.exists()) return null;
+      final meta = jsonDecode(await file.readAsString());
+      if (meta is! Map) return null;
+      final g = meta['generation'];
+      return g is num ? g.toInt() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Đọc bộ sinh hiện tại của [voiceId] (0 nếu chưa từng cấp).
+  ///
+  /// Thứ tự: bộ nhớ → đĩa. Ghi bộ nhớ ngay sau khi đọc để `put` (đường nóng)
+  /// không phải chạm đĩa.
+  Future<int> voiceGeneration(String voiceId) async {
+    final id = voiceId.trim();
+    if (id.isEmpty) return 0;
+    final cached = _generations[id];
+    if (cached != null) return cached;
+    var value = 0;
+    try {
+      final file = File('${await _cachePath}/$voiceGenerationFile');
+      if (await file.exists()) {
+        final raw = jsonDecode(await file.readAsString());
+        if (raw is Map && raw[id] is num) value = (raw[id] as num).toInt();
+      }
+    } catch (_) {
+      value = 0; // tệp hỏng ⇒ coi như 0, KHÔNG ném vào đường phát
+    }
+    _generations[id] = value;
+    return value;
+  }
+
+  /// Hai lớp bảo vệ (cần CẢ HAI, không lớp nào thay được lớp kia):
+  ///
+  /// 1. **[keyVersion] = 3** — dọn MỘT LẦN toàn bộ cache khi nâng cấp. Đây là
+  ///    lớp duy nhất xử lý được các giọng clone đã tạo trên 1.40.x: chúng chưa
+  ///    bao giờ được cấp bộ sinh (bộ sinh = 0), nên lớp 2 không áp dụng. Nếu
+  ///    `SharedPreferences` không đọc được thì `_ensureKeyVersion` bỏ qua và
+  ///    lớp này KHÔNG chạy — đó là đánh đổi đã biết (thà giữ cache còn hơn làm
+  ///    hỏng đường phát), giảm nhẹ nhờ lớp 2 khi người dùng tạo lại giọng.
+  /// 2. **Bộ sinh** (hàm này) — xử lý mọi lần tạo/tạo lại giọng từ nay.
+  ///
+  /// Gọi ở MỌI đường tạo/tạo lại giọng (đơn lẻ **và** theo lô). Nhờ bộ sinh ghi
+  /// vào phụ chú lúc `put`:
+  ///   * bản ghi thiếu phụ chú / phụ chú hỏng ⇒ mang bộ sinh 0 ⇒ bị coi là cũ;
+  ///   * một lượt tổng hợp đang chạy ghi xong sau lệnh xoá ⇒ mang bộ sinh CŨ (đọc
+  ///     trước khi cấp mới) ⇒ lần `get` sau cũng bị loại.
+  ///
+  /// Trả về bộ sinh mới. Không bao giờ ném: hỏng cache không được làm hỏng việc
+  /// tạo giọng.
+  Future<int> bumpVoiceGeneration(String voiceId) async {
+    final id = voiceId.trim();
+    if (id.isEmpty) return 0;
+    final next = (await voiceGeneration(id)) + 1;
+    _generations[id] = next; // ĐỒNG BỘ: đóng khe hở với tác vụ đang chạy
+    try {
+      final dir = Directory(await _cachePath);
+      final totals = await _readGenerationsFile(dir);
+      totals[id] = next;
+      await File('${dir.path}/$voiceGenerationFile')
+          .writeAsString(jsonEncode(totals), flush: true);
+    } catch (e) {
+      debugPrint('⚠️ TTS Cache: không ghi được bộ sinh giọng "$id": $e');
+    }
+    await _deleteVoiceEntries(id, keepGeneration: next);
+    return next;
+  }
+
+  Future<Map<String, int>> _readGenerationsFile(Directory dir) async {
+    final out = <String, int>{};
+    try {
+      final file = File('${dir.path}/$voiceGenerationFile');
+      if (await file.exists()) {
+        final raw = jsonDecode(await file.readAsString());
+        if (raw is Map) {
+          for (final entry in raw.entries) {
+            final v = entry.value;
+            if (v is num) out['${entry.key}'] = v.toInt();
+          }
+        }
+      }
+    } catch (_) {}
+    // Giữ cả các bộ sinh đã biết trong bộ nhớ (tệp có thể đang thiếu).
+    for (final entry in _generations.entries) {
+      out.putIfAbsent(entry.key, () => entry.value);
+    }
+    return out;
+  }
+
+  /// Xoá các bản ghi của [voiceId] mang bộ sinh KHÁC [keepGeneration].
+  ///
+  /// Duyệt phụ chú `.json` để biết chủ sở hữu. Bản ghi **không có** phụ chú
+  /// (ghi bởi bản cũ, hoặc lượt `put` bị lỗi giữa đường) được coi là bộ sinh 0 —
+  /// nên khi [keepGeneration] > 0 chúng cũng bị xoá, đúng ý "làm sạch giọng này".
+  Future<void> _deleteVoiceEntries(
+    String voiceId, {
+    int? keepGeneration,
+  }) async {
+    final dir = Directory(await _cachePath);
+    if (!await dir.exists()) return;
+    var removed = 0;
+    try {
+      await for (final entity in dir.list()) {
+        if (entity is! File || !entity.path.endsWith('.json')) continue;
+        if (entity.path.endsWith(voiceGenerationFile)) continue;
+        String? owner;
+        int? generation;
+        try {
+          final meta = jsonDecode(await entity.readAsString());
+          if (meta is Map) {
+            owner = meta['voiceId']?.toString();
+            final g = meta['generation'];
+            if (g is num) generation = g.toInt();
+          }
+        } catch (_) {
+          // Phụ chú hỏng: KHÔNG biết chủ sở hữu nên không xoá bừa dữ liệu khác.
+          continue;
+        }
+        if (owner == null || owner.trim() != voiceId) continue;
+        if (keepGeneration != null && generation == keepGeneration) continue;
+        final audio = File(
+          entity.path.substring(0, entity.path.length - '.json'.length),
+        );
+        try {
+          if (await audio.exists()) await audio.delete();
+          await entity.delete();
+          removed++;
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('⚠️ TTS Cache: không xoá được bản ghi của giọng "$voiceId": $e');
+    }
+    if (removed > 0) {
+      debugPrint('🧹 TTS Cache: đã xoá $removed bản ghi cũ của giọng "$voiceId"');
+    }
+  }
+
+  /// Xoá mọi bản ghi của MỘT giọng (giữ nguyên API cũ, dùng bộ sinh mới).
+  Future<void> clearVoice(String voiceId) async {
+    final id = voiceId.trim();
+    if (id.isEmpty) return;
+    await _deleteVoiceEntries(id);
+  }
+
   /// Lưu audio vào cache
   Future<String> put({
     required String text,
@@ -161,12 +340,21 @@ class TtsCache {
     await file.writeAsBytes(audioData);
 
     // Phụ chú danh tính bản ghi — KHÔNG nằm trong khoá (khoá chỉ là hash) nhưng
-    // cần cho [clearVoice]: khi người dùng tạo lại giọng cùng tên, phải xoá được
-    // các bản ghi do tham chiếu cũ sinh ra. Lỗi ghi phụ chú không được làm hỏng
-    // việc phát: bọc try/catch và bỏ qua.
+    // cần để invalidate theo giọng khi người dùng tạo lại giọng cùng tên.
+    //
+    // `generation` là bộ sinh ĐỌC TRƯỚC khi ghi: nếu người dùng bấm tạo lại giọng
+    // trong lúc lượt tổng hợp này đang chạy thì bản ghi mang bộ sinh cũ và sẽ bị
+    // `get` loại bỏ. Lỗi ghi phụ chú không được làm hỏng việc phát.
+    int? generation;
+    if ((voiceId ?? '').trim().isNotEmpty) {
+      try {
+        generation = await voiceGeneration(voiceId!);
+      } catch (_) {}
+    }
     try {
       await File('$path.json').writeAsString(jsonEncode(<String, Object?>{
         'voiceId': voiceId,
+        'generation': generation,
         'engineId': engineId,
         'language': language,
         'variant': modelVariant,
@@ -174,7 +362,11 @@ class TtsCache {
         'pitch': pitch,
         'createdAt': DateTime.now().toIso8601String(),
       }));
-    } catch (_) {}
+    } catch (e) {
+      // Không có phụ chú thì lần `get` sau không chứng minh được bản ghi này là
+      // của bộ sinh hiện tại ⇒ nó sẽ bị loại. Ghi log để không im lặng.
+      debugPrint('⚠️ TTS Cache: không ghi được phụ chú ($key): $e');
+    }
 
     debugPrint(
         '💾 TTS Cache saved: ${text.substring(0, text.length.clamp(0, 30))}...');
@@ -198,6 +390,7 @@ class TtsCache {
     final sidecars = <File>[];
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
+      if (entity.path.endsWith(voiceGenerationFile)) continue; // không phải cache
       if (entity.path.endsWith('.json')) {
         sidecars.add(entity);
         continue;
@@ -268,18 +461,42 @@ class TtsCache {
     final path = '${await _cachePath}/$key.mp3';
 
     final file = File(path);
-    if (await file.exists() && await file.length() > 100) {
-      debugPrint(
-          '💾 TTS Cache HIT: ${text.substring(0, text.length.clamp(0, 30))}...');
-      // LRU: bản vừa dùng lại là bản đáng giữ nhất ([enforceMaxSize] xoá
-      // theo thời điểm sửa đổi, cũ nhất trước).
-      try {
-        await file.setLastModified(DateTime.now());
-      } catch (_) {}
-      return path;
+    if (!await file.exists() || await file.length() <= 100) return null;
+
+    // ── Kiểm bộ sinh giọng ────────────────────────────────────────────────
+    // Khoá cache KHÔNG chứa nội dung mẫu tham chiếu, nên một bản ghi do tham
+    // chiếu cũ sinh ra vẫn nằm đúng chỗ sau khi người dùng tạo lại giọng. Đối
+    // chiếu bộ sinh ở đây là chốt chặn cuối: sai/thiếu phụ chú ⇒ KHÔNG dùng.
+    //
+    // ⚠️ CHỈ áp cho bản ghi của giọng VieNeu đã được cấp bộ sinh (> 0). Nếu áp
+    // cho mọi bản ghi thì engine online (voiceId kiểu `vi-VN-NamMinhNeural`,
+    // không bao giờ bump) và mọi bản ghi cũ sẽ bị coi là hỏng và xoá — đó là
+    // làm hỏng dữ liệu người dùng, không phải làm sạch.
+    final owner = (voiceId ?? '').trim();
+    final expected = owner.isEmpty ? 0 : await voiceGeneration(owner);
+    if (expected > 0) {
+      final actual = await _readGeneration('$path.json');
+      if (actual != expected) {
+        // Bản ghi thuộc bộ sinh cũ (hoặc không rõ chủ) ⇒ dọn luôn cho gọn,
+        // không để nó chiếm chỗ trong ngân sách 256 MB.
+        try {
+          await file.delete();
+          await File('$path.json').delete();
+        } catch (_) {}
+        debugPrint(
+            '🧹 TTS Cache: bỏ bản ghi cũ (bộ sinh $actual ≠ $expected) — $owner');
+        return null;
+      }
     }
 
-    return null;
+    debugPrint(
+        '💾 TTS Cache HIT: ${text.substring(0, text.length.clamp(0, 30))}...');
+    // LRU: bản vừa dùng lại là bản đáng giữ nhất ([enforceMaxSize] xoá
+    // theo thời điểm sửa đổi, cũ nhất trước).
+    try {
+      await file.setLastModified(DateTime.now());
+    } catch (_) {}
+    return path;
   }
 
   /// Xoá mọi bản ghi của MỘT giọng (mọi engine/biến thể/tốc độ/cao độ).
@@ -332,6 +549,9 @@ class TtsCache {
       await dir.delete(recursive: true);
       await dir.create();
     }
+    // Bộ sinh trong bộ nhớ phải quên đi cùng: nếu không, lần `put` kế tiếp ghi
+    // phụ chú mang bộ sinh cao hơn tệp (đã bị xoá) và `get` coi mọi bản ghi là cũ.
+    _generations.clear();
     debugPrint('🗑️ TTS Cache cleared');
   }
 

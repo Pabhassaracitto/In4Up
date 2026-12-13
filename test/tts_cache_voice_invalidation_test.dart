@@ -1,0 +1,253 @@
+// test/tts_cache_voice_invalidation_test.dart
+//
+// TTS-001-CLONE-ARTIFACT — TEST HÀNH VI cho việc vô hiệu hoá cache theo giọng.
+//
+// Vì sao phải là test hành vi (không phải `source.contains`): yêu cầu nghiệm thu
+// nói rõ "cache ghi → clone lại cùng ID → cache giọng đó mất, giọng khác còn".
+// Test đọc mã nguồn không chứng minh được điều đó, nên ở đây ta chạy THẬT
+// `TtsCache.put/get/bumpVoiceGeneration` trên một thư mục tạm.
+//
+// Bối cảnh lỗi: khoá cache là `md5(engine_lang_voice_variant_speed_pitch_text)`.
+// Nó KHÔNG chứa nội dung mẫu tham chiếu, nên tạo lại giọng cùng tên sẽ dùng lại
+// đúng khoá cũ ⇒ nếu không vô hiệu hoá, audio sinh từ tham chiếu hỏng vẫn phát
+// lại mãi dù mã đã sửa.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/tts/cache/tts_cache.dart';
+import 'package:path/path.dart' as p;
+
+/// 200 byte "audio" giả — `get` chỉ nhận tệp > 100 byte nên phải vượt ngưỡng.
+Uint8List _audio([int fill = 7]) =>
+    Uint8List.fromList(List<int>.filled(200, fill));
+
+void main() {
+  late Directory temp;
+  late TtsCache cache;
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('tts_cache_invalidation');
+    cache = TtsCache();
+    cache.debugUseDirectory(temp.path);
+  });
+
+  tearDown(() async {
+    if (await temp.exists()) await temp.delete(recursive: true);
+  });
+
+  Future<String?> read({
+    required String text,
+    required String voiceId,
+    String engine = 'vieneu_tts',
+    String lang = 'vi-VN',
+  }) =>
+      cache.get(
+        text: text,
+        language: lang,
+        engineId: engine,
+        voiceId: voiceId,
+        modelVariant: 'q8_0',
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
+      );
+
+  Future<String> write({
+    required String text,
+    required String voiceId,
+    String engine = 'vieneu_tts',
+    String lang = 'vi-VN',
+    int fill = 7,
+  }) =>
+      cache.put(
+        text: text,
+        language: lang,
+        engineId: engine,
+        audioData: _audio(fill),
+        voiceId: voiceId,
+        modelVariant: 'q8_0',
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
+      );
+
+  group('TtsCache — vô hiệu hoá theo bộ sinh giọng', () {
+    test('ghi cache → tạo lại CÙNG giọng ⇒ cache giọng đó MẤT, giọng khác CÒN',
+        () async {
+      await write(text: 'Xin chào', voiceId: 'hai_dang');
+      await write(text: 'Xin chào', voiceId: 'minh_quan');
+      expect(await read(text: 'Xin chào', voiceId: 'hai_dang'), isNotNull);
+      expect(await read(text: 'Xin chào', voiceId: 'minh_quan'), isNotNull);
+
+      // Người dùng tạo lại "hai_dang" (thu mẫu mới / sửa tham chiếu).
+      final generation = await cache.bumpVoiceGeneration('hai_dang');
+      expect(generation, greaterThan(0));
+
+      expect(
+        await read(text: 'Xin chào', voiceId: 'hai_dang'),
+        isNull,
+        reason: 'Bản ghi của giọng vừa tạo lại phải biến mất — đây là lỗi '
+            '"ngắt quãng vẫn còn dù đã cập nhật"',
+      );
+      expect(
+        await read(text: 'Xin chào', voiceId: 'minh_quan'),
+        isNotNull,
+        reason: 'Không được xoá dữ liệu của giọng khác',
+      );
+
+      // Sau khi tạo lại, bản ghi MỚI dùng được bình thường.
+      await write(text: 'Xin chào', voiceId: 'hai_dang', fill: 9);
+      expect(await read(text: 'Xin chào', voiceId: 'hai_dang'), isNotNull);
+    });
+
+    test('lượt tổng hợp đang chạy ghi cache SAU lệnh vô hiệu hoá vẫn bị loại',
+        () async {
+      // Mô phỏng: tác vụ nền đọc bộ sinh CŨ trước, rồi mới ghi.
+      final staleGeneration = await cache.voiceGeneration('hai_dang');
+      await cache.bumpVoiceGeneration('hai_dang');
+
+      // Ghi bằng bộ sinh cũ (đúng điều một `put` đang chạy sẽ làm).
+      final key = TtsCache.makeKey(
+        'Câu đang đọc',
+        'vi-VN',
+        'vieneu_tts',
+        voiceId: 'hai_dang',
+        modelVariant: 'q8_0',
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
+      );
+      final path = p.join(temp.path, '$key.mp3');
+      await File(path).writeAsBytes(_audio());
+      await File('$path.json').writeAsString(jsonEncode(<String, Object?>{
+        'voiceId': 'hai_dang',
+        'generation': staleGeneration,
+      }));
+
+      expect(
+        await read(text: 'Câu đang đọc', voiceId: 'hai_dang'),
+        isNull,
+        reason: 'Bản ghi mang bộ sinh cũ phải bị coi là không có',
+      );
+      // Và nó phải bị DỌN khỏi đĩa, không chỉ bị bỏ qua.
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test('phụ chú thiếu hoặc hỏng ⇒ KHÔNG dùng bản ghi (thiên an toàn)', () async {
+      await write(text: 'Một', voiceId: 'hai_dang');
+      final path = await read(text: 'Một', voiceId: 'hai_dang');
+      expect(path, isNotNull);
+
+      // (a) xoá phụ chú
+      await File('$path.json').delete();
+      expect(await read(text: 'Một', voiceId: 'hai_dang'), isNull,
+          reason: 'Không chứng minh được chủ sở hữu ⇒ không dùng');
+
+      // (b) phụ chú hỏng
+      await write(text: 'Hai', voiceId: 'hai_dang');
+      final path2 = await read(text: 'Hai', voiceId: 'hai_dang');
+      await File('$path2.json').writeAsString('{không phải json');
+      expect(await read(text: 'Hai', voiceId: 'hai_dang'), isNull);
+    });
+
+    test('bộ sinh được GHI XUỐNG ĐĨA nên số còn nguyên khi đọc lại', () async {
+      final bumped = await cache.bumpVoiceGeneration('hai_dang');
+      expect(bumped, greaterThan(0));
+
+      // `TtsCache` là singleton, nên "tiến trình mới" không thể mô phỏng bằng
+      // cách tạo đối tượng khác. Kiểm thẳng nội dung tệp — đó mới là thứ một
+      // tiến trình/lần chạy sau sẽ đọc.
+      final file = File(p.join(temp.path, TtsCache.voiceGenerationFile));
+      expect(file.existsSync(), isTrue,
+          reason: 'Bộ sinh phải nằm trên đĩa, không chỉ trong bộ nhớ');
+      final raw = jsonDecode(await file.readAsString());
+      expect(raw, isA<Map>());
+      expect((raw as Map)['hai_dang'], bumped);
+    });
+
+    test('nhiều giọng: bộ sinh độc lập, không giẫm lên nhau', () async {
+      final a1 = await cache.bumpVoiceGeneration('a');
+      final b1 = await cache.bumpVoiceGeneration('b');
+      final a2 = await cache.bumpVoiceGeneration('a');
+      expect(a2, a1 + 1);
+      expect(await cache.voiceGeneration('b'), b1,
+          reason: 'Tạo lại "a" không được đổi bộ sinh của "b"');
+    });
+
+    test('xoá toàn bộ cache cũng quên bộ sinh trong bộ nhớ', () async {
+      await cache.bumpVoiceGeneration('hai_dang');
+      await cache.clear();
+      expect(await cache.voiceGeneration('hai_dang'), 0,
+          reason: 'Sau clear(), bộ sinh phải bằng tệp (đã xoá) — nếu không, '
+              'mọi bản ghi mới sẽ bị coi là cũ');
+    });
+
+    test('engine ONLINE không bao giờ bị vô hiệu hoá (voiceId không bump)', () async {
+      // Rủi ro thật: nếu `get` đòi MỌI bản ghi phải có `generation` khớp thì mọi
+      // bản ghi của Edge/Google (voiceId kiểu `vi-VN-NamMinhNeural`, không bao
+      // giờ được bump) sẽ bị coi là hỏng và xoá.
+      await write(
+        text: 'Xin chào',
+        voiceId: 'vi-VN-NamMinhNeural',
+        engine: 'edge_tts',
+      );
+      expect(
+        await read(
+          text: 'Xin chào',
+          voiceId: 'vi-VN-NamMinhNeural',
+          engine: 'edge_tts',
+        ),
+        isNotNull,
+        reason: 'Engine online phải dùng cache bình thường',
+      );
+
+      // Và nó vẫn còn sau khi một giọng VieNeu khác được tạo lại.
+      await cache.bumpVoiceGeneration('vieneu_khac');
+      expect(
+        await read(
+          text: 'Xin chào',
+          voiceId: 'vi-VN-NamMinhNeural',
+          engine: 'edge_tts',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('bản ghi CŨ (không có phụ chú) của engine online vẫn dùng được', () async {
+      // Trước bản này, `put` không ghi phụ chú ⇒ bản ghi hợp lệ của người dùng
+      // không được phép biến thành "hỏng" sau khi cập nhật app.
+      final key = TtsCache.makeKey(
+        'Câu cũ',
+        'vi-VN',
+        'edge_tts',
+        voiceId: 'vi-VN-NamMinhNeural',
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
+      );
+      await File(p.join(temp.path, '$key.mp3')).writeAsBytes(_audio());
+      expect(
+        await read(
+          text: 'Câu cũ',
+          voiceId: 'vi-VN-NamMinhNeural',
+          engine: 'edge_tts',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('tệp bộ sinh KHÔNG bị tính vào dung lượng cache', () async {
+      await cache.bumpVoiceGeneration('hai_dang');
+      await write(text: 'Xin chào', voiceId: 'hai_dang');
+      final size = await cache.getCacheSizeMB();
+      // 200 byte audio ⇒ ~0.00019 MB. Nếu tệp bộ sinh hay phụ chú bị tính,
+      // con số vẫn nhỏ, nên kiểm trực tiếp: đếm bằng tay.
+      var manual = 0;
+      await for (final e in Directory(temp.path).list()) {
+        if (e is File && !e.path.endsWith('.json')) {
+          manual += await e.length();
+        }
+      }
+      expect(size, closeTo(manual / (1024 * 1024), 1e-9));
+    });
+  });
+}

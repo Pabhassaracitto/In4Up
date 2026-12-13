@@ -162,9 +162,14 @@ mixin PlayerLoopMixin on ChangeNotifier {
   void _applyRepeatMode(RepeatMode mode) {
     final previous = _repeatMode;
     _repeatMode = mode;
-    if (mode == RepeatMode.off && previous != RepeatMode.off) {
-      // Đang có delay/khoảng lặng của lặp bài thì hủy — không callback cũ
-      // tự phát lại sau khi người dùng đã tắt lặp.
+    if (!_isLooping &&
+        previous != mode &&
+        (previous == RepeatMode.one || mode == RepeatMode.off)) {
+      // Đang có delay/khoảng lặng của lặp bài đang chờ (callback cũ của
+      // RepeatMode.one) ⇒ huỷ khi chế độ đổi: one→all hay one→off đều không
+      // được replay bài đã hết. `_repeatOrAdvance` nhận `cancelled` và xử lý
+      // lại theo chế độ MỚI (đi tiếp / quay vòng / dừng). Không đụng khi A–B
+      // đang chạy (_isLooping): gapTimer khi đó thuộc về A–B.
       cancelRepeatWait();
     }
     if (_loopStart == null) {

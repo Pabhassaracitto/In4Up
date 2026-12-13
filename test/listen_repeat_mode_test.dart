@@ -371,5 +371,86 @@ void registerListenRepeatModeTests() {
       expect(player.canGoPreviousTrack, isFalse);
     });
   });
+
+  group('6 — hủy callback cũ khi đổi chế độ giữa chừng', () {
+    test('one→all giữa delay: không replay bài cũ, đi tiếp bài sau', () async {
+      final a = track('a');
+      final b = track('b');
+      await player.startQueue([a, b]);
+      player.setRepeatMode(RepeatMode.one);
+      await flushEvents();
+
+      audio.complete(); // dispatch lặp một bài → cửa sổ chờ ~150 ms
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      player.setRepeatMode(RepeatMode.all); // đổi chế độ trong cửa sổ chờ
+      await settleRepeat(); // callback cũ tự hủy khi chạm checkpoint
+      await settleQueue(); // xử lý lại theo `all`: đi tiếp bài sau
+
+      expect(player.queueIndex, 1);
+      expect(player.currentSongPath, b.source);
+      expect(audio.plays, [a.source, b.source]); // a KHÔNG phát lại lần 2
+      expect(player.wantsPlayback, isTrue);
+    });
+
+    test('one→all giữa delay ở bài cuối: quay vòng, không replay', () async {
+      final a = track('a');
+      final b = track('b');
+      await player.startQueue([a, b]);
+      player.setRepeatMode(RepeatMode.one);
+      await player.nextTrack();
+      expect(player.queueIndex, 1);
+      await flushEvents();
+
+      audio.complete(); // hết bài CUỐI ở chế độ one → chờ replay
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      player.setRepeatMode(RepeatMode.all);
+      await settleRepeat();
+      await settleQueue();
+
+      expect(player.queueIndex, 0); // quay vòng theo all
+      expect(player.currentSongPath, a.source);
+      expect(audio.plays, [a.source, b.source, a.source]); // b chỉ phát 1 lần
+      expect(player.wantsPlayback, isTrue);
+    });
+
+    test('one→off giữa delay: đi tiếp bài sau, không kẹt bài đã hết', () async {
+      final a = track('a');
+      final b = track('b');
+      await player.startQueue([a, b]);
+      player.setRepeatMode(RepeatMode.one);
+      await flushEvents();
+
+      audio.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      player.setRepeatMode(RepeatMode.off);
+      await settleRepeat();
+      await settleQueue();
+
+      expect(player.queueIndex, 1);
+      expect(audio.plays, [a.source, b.source]);
+      expect(player.wantsPlayback, isTrue);
+    });
+
+    test('one→all trong khoảng lặng: hủy replay cũ, đi tiếp bài sau', () async {
+      final a = track('a');
+      final b = track('b');
+      await player.startQueue([a, b]);
+      player.setGapDuration(0.05);
+      player.setRepeatMode(RepeatMode.one);
+      await flushEvents();
+
+      audio.complete();
+      await flushEvents();
+      expect(player.isWaitingGap, isTrue); // đang trong gap của lặp một bài
+      player.setRepeatMode(RepeatMode.all); // đổi chế độ giữa gap
+      await settleRepeat();
+      await settleQueue();
+
+      expect(player.isWaitingGap, isFalse);
+      expect(player.queueIndex, 1); // đi tiếp theo all, không replay a
+      expect(audio.plays, [a.source, b.source]);
+      expect(player.wantsPlayback, isTrue);
+    });
+  });
   });
 }

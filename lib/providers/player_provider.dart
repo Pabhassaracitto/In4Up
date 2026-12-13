@@ -473,6 +473,25 @@ class PlayerProvider extends ChangeNotifier
         _wantsPlayback = false;
         notifyListeners();
       }
+      return;
+    }
+    if (result == TrackRepeatResult.cancelled) {
+      // Huỷ MÀ vẫn đúng nguồn + ý định phát (guards trên) ⇒ chế độ lặp đổi
+      // giữa chừng (one→all / one→off / setLoopCount(0)) hoặc clearLoop —
+      // không phải đổi bài/pause (đã loại ở trên). Không replay bài cũ:
+      // xử lý lại theo chế độ HIỆN TẠI như thể completion vừa đến.
+      if (repeatTrack) {
+        // Vẫn "một bài" (ví dụ clearLoop đụng phải) — bắt lại hợp đồng:
+        // lặp lại bài hiện tại bằng một vòng mới, generation đã tươi.
+        unawaited(_repeatOrAdvance(source));
+      } else if (_queue.canGoNext) {
+        await _advanceAfterCompletion();
+      } else if (repeatMode == RepeatMode.all) {
+        await _advanceAfterCompletion(wrap: true);
+      } else {
+        _wantsPlayback = false;
+        notifyListeners();
+      }
     }
   }
 

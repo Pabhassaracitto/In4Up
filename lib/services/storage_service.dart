@@ -178,7 +178,7 @@ class StorageService {
   /// legacy appearance until a reader explicitly selects a background.
   static const String readBackgroundKey = 'read_background_v1';
 
-  Future<void> saveReadBackground(String value) async {
+  Future<void> saveReadBackground(String? value) async {
     await saveSetting(readBackgroundKey, value);
   }
 

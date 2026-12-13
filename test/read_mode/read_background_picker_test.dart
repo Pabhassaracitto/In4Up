@@ -9,7 +9,7 @@ class _Reader extends ChangeNotifier implements TextProvider {
   ReadBackground? readBackground;
 
   @override
-  void setReadBackground(ReadBackground value) {
+  void setReadBackground(ReadBackground? value) {
     readBackground = value;
     notifyListeners();
   }
@@ -54,6 +54,8 @@ void main() {
       ),
     ));
 
+    final legacy = find.byKey(const ValueKey('read-background-legacy'));
+    expect(tester.widget<ChoiceChip>(legacy).selected, isTrue);
     for (final option in ReadBackground.values) {
       final key = find.byKey(ValueKey('read-background-${option.name}'));
       await tester.ensureVisible(key);
@@ -66,5 +68,12 @@ void main() {
     }
     final surface = tester.widget<ColoredBox>(find.byKey(const Key('test-reading-surface')));
     expect(surface.color, const Color(0xFF14110D));
+    await tester.ensureVisible(legacy);
+    await tester.tap(legacy);
+    await tester.pumpAndSettle();
+    expect(reader.readBackground, isNull);
+    expect(tester.widget<ChoiceChip>(legacy).selected, isTrue);
+    expect(tester.widget<ColoredBox>(find.byKey(const Key('test-reading-surface'))).color,
+        Colors.black);
   });
 }

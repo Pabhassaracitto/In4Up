@@ -18,6 +18,18 @@ class ReadBackgroundPicker extends StatelessWidget {
       spacing: 6,
       runSpacing: 2,
       children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: ChoiceChip(
+            key: const ValueKey('read-background-legacy'),
+            label: Text(context.uiText('Giao diện cũ')),
+            selected: tp.readBackground == null,
+            onSelected: (_) {
+              SafeHaptics.selectionClick();
+              tp.setReadBackground(null);
+            },
+          ),
+        ),
         for (final choice in ReadBackground.values)
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

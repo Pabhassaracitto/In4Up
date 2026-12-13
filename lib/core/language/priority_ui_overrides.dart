@@ -7,6 +7,16 @@ import 'vieneu_voice_folder_ui_labels.dart';
 /// do not stay Vietnamese when the catalog is incomplete.
 const Map<String, Map<String, String>> priorityUiOverrides = {
   ...vieneuVoiceFolderUiLabels,
+  'Giao diện cũ': {
+    'en': 'Previous appearance',
+    'hi': 'पुराना रूप',
+    'zh': '旧版外观',
+    'zh_TW': '舊版外觀',
+    'si': 'පෙර පෙනුම',
+    'my': 'ယခင်ပုံစံ',
+    'th': 'รูปแบบเดิม',
+    'ja': '以前の表示',
+  },
   'Loại mục (gợi ý theo vùng chữ; có thể đổi)': {
     'en': 'Entry type (suggested from selection; changeable)',
     'hi': 'चयन के आधार पर सुझाया प्रकार (बदल सकते हैं)',

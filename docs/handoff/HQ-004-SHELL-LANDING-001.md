@@ -121,13 +121,13 @@ một lần nữa. Không ai phải sửa `README*` tay — README là nam châm
 Trừ khi HUB chọn phương án đổi mã việc (§1). Nếu chọn đổi mã, em cần: mã mới + xác nhận
 rằng thẻ KANBAN/thư cũng đổi theo, rồi em rebase và đổi tên trong code/test/thân PR.
 
-## 6. Trạng thái cuối — đo tại head `380c4c79` (base `ae6e77f1`); sau đó chỉ rebase lên base mới hơn
+## 6. Trạng thái cuối — đo tại head `380c4c79`; head hiện tại `f5a96222` trên base `1889b15f` cho **cùng** kết quả
 
 Sau khi rebase lên `ae6e77f1` (base đi tiếp: `832ed5b1` → `04b5020` → `ae6e77f1` → `1889b15f`;
 rebase chỉ đổi base, **không** đổi một dòng code/test nào) và để
 **cổng** ghi lại README (`360a01db`, commit `arena-agent`):
 
-| Workflow `pull_request` (head `380c4c79`) | Kết quả |
+| Workflow `pull_request` | Kết quả (đo tại `380c4c79`, chạy lại y hệt tại `f5a96222`) |
 |---|---|
 | `Design guard` | 🟢 success (8/8 bước, gồm `README stats --check`) |
 | `Docs stats guard` | 🟢 success |

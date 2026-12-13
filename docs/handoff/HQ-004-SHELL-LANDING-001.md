@@ -121,9 +121,10 @@ một lần nữa. Không ai phải sửa `README*` tay — README là nam châm
 Trừ khi HUB chọn phương án đổi mã việc (§1). Nếu chọn đổi mã, em cần: mã mới + xác nhận
 rằng thẻ KANBAN/thư cũng đổi theo, rồi em rebase và đổi tên trong code/test/thân PR.
 
-## 6. Trạng thái cuối — head `380c4c79` trên base `ae6e77f1` (đo bằng API + tại máy)
+## 6. Trạng thái cuối — đo tại head `380c4c79` (base `ae6e77f1`); sau đó chỉ rebase lên base mới hơn
 
-Sau khi rebase lên `ae6e77f1` (base lại đi tiếp: `832ed5b1` → `04b5020` → `ae6e77f1`) và để
+Sau khi rebase lên `ae6e77f1` (base đi tiếp: `832ed5b1` → `04b5020` → `ae6e77f1` → `1889b15f`;
+rebase chỉ đổi base, **không** đổi một dòng code/test nào) và để
 **cổng** ghi lại README (`360a01db`, commit `arena-agent`):
 
 | Workflow `pull_request` (head `380c4c79`) | Kết quả |
@@ -143,14 +144,14 @@ python3 tool/gen_tab_palette.py --check                      # 0  OK
 python3 tool/gen_design_preview.py --check                   # 0  OK
 python3 tool/kanban_index.py --check                         # 0  OK (320 card)
 python3 tool/refresh_readme_stats.py --check                 # 0  OK (sau commit cổng 360a01db)
-python3 tool/nam_cham_guard.py --ci --base ae6e77f1 --head HEAD   # 0 (0 lỗi ĐỎ)
+python3 tool/nam_cham_guard.py --ci --base 1889b15f --head HEAD   # 0 (0 lỗi ĐỎ)
 python3 tool/test_ma_viec_guard.py                           # 0  27/27 ca
 python3 tool/ban_giao_guard.py --nhanh arena/7dc97da9-in4up   # 0
 python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-22-SHELL-LANDING-001.md  # 0
 python3 tool/ma_viec_guard.py --check                        # 1  ← CHỈ vì vùng SHELL (§1)
 ```
 
-`git diff ae6e77f1 HEAD` gồm: `lib/screens/main_shell.dart` (+161), `test/shell/shell_landing_restore_test.dart`
+`git diff 1889b15f HEAD` gồm: `lib/screens/main_shell.dart` (+161), `test/shell/shell_landing_restore_test.dart`
 (+781, file mới), `docs/project/AGENT-SYNC.md` (+1 dòng của em), `docs/handoff/HQ-004…` (file mới),
 và `README.md`/`README.vi.md` do **cổng** ghi. Parse Dart (tree-sitter): **0** ERROR node ở cả
 `main_shell.dart` và file test — đây không phải `flutter analyze`, chỉ là kiểm cú pháp.

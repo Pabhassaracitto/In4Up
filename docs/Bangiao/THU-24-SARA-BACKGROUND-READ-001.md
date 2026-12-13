@@ -19,9 +19,9 @@ Owner muốn khi **chủ động bắt đầu đọc** nội dung trong Web, PDF
 
 ## Câu hỏi Owner cần quyết trước khi code
 
-1. **“Đóng app” muốn bao gồm trường hợp nào?** Home/chuyển app; đóng route hoặc UI; vuốt khỏi Recents; OS kill? Hãy chọn hành vi mong muốn riêng từng trường hợp. Android force-stop không được hứa chạy xuyên; cần nêu khả năng và điều kiện khôi phục thực tế.
-2. **Khi overlay bị từ chối/thu hồi hoặc không hiển thị được**, audio nên tạm dừng/dừng hay tiếp tục với notification điều khiển? Không tự chọn. Dù chọn cách nào vẫn phải có đường dừng rõ ràng; không phát nền vô hình mà không có nút dừng.
-3. Quy tắc bật/tắt: Owner muốn tính năng áp dụng mặc định hay chỉ sau khi bật? Gợi ý UX và hỏi Owner; không tự thêm hành vi khởi động nền ngoài thao tác đọc rõ ràng.
+1. **Owner muốn đọc tiếp khi chuyển app và “đóng màn hình”**, hướng trải nghiệm giống phát nền. Cần xác nhận “đóng màn hình” là tắt/khóa màn hình thiết bị hay đóng màn/route đọc, hay cả hai. HUB khuyến nghị đọc tiếp khi chuyển app và khóa màn hình; khi rời route vẫn giữ phiên nếu người dùng không bấm Dừng. Vuốt Recents: khuyến nghị dừng và lưu vị trí có thể khôi phục; OS kill không đảm bảo tiếp tục, force-stop dừng hẳn và không tự phát lại. Đây là **khuyến nghị, chưa phải Owner duyệt**; kiểm các hạn chế Android và engine trước khi hứa.
+2. Owner muốn trải nghiệm tương tự phát nền YouTube Premium, chưa chọn rõ xử lý mất quyền overlay. HUB khuyến nghị **tiếp tục đọc qua media notification có điều khiển Pause/Resume/Stop**, thông báo bong bóng không khả dụng; nếu không bảo đảm đường dừng rõ ràng thì tạm dừng an toàn. Chưa xem đây là quyết định đã duyệt; kiểm khả năng notification và hành vi hệ điều hành thực tế.
+3. **Owner đã chốt:** giai đoạn thử nghiệm mặc định tắt, người dùng chủ động bật tính năng. Việc bật không tự bắt đầu TTS: vẫn cần thao tác bắt đầu đọc rõ ràng.
 
 ## Yêu cầu cho phương án và triển khai sau khi duyệt
 

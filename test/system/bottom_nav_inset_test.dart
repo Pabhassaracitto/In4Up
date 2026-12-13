@@ -414,6 +414,22 @@ void main() {
           reason: 'thanh trên phải cộng inset đỉnh thật (viewPadding.top)');
     });
 
+    test('thanh trên các route toàn màn hình dùng inset đỉnh thật', () {
+      // PDF + web reader là route toàn màn hình: thanh trên tự dựng nên phải đọc
+      // `viewPadding.top`, không đọc `padding.top` (có thể = 0 khi thanh trạng
+      // thái đang ẩn ⇒ hàng nút chui xuống dưới tai thỏ).
+      for (final path in const [
+        'lib/features/pdf_reader/widgets/pdf_toolbar.dart',
+        'lib/features/web_reader/widgets/web_reader_toolbar.dart',
+      ]) {
+        final code = codeOnly(path);
+        expect(code.contains('systemTopInset(context)'), isTrue,
+            reason: '$path: thiếu inset đỉnh thật');
+        expect(RegExp(r'padding\.top\s*\+').hasMatch(code), isFalse,
+            reason: '$path: còn cộng `padding.top` thô');
+      }
+    });
+
     test('main: đặt style thanh hệ thống (nền trong suốt, icon sáng)', () {
       final code = codeOnly('lib/main.dart');
       expect(code.contains('SystemChrome.setSystemUIOverlayStyle'), isTrue,

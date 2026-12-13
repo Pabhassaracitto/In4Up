@@ -1122,9 +1122,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
     return Padding(
       padding: EdgeInsets.only(
-        top: widget.writingMode
-            ? MediaQuery.of(context).padding.top + 116
-            : 64,
+        // SAFE-EDGE-001: dùng `systemTopInset` (viewPadding) — `padding.top` ở
+        // route toàn màn hình có thể = 0 khi thanh trạng thái đang ẩn, và 116
+        // là số cứng của tầng dưới; một nguồn duy nhất cho inset đỉnh.
+        top: widget.writingMode ? systemTopInset(context) + 116 : 64,
         // SAFE-INSET-001: 84 là chiều cao dock; cộng thêm inset hệ thống để
         // nội dung không bị thanh điều hướng che ở route toàn màn hình.
         bottom: bottomInsetOffset(context, 84),

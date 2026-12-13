@@ -17,6 +17,8 @@ import '../../../services/storage_service.dart';
 import '../services/pdf_reader_theme.dart';
 import '../services/pdf_tts_language.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../utils/system_insets.dart';
+
 class PdfToolbar extends StatelessWidget {
   final PdfReaderController controller;
   final String title;
@@ -69,7 +71,7 @@ class PdfToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 4,
+        top: systemTopInset(context) + 4,
         left: 8,
         right: 8,
         bottom: 8,

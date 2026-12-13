@@ -132,24 +132,33 @@ void main() {
 
   Future<void> ensureFormControlVisible(
     WidgetTester tester,
-    Finder control,
-  ) async {
+    Finder control, {
+    bool atEnd = false,
+  }) async {
     final list = find.byType(ListView).first;
     final scrollable = find.descendant(
       of: list,
       matching: find.byType(Scrollable),
     ).first;
-    await tester.scrollUntilVisible(control, 200, scrollable: scrollable);
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(atEnd ? position.maxScrollExtent : position.minScrollExtent);
+    await tester.pump();
+    await tester.ensureVisible(control);
   }
 
   Future<void> fill(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('around-gallery')));
     await tester.pumpAndSettle();
+    final list = find.byType(ListView).first;
+    final scrollable = find.descendant(
+      of: list,
+      matching: find.byType(Scrollable),
+    ).first;
     final word = find.byKey(const ValueKey('around-word'));
-    await ensureFormControlVisible(tester, word);
+    await tester.scrollUntilVisible(word, 200, scrollable: scrollable);
     await tester.enterText(word, 'kettle');
     final meaning = find.byKey(const ValueKey('around-meaning'));
-    await ensureFormControlVisible(tester, meaning);
+    await tester.scrollUntilVisible(meaning, 200, scrollable: scrollable);
     await tester.enterText(meaning, 'ấm nước');
     tester.testTextInput.hide();
     await tester.pump();
@@ -191,7 +200,7 @@ void main() {
     bool awaitingApproval = false,
   }) async {
     final saveButton = find.byKey(const ValueKey('around-save'));
-    await ensureFormControlVisible(tester, saveButton);
+    await ensureFormControlVisible(tester, saveButton, atEnd: true);
     await tester.tap(saveButton);
     if (awaitingApproval) {
       // The busy indicator deliberately keeps animating behind the dialog.
@@ -338,7 +347,7 @@ void main() {
         await open(tester, collector, recognition: recognizer);
         await fill(tester);
         final button = find.byKey(const ValueKey('around-recognize'));
-        await ensureFormControlVisible(tester, button);
+        await ensureFormControlVisible(tester, button, atEnd: true);
         await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
@@ -773,10 +782,10 @@ void main() {
     );
     expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNull);
     final recognizeButton = find.byKey(const ValueKey('around-recognize'));
-    await ensureFormControlVisible(tester, recognizeButton);
+    await ensureFormControlVisible(tester, recognizeButton, atEnd: true);
     expect(tester.widget<OutlinedButton>(recognizeButton).onPressed, isNull);
     final saveButton = find.byKey(const ValueKey('around-save'));
-    await ensureFormControlVisible(tester, saveButton);
+    await ensureFormControlVisible(tester, saveButton, atEnd: true);
     expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
 
     pending.complete(transparentCutout());

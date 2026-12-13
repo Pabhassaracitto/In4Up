@@ -740,9 +740,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           backgroundArgb: canvas,
           topBackgroundArgb:
               chrome ? AppSurfaceTone.elevated.toARGB32() : canvas,
-          bottomBackgroundArgb: chrome && _showBottomChrome
-              ? AppSurfaceTone.elevated.toARGB32()
-              : canvas,
+          // ĐÁY: dải inset đáy do `ColoredBox` tô màu CANVAS (không phải
+          // `elevated`), nên cả khi chrome hiện hay ẩn, pixel sau thanh điều
+          // hướng vẫn là canvas — HUB rà đúng chỗ này.
+          bottomBackgroundArgb: canvas,
           child: child!,
         );
       },
@@ -843,45 +844,55 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               // SAFE-INSET-001: PDF reader là route toàn màn hình (KHÔNG có
               // bottomNavigationBar của shell) ⇒ phải tự chừa vùng thanh điều
               // hướng hệ thống, nếu không thanh TTS bị chìm dưới gesture bar.
-              child: BottomSafeArea(
-                child: IgnorePointer(
-                  ignoring: !_showBottomChrome,
-                  child: AnimatedSlide(
-                    duration: const Duration(milliseconds: 220),
-                    offset:
-                        _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: _showBottomChrome ? 1 : 0,
-                      // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
-                      // với chrome để không che nội dung khi đọc toàn màn hình.
-                      // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
-                      // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_controller.pageTranslatePanelVisible &&
-                              _controller.viewMode == PdfViewMode.pdfView)
-                            PdfPageTranslatePanel(
+              //
+              // SAFE-EDGE-001 (HUB rà 2026-12-13): `BottomSafeArea` chỉ trả
+              // `Padding` — nó KHÔNG tô nền. Trước đây dải inset đáy để lộ
+              // viewer (trang PDF trắng) trong khi scope vẫn khai bề mặt đáy là
+              // `elevated` ⇒ icon SÁNG trên nền trang TRẮNG = kém tương phản.
+              // Nay dải đó được TÔ đúng màu canvas của chủ đề đọc ⇒ bề mặt khai
+              // báo và bề mặt thật là một.
+              child: ColoredBox(
+                color: Color(_readerTheme.surroundColorArgb),
+                child: BottomSafeArea(
+                  child: IgnorePointer(
+                    ignoring: !_showBottomChrome,
+                    child: AnimatedSlide(
+                      duration: const Duration(milliseconds: 220),
+                      offset:
+                          _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: _showBottomChrome ? 1 : 0,
+                        // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
+                        // với chrome để không che nội dung khi đọc toàn màn hình.
+                        // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
+                        // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_controller.pageTranslatePanelVisible &&
+                                _controller.viewMode == PdfViewMode.pdfView)
+                              PdfPageTranslatePanel(
+                                controller: _controller,
+                                onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                              ),
+                            PdfTtsBar(
                               controller: _controller,
-                              onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                              // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
+                              // ⇒ thanh không được cộng `padding.bottom` lần nữa.
+                              insetBottom: false,
+                              onUserInteraction: () => _showChrome(),
+                              showWordlistPanel: _showWordlistPanel,
+                              onToggleWordlist: () {
+                                _showChrome();
+                                setState(
+                                  () => _showWordlistPanel = !_showWordlistPanel,
+                                );
+                              },
                             ),
-                          PdfTtsBar(
-                            controller: _controller,
-                            // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
-                            // ⇒ thanh không được cộng `padding.bottom` lần nữa.
-                            insetBottom: false,
-                            onUserInteraction: () => _showChrome(),
-                            showWordlistPanel: _showWordlistPanel,
-                            onToggleWordlist: () {
-                              _showChrome();
-                              setState(
-                                () => _showWordlistPanel = !_showWordlistPanel,
-                              );
-                            },
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

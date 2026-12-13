@@ -839,6 +839,124 @@ void main() {
     });
   });
 
+  // ── Dải inset ĐÁY: bề mặt THẬT, không phải bề mặt giả định ─────────────────
+  //
+  // HUB rà 2026-12-13 nêu đúng: `BottomSafeArea` chỉ trả `Padding`, KHÔNG tô
+  // nền. Ảnh chụp stack thật của `pdf_reader_screen` là:
+  //
+  //   Positioned(bottom: 0) → ColoredBox(canvas) → BottomSafeArea(Padding)
+  //     → PdfTtsBar(Container màu `elevated`)
+  //
+  // ⇒ dải `padding.bottom` (vùng thanh điều hướng) nằm DƯỚI thanh TTS nên
+  // KHÔNG mang màu `elevated`; nó là **canvas** (trước khi vá còn là viewer =
+  // trang PDF trắng). Vì vậy `bottomBackgroundArgb` phải là canvas ở cả hai
+  // trạng thái chrome, còn icon thanh đáy phải theo canvas, không theo TTS.
+  //
+  // Test dựng ĐÚNG chuỗi widget đó với inset đáy giả lập (34) và ĐO hình học
+  // thật: dải `padding.bottom` nằm dưới thanh TTS, và widget tô dải đó là
+  // canvas — không suy từ màu tự khai.
+  group('SAFE-EDGE-001 — dải inset ĐÁY: bề mặt thật (Stack + BottomSafeArea)', () {
+    const dayCanvas = 0xFFE6E6E9;
+    const toolbarArgb = 0xFF0B1B2B;
+
+    /// Dựng đúng cấu trúc của `pdf_reader_screen`: viewer phủ toàn màn, chrome
+    /// đáy neo `bottom: 0` bọc `ColoredBox(canvas)` + `BottomSafeArea`, thanh
+    /// TTS tô `elevated`. `chrome` = thanh đang hiện (slide offset 0) hay ẩn.
+    Future<void> pumpBottomStack(WidgetTester tester, {required bool chrome}) {
+      return tester.pumpWidget(
+        MaterialApp(
+          builder: (context, _) => MediaQuery(
+            data: const MediaQueryData(
+              size: Size(400, 800),
+              padding: EdgeInsets.only(bottom: 34),
+              viewPadding: EdgeInsets.only(bottom: 34),
+            ),
+            child: Scaffold(
+              body: Stack(
+                children: [
+                  // viewer: nền trang PDF trắng (bề mặt THẬT khi không bị che)
+                  const Positioned.fill(
+                    child: ColoredBox(color: Color(0xFFFFFFFF)),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: ColoredBox(
+                      color: const Color(dayCanvas),
+                      child: BottomSafeArea(
+                        child: IgnorePointer(
+                          ignoring: !chrome,
+                          child: AnimatedSlide(
+                            duration: Duration.zero,
+                            offset:
+                                chrome ? Offset.zero : const Offset(0, 1.1),
+                            child: Container(
+                              key: const Key('tts'),
+                              height: 64,
+                              color: const Color(toolbarArgb),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('dải nav nằm DƯỚI thanh TTS và dải đó tô màu CANVAS',
+        (tester) async {
+      await pumpBottomStack(tester, chrome: true);
+
+      final barRect = tester.getRect(find.byKey(const Key('tts')));
+      final scaffoldRect = tester.getRect(find.byType(Scaffold));
+      // Dải thanh điều hướng = 34 px cuối của khung.
+      final navStripTop = scaffoldRect.bottom - 34;
+      expect(barRect.bottom, lessThanOrEqualTo(navStripTop + 0.5),
+          reason: 'thanh TTS phải nằm TRÊN vùng nav; dải nav ở dưới nó');
+
+      // Widget tô dải nav là `ColoredBox` bọc ngoài `BottomSafeArea`, màu của
+      // nó là canvas chủ đề đọc — KHÔNG phải màu thanh TTS.
+      final box = tester.widget<ColoredBox>(find
+          .ancestor(
+            of: find.byType(BottomSafeArea),
+            matching: find.byType(ColoredBox),
+          )
+          .first);
+      expect(box.color.toARGB32(), dayCanvas,
+          reason: 'dải nav phải là canvas; nếu là trang PDF trắng thì icon '
+              'sáng sẽ kém tương phản (HUB rà)');
+
+      // Hệ quả: bề mặt ĐÁY phải chọn theo canvas (icon TỐI trên #E6E6E9),
+      // không theo thanh TTS tối.
+      expect(SystemBarSurface.forBackground(dayCanvas).iconIsLight, isFalse);
+      expect(SystemBarSurface.forBackground(toolbarArgb).iconIsLight, isTrue);
+    });
+
+    testWidgets('chrome ẨN: dải nav vẫn là canvas (không lộ trang PDF trắng)',
+        (tester) async {
+      await pumpBottomStack(tester, chrome: false);
+      final box = tester.widget<ColoredBox>(find
+          .ancestor(
+            of: find.byType(BottomSafeArea),
+            matching: find.byType(ColoredBox),
+          )
+          .first);
+      expect(box.color.toARGB32(), dayCanvas,
+          reason: 'ẩn chrome không được để lộ viewer ở dải nav');
+      // Thanh TTS đã trượt xuống dưới khung ⇒ pixel sau nav bar là canvas.
+      final barRect = tester.getRect(find.byKey(const Key('tts')));
+      final scaffoldRect = tester.getRect(find.byType(Scaffold));
+      expect(barRect.top, greaterThan(scaffoldRect.bottom - 34),
+          reason: 'chrome ẩn ⇒ thanh TTS ra khỏi vùng nav, chỉ còn canvas');
+    });
+  });
+
   // ── Payload THẬT đi ra platform channel ────────────────────────────────────
   //
   // HAI cái bẫy của chính phép đo này (đã làm CI đỏ 2 lần, ghi lại để không

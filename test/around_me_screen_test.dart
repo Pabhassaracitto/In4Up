@@ -130,19 +130,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> fill(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('around-gallery')));
-    await tester.pumpAndSettle();
+  Future<void> ensureFormControlVisible(
+    WidgetTester tester,
+    Finder control,
+  ) async {
     final list = find.byType(ListView).first;
     final scrollable = find.descendant(
       of: list,
       matching: find.byType(Scrollable),
     ).first;
+    await tester.scrollUntilVisible(control, 200, scrollable: scrollable);
+  }
+
+  Future<void> fill(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('around-gallery')));
+    await tester.pumpAndSettle();
     final word = find.byKey(const ValueKey('around-word'));
-    await tester.scrollUntilVisible(word, 200, scrollable: scrollable);
+    await ensureFormControlVisible(tester, word);
     await tester.enterText(word, 'kettle');
     final meaning = find.byKey(const ValueKey('around-meaning'));
-    await tester.scrollUntilVisible(meaning, 200, scrollable: scrollable);
+    await ensureFormControlVisible(tester, meaning);
     await tester.enterText(meaning, 'ấm nước');
     tester.testTextInput.hide();
     await tester.pump();
@@ -170,7 +177,7 @@ void main() {
 
   Future<void> cropWhole(WidgetTester tester) async {
     final cropButton = find.byKey(const ValueKey('around-crop'));
-    await tester.ensureVisible(cropButton);
+    await ensureFormControlVisible(tester, cropButton);
     await tester.tap(cropButton);
     await tester.pumpAndSettle();
     final wholePhoto = find.byKey(const ValueKey('around-crop-whole'));
@@ -183,8 +190,9 @@ void main() {
     WidgetTester tester, {
     bool awaitingApproval = false,
   }) async {
-    await tester.ensureVisible(find.byKey(const ValueKey('around-save')));
-    await tester.tap(find.byKey(const ValueKey('around-save')));
+    final saveButton = find.byKey(const ValueKey('around-save'));
+    await ensureFormControlVisible(tester, saveButton);
+    await tester.tap(saveButton);
     if (awaitingApproval) {
       // The busy indicator deliberately keeps animating behind the dialog.
       // Advance the route transition without waiting for all animation to stop.
@@ -330,17 +338,7 @@ void main() {
         await open(tester, collector, recognition: recognizer);
         await fill(tester);
         final button = find.byKey(const ValueKey('around-recognize'));
-        await tester.scrollUntilVisible(
-          button,
-          250,
-          scrollable: find
-              .descendant(
-                of: find.byType(ListView),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
-        await tester.ensureVisible(button);
+        await ensureFormControlVisible(tester, button);
         await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
@@ -384,7 +382,7 @@ void main() {
     await open(tester, collector, photoBytes: twoTonePhoto());
     await fill(tester);
     final cropButton = find.byKey(const ValueKey('around-crop'));
-    await tester.ensureVisible(cropButton);
+    await ensureFormControlVisible(tester, cropButton);
     await tester.tap(cropButton);
     await tester.pumpAndSettle();
 
@@ -428,11 +426,11 @@ void main() {
       );
       await fill(tester);
       final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-      await tester.ensureVisible(removeButton);
+      await ensureFormControlVisible(tester, removeButton);
       expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNull);
 
       await cropWhole(tester);
-      await tester.ensureVisible(removeButton);
+      await ensureFormControlVisible(tester, removeButton);
       expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNotNull);
       await tester.tap(removeButton);
       await pumpUntilIdle(tester);
@@ -497,7 +495,7 @@ void main() {
     );
     await fill(tester);
     final cropButton = find.byKey(const ValueKey('around-crop'));
-    await tester.ensureVisible(cropButton);
+    await ensureFormControlVisible(tester, cropButton);
     await tester.tap(cropButton);
     await tester.pumpAndSettle();
 
@@ -585,7 +583,7 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await pumpUntilIdle(tester);
     await tester.pumpAndSettle();
@@ -599,7 +597,7 @@ void main() {
     );
     expect(find.byType(Image), findsOneWidget);
     final originalSegment = find.text('Original image');
-    await tester.ensureVisible(originalSegment);
+    await ensureFormControlVisible(tester, originalSegment);
     await tester.tap(originalSegment);
     await tester.pumpAndSettle();
     await save(tester);
@@ -628,7 +626,7 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await pumpUntilIdle(tester);
     await tester.pumpAndSettle();
@@ -673,13 +671,13 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await pumpUntilIdle(tester);
     await tester.pumpAndSettle();
 
     final originalSegment = find.text('Original image');
-    await tester.ensureVisible(originalSegment);
+    await ensureFormControlVisible(tester, originalSegment);
     await tester.tap(originalSegment);
     await tester.pumpAndSettle();
     final preview = tester.widget<Container>(
@@ -715,13 +713,13 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await pumpUntilIdle(tester);
     await tester.pumpAndSettle();
 
     final undoButton = find.byKey(const ValueKey('around-undo-cutout'));
-    await tester.ensureVisible(undoButton);
+    await ensureFormControlVisible(tester, undoButton);
     await tester.tap(undoButton);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('around-undo-cutout')), findsNothing);
@@ -755,7 +753,7 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await tester.pump();
 
@@ -775,10 +773,10 @@ void main() {
     );
     expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNull);
     final recognizeButton = find.byKey(const ValueKey('around-recognize'));
-    await tester.ensureVisible(recognizeButton);
+    await ensureFormControlVisible(tester, recognizeButton);
     expect(tester.widget<OutlinedButton>(recognizeButton).onPressed, isNull);
     final saveButton = find.byKey(const ValueKey('around-save'));
-    await tester.ensureVisible(saveButton);
+    await ensureFormControlVisible(tester, saveButton);
     expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
 
     pending.complete(transparentCutout());
@@ -804,7 +802,7 @@ void main() {
     await fill(tester);
     await cropWhole(tester);
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
+    await ensureFormControlVisible(tester, removeButton);
     await tester.tap(removeButton);
     await tester.pump();
     Navigator.of(tester.element(find.byType(AroundMeScreen))).pop();
@@ -829,7 +827,7 @@ void main() {
       await open(tester, collector, photoBytes: twoTonePhoto());
       await fill(tester);
       final cropButton = find.byKey(const ValueKey('around-crop'));
-      await tester.ensureVisible(cropButton);
+      await ensureFormControlVisible(tester, cropButton);
       await tester.tap(cropButton);
       await tester.pumpAndSettle();
 
@@ -877,7 +875,7 @@ void main() {
     );
     await fill(tester);
     final cropButton = find.byKey(const ValueKey('around-crop'));
-    await tester.ensureVisible(cropButton);
+    await ensureFormControlVisible(tester, cropButton);
     await tester.tap(cropButton);
     await tester.pumpAndSettle();
 
@@ -949,7 +947,7 @@ void main() {
           );
 
           final cropButton = find.byKey(const ValueKey('around-crop'));
-          await tester.ensureVisible(cropButton);
+          await ensureFormControlVisible(tester, cropButton);
           await tester.tap(cropButton);
           await tester.pumpAndSettle();
           final cropSemantics = tester.getSemantics(
@@ -989,7 +987,7 @@ void main() {
 
           await cropWhole(tester);
           final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-          await tester.ensureVisible(removeButton);
+          await ensureFormControlVisible(tester, removeButton);
           await tester.tap(removeButton);
           await pumpUntilIdle(tester);
           await tester.pumpAndSettle();
@@ -1004,7 +1002,7 @@ void main() {
             findsOneWidget,
           );
 
-          await tester.ensureVisible(removeButton);
+          await ensureFormControlVisible(tester, removeButton);
           await tester.tap(removeButton);
           await pumpUntilIdle(tester);
           await tester.pumpAndSettle();

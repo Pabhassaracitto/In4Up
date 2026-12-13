@@ -120,3 +120,30 @@ một lần nữa. Không ai phải sửa `README*` tay — README là nam châm
 
 Trừ khi HUB chọn phương án đổi mã việc (§1). Nếu chọn đổi mã, em cần: mã mới + xác nhận
 rằng thẻ KANBAN/thư cũng đổi theo, rồi em rebase và đổi tên trong code/test/thân PR.
+
+## 6. Trạng thái cuối — head `360a01db` trên base `ae6e77f1` (đo tại máy)
+
+Sau khi rebase lên `ae6e77f1` (base lại đi tiếp: `832ed5b1` → `04b5020` → `ae6e77f1`) và để
+**cổng** ghi lại README (`360a01db`, commit `arena-agent`), toàn bộ cổng chạy được bằng
+Python tại máy đều **xanh**, trừ đúng phép kiểm vùng mã việc:
+
+```
+python3 tool/design_lint.py                                  # 0
+python3 tool/gen_tab_palette.py --check                      # 0  OK
+python3 tool/gen_design_preview.py --check                   # 0  OK
+python3 tool/kanban_index.py --check                         # 0  OK (320 card)
+python3 tool/refresh_readme_stats.py --check                 # 0  OK (sau commit cổng 360a01db)
+python3 tool/nam_cham_guard.py --ci --base ae6e77f1 --head HEAD   # 0 (0 lỗi ĐỎ, 4 tệp đổi + README của cổng)
+python3 tool/test_ma_viec_guard.py                           # 0  27/27 ca
+python3 tool/ban_giao_guard.py --nhanh arena/7dc97da9-in4up   # 0
+python3 tool/ma_viec_guard.py --check                        # 1  ← CHỈ vì vùng SHELL (§1)
+```
+
+`git diff ae6e77f1 HEAD` = 6 tệp: `main_shell.dart` (+161), `test/shell/shell_landing_restore_test.dart`
+(+781, mới), `AGENT-SYNC.md` (+1 dòng của em), `docs/handoff/HQ-004…` (mới), `README.md`/`README.vi.md`
+(chỉ **cổng** ghi). Parse Dart: 0 ERROR node ở cả hai tệp.
+
+**Một điều cần owner biết (không phải lỗi của nhánh):** 6 workflow PR trên head `360a01db`
+đều dừng ở `action_required` — GitHub đang **giữ** lượt chạy (commit head do bot cổng tạo).
+Cùng commit đó chạy ở chế độ `push` thì bình thường. Nếu HUB cần số CI chính thức, phải bấm
+**Approve and run** cho lượt `pull_request` (hoặc rebase để head là commit người).

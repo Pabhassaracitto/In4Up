@@ -170,6 +170,34 @@ void main() {
       expect(queue.isLoading, isFalse);
     });
 
+    test('repeat-all error-wrap stops when the lap cannot load anything',
+        () async {
+      queue.dispose();
+      final seen = <String>{};
+      queue = PlaybackQueueController(
+        // Lần đầu mỗi bài OK, mọi lần sau hỏng — quét một vòng là hết.
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          return seen.add(item.source);
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      await queue.advanceAfterCompletion(); // a → b
+      await queue.advanceAfterCompletion(); // b → c (bài cuối)
+      expect(queue.activeIndex, 2);
+
+      // Quay vòng lỗi: a, b, c đều hết "lần đầu" ⇒ quét hết một vòng, trả false.
+      expect(await queue.advanceAfterPlaybackError(wrap: true), isFalse);
+      expect(queue.activeIndex, -1);
+      expect(queue.isLoading, isFalse);
+      expect(queue.failedIndices, {0, 1, 2});
+      // Không có bài hoạt động ⇒ lần sau trả false NGAY, không quét, không vòng.
+      expect(await queue.advanceAfterPlaybackError(wrap: true), isFalse);
+      expect(loads.length, 6); // 3 lần đầu + 3 lần quét — không thêm
+    });
+
     test('all remaining files failing terminates and leaves errors visible',
         () async {
       queue.dispose();

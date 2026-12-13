@@ -115,12 +115,20 @@ class PlaybackQueueController {
 
   /// A decoder can fail after loading succeeded. Mark that occurrence and try
   /// the remaining items only once, just as for an unavailable file.
-  Future<bool> advanceAfterPlaybackError() {
+  ///
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — a failure on the LAST item
+  /// restarts at the head (the circular "previous") instead of ending the
+  /// queue. The wrap scans at most once, so an all-failing queue returns false
+  /// and never spins.
+  Future<bool> advanceAfterPlaybackError({bool wrap = false}) {
     if (_loading || _activeIndex < 0) return Future<bool>.value(false);
     final failed = _activeIndex;
     _failedIndices.add(failed);
     _notify();
-    if (failed >= _items.length - 1) return Future<bool>.value(false);
+    if (failed >= _items.length - 1) {
+      if (!wrap) return Future<bool>.value(false);
+      return _schedule(0, resumePosition: false, skipFailures: true);
+    }
     return _schedule(failed + 1, resumePosition: false, skipFailures: true);
   }
 

@@ -452,5 +452,60 @@ void registerListenRepeatModeTests() {
       expect(player.wantsPlayback, isTrue);
     });
   });
+
+  group('7 — lỗi khi lặp toàn danh sách (LISTEN-REPEAT-001)', () {
+    test('repeat-all: lỗi giữa hàng đi tiếp bài sau, không quay vòng', () async {
+      final a = track('a');
+      final b = track('b');
+      final c = track('c');
+      await player.startQueue([a, b, c]);
+      player.setRepeatMode(RepeatMode.all);
+      await player.nextTrack(); // → b
+      await flushEvents();
+
+      audio.playbackError();
+      await settleQueue();
+      expect(player.queueIndex, 2); // đi tiếp c — lỗi giữa hàng không quay vòng
+      expect(player.currentSongPath, c.source);
+      expect(player.wantsPlayback, isTrue);
+      expect(audio.plays, [a.source, b.source, c.source]);
+    });
+
+    test('repeat-all: lỗi ở bài cuối quay vòng về đầu, không bỏ vòng', () async {
+      final a = track('a');
+      final b = track('b');
+      await player.startQueue([a, b]);
+      player.setRepeatMode(RepeatMode.all);
+      await player.nextTrack(); // → b (bài cuối)
+      await flushEvents();
+
+      audio.playbackError();
+      await settleQueue();
+      // "Bài trước" theo vòng tròn của repeat-all = bài đầu — phải quay về đó.
+      expect(player.queueIndex, 0);
+      expect(player.currentSongPath, a.source);
+      expect(player.wantsPlayback, isTrue);
+      expect(audio.plays, [a.source, b.source, a.source]);
+      expect(player.queueFailedIndices, {1});
+    });
+
+    test('repeat-all: lỗi cuối lặp lại quá một vòng ngân sách thì dừng', () async {
+      final solo = track('solo');
+      await player.startQueue([solo]);
+      player.setRepeatMode(RepeatMode.all);
+      await flushEvents();
+
+      audio.playbackError(); // lỗi ở bài cuối (duy nhất) → quay vòng lần 1
+      await settleQueue();
+      expect(player.queueIndex, 0);
+      expect(player.wantsPlayback, isTrue); // còn ngân sách
+      expect(audio.plays.last, solo.source);
+
+      audio.playbackError(); // hết ngân sách → dừng, không quay tiếp
+      await settleQueue();
+      expect(player.wantsPlayback, isFalse);
+      expect(player.queueIndex, 0);
+    });
+  });
   });
 }

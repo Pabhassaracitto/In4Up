@@ -128,6 +128,10 @@ class PlayerProvider extends ChangeNotifier
   bool _wantsPlayback = false;
   bool _completionArmed = false;
   int _intentGeneration = 0;
+  // LISTEN-REPEAT-001: số lần QUAY VÒNG do lỗi ở bài cuối khi lặp toàn danh
+  // sách. Reset khi có tiến tự nhiên (hết bài) hoặc người dùng bắt đầu phiên
+  // phát; hết ngân sách mà chưa phát được bài nào ⇒ dừng, không quay vô tận.
+  int _errorWrapLap = 0;
 
   TextProvider? _textProvider; // Thêm tham chiếu đến TextProvider
   UnderstandProvider?
@@ -388,6 +392,7 @@ class PlayerProvider extends ChangeNotifier
 
     final newlyCompleted = state.status == PlaybackStatus.completed &&
         previousStatus != PlaybackStatus.completed;
+    if (newlyCompleted) _errorWrapLap = 0; // tiến tự nhiên ⇒ hết ngân sách lỗi
     if (newlyCompleted &&
         !hasHandledCompletion &&
         !_queue.isLoading &&
@@ -444,7 +449,16 @@ class PlayerProvider extends ChangeNotifier
 
   Future<void> _advanceAfterPlaybackError() async {
     final intent = _intentGeneration;
-    final advanced = await _queue.advanceAfterPlaybackError();
+    // LISTEN-REPEAT-001: lỗi ở bài cuối + lặp toàn danh sách ⇒ quay vòng về
+    // đầu (bài trước theo vòng tròn) thay vì chết vòng. Ngân sách = MỘT vòng
+    // không phát được bài nào; reset khi hết bài tự nhiên hoặc người dùng bấm
+    // phát — hết ngân sách ⇒ dừng như hợp đồng cũ, không quay vô tận.
+    final atTail = _queue.activeIndex >= _queue.length - 1;
+    final wrap = repeatMode == RepeatMode.all &&
+        atTail &&
+        _errorWrapLap < _queue.length;
+    final advanced = await _queue.advanceAfterPlaybackError(wrap: wrap);
+    if (wrap && advanced) _errorWrapLap++;
     if (!_disposed && !advanced && intent == _intentGeneration &&
         !_queue.isLoading) {
       _wantsPlayback = false;
@@ -529,6 +543,7 @@ class PlayerProvider extends ChangeNotifier
   }) {
     if (_disposed) return Future<bool>.value(false);
     _intentGeneration++;
+    _errorWrapLap = 0; // phiên phát mới ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = autoPlay;
     final current = _currentSongPath;
     final source = _currentSourcePath;
@@ -565,6 +580,7 @@ class PlayerProvider extends ChangeNotifier
     if (_disposed) return Future<bool>.value(false);
     if (items.isEmpty) return Future<bool>.value(false);
     _intentGeneration++;
+    _errorWrapLap = 0; // phiên phát mới ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = autoPlay;
     return _watchInitialLoad(
       _queue.replace(
@@ -882,6 +898,7 @@ class PlayerProvider extends ChangeNotifier
   Future<void> play() async {
     if (_disposed) return;
     final intent = ++_intentGeneration;
+    _errorWrapLap = 0; // người dùng bấm phát ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = true;
     if (_queue.isLoading || _currentSongPath == null) {
       notifyListeners();

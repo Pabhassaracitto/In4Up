@@ -32,7 +32,7 @@
 1. **KHÔNG** đụng `lib/ffi/` / UltraTimeStretch C++ — vùng bảo vệ.
 2. **KHÔNG** tạo "hệ thống từ vựng thứ ba" — tái dùng `WordEntry`, `VocabularyProvider`,
    `VocabularyBridge`, module `knowledge/` (MVA). (Đúng tinh thần
-   `docs/plans/tipitaka_vocab_karaoke_plan.md`: *"không tạo một hệ thống từ vựng thứ ba"*).
+   `docs/tipitaka_vocab_karaoke_plan.md`: *"không tạo một hệ thống từ vựng thứ ba"*).
 3. **KHÔNG** gộp 3 kỹ năng SM-2 input (Hiểu–Nghe–Đọc); **KHÔNG** thay hàm SM-2 chuẩn
    (`lib/models/sm2_algorithm.dart`, ADR-0001).
 4. **KHÔNG** mất khả năng reopen nguồn (PDF page/rect, Web url/scroll, Audio timestamp).
@@ -58,7 +58,7 @@ sẽ cắm vào** (không liệt kê phần không liên quan):
 | **Kho từ vựng lõi** `WordEntry` — đã có sẵn `conceptId`, `imageUrl`, `imageUrl2`, `phonetic`, `phoneticSource`, `topics`, `language`, 3 skill SM-2 (Hiểu/Nghe/Đọc) | `lib/models/word_entry.dart` | `conceptId` chính là **chốt nối "ý nghĩa làm tâm"** (hub) cho mô hình vệ tinh; ảnh 1–2 ảnh đã có |
 | **Spec VOCAB MASTERY v4.1** — 6 trục (Hiểu/Nghe/Đọc/Dùng/Nói/Viết), dual engine SM-2 + EMA, hexagram, null-vertex contract | `SPEC_VOCAB_MASTERY_v4.md` | Mindmap là *view tổ chức tri thức* mới, không đụng mô hình chấm điểm |
 | **Ôn tập kiểu Anki + FSRS** — engine FSRS, parser cloze Anki, dịch vụ âm thanh đa ngôn ngữ, ReviewState | `lib/features/learn_by_heart/` (`fsrs_engine.dart`, `anki_cloze_parser.dart`, `multilingual_audio_service.dart`, `models/review_state.dart`, `models/fsrs_models.dart`) | "Lật Anki", "đổi màu dễ–khó", "âm thanh đa ngôn ngữ" **đã có nguyên khối** |
-| **Màu dễ–khó 2 trục** (ReviewState + FSRSRating ease/difficulty) đã lên kế hoạch tái dùng cho Tipiṭaka | `docs/plans/tipitaka_learning_visuals_plan.md` | "Đổi màu biết dễ khó" = tái dùng đúng cơ chế này, không phát minh lại |
+| **Màu dễ–khó 2 trục** (ReviewState + FSRSRating ease/difficulty) đã lên kế hoạch tái dùng cho Tipiṭaka | `docs/tipitaka_learning_visuals_plan.md` | "Đổi màu biết dễ khó" = tái dùng đúng cơ chế này, không phát minh lại |
 | **Ảnh + Lottie cho từ vựng** (1–2 ảnh/từ, search Openverse/Commons/Pexels, preview trước khi tải) | `lib/features/vocab_image/`, `PROMPT_AGENT_VOCAB_TWO_IMAGES.md` (card VOCAB-MEDIA-003) | "Ý nghĩa (ảnh)" của thẻ lật |
 | **TTS bulk theo wordlist** + IPA + STT offline + dịch đa engine | `PROMPT_AGENT_WORDLIST_TTS_BULK.md`, `lib/features/tts/`, `lib/features/word_lookup/` | "Âm thanh" vệ tinh — sinh audio hàng loạt cho mọi ngôn ngữ có TTS |
 | **Module tri thức MVA** — `KnowledgeUnit` + `Evidence` + `LearningState` + `ReviewEvent` append-only + Attention Score | `lib/knowledge/models/` | Nơi neo bằng chứng học tập cho từng node/edge của bản đồ |

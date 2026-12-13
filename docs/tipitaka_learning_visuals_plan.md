@@ -15,7 +15,7 @@
   chỉ nằm trong RAM nên **mỗi lần mở app đều quét lại**, và (b)
   `ensurePerformanceIndexes` **tạo lại index SQLite mỗi lần khởi động** với DB
   ≤ 250k đoạn (memo theo process). Cả hai đã được dự báo ở mục
-  *"6. Việc còn lại"* của `docs/plans/tipitaka_performance_plan.md` — phần A chỉ
+  *"6. Việc còn lại"* của `docs/tipitaka_performance_plan.md` — phần A chỉ
   xác nhận nguyên nhân và gán việc.
 - **Kế thừa thị giác học tập** nên **tái dùng** bảng màu FSRS/ReviewState đã có
   sẵn trong `features/learn_by_heart` — **không phát minh lại**. Tipiṭaka đã
@@ -64,7 +64,7 @@ nhưng DB demo/trung bình thì thấy rõ.
 4. **Đo lại** bằng `test/tipitaka_open_performance_test.dart` mở rộng: cold
    start DB 600k ⇒ 0 full scan, 0 `CREATE INDEX`.
 
-> Chi tiết đã có sẵn ở `docs/plans/tipitaka_performance_plan.md` mục 6 — phần này chỉ
+> Chi tiết đã có sẵn ở `docs/tipitaka_performance_plan.md` mục 6 — phần này chỉ
 > xác nhận nguyên nhân và gán việc, **không nhân bản** kế hoạch.
 
 ---
@@ -199,7 +199,7 @@ sách. Không query DB thêm.
 ## Đề xuất thẻ KANBAN
 
 ```
-| TPI-LEARN-001 | Tipiṭaka: kế thừa thị giác học tập từ tab Đọc (màu dễ–khó / độ thành thạo) | 📋 proposed | docs/plans/tipitaka_learning_visuals_plan.md; tái dùng ReviewState/FSRSRating/RecitationCategory; study rail ở library+reader; field studyColorMode trong TipitakaReaderAppearance |
+| TPI-LEARN-001 | Tipiṭaka: kế thừa thị giác học tập từ tab Đọc (màu dễ–khó / độ thành thạo) | 📋 proposed | docs/tipitaka_learning_visuals_plan.md; tái dùng ReviewState/FSRSRating/RecitationCategory; study rail ở library+reader; field studyColorMode trong TipitakaReaderAppearance |
 ```
 
 Và gán tiếp việc A.3 vào `TIPI-PERF-01` ("Việc còn lại" đã có, chỉ cần thẻ phụ

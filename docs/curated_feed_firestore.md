@@ -1,7 +1,7 @@
 # Đề xuất từ quản trị — Firestore schema & Security Rules (CURATED-001)
 
 > ADR-0082 · Ngày 2026-12-04. Repo **không** giữ file `firestore.rules` (rules
-> quản trong Firebase Console — xem `docs/great_library/great_library_firestore_schema.md`).
+> quản trong Firebase Console — xem `docs/great_library_firestore_schema.md`).
 > **Owner dán block dưới đây vào Console một lần.** Không dán thì:
 > - người dùng không tải được đề xuất (đọc bị từ chối ⇒ app giữ trạng thái trống, không lỗi);
 > - admin bấm "Đăng" sẽ báo *"Tài khoản này chưa có quyền quản trị…"*.
@@ -30,7 +30,7 @@ Admin = uid trong `gl_config/admins.uids` — **dùng chung** với Thư Viện 
 
 Đặt **bên trong** `match /databases/{database}/documents { … }`, cạnh block
 `gl_*`. Hàm `glIsAdmin()` đã có từ block Thư Viện Chung; nếu chưa dán block đó,
-copy cả hàm từ `docs/great_library/great_library_firestore_schema.md` §2.
+copy cả hàm từ `docs/great_library_firestore_schema.md` §2.
 
 ```
     // ===== Đề xuất từ quản trị (CURATED-001, ADR-0082) =====

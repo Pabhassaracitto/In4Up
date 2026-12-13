@@ -3,7 +3,7 @@
 > Nguồn: owner (2026-10-05, qua agent arena/01a10b7e-in4up).
 > Liên quan: ADR-0009 (OCR ML Kit), ADR-0010 (dịch màn hình), KANBAN `PDF-OCR-002`,
 > `XLAT-SCR-001` (in-app), `XLAT-SCR-002` (system-wide — giao agent khác qua
-> `docs/prompts/PROMPT_AGENT_DICH_MAN_HINH.md`).
+> `PROMPT_AGENT_DICH_MAN_HINH.md`).
 
 ## 0. Chẩn đoán (đọc code, không đoán)
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | A | PDF **Batch OCR**: chọn quét trang hiện tại / khoảng trang / toàn bộ | agent này (nội bộ) |
 | B | **Dịch màn hình in-app** cho PDF Reader: nút "Dịch trang hiện tại" + panel song ngữ + nhánh OCR fallback cho trang scan | agent này (nội bộ) |
-| C | **Dịch màn hình toàn hệ thống** (MediaProjection + overlay, Google Lens style) | agent khác — prompt `docs/prompts/PROMPT_AGENT_DICH_MAN_HINH.md` |
+| C | **Dịch màn hình toàn hệ thống** (MediaProjection + overlay, Google Lens style) | agent khác — prompt `PROMPT_AGENT_DICH_MAN_HINH.md` |
 
 Nguyên tắc chung (theo Gemini consultation của owner + đối chiếu code thực tế):
 **in-app trước** (tận dụng 100% TranslationService/TranslationCache, UX mượt,
@@ -108,7 +108,7 @@ phải xanh).
 
 ## 6. Phần C — system-wide (ngoại phạm vi agent này)
 
-Xem `docs/prompts/PROMPT_AGENT_DICH_MAN_HINH.md`: Android MediaProjection + SYSTEM_ALERT_WINDOW
+Xem `PROMPT_AGENT_DICH_MAN_HINH.md`: Android MediaProjection + SYSTEM_ALERT_WINDOW
 + foreground service giữ Flutter engine, capture → `recognizeBitmap` (BGRA) →
 `TranslationService` → overlay native vẽ bản dịch theo bounding box của block
 OCR. Desktop (Linux/Windows) để sau. Card KANBAN `XLAT-SCR-002` (proposed).

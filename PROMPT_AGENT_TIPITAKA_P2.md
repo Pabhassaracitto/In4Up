@@ -2,7 +2,7 @@
 
 > Nguồn: owner 2026-10-05. Tiếp nối lane TPI-DISPLAY-01/02 (đã done, xem
 > `docs/project/KANBAN.md`). Nền phân tích + kế hoạch dài hạn:
-> `docs/plans/tipitaka_display_optimization_plan.md` (tham chiếu
+> `docs/tipitaka_display_optimization_plan.md` (tham chiếu
 > `opentipitaka.org/texts/vin01m_mul?ui=vi&lang=vi`).
 >
 > Mục tiêu Phase 2: (0) đưa Phase 1 qua oracle runtime, rồi (1) ấn bản song
@@ -15,7 +15,7 @@
 
 1. **Đọc trước:** `AGENTS.md` (5 quy tắc vàng), `docs/GOVERNANCE.md`, card
    `TPI-DISPLAY-01/02/03` trong `docs/project/KANBAN.md`,
-   `docs/plans/tipitaka_display_optimization_plan.md`, `docs/tipitaka_database.md`,
+   `docs/tipitaka_display_optimization_plan.md`, `docs/tipitaka_database.md`,
    và skill `docs/skills/i18n-localization/SKILL.md` khi đụng UI.
 2. **Branch:** trong Arena Agent Mode chỉ làm trên branch session được cấp.
    Làm ngoài phiên thì tạo topic branch từ tip mới nhất của

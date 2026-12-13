@@ -25,7 +25,7 @@
 | Tổng quan project | <https://console.firebase.google.com/project/vipsound-df903/overview> |
 
 **UID của owner (đã có sẵn trong repo):** `xCOoQZ6KX0OscU4X6EqWteHq8rZ2`
-(có trong `docs/great_library/great_library_owner_setup_guide.md`). Nếu nghi ngờ UID đổi thì
+(có trong `docs/great_library_owner_setup_guide.md`). Nếu nghi ngờ UID đổi thì
 lấy lại ở trang Authentication → Users.
 
 ---
@@ -37,7 +37,7 @@ lấy lại ở trang Authentication → Users.
 | **Thư viện văn bản** (cá nhân) | `users/{uid}/text_library/{docId}` | chủ tài khoản | chủ tài khoản | `lib/services/text_library_service.dart:1–12` |
 | **Web channel** — từ vựng web | `users/{uid}/web_core_vocab/{docId}` | chủ tài khoản | chủ tài khoản | `lib/features/web_core/web_cloud_service.dart:82–101` |
 | **API dùng chung** (admin) | collection `config` → document `ai_shared_pool` (2 đoạn, đã sửa 2026-12-10) | **chỉ admin** | mọi user đã đăng nhập | `lib/services/ai_shared_key_pool.dart:212` |
-| **Thư viện chung** (great library) | `gl_packs`, `gl_pack_versions`, `gl_contributions`, `gl_config/admins` | admin (`gl_config` sửa tay) | tùy collection | `docs/great_library/great_library_firestore_schema.md` |
+| **Thư viện chung** (great library) | `gl_packs`, `gl_pack_versions`, `gl_contributions`, `gl_config/admins` | admin (`gl_config` sửa tay) | tùy collection | `docs/great_library_firestore_schema.md` |
 
 ### ✅ ĐÃ CHỐT (2026-12-10) — `config/ai_shared_pool` là DOCUMENT **2 đoạn**; code đã sửa
 
@@ -251,4 +251,4 @@ Nếu ca 3 báo `null` / lỗi đường dẫn ⇒ kiểm lại đã dán khối
   `&& request.resource.data.content.size() < 200000`.
 - Không có Storage rules ở đây: pack seed phát hành qua **GitHub Releases**
   (miễn phí), Storage cần gói Blaze — xem
-  `docs/great_library/great_library_owner_setup_guide.md` Bước 3.
+  `docs/great_library_owner_setup_guide.md` Bước 3.

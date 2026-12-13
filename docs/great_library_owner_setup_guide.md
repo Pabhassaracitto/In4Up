@@ -85,7 +85,7 @@
 > **Cập nhật 2026-11-24:** Firebase Storage bắt buộc gói Blaze (thẻ tín dụng)
 > → pack seed được phát hành qua **GitHub Releases** (miễn phí, public) thay
 > thế. App tự định tuyến theo `storage.backend` ('https' → GitHub). Nếu sau
-> này nâng Blaze, block rules cũ vẫn giữ ở `docs/great_library/great_library_firestore_schema.md`
+> này nâng Blaze, block rules cũ vẫn giữ ở `great_library_firestore_schema.md`
 > §3.
 
 1. **Storage → Rules**.

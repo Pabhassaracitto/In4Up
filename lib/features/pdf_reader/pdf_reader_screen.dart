@@ -50,6 +50,7 @@ import 'services/pdf_search_query.dart';
 import 'services/pdf_shortcuts.dart';
 import 'services/pdf_word_hit_test.dart';
 import '../../utils/system_insets.dart';
+import '../../utils/system_bars.dart';
 import 'widgets/pdf_annotation_layer.dart';
 import 'widgets/pdf_annotation_sheet.dart';
 import 'widgets/pdf_export_row.dart';
@@ -689,6 +690,18 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // SAFE-EDGE-001: thanh trạng thái nằm TRÊN nền canvas của viewer, mà màu
+    // canvas đổi theo chủ đề đọc (`PdfReaderTheme.day` #E6E6E9, `sepia`
+    // #C9B48F). Icon trắng cố định trên nền đó = 1.16:1 ⇒ vô hình; nên khai
+    // báo bề mặt thật để `SystemBarStyleScope` chọn icon tối cho nền sáng và
+    // trả lại nền tối của shell khi rời màn này.
+    return SystemBarStyleScope(
+      backgroundArgb: _readerTheme.surroundColorArgb,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       body: Focus(

@@ -60,8 +60,10 @@ import 'package:flutter/widgets.dart';
 ///
 /// Đọc `padding` (KHÔNG phải `viewPadding`) là CỐ Ý: ở trong `Scaffold.body`,
 /// `padding.bottom` đã trừ phần `bottomNavigationBar`/persistent footer đã ăn,
-/// nên thanh neo đáy nằm trong body không bị cộng đúp. Cần "vùng bị che thật"
-/// (kể cả khi thanh hệ thống đang ẩn) thì dùng [systemBottomViewInset].
+/// nên thanh neo đáy nằm trong body không bị cộng đúp. KHÔNG có biến thể đọc
+/// `viewPadding` cho cạnh đáy: widget nằm dưới `SafeArea`/`Scaffold` đã được
+/// chừa một lần, đọc thêm `viewPadding` là cộng đúp (xem [systemTopInset] cho
+/// ngoại lệ DUY NHẤT — thanh tự dựng ở đỉnh, nơi `Scaffold` không hề chừa).
 double systemBottomInset(BuildContext context) =>
     MediaQuery.paddingOf(context).bottom;
 
@@ -71,17 +73,13 @@ double systemBottomInset(BuildContext context) =>
 /// để một thanh TỰ DỰNG (không phải `Scaffold.appBar`) chừa ra. `padding` có thể
 /// đã bị `Scaffold` cắt mất (body) hoặc = 0 khi thanh trạng thái đang ẩn — cả
 /// hai trường hợp đều làm thanh tự dựng chui xuống dưới vùng giờ/pin.
+///
+/// ⚠️ CHỈ dùng cho thanh nằm NGOÀI `Scaffold.appBar` và ngoài mọi `SafeArea`:
+/// nơi đã chừa đỉnh rồi thì hàm này trả ~0 (SafeArea/Scaffold gỡ cả `padding`
+/// lẫn `viewPadding`), còn nơi CHƯA chừa thì `padding.top` vẫn có thể = 0 dù
+/// vẫn bị status bar che — đó chính là lý do phải có hàm này.
 double systemTopInset(BuildContext context) =>
     MediaQuery.viewPaddingOf(context).top;
-
-/// Vùng đáy mà hệ thống ĐANG chiếm theo `viewPadding` — không bị thanh điều
-/// hướng ẩn đi hay bàn phím nuốt mất.
-///
-/// Dùng ở nơi KHÔNG nằm dưới cụm đáy của `Scaffold`: ngăn kéo, route toàn màn
-/// hình, `OverlayEntry` gắn root, panel trượt lên — tức nơi `padding.bottom`
-/// có thể = 0 trong khi thanh cử chỉ vẫn vẽ đè lên nội dung.
-double systemBottomViewInset(BuildContext context) =>
-    MediaQuery.viewPaddingOf(context).bottom;
 
 /// Vùng đáy của BÀN PHÍM (0 khi bàn phím đóng).
 ///

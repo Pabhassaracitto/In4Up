@@ -16,13 +16,24 @@
 //      PHẢI dùng helper — nếu ai đó xoá, test đỏ ngay.
 
 import 'dart:io';
+import 'dart:math' as math;
 // `DisplayFeature` là kiểu của `dart:ui`, KHÔNG được `package:flutter/material.dart`
 // xuất lại ⇒ phải import tường minh, chỉ lấy đúng 3 tên (tránh đụng `Rect`/`Size`).
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
+// Nhóm bắt payload cần `debugDefaultTargetPlatformOverride`/`TargetPlatform`:
+// trên Linux CI `defaultTargetPlatform` = `linux` nên helper `return` sớm. Import
+// tường minh thay vì dựa vào re-export của `material.dart`.
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/utils/system_insets.dart';
+import 'package:flutter/services.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/features/pdf_reader/services/pdf_reader_theme.dart';
+import 'package:in4up/utils/surface_brightness.dart';
+import 'package:in4up/utils/system_bars.dart';
 
 /// Bọc [child] trong MediaQuery có inset đáy [bottom] (giả lập thanh điều hướng).
 Widget _withBottomInset(double bottom, Widget child) {
@@ -33,6 +44,21 @@ Widget _withBottomInset(double bottom, Widget child) {
       child: child,
     ),
   );
+}
+
+/// Đọc file và cắt hết comment dạng `//` để chỉ quét CODE THẬT — nếu không,
+/// chính comment giải thích cũng làm test "pass" giả tạo. Dùng chung cho mọi
+/// group (khai báo ở cấp cao nhất để không phải khai lại trong từng group).
+String codeOnly(String path) {
+  final file = File(path);
+  expect(file.existsSync(), isTrue, reason: 'Thiếu file: $path');
+  return file
+      .readAsLinesSync()
+      .map((line) {
+        final index = line.indexOf('//');
+        return index >= 0 ? line.substring(0, index) : line;
+      })
+      .join('\n');
 }
 
 void main() {
@@ -130,20 +156,6 @@ void main() {
   });
 
   group('SAFE-INSET-001 — quét nguồn (surface route toàn màn hình)', () {
-    /// Đọc file và cắt hết comment dạng `//` để chỉ quét CODE THẬT — nếu không,
-    /// chính comment giải thích cũng sẽ làm test "pass" một cách giả tạo.
-    String codeOnly(String path) {
-      final file = File(path);
-      expect(file.existsSync(), isTrue, reason: 'Thiếu file: $path');
-      return file
-          .readAsLinesSync()
-          .map((line) {
-            final index = line.indexOf('//');
-            return index >= 0 ? line.substring(0, index) : line;
-          })
-          .join('\n');
-    }
-
     test('PDF reader: thanh TTS neo đáy phải nằm trong BottomSafeArea', () {
       final code = codeOnly('lib/features/pdf_reader/pdf_reader_screen.dart');
       expect(code.contains('BottomSafeArea'), isTrue,
@@ -219,9 +231,16 @@ void main() {
           child: Directionality(textDirection: TextDirection.ltr, child: child),
         );
 
-    testWidgets('viewInset đọc viewPadding, không bị padding=0 che mất',
+    testWidgets('đáy: MỘT nguồn duy nhất — không có biến thể viewPadding',
         (tester) async {
-      late double viewInset;
+      // HUB review (2026-12-13): một API `*ViewInset` cho cạnh đáy là cái bẫy
+      // cộng đúp — ai gọi nó trong `Scaffold.body` (nơi padding đã bị cắt) sẽ
+      // chừa thêm lần nữa. Đã XOÁ khỏi helper; test này giữ cho nó không quay
+      // lại và khoá ngữ nghĩa "đáy đọc padding".
+      final code = codeOnly('lib/utils/system_insets.dart');
+      expect(code.contains('systemBottomViewInset'), isFalse,
+          reason: 'đáy chỉ có systemBottomInset (padding) — viewPadding đáy = '
+              'cộng đúp dưới SafeArea/Scaffold');
       late double padded;
       await tester.pumpWidget(host(
         const MediaQueryData(
@@ -230,13 +249,10 @@ void main() {
           viewPadding: EdgeInsets.only(bottom: 34),
         ),
         Builder(builder: (context) {
-          viewInset = systemBottomViewInset(context);
           padded = systemBottomInset(context);
           return const SizedBox.shrink();
         }),
       ));
-      expect(viewInset, 34,
-          reason: 'overlay root/route toàn màn hình vẫn phải thấy thanh cử chỉ');
       expect(padded, 0,
           reason: 'trong Scaffold.body, padding đã trừ phần cụm đáy đã ăn');
     });
@@ -343,19 +359,132 @@ void main() {
     });
   });
 
+  // ── Scaffold THẬT: bàn phím + SafeArea cha không được cộng hai lần ────────
+  //
+  // HUB review 2026-12-13 yêu cầu đúng hai phép này, và cả hai từng là chỗ
+  // hiểu sai phổ biến:
+  //   • `Scaffold.resizeToAvoidBottomInset` (mặc định true) đã TỰ co body lại
+  //     và gỡ `viewInsets.bottom` khỏi `MediaQuery` của body. Nếu body lại cộng
+  //     `viewInsets` nữa thì sheet/panel bị đẩy lên **hai lần** chiều cao bàn
+  //     phím (một khoảng trống đúng bằng bàn phím).
+  //   • `SafeArea` KHÔNG chỉ deflate constraints: nó gọi
+  //     `MediaQuery.removePadding` (`safe_area.dart` dòng 128) và hàm đó
+  //     (`media_query.dart` dòng 1096) TRỪ CẢ `viewPadding` theo phần đã chừa.
+  //     Vậy con bên trong đọc `padding` hay `viewPadding` đều = 0 ở cạnh đã
+  //     chừa ⇒ an toàn. Cái bẫy thật nằm ở chiều NGƯỢC: một thanh tự dựng nằm
+  //     trong `Scaffold.body` (chưa qua `SafeArea`) mà đọc `padding` thì thấy
+  //     0 dù vẫn bị status bar che — phải dùng `systemTopInset`.
+  group('SAFE-EDGE-001 — Scaffold thật: bàn phím & SafeArea cha', () {
+    // Scaffold thật cần khung app (Directionality + MediaQuery). Dùng
+    // `MaterialApp.builder` để ÁP `MediaQueryData` giả lập — chính là
+    // `MediaQuery` mà `Scaffold` đọc khi quyết định cắt `viewInsets`/`padding`.
+    Future<void> pumpWith(
+            WidgetTester tester, MediaQueryData data, Widget home) =>
+        tester.pumpWidget(MaterialApp(
+          builder: (context, _) => MediaQuery(data: data, child: home),
+          home: const SizedBox.shrink(),
+        ));
+
+    // Bàn phím thật của Flutter: `viewInsets.bottom = 300` và `padding.bottom`
+    // về 0 (bàn phím đã phủ vùng nav bar) — đây là dữ liệu ĐO ĐƯỢC, không phải
+    // giả định cho tiện.
+    const keyboardOpen = MediaQueryData(
+      size: Size(400, 800),
+      padding: EdgeInsets.only(top: 24),
+      viewPadding: EdgeInsets.only(top: 24, bottom: 34),
+      viewInsets: EdgeInsets.only(bottom: 300),
+    );
+
+    testWidgets('resize mặc định: body KHÔNG còn viewInsets ⇒ cộng thêm = 0',
+        (tester) async {
+      late double extraOffset;
+      late double keyboardSeen;
+      await pumpWith(
+        tester,
+        keyboardOpen,
+        Scaffold(
+          body: Builder(builder: (context) {
+            // Đo TRONG body của Scaffold.
+            keyboardSeen = systemKeyboardInset(context);
+            extraOffset = keyboardAwareBottomOffset(context, 16);
+            return const SizedBox.expand();
+          }),
+        ),
+      );
+      expect(keyboardSeen, 0,
+          reason: 'Scaffold đã resize + gỡ viewInsets khỏi body (removeBottomInset)');
+      expect(extraOffset, 16,
+          reason: 'cộng viewInsets trong body đã resize = đẩy lên hai lần');
+    });
+
+    testWidgets('resizeToAvoidBottomInset=false: body VẪN thấy viewInsets',
+        (tester) async {
+      late double keyboardSeen;
+      await pumpWith(
+        tester,
+        keyboardOpen,
+        Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: Builder(builder: (context) {
+            keyboardSeen = systemKeyboardInset(context);
+            return const SizedBox.expand();
+          }),
+        ),
+      );
+      // Ngược lại ca trên: tắt resize thì body KHÔNG bị co, nên ai cần né bàn
+      // phím phải tự cộng — helper vẫn phải trả đúng số cho trường hợp này.
+      expect(keyboardSeen, 300);
+    });
+
+    testWidgets('dưới SafeArea cha: cả padding LẪN viewPadding đều bị gỡ',
+        (tester) async {
+      late double paddingInSafeArea;
+      late double paddingSeenByViewPadding;
+      await pumpWith(
+        tester,
+        const MediaQueryData(
+          size: Size(400, 800),
+          padding: EdgeInsets.only(bottom: 34),
+          viewPadding: EdgeInsets.only(bottom: 34),
+        ),
+        Scaffold(
+          body: SafeArea(
+            child: Builder(builder: (context) {
+              // `SafeArea` → `MediaQuery.removePadding` gỡ `padding` và TRỪ
+              // luôn `viewPadding` theo phần vừa chừa ⇒ cả hai đều 0 ở cạnh
+              // đáy. Đo cả hai để khoá hành vi này bằng số, không bằng câu chữ.
+              paddingInSafeArea = systemBottomInset(context);
+              paddingSeenByViewPadding = MediaQuery.viewPaddingOf(context).bottom;
+              return const Align(
+                alignment: Alignment.bottomCenter,
+                child: BottomSafeArea(
+                  child: SizedBox(key: Key('kid'), height: 40, width: 100),
+                ),
+              );
+            }),
+          ),
+        ),
+      );
+      expect(paddingInSafeArea, 0,
+          reason: 'SafeArea đã removePadding cạnh đáy ⇒ con KHÔNG cộng lại lần nữa');
+      expect(paddingSeenByViewPadding, 0,
+          reason: 'removePadding TRỪ luôn viewPadding (media_query.dart:1096)');
+
+      // Đo khoảng chừa THẬT. Mốc phải là `Scaffold` ĐANG DỰNG (không phải
+      // `MediaQueryData.size` mình tự khai: bề mặt test mặc định là 800×600,
+      // lấy 800 làm mốc sẽ ra 234 — đúng cái sai đã mắc). SafeArea đã chừa 34,
+      // con đọc cả padding lẫn viewPadding = 0 nên BottomSafeArea cộng thêm 0
+      // ⇒ tổng 34, KHÔNG phải 68: lồng dưới SafeArea không cộng đúp.
+      final scaffoldBottom = tester.getRect(find.byType(Scaffold)).bottom;
+      final gap = scaffoldBottom -
+          tester.getRect(find.byKey(const Key('kid'))).bottom;
+      expect(gap, 34,
+          reason: 'chừa ĐÚNG MỘT lần 34 — nếu ra 68 là đã cộng đúp');
+    });
+  });
+
   // ── Quét nguồn: các điểm neo đáy đã sửa KHÔNG được quay lại số cứng ──────
   group('SAFE-EDGE-001 — quét nguồn (neo đáy không hardcode)', () {
-    String codeOnly(String path) {
-      final file = File(path);
-      expect(file.existsSync(), isTrue, reason: 'Thiếu file: $path');
-      return file
-          .readAsLinesSync()
-          .map((line) {
-            final index = line.indexOf('//');
-            return index >= 0 ? line.substring(0, index) : line;
-          })
-          .join('\n');
-    }
 
     test('Read mode: chip Thoát Focus + pill Focus cộng inset thật', () {
       final code = codeOnly('lib/screens/read_mode/read_mode_screen.dart');
@@ -430,15 +559,72 @@ void main() {
       }
     });
 
-    test('main: đặt style thanh hệ thống (nền trong suốt, icon sáng)', () {
-      final code = codeOnly('lib/main.dart');
-      expect(code.contains('SystemChrome.setSystemUIOverlayStyle'), isTrue,
+    test('thanh hệ thống đi theo BỀ MẶT THẬT, không hardcode icon sáng', () {
+      // HUB review 2026-12-13: bản đầu đặt icon SÁNG cố định + contrastEnforced
+      // = false cho cả app, nhưng PDF ngày (#E6E6E9) và sepia (#C9B48F) là nền
+      // SÁNG ⇒ icon trắng chỉ 1.25:1. Test này khoá thiết kế mới:
+      //   • `main.dart` chỉ gọi helper, KHÔNG tự dựng SystemUiOverlayStyle;
+      //   • helper suy icon/bảo vệ từ màu nền (có `SystemBarSurface`);
+      //   • KHÔNG còn literal "luôn sáng" trong nhánh style.
+      final main = codeOnly('lib/main.dart');
+      expect(main.contains('applySystemBarsStyle'), isTrue);
+      expect(main.contains('SystemUiOverlayStyle('), isFalse,
+          reason: 'style phải ở lib/utils/system_bars.dart (một nguồn, có test)');
+      expect(RegExp(r'Brightness\.light').hasMatch(main), isFalse,
+          reason: 'main.dart không được tự chọn icon sáng cho cả app');
+
+      final bars = codeOnly('lib/utils/system_bars.dart');
+      expect(bars.contains('SystemChrome.setSystemUIOverlayStyle'), isTrue,
           reason: 'không đặt thì Android 15 tự tô nền đen + icon tự đoán');
-      expect(code.contains('systemNavigationBarContrastEnforced'), isTrue,
-          reason: 'lớp phủ tương phản mặc định tạo dải xám dưới 3 nút điều hướng');
-      expect(code.contains('systemStatusBarContrastEnforced'), isTrue);
+      expect(bars.contains('SystemBarSurface.forBackground'), isTrue,
+          reason: 'icon/bảo vệ phải suy từ màu nền thật');
+      expect(bars.contains('systemNavigationBarContrastEnforced'), isTrue,
+          reason: 'lớp phủ tương phản mặc định tạo dải xám dưới 3 nút');
+      expect(bars.contains('systemStatusBarContrastEnforced'), isTrue);
       expect(RegExp(r'statusBarIconBrightness:\s*Brightness\.light')
-          .hasMatch(code), isTrue);
+          .hasMatch(bars), isFalse,
+          reason: 'còn đặt cứng icon sáng = quay lại lỗi HUB nêu');
+    });
+
+    test('màn PDF khai báo BỀ MẶT THẬT cho thanh hệ thống', () {
+      // PDF đổi nền canvas theo chủ đề đọc (day/sepia sáng) ⇒ phải khai báo màu
+      // nền thật để icon đổi phía; và khi rời màn, registry trả style về shell.
+      final code = codeOnly('lib/features/pdf_reader/pdf_reader_screen.dart');
+      expect(code.contains('SystemBarStyleScope'), isTrue);
+      expect(code.contains('surroundColorArgb'), isTrue,
+          reason: 'phải dùng màu canvas THẬT của chủ đề đọc');
+    });
+
+    test('sheet: useSafeArea=true thì SafeArea bên trong PHẢI top:false', () {
+      // Framework (`bottom_sheet.dart`) với `useSafeArea: true` đã bọc
+      // `SafeArea(bottom: false)` quanh nội dung ⇒ nó ĐÃ chừa vùng đỉnh.
+      // Ai viết thêm `SafeArea()` (mặc định top:true) bên trong builder là
+      // chừa đỉnh HAI lần: một dải trống đúng bằng status bar ở đầu mọi sheet.
+      // Quét toàn `lib/` để bắt cả call-site mới (hiện 25/25 đều đúng).
+      final dir = Directory('lib');
+      final offenders = <String>[];
+      var checked = 0;
+      for (final entity in dir.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final code = codeOnly(entity.path);
+        for (final match in RegExp(r'useSafeArea:\s*true').allMatches(code)) {
+          final tail = code.substring(
+              match.end, math.min(code.length, match.end + 800));
+          final inner = RegExp(
+                  r'builder:\s*\([^)]*\)\s*=>\s*(?:\n\s*)?SafeArea\(([^)]*)')
+              .firstMatch(tail);
+          if (inner == null) continue;
+          checked++;
+          if (!inner.group(1)!.contains('top: false')) {
+            offenders.add('${entity.path}: ${inner.group(1)!.trim()}');
+          }
+        }
+      }
+      expect(offenders, isEmpty,
+          reason: 'SafeArea lồng trong sheet useSafeArea:true phải có top:false '
+              '⇒ nếu không: ${offenders.join(' | ')}');
+      expect(checked, greaterThan(0),
+          reason: 'phép quét phải thật sự tìm thấy call-site (đừng pass rỗng)');
     });
 
     test('Thư viện văn bản + Thư viện nghe: có SafeArea ở body', () {
@@ -452,6 +638,323 @@ void main() {
         expect(RegExp(r'body:\s*SafeArea\(').hasMatch(code), isTrue,
             reason: '$path: body là Column tự dựng header ⇒ phải bọc SafeArea');
       }
+    });
+  });
+
+  group('SAFE-EDGE-001 — độ sáng / tương phản (WCAG)', () {
+    test('đen = 0, trắng = 1, đúng công thức khử gamma', () {
+      expect(relativeLuminance(0xFF000000), closeTo(0.0, 1e-9));
+      expect(relativeLuminance(0xFFFFFFFF), closeTo(1.0, 1e-9));
+      // 0x80 xám giữa: (128/255 = 0.502) → ((0.502+0.055)/1.055)^2.4 ≈ 0.2159
+      expect(relativeLuminance(0xFF808080), closeTo(0.2159, 0.001));
+    });
+
+    test('tương phản trắng-đen = 21:1 (chặn sai hệ số)', () {
+      expect(contrastRatio(0xFFFFFFFF, 0xFF000000), closeTo(21.0, 1e-6));
+      expect(contrastRatio(0xFF123456, 0xFF123456), closeTo(1.0, 1e-9));
+    });
+
+    test('nền thật của app: icon SÁNG đạt AA, icon TỐI thì không', () {
+      final bg = AppColors.bgBase.toARGB32();
+      final white = contrastRatio(0xFFFFFFFF, bg);
+      final black = contrastRatio(0xFF000000, bg);
+      expect(white, greaterThan(4.5), reason: 'nền #06121E: icon trắng phải AA');
+      expect(black, lessThan(white), reason: 'icon tối trên nền tối là sai phía');
+    });
+
+    test('PDF chủ đề NGÀY (#E6E6E9): icon trắng VÔ HÌNH — phải dùng icon tối', () {
+      final day = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      final white = contrastRatio(0xFFFFFFFF, day);
+      final black = contrastRatio(0xFF000000, day);
+      // Đây là con số chứng minh lỗi HUB nêu: bản đầu đặt icon sáng cố định.
+      expect(white, lessThan(1.5),
+          reason: 'icon trắng trên #E6E6E9 = 1.25:1 — không đọc được');
+      expect(black, greaterThan(4.5), reason: 'icon đen trên #E6E6E9 phải AA');
+    });
+
+    test('PDF chủ đề SEPIA (#C9B48F): icon trắng cũng không đạt, icon tối đạt', () {
+      final sepia = pdfReaderSurroundColorArgb(PdfReaderTheme.sepia);
+      expect(contrastRatio(0xFFFFFFFF, sepia), lessThan(3.0));
+      expect(contrastRatio(0xFF000000, sepia), greaterThan(4.5));
+    });
+
+    test('PDF chủ đề TỐI/ĐÊM: giữ icon sáng', () {
+      for (final theme in [PdfReaderTheme.dark, PdfReaderTheme.night]) {
+        final bg = pdfReaderSurroundColorArgb(theme);
+        expect(surfaceLuminanceOf(bg), SurfaceLuminance.dark, reason: '$theme');
+        expect(contrastRatio(0xFFFFFFFF, bg), greaterThan(4.5),
+            reason: '$theme: icon trắng phải đọc được');
+      }
+    });
+  });
+
+  group('SAFE-EDGE-001 — SystemBarSurface', () {
+    test('nền mặc định trong helper KHỚP bảng màu app (không trôi lệch)', () {
+      // `kDefaultSystemBarBackground` cố ý là hằng số (tệp chỉ phụ thuộc
+      // Flutter core) ⇒ phải có phép so để đổi bảng màu mà quên nó thì ĐỎ.
+      expect(kDefaultSystemBarBackground, AppColors.bgBase.toARGB32());
+    });
+
+    test('null ⇒ nền tối mặc định (không lật sang icon tối)', () {
+      final surface = SystemBarSurface.forBackground(null);
+      expect(surface.luminance, SurfaceLuminance.dark);
+      expect(surface.iconIsLight, isTrue);
+    });
+
+    test('ngưỡng 0.179 là điểm trắng/đen tương phản BẰNG nhau', () {
+      // Chọn màu có độ sáng đúng ngưỡng ⇒ hai phía xấp xỉ nhau; lệch ngưỡng
+      // một chút là đổi phía. Nếu ai đổi ngưỡng thành 0.5, ca này đỏ.
+      expect(kSurfaceLightThreshold, closeTo(0.179, 1e-9));
+      final dark = surfaceLuminanceOf(0xFF06121E); // L ≈ 0.006
+      final light = surfaceLuminanceOf(0xFFE6E6E9); // L ≈ 0.79
+      expect(dark, SurfaceLuminance.dark);
+      expect(light, SurfaceLuminance.light);
+    });
+
+    test('cờ bảo vệ hệ thống: BẬT cho nền sáng, TẮT cho nền tối', () {
+      final onLight = SystemBarSurface.forBackground(
+          pdfReaderSurroundColorArgb(PdfReaderTheme.day));
+      final onDark = SystemBarSurface.forBackground(
+          pdfReaderSurroundColorArgb(PdfReaderTheme.dark));
+      expect(onLight.contrastEnforced, isTrue,
+          reason: 'nền sáng ⇒ không tắt lớp bảo vệ của hệ thống');
+      expect(onDark.contrastEnforced, isFalse,
+          reason: 'nền tối tự vẽ ⇒ tắt để không có dải xám dưới 3 nút');
+      expect(onLight.iconIsLight, isFalse);
+      expect(onDark.iconIsLight, isTrue);
+    });
+  });
+
+  group('SAFE-EDGE-001 — SystemBarsRegistry', () {
+    setUp(SystemBarsRegistry.reset);
+    tearDown(SystemBarsRegistry.reset);
+
+    test('rỗng ⇒ nền mặc định của app', () {
+      expect(SystemBarsRegistry.resolvedBackground,
+          kDefaultSystemBarBackground);
+    });
+
+    test('bề mặt đăng ký SAU CÙNG thắng (màn phủ lên màn)', () {
+      SystemBarsRegistry.add(kDefaultSystemBarBackground);
+      SystemBarsRegistry.add(pdfReaderSurroundColorArgb(PdfReaderTheme.day));
+      expect(SystemBarsRegistry.resolvedBackground,
+          pdfReaderSurroundColorArgb(PdfReaderTheme.day));
+    });
+
+    test('rời màn sáng ⇒ quay lại nền tối của shell', () {
+      SystemBarsRegistry.add(kDefaultSystemBarBackground);
+      final pdf = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      SystemBarsRegistry.add(pdf);
+      SystemBarsRegistry.remove(pdf);
+      expect(SystemBarsRegistry.resolvedBackground,
+          kDefaultSystemBarBackground);
+      expect(SystemBarsRegistry.depth, 1);
+    });
+
+    test('đăng ký TRÙNG màu vẫn đếm riêng (dispose lệch thứ tự không hỏng)', () {
+      const bg = kDefaultSystemBarBackground;
+      SystemBarsRegistry.add(bg);
+      SystemBarsRegistry.add(bg);
+      expect(SystemBarsRegistry.depth, 2);
+      SystemBarsRegistry.remove(bg);
+      expect(SystemBarsRegistry.resolvedBackground, bg,
+          reason: 'còn một lớp ⇒ vẫn là nền đó, không rơi về "không có gì"');
+      expect(SystemBarsRegistry.depth, 1);
+    });
+
+    test('remove màu không có ⇒ không ném, không đổi trạng thái', () {
+      SystemBarsRegistry.add(kDefaultSystemBarBackground);
+      SystemBarsRegistry.remove(0xFFE6E6E9);
+      expect(SystemBarsRegistry.depth, 1);
+    });
+  });
+
+  // ── Payload THẬT đi ra platform channel ────────────────────────────────────
+  //
+  // HAI cái bẫy của chính phép đo này (đã làm CI đỏ 2 lần, ghi lại để không
+  // lặp):
+  //  1. `SystemChrome.setSystemUIOverlayStyle` KHÔNG gọi channel ngay — nó
+  //     `scheduleMicrotask` rồi mới `invokeMethod` (`system_chrome.dart`). Đọc
+  //     `calls` ngay sau khi gọi hàm là LUÔN rỗng.
+  //  2. Nó bỏ qua khi `style == _latestStyle`, và `_latestStyle` là static SỐNG
+  //     QUA các test ⇒ phải "xả" bằng một style mồi khác hẳn trước mỗi ca, rồi
+  //     xoá danh sách gọi, nếu không ca sau không gửi gì và ta tưởng mã sai.
+  group('SAFE-EDGE-001 — bắt style GỬI XUỐNG HỆ THỐNG (không chỉ tính toán)', () {
+    late List<Map<Object?, Object?>> calls;
+
+    // `applySystemBarsStyle` chỉ nói với Android/iOS — trên Linux CI
+    // `defaultTargetPlatform` là `linux` và hàm `return` sớm (đúng thiết kế:
+    // desktop không có thanh hệ thống kiểu mobile). Giả lập Android ở TỪNG ca,
+    // KHÔNG ở `setUp`: `flutter_test` kiểm `debugDefaultTargetPlatformOverride`
+    // đã về `null` ngay khi thân ca kết thúc ("The value of a foundation debug
+    // variable was changed by the test") — đặt trong `setUp` là đỏ.
+    void useAndroid() =>
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+    setUp(() async {
+      calls = <Map<Object?, Object?>>[];
+      SystemBarsRegistry.reset();
+      SystemBarsDebug.resetStyleCacheForTest();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setSystemUIOverlayStyle') {
+          calls.add(call.arguments as Map<Object?, Object?>);
+        }
+        return null;
+      });
+      // Style mồi: màu thanh 0xFF010203 mà mã sản phẩm KHÔNG BAO GIỜ dùng
+      // (luôn trong suốt 0x00000000) ⇒ chắc chắn khác `_latestStyle` còn sót,
+      // nên lần gửi kế tiếp không bị dedup nuốt.
+      SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF010203),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ));
+      await Future<void>.delayed(Duration.zero);
+      calls.clear();
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+      debugDefaultTargetPlatformOverride = null;
+      SystemBarsRegistry.reset();
+      SystemBarsDebug.resetStyleCacheForTest();
+    });
+
+    /// Gọi helper rồi nhường microtask để `SystemChrome` thật sự gửi đi.
+    Future<void> send({int? backgroundArgb}) async {
+      applySystemBarsStyle(backgroundArgb: backgroundArgb);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    Map<Object?, Object?> lastOf() {
+      expect(calls, isNotEmpty, reason: 'phải thật sự gọi platform channel');
+      return calls.last;
+    }
+
+    test('nền TỐI (mặc định): icon sáng, thanh trong suốt, tắt bảo vệ', () async {
+      useAndroid();
+      await send();
+      final sent = lastOf();
+      expect(sent['statusBarIconBrightness'], 'Brightness.light');
+      expect(sent['systemNavigationBarIconBrightness'], 'Brightness.light');
+      expect(sent['statusBarColor'], 0x00000000);
+      expect(sent['systemNavigationBarColor'], 0x00000000);
+      expect(sent['systemStatusBarContrastEnforced'], false);
+      expect(sent['systemNavigationBarContrastEnforced'], false);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('nền SÁNG (PDF ngày): icon TỐI, BẬT bảo vệ hệ thống', () async {
+      useAndroid();
+      await send(backgroundArgb: pdfReaderSurroundColorArgb(PdfReaderTheme.day));
+      final sent = lastOf();
+      expect(sent['statusBarIconBrightness'], 'Brightness.dark',
+          reason: 'icon trắng trên #E6E6E9 là vô hình');
+      expect(sent['systemNavigationBarIconBrightness'], 'Brightness.dark');
+      expect(sent['statusBarBrightness'], 'Brightness.light',
+          reason: 'iOS đọc trường này ngược nghĩa ⇒ light = icon tối');
+      expect(sent['systemStatusBarContrastEnforced'], true,
+          reason: 'không tắt bảo vệ hệ thống trên bề mặt sáng');
+      expect(sent['systemNavigationBarContrastEnforced'], true);
+      expect(sent['statusBarColor'], 0x00000000, reason: 'vẫn tràn màn hình');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('đổi tối → sáng → tối: mỗi bề mặt đều tới hệ thống', () async {
+      useAndroid();
+      await send();
+      await send(
+          backgroundArgb: pdfReaderSurroundColorArgb(PdfReaderTheme.sepia));
+      await send();
+      expect(calls.length, 3, reason: 'cùng style thì bỏ, KHÁC style thì gửi');
+      expect(calls[1]['statusBarIconBrightness'], 'Brightness.dark');
+      expect(calls[2]['statusBarIconBrightness'], 'Brightness.light');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('desktop: KHÔNG gọi platform channel (không có thanh hệ thống)',
+        () async {
+      // Ngược lại ca trên: `kIsWeb`/desktop phải im lặng — gọi
+      // `SystemChrome.setSystemUIOverlayStyle` trên Linux chỉ tạo nhiễu trong
+      // log và không có tác dụng. Khoá bằng số để không ai "sửa" thành gọi bừa.
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SystemBarsDebug.resetStyleCacheForTest();
+      applySystemBarsStyle();
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('cùng bề mặt gọi lại ⇒ KHÔNG gửi trùng (builder rebuild liên tục)',
+        () async {
+      useAndroid();
+      await send();
+      await send();
+      await send();
+      expect(calls.length, 1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('SystemBarStyleScope: mở màn sáng rồi đóng ⇒ quay về nền tối',
+        (tester) async {
+      useAndroid();
+      SystemBarsRegistry.add(kDefaultSystemBarBackground);
+      applySystemBarsStyle();
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.light');
+
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: SystemBarStyleScope(
+          backgroundArgb: pdfReaderSurroundColorArgb(PdfReaderTheme.day),
+          child: const SizedBox(),
+        ),
+      ));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark',
+          reason: 'màn PDF ngày phải đổi icon sang tối ngay khi vào');
+      expect(SystemBarsRegistry.depth, 2);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.light',
+          reason: 'rời màn sáng mà không trả style = icon tối trên nền tối');
+      expect(SystemBarsRegistry.depth, 1);
+      // `testWidgets` kiểm biến debug foundation đã về null ngay sau thân ca.
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('đổi chủ đề đọc tại chỗ: icon đổi, độ sâu KHÔNG tăng',
+        (tester) async {
+      // PDF cho đổi theme (day ⇄ sepia ⇄ dark) mà không rời màn. Nếu
+      // `didUpdateWidget` quên gỡ đăng ký cũ thì mỗi lần đổi lại chồng thêm
+      // một lớp ⇒ rời màn vẫn còn icon tối trên nền tối.
+      useAndroid();
+      Widget build(PdfReaderTheme theme) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: SystemBarStyleScope(
+              backgroundArgb: pdfReaderSurroundColorArgb(theme),
+              child: const SizedBox(),
+            ),
+          );
+      await tester.pumpWidget(build(PdfReaderTheme.day));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark');
+      expect(SystemBarsRegistry.depth, 1);
+
+      await tester.pumpWidget(build(PdfReaderTheme.dark));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.light');
+      expect(SystemBarsRegistry.depth, 1,
+          reason: 'thay đăng ký, không cộng thêm');
+
+      await tester.pumpWidget(build(PdfReaderTheme.sepia));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark');
+      expect(SystemBarsRegistry.depth, 1);
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 }

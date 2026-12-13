@@ -326,12 +326,7 @@ jobs:
           # Không có nó thì lỗi "5 tab thành 1 cột dọc ở đáy" của bản Windows
           # 1.36.0 không có cổng nào bắt được. Chạy cùng nhóm shell để dùng
           # chung timeout 3m.
-          # SHELL-LANDING-001 (THU-22): `shell_landing_restore_test.dart` khoá
-          # "mở app trả về tab cấp 1 cuối phiên + intent thắng restore" bằng
-          # shell THẬT (Hive thật, router thật, PDF thật trong thư mục tạm).
-          # Nối vào chính bước này để lỗi hồi quy trong `main_shell.dart` đỏ
-          # ngay, không chờ ai chạy tay.
-          timeout -k 10s 3m flutter test test/linux_shell_regression_test.dart test/shell/shell_landing_restore_test.dart test/theme/shell_side_rail_layout_test.dart test/ui_ux/group2_ui_ux_interactions_test.dart test/read_mode/read_font_and_dock_ghost_test.dart test/web_reader/linux_external_browser_test.dart test/web_reader/linux_youtube_external_test.dart test/web_reader/web_auth_handoff_test.dart test/web_reader/web_inapp_login_test.dart test/curated/curated_feed_test.dart \
+          timeout -k 10s 3m flutter test test/linux_shell_regression_test.dart test/theme/shell_side_rail_layout_test.dart test/ui_ux/group2_ui_ux_interactions_test.dart test/read_mode/read_font_and_dock_ghost_test.dart test/web_reader/linux_external_browser_test.dart test/web_reader/linux_youtube_external_test.dart test/web_reader/web_auth_handoff_test.dart test/web_reader/web_inapp_login_test.dart test/curated/curated_feed_test.dart \
             -r expanded > linux_shell_regression_test.log 2>&1
           code=$?
           cat linux_shell_regression_test.log

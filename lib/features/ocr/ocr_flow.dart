@@ -85,13 +85,21 @@ class OcrFlow {
   /// PDF Reader dùng đường này khi trang không có text layer
   /// (`PdfReaderController.pageHasNoTextLayer`): render trang ra ảnh rồi đưa
   /// thẳng vào đây.
-  static Future<bool> startWithImage(BuildContext context, String imagePath) {
+  static Future<bool> startWithImage(
+    BuildContext context,
+    String imagePath,
+  ) async {
     if (!OcrService.instance.isAvailable) {
       _snack(context, 'OCR chỉ chạy trên Android/iOS');
-      return Future.value(false);
+      return false;
     }
-    if (imagePath.trim().isEmpty) return Future.value(false);
-    return runOnImages(context, <String>[imagePath]);
+    if (imagePath.trim().isEmpty) return false;
+
+    final provider = context.read<TextProvider>();
+    final current = beginJob(provider);
+    final script = await OcrScriptPicker.show(context);
+    if (script == null || !context.mounted || !current()) return false;
+    return runOnImages(context, <String>[imagePath], script: script);
   }
 
   /// Phần dùng chung: OCR danh sách ảnh → preview/sửa → nạp.

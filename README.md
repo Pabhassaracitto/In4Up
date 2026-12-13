@@ -26,7 +26,7 @@ ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — A
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.39.0%2B44-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.40.2%2B47-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -86,7 +86,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 |---|---|
 | Work cards on the board | **317** rows — ✅ **154** done · 🔨 **117** in flight · 📋 **40** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| App version in `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
+| App version in `pubspec.yaml` | `1.40.2+47` (`versionCode 47` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Architecture decisions | **127** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1150** Dart files · **480,383** lines in `lib/` · **590** `*_test.dart` files |
@@ -444,7 +444,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **646 files** |
-| `lib/features/` | **31** self-contained domain modules — **666 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **32** self-contained domain modules — **687 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **646 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **646 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **646 files** |
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**117** cards in flight, **29** proposed, **101** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**117** cards in flight, **40** proposed, **101** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

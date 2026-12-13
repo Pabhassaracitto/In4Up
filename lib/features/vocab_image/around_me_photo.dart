@@ -11,7 +11,7 @@ Uint8List? prepareAroundMePhoto(Uint8List bytes) {
     if (info == null ||
         info.width < 1 ||
         info.height < 1 ||
-        info.width * info.height > 24000000)
+        info.width > 24000000 ~/ info.height)
       return null;
     var image = decoder!.decodeFrame(0);
     if (image == null) return null;

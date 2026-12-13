@@ -24,6 +24,7 @@ import 'dart:ui' as ui;
 import '../../../../core/language/localized_material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../mascot_skin_preference.dart';
+import '../../mascot_conversation_view.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sagittal_oral_geometry.dart';
 import '../domain/sagittal_tongue_contour.dart';
@@ -1905,13 +1906,21 @@ class SaraArticulatoryView extends StatelessWidget {
           painter: SaraArticulatoryPainter(
             rig: rig,
             mode: SaraArticulatoryMode.sagittal,
-            skin: skin,
+            skin: skin.isStaticPreview ? MascotSkin.originLotusBoy : skin,
             pose: effectivePose,
             viseme: viseme,
             articulation: articulation,
             geometry: geometry,
           ),
         ),
+      );
+    } else if (skin.isStaticPreview) {
+      // No mouth, eye or jaw overlay is safe until this image is calibrated.
+      inner = Image.asset(
+        skin.assetPath,
+        key: ValueKey<String>(skin.id),
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
       );
     } else {
       MascotPortraitImageCache.instance.ensureLoaded(skin, context);
@@ -2025,6 +2034,35 @@ class SaraArticulatoryView extends StatelessWidget {
     // Khi `dimmed == true` (tự thu nhỏ lúc nghỉ), hạ nhẹ độ rõ xuống 0.52 để
     // chữ phía sau luôn thoáng mắt.
     if (mode == SaraArticulatoryMode.front) {
+      final frame = MascotSkinPreference.instance.frame;
+      final scale = !kMascotFaceToFaceBeta || !skin.isHumanPortrait ? 1.0 : switch (frame) {
+        MascotPortraitFrame.head => 1.35,
+        MascotPortraitFrame.neck => 1.16,
+        MascotPortraitFrame.bust => 1.0,
+      };
+      Widget portrait = scale == 1.0 ? inner : ClipRect(
+        child: Transform.scale(
+          scale: scale,
+          // Anchor at the top: centering the zoom clipped hair in tall busts.
+          alignment: Alignment.topCenter,
+          child: inner,
+        ),
+      );
+      if (kMascotFaceToFaceBeta && skin.isHumanPortrait && frame == MascotPortraitFrame.bust) {
+        // Horizontal shared lower edge with a short fade, not a circular badge.
+        // The source portrait/rig remains untouched; mascot forms are exempt.
+        portrait = ShaderMask(
+          key: const Key('mascot-bust-soft-edge'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.885, 0.915],
+          ).createShader(bounds),
+          child: portrait,
+        );
+      }
       return AnimatedOpacity(
         duration: const Duration(milliseconds: 220),
         opacity: dimmed ? 0.52 : 1.0,
@@ -2054,10 +2092,10 @@ class SaraArticulatoryView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    inner,
+                    portrait,
                   ],
                 )
-              : inner,
+              : portrait,
         ),
       );
     }

@@ -14,13 +14,13 @@ Future<({ui.Image image, List<int> rgba})> decode(String path) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('four approved UV portraits have real alpha and opaque face landmarks',
+  test('rigged portraits have alpha and opaque face landmarks',
       () async {
-    expect(MascotSkin.values.length, 4);
+    expect(MascotSkin.calibratedValues.length, 6);
     expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
     expect(MascotSkin.fromId('origin_lotus_boy'), MascotSkin.originLotusBoy);
     expect(MascotSkin.fromId('kalyana_lotus_kid'), MascotSkin.originLotusBoy);
-    for (final skin in MascotSkin.values) {
+    for (final skin in MascotSkin.values.where((skin) => !skin.isStaticPreview)) {
       final decoded = await decode(skin.assetPath);
       addTearDown(decoded.image.dispose);
       expect(decoded.image.width, 512, reason: skin.name);
@@ -47,7 +47,7 @@ void main() {
     }
   });
 
-  test('anatomy mock shares current production face and jaw UVs', () {
+  test('anatomy mock shares rigged face and jaw UVs', () {
     final html = File('brand/chatbot-concepts/live-preview/index.html')
         .readAsStringSync();
     const ids = {
@@ -55,8 +55,20 @@ void main() {
       MascotSkin.saraBodhiGirl: 's03',
       MascotSkin.mittaBodhiBoy: 's06',
       MascotSkin.in4upSignature: 'm09',
+      MascotSkin.tutorMinhAnh: 'm15',
+      MascotSkin.tutorBaoChau: 'm23',
+      MascotSkin.tutorBaoNam: 'm16',
+      MascotSkin.tutorMinhTriet: 'm17',
+      MascotSkin.tutorLinhDan: 'm18',
+      MascotSkin.tutorNhaUyen: 'm19',
+      MascotSkin.tutorKhoiNguyen: 'm20',
+      MascotSkin.tutorTuTam: 'm21',
+      MascotSkin.tutorNhanBan: 'm22',
+      MascotSkin.tutorHienTriet: 'm24',
+      MascotSkin.aquaSpirit: 'm11',
+      MascotSkin.songbird: 'm14',
     };
-    for (final skin in MascotSkin.values) {
+    for (final skin in ids.keys) {
       final row =
           RegExp("\\{ id:'${ids[skin]}'.*?\\},").firstMatch(html)!.group(0)!;
       final fields = {

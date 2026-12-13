@@ -234,7 +234,7 @@ void main() {
     const size = Size(240, 240);
 
     test('rãnh môi & spline đối xứng trái–phải trên cả 6 diện mạo', () {
-      for (final skin in MascotSkin.values) {
+      for (final skin in MascotSkin.calibratedValues) {
         for (final id in const [
           VisemeId.sil,
           VisemeId.aa,

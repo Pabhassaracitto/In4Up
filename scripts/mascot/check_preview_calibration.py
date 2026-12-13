@@ -15,9 +15,17 @@ FIELDS = {
     'lockY': 'jawBottomLockY', 'jawRx': 'jawCheekRx',
 }
 SKINS = {'s01': 'originLotusBoy', 's03': 'saraBodhiGirl',
-         's06': 'mittaBodhiBoy', 'm09': 'in4upSignature'}
+         's06': 'mittaBodhiBoy', 'm09': 'in4upSignature',
+         'm11': 'aquaSpirit', 'm14': 'songbird',
+         'm15': 'tutorMinhAnh', 'm16': 'tutorBaoNam',
+         'm17': 'tutorMinhTriet', 'm18': 'tutorLinhDan',
+         'm19': 'tutorNhaUyen', 'm20': 'tutorKhoiNguyen',
+         'm21': 'tutorTuTam', 'm22': 'tutorNhanBan',
+         'm23': 'tutorBaoChau', 'm24': 'tutorHienTriet',
+         'legacy-origin': 'legacyLotusJade', 'legacy-water': 'legacyLotusWater',
+         'preview-fish-head': 'fishHead'}
 for key, skin in SKINS.items():
-    row = re.search(r"\{ id:'" + key + r"'.*?\},", preview).group()
+    row = re.search(r"\{ id:'" + key + r"'.*?\}", preview).group()
     for field, getter in FIELDS.items():
         block = re.search(r'double get ' + getter + r' => switch \(this\) \{(.*?)\};', source, re.S).group(1)
         actual = float(re.search(r'\b' + field + r':([\d.]+)', row).group(1))
@@ -30,4 +38,4 @@ assert 'strokeRoundedTongue(ctx, tonguePts, 5, W * .006)' in preview
 for folder in ['live-preview', 'live-selected']:
     html = (ROOT / 'brand/chatbot-concepts' / folder / 'index.html').read_text()
     assert 'BẢN CŨ' in html and 'BẢN MỚI' in html
-print('PASS: 44 preview UVs match runtime; removed skins absent; rounded tongue and comparison present.')
+print('PASS: preview UVs match runtime for 19 portraits; structural checks only, no visual QA.')

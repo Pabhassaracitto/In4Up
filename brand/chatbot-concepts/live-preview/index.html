@@ -338,8 +338,14 @@
   }
   .icon-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
-<style>.in4up-comparison{margin:24px 0;padding:20px;border:1px solid #52766d66;border-radius:18px;background:#162b29;color:#e8f4ef}.in4up-comparison h2{margin:0 0 8px;font-size:20px}.in4up-comparison p{line-height:1.5;color:#bfd0c9}.comparison-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:680px;margin:auto}.comparison-pair figure{margin:0;text-align:center;min-width:0}.comparison-pair img{display:block;width:100%;max-width:280px;aspect-ratio:1;object-fit:contain;margin:auto;background:repeating-conic-gradient(#354944 0% 25%,#40564f 0% 50%) 50%/20px 20px;border-radius:14px}.comparison-pair figcaption{padding:12px 0;font-size:13px;line-height:1.5}.comparison-pair strong{display:block;letter-spacing:.09em}</style></head>
-<body>
+<style>.in4up-comparison{margin:24px 0;padding:20px;border:1px solid #52766d66;border-radius:18px;background:#162b29;color:#e8f4ef}.in4up-comparison h2{margin:0 0 8px;font-size:20px}.in4up-comparison p{line-height:1.5;color:#bfd0c9}.comparison-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:680px;margin:auto}.comparison-pair figure{margin:0;text-align:center;min-width:0}.comparison-pair img{display:block;width:100%;max-width:280px;aspect-ratio:1;object-fit:contain;margin:auto;background:repeating-conic-gradient(#354944 0% 25%,#40564f 0% 50%) 50%/20px 20px;border-radius:14px}.comparison-pair figcaption{padding:12px 0;font-size:13px;line-height:1.5}.comparison-pair strong{display:block;letter-spacing:.09em}</style>
+<style>
+body.embedded { margin:0!important; background:transparent!important; overflow:hidden!important }
+body.embedded * { visibility:hidden!important }
+body.embedded #mirrorCanvas { visibility:visible!important; position:fixed!important; inset:0!important; width:100vw!important; height:100vh!important; object-fit:contain!important; background:transparent!important }
+</style></head><body>
+<script>if(new URLSearchParams(location.search).has("embedded")) document.body.classList.add("embedded");</script>
+<a href="/conversation.html" style="display:block;text-align:center;padding:12px;background:#113a36;color:white">✦ Xem mô phỏng trò chuyện mặt đối mặt & chọn nhân vật →</a>
   <div class="wrap">
     <div class="panel">
       <div class="engine-tag">✓ Răng trên cố định xương sọ + khía kẽ răng · Chớp mắt 0% nhíu mày · Tóc đứng yên · Đủ Mặt cắt Dọc & Ngang</div>
@@ -432,7 +438,7 @@
           <span>5G · 100%</span>
         </div>
         <div class="app-bar">
-          <span id="barTitle">03D · Cậu bé tóc sen</span>
+          <span id="barTitle">03D · Sen ngọc–nước</span>
           <img id="barMini" src="assets/s01.webp" alt="mini" />
         </div>
         <div class="reader-scroll">
@@ -547,7 +553,7 @@ function buildSaraMesh(m, sizePx, rig) {
   const openFactor = isTutor ? 0.56 : 0.48;
   const apertureNorm = (mWidth * openFactor) * effectiveOpen;
   // Upper lip lifts gently ONLY on lateral spread (/iː/), NEVER curling/sneering up on labiodental /f, v/!
-  const smileUpperLift = mWidth * ((isTutor ? 0.105 : 0.090) * rig.lipSpread * (1.0 - rig.lipRound) + 0.015 * rig.lipBite);
+  const smileUpperLift = mWidth * ((isTutor ? 0.075 : 0.065) * rig.lipSpread * (1.0 - rig.lipRound) + 0.015 * rig.lipBite);
   const openBlend = clamp((effectiveOpen + 0.35 * rig.lipSpread + 0.25 * rig.lipBite) * 3.0, 0.0, 1.0);
 
   // Compact circular rounding on /uː/ (-44% tutor / -41% mascot), gentle natural spread on /iː, t, s/, firm gather on /p, b/
@@ -559,7 +565,7 @@ function buildSaraMesh(m, sizePx, rig) {
     - 0.11 * pressAmount
     - 0.03 * rig.lipBite;
   const cornerRelaxNorm = m.lift * clamp(
-    0.95 * roundScale + 0.38 * effectiveOpen + 0.48 * pressAmount - 0.24 * spreadScale,
+    0.95 * roundScale + 0.38 * effectiveOpen + 0.48 * pressAmount - 0.14 * spreadScale,
     -0.22,
     0.98
   );
@@ -1608,10 +1614,19 @@ function renderTransverseView(ctx, rig) {
   document.getElementById('transverseBadge').textContent = badgeTxt;
 }
 
+// Historic portraits are preview-only, using their historical app UVs.
+if (document.body.classList.contains('embedded')) MASCOTS.push(
+  { id:'legacy-origin', group:'compact', title:'Sen ngọc nguyên bản', sub:'Ảnh cũ', src:'legacy/lotus-origin.webp', mLx:0.428, mRx:0.574, mCy:0.6795, lift:0.019, eyeLx:0.355, eyeCy:0.526, eyeW:0.168, eyeH:0.136, chinY:0.846, lockY:0.885, jawRx:0.145, skinRgb:[175,196,204], warm:false },
+  { id:'legacy-water', group:'compact', title:'Sen nước nguyên bản', sub:'Ảnh cũ', src:'legacy/lotus-water.webp', mLx:0.440, mRx:0.564, mCy:0.6289, lift:0.0145, eyeLx:0.368, eyeCy:0.496, eyeW:0.148, eyeH:0.124, chinY:0.772, lockY:0.806, jawRx:0.140, skinRgb:[173,189,196], warm:false },
+  { id:'preview-fish-head', group:'compact', title:'In4Up · đầu chính diện', sub:'Thử nghiệm', src:'assets/in4up-before.webp', mLx:0.398, mRx:0.605, mCy:0.762, lift:0.033, eyeLx:0.340, eyeCy:0.558, eyeW:0.190, eyeH:0.190, chinY:0.900, lockY:0.940, jawRx:0.180, skinRgb:[236,216,189], warm:true }
+);
 // ── UI State & Animation Loop ──
 const tutorGrid = document.getElementById('tutorGrid');
 const compactGrid = document.getElementById('compactGrid');
 const mirrorCanvas = document.getElementById('mirrorCanvas');
+// A backdrop-filter on .panel creates a fixed-position containing block and
+// clips the embedded portrait. Move only the canvas outside that tree.
+if (document.body.classList.contains('embedded')) document.body.appendChild(mirrorCanvas);
 const phoneCanvas = document.getElementById('phoneCanvas');
 const mCtx = mirrorCanvas.getContext('2d');
 const pCtx = phoneCanvas.getContext('2d');
@@ -1631,6 +1646,15 @@ const screenEl = document.getElementById('phoneScreen');
 let currentMascot = MASCOTS[0];
 let currentImg = null;
 let visemeMode = 'auto';
+let embeddedTalking = false;
+let embeddedVisible = true;
+window.addEventListener('message', event => {
+  if (!document.body.classList.contains('embedded') || event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'conversation-preview') return;
+  const next = MASCOTS.find(m => m.id === event.data.id);
+  if (next) loadMascot(next);
+  embeddedTalking = event.data.talking === true && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  embeddedVisible = event.data.visible !== false;
+});
 let appContextMode = 'speak'; // Default 'speak' (Shadowing) so all 3 panels run at comfortable pedagogical speed!
 let phoneSagittal = false;
 let manualBlinkStart = -9999;
@@ -1826,12 +1850,20 @@ let lastFrameMs = performance.now();
 let animClockMs = 0;
 
 function tick(nowMs) {
+  // Presentation-only pause: do not render an invisible portrait in chat-only.
+  if (document.body.classList.contains('embedded') && !embeddedVisible) {
+    lastFrameMs = nowMs;
+    requestAnimationFrame(tick);
+    return;
+  }
   const dt = Math.min(50, Math.max(1, nowMs - lastFrameMs));
   lastFrameMs = nowMs;
   animClockMs += dt * playbackSpeed;
 
   let target = RIGS.sil;
-  if (visemeMode === 'auto') {
+  if (document.body.classList.contains('embedded') && !embeddedTalking) {
+    target = RIGS.sil;
+  } else if (visemeMode === 'auto') {
     const sampled = sampleAutoSequence(animClockMs);
     target = sampled.rig;
     visemeLabel.textContent = sampled.step.desc;
@@ -1857,6 +1889,9 @@ function tick(nowMs) {
     const autoPhase = nowMs % 4600;
     if (autoPhase < 175) blink = Math.sin((autoPhase / 175) * Math.PI);
   }
+
+  if (document.body.classList.contains('embedded') &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches) blink = 0.0;
 
   renderSplitSeamFrame(currentImg, currentMascot, curRig, blink);
   renderSagittalView(sCtx, curRig);

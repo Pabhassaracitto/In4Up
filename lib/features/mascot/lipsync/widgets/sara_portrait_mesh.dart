@@ -268,7 +268,7 @@ class SaraPortraitMeshGeometry {
     // Chỉ vén nhẹ môi trên khi bè khóe (/iː, e/); ở /f, v/ giữ môi trên tự nhiên
     // (không cong/hếch môi trên).
     final smileUpperLift = mWidth *
-        (0.092 * rig.lipSpread + 0.015 * rig.lipBite) *
+        (0.065 * rig.lipSpread + 0.015 * rig.lipBite) *
         (1.0 - rig.lipRound);
     final openBlend =
         ((effectiveOpen + 0.35 * rig.lipSpread) * 3.0).clamp(0.0, 1.0);
@@ -286,12 +286,12 @@ class SaraPortraitMeshGeometry {
 
     // Điều tiết độ nhếch khóe môi (chỉ ở hàng 8..11):
     //   - Chu tròn '/uː/' hạ mạnh khóe cười (0.82) để xóa dáng môi bẹt ngang;
-    //   - Bè khóe '/iː/' nâng nhẹ khóe (-0.24) tạo nét căng ngang tươi tắn.
+    //   - Bè khóe '/iː/' nâng rất nhẹ khóe (-0.14), tránh nét cười gắt.
     final cornerRelaxNorm = skin.mouthCornerLiftY *
         (0.82 * rig.lipRound +
                 0.34 * effectiveOpen +
                 0.40 * pressAmount -
-                0.24 * rig.lipSpread)
+                0.14 * rig.lipSpread)
             .clamp(-0.22, 0.92);
 
     final eyeCy = skin.eyeCenterY;

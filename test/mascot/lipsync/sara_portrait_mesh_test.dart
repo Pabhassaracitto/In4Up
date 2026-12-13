@@ -76,11 +76,30 @@ void main() {
     MascotPortraitImageCache.instance.debugClearForTest();
   });
 
+  test('experimental preview rigs generate finite mesh for every viseme', () {
+    final previews = MascotSkin.values.where((skin) => skin.hasExperimentalRig);
+    expect(previews.length, 13);
+    for (final skin in previews) {
+      for (final viseme in VisemeId.values) {
+        final mesh = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: const Size(240, 240),
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: rigForViseme(viseme),
+        );
+        expect(mesh.positions.every((point) => point.dx.isFinite && point.dy.isFinite), isTrue,
+            reason: '${skin.name} $viseme');
+        mesh.vertices.dispose();
+      }
+    }
+  });
+
   group('MascotSkin — chuẩn giải phẫu khuôn mặt 512×512 (ADR-0093)', () {
     test(
         'cả 5 diện mạo có mốc miệng – mũi – cằm nhất quán và đúng thứ tự sinh học',
         () {
-      for (final skin in MascotSkin.values) {
+      for (final skin in MascotSkin.calibratedValues) {
         expect(skin.mouthLeftX, greaterThan(0.35), reason: skin.name);
         expect(skin.mouthRightX, lessThan(0.65), reason: skin.name);
         expect(skin.realMouthWidthRatio, inInclusiveRange(0.10, 0.25),
@@ -95,13 +114,13 @@ void main() {
       }
 
       // Human/fish busts and the restored, larger lotus head have different UVs.
-      for (final skin in MascotSkin.values) {
-        expect(
-            skin.mouthCenterY,
-            skin == MascotSkin.originLotusBoy
-                ? inInclusiveRange(.69, .72)
-                : inInclusiveRange(.57, .61));
+      expect(MascotSkin.originLotusBoy.mouthCenterY, inInclusiveRange(.69, .72));
+      for (final skin in [MascotSkin.saraBodhiGirl,
+          MascotSkin.mittaBodhiBoy, MascotSkin.in4upSignature]) {
+        expect(skin.mouthCenterY, inInclusiveRange(.57, .61));
       }
+      expect(MascotSkin.legacyLotusJade.mouthCenterY, closeTo(.6795, .0001));
+      expect(MascotSkin.legacyLotusWater.mouthCenterY, closeTo(.6289, .0001));
     });
   });
 
@@ -111,7 +130,7 @@ void main() {
     test(
         'trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 4 skin',
         () {
-      for (final skin in MascotSkin.values) {
+      for (final skin in MascotSkin.calibratedValues) {
         final mesh = SaraPortraitMeshGeometry.build(
           skin: skin,
           canvasSize: canvasSize,
@@ -141,7 +160,7 @@ void main() {
     test(
         'nguyên âm mở (aa), chu môi (ou), bè môi (e) và mím môi (pp) biến dạng chuẩn sinh học',
         () {
-      for (final skin in MascotSkin.values) {
+      for (final skin in MascotSkin.calibratedValues) {
         final rest = SaraPortraitMeshGeometry.build(
           skin: skin,
           canvasSize: canvasSize,
@@ -414,7 +433,7 @@ void main() {
       final img = _createTestPortraitImage();
       addTearDown(img.dispose);
 
-      for (final skin in MascotSkin.values) {
+      for (final skin in MascotSkin.values.where((skin) => !skin.isStaticPreview)) {
         MascotPortraitImageCache.instance.debugSetImageForTest(skin, img);
 
         // 1. Khi nghỉ (sil + rest): Image tĩnh giữ Opacity = 1.0.

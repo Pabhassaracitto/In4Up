@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/utils/system_bars.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:in4up/l10n/app_localizations.dart';
@@ -687,6 +688,7 @@ class _GlassFlagNotifier extends ChangeNotifier {
 }
 
 Widget _appBuilder(BuildContext context, Widget? child) {
+  applySystemBarsStyle();
   return _clampedMediaQuery(context, child!);
 }
 

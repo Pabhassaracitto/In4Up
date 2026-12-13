@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980" role="img" aria-labelledby="title desc">
+<title id="title">Cabin AI transcript review — đối chiếu trước và sau</title>
+<desc id="desc">Wireframe desktop review có transcript gốc, đề xuất AI, diff, bản dịch gắn revision, đoạn hội thoại sửa có kiểm soát và nút chấp nhận, sửa, giữ gốc, hoàn tác.</desc>
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8f7f1"/><stop offset="1" stop-color="#eff0e9"/></linearGradient><filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#18372c" flood-opacity=".09"/></filter><style>
+.title{font:700 28px system-ui,sans-serif;fill:#18392e}.sub{font:400 15px system-ui,sans-serif;fill:#66776c}.h{font:700 16px system-ui,sans-serif;fill:#1e4034}.t{font:400 15px system-ui,sans-serif;fill:#344d41}.sm{font:400 13px system-ui,sans-serif;fill:#6c7a70}.tiny{font:500 12px system-ui,sans-serif;fill:#738075}.card{fill:#fffefa;stroke:#dce3da;stroke-width:1.3;rx:16;filter:url(#s)}.before{fill:#f2f3ef;stroke:#d9ded6}.after{fill:#edf5ed;stroke:#c6dbc8}.gold{fill:#fff5dd;stroke:#ead39b}.chip{fill:#e8eee6}.button{fill:#e8f1e9;stroke:#bdd4c1}.btext{font:700 13px system-ui,sans-serif;fill:#244c36}.line{stroke:#d9dfd7;stroke-width:1}
+</style></defs>
+<rect width="1440" height="980" fill="url(#bg)"/>
+<text x="52" y="54" class="title">Rà transcript · đối chiếu trước / sau</text><text x="52" y="82" class="sub">Phiên Cabin · 42:18 · VI → EN · AI: cục bộ / nhà cung cấp hiển thị trước khi chạy</text>
+<rect x="1200" y="36" width="188" height="38" rx="19" fill="#e4eee4"/><circle cx="1221" cy="55" r="5" fill="#4b8c61"/><text x="1235" y="60" class="sm" style="font-weight:700">Raw được bảo toàn</text>
+<rect x="52" y="112" width="1336" height="54" rx="14" fill="#fffefa" stroke="#dce3da"/><text x="76" y="146" class="h">Đoạn 24 / 68</text><text x="232" y="146" class="t">00:18:31 – 00:18:39</text><rect x="492" y="126" width="180" height="28" rx="14" class="chip"/><text x="510" y="145" class="sm">2 gợi ý cần xem</text><text x="1230" y="146" class="btext">‹ Trước</text><text x="1322" y="146" class="btext">Sau ›</text>
+
+<rect x="52" y="190" width="640" height="250" class="card before"/><text x="80" y="228" class="h">TRƯỚC · STT GỐC</text><rect x="511" y="207" width="148" height="28" rx="14" fill="#e6e9e3"/><text x="528" y="226" class="sm">Sherpa · raw</text>
+<text x="80" y="282" class="t">“người ấy <tspan font-weight="700">quan</tspan> thân trên thân, nhiệt</text><text x="80" y="309" class="t">tâm tỉnh giác…”</text><text x="80" y="355" class="sm">Nguồn gốc không sửa được · bấm nghe lại tại 00:18:31</text><rect x="80" y="385" width="142" height="34" rx="17" fill="#fffefa" stroke="#d5ddd3"/><text x="102" y="407" class="btext">▶ Nghe đoạn gốc</text>
+
+<rect x="724" y="190" width="664" height="250" class="card after"/><text x="752" y="228" class="h">SAU · ĐỀ XUẤT AI</text><rect x="1188" y="207" width="171" height="28" rx="14" fill="#fff0c8"/><text x="1204" y="226" class="sm">Chờ bạn duyệt</text>
+<text x="752" y="282" class="t">“ภาวนา… người ấy <tspan fill="#a04e25" text-decoration="line-through">quan</tspan></text><text x="752" y="309" class="t"><tspan fill="#267142" font-weight="700">quán</tspan> thân trên thân, nhiệt tâm tỉnh giác…”</text><text x="752" y="355" class="sm">Đổi: “quan” → “quán” · AI nghi lỗi nhận dạng theo ngữ cảnh</text><text x="752" y="384" class="tiny">Không sửa raw · confidence chưa hiệu chuẩn → không tự chấp nhận</text>
+
+<rect x="52" y="462" width="1336" height="132" class="card"/><text x="80" y="500" class="h">BẢN DỊCH ĐANG GẮN VỚI REVISION</text><rect x="1081" y="477" width="273" height="29" rx="14" fill="#eef1ec"/><text x="1098" y="497" class="sm">Source: rev-24-raw · bản sơ bộ</text><text x="80" y="540" class="t">Before: “The person contemplates the body…”</text><text x="80" y="570" class="sm">Nếu chấp nhận source mới: tạo bản dịch mới và giữ bản cũ; không ghi đè bản dịch đã sửa tay.</text>
+
+<rect x="52" y="616" width="856" height="210" class="card"/><text x="80" y="653" class="h">HỎI AI SỬA ĐOẠN NÀY</text><text x="80" y="682" class="sm">AI chỉ đề xuất trong đoạn này và phần ngữ cảnh đang thấy — không tự áp dụng.</text><rect x="80" y="704" width="555" height="52" rx="12" fill="#f4f5f0" stroke="#dfe4dc"/><text x="101" y="736" class="sm">“Hãy kiểm tra từ ‘quan/quán’, đừng diễn giải lại câu.”</text><rect x="650" y="704" width="224" height="52" rx="12" fill="#173b30"/><text x="693" y="736" style="font:700 14px system-ui,sans-serif;fill:#fff">Tạo đề xuất</text><text x="80" y="793" class="tiny">Ngữ cảnh: một câu trước / sau · audio chỉ gửi nếu bật riêng</text>
+
+<rect x="932" y="616" width="456" height="210" class="card gold"/><text x="960" y="653" class="h">Vì sao cần chú ý?</text><text x="960" y="687" class="t">• Có thể ảnh hưởng thuật ngữ chuyên môn</text><text x="960" y="718" class="t">• Pāḷi / con số / phủ định: luôn duyệt tay</text><text x="960" y="749" class="t">• Gợi ý là bản sửa ASR, không phải trích kinh</text><text x="960" y="793" class="sm">Có thể mở ngữ cảnh rộng hơn trước khi quyết định.</text>
+
+<line x1="52" y1="849" x2="1388" y2="849" class="line"/><text x="55" y="879" class="sm">Chưa chốt: 2  ·  Đã chốt: 16  ·  Chưa rà: 26</text>
+<rect x="545" y="858" width="142" height="46" rx="23" class="button"/><text x="574" y="887" class="btext">Giữ bản trước</text>
+<rect x="704" y="858" width="133" height="46" rx="23" class="button"/><text x="737" y="887" class="btext">Chỉnh tay</text>
+<rect x="854" y="858" width="143" height="46" rx="23" class="button"/><text x="884" y="887" class="btext">Chấp nhận</text>
+<rect x="1014" y="858" width="102" height="46" rx="23" fill="#fffefa" stroke="#ccd6cb"/><text x="1037" y="887" class="btext">Bỏ qua</text>
+<rect x="1134" y="858" width="112" height="46" rx="23" fill="#fffefa" stroke="#ccd6cb"/><text x="1161" y="887" class="btext">Hoàn tác</text>
+<rect x="1264" y="858" width="124" height="46" rx="23" fill="#173b30"/><text x="1288" y="887" style="font:700 13px system-ui,sans-serif;fill:#fff">Hoàn tất</text>
+<text x="52" y="945" class="tiny">Wireframe concept · ví dụ nội dung minh họa · chưa phải screenshot hoặc tính năng đang chạy</text>
+</svg>

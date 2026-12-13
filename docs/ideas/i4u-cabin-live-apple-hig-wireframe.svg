@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1020" viewBox="0 0 1440 1020" role="img" aria-labelledby="title desc">
+<title id="title">I4U Cabin Live — giao diện đề xuất theo Apple HIG</title>
+<desc id="desc">Bảng concept gồm màn hình live tập trung transcript, trạng thái capture, cặp ngôn ngữ, dock tạm dừng kết thúc, cùng sheet cài đặt phiên được thu gọn.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8f7f2"/><stop offset="1" stop-color="#edf0e8"/></linearGradient>
+ <filter id="shadow" x="-15%" y="-12%" width="130%" height="135%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#15372c" flood-opacity=".13"/></filter>
+ <style>
+ .pageTitle{font:700 30px system-ui,sans-serif;fill:#183b2e}.pageSub{font:400 16px system-ui,sans-serif;fill:#6a796f}.h{font:700 16px system-ui,sans-serif;fill:#203d31}.body{font:400 15px system-ui,sans-serif;fill:#293c32}.small{font:400 12px system-ui,sans-serif;fill:#718076}.tiny{font:500 11px system-ui,sans-serif;fill:#7b887e}.label{font:700 11px system-ui,sans-serif;letter-spacing:.6px;fill:#607168}.device{fill:#fffefa;stroke:#dce2da;stroke-width:1.4;rx:34;filter:url(#shadow)}.card{fill:#fff;stroke:#e1e6df;stroke-width:1;rx:17}.subcard{fill:#f7f8f4;stroke:#e2e7df;stroke-width:1;rx:13}.sage{fill:#eef5ef;stroke:#d6e6d8}.ink{fill:#173c2e}.muted{fill:#eff1ec;stroke:#e0e4dc}.line{stroke:#e4e8e1;stroke-width:1}.btnText{font:700 14px system-ui,sans-serif;fill:#fff}.darkText{font:700 14px system-ui,sans-serif;fill:#203c30}.cap{font:400 14px system-ui,sans-serif;fill:#263a30}.call{font:400 14px system-ui,sans-serif;fill:#53645a}
+ </style>
+</defs>
+<rect width="1440" height="1020" fill="url(#bg)"/>
+<text x="56" y="56" class="pageTitle">Cabin Live · Live Studio</text><text x="56" y="86" class="pageSub">Transcript là trung tâm · cấu hình thu gọn · trạng thái rõ · thao tác dừng luôn thấy</text>
+<rect x="1130" y="38" width="252" height="38" rx="19" fill="#e4eee5"/><circle cx="1153" cy="57" r="6" fill="#4b8b61"/><text x="1168" y="62" class="small" style="font-weight:700">UX concept · chưa triển khai</text>
+
+<!-- Live screen -->
+<rect x="56" y="120" width="430" height="850" class="device"/>
+<text x="84" y="158" class="small" style="font-weight:700">9:41</text><text x="392" y="158" class="small">●●●  ◖▰</text>
+<text x="84" y="206" class="h" style="font-size:22px">Cabin Live</text><circle cx="420" cy="198" r="20" fill="#f0f2ed"/><text x="414" y="205" class="h">•••</text>
+<text x="84" y="237" class="small">Phiên trực tiếp · local-first</text>
+<!-- status -->
+<rect x="78" y="258" width="386" height="68" rx="19" fill="#edf5ef" stroke="#d5e6d8"/>
+<circle cx="101" cy="282" r="6" fill="#348353"/><text x="116" y="287" class="h" style="font-size:13px">ĐANG NGHE</text><text x="367" y="287" class="h" style="font-size:15px">18:42</text>
+<text x="96" y="311" class="small">🎙 Mic  ·  Văn bản đã lưu  ·  Âm thanh: tắt</text>
+<!-- language row -->
+<rect x="78" y="342" width="386" height="53" class="muted" rx="15"/>
+<text x="98" y="363" class="tiny">NGHE BẰNG</text><text x="98" y="384" class="h">Tiếng Việt</text><text x="274" y="376" class="h" style="font-size:18px">⇄</text><text x="322" y="363" class="tiny">HIỂN THỊ BẰNG</text><text x="322" y="384" class="h">English</text>
+<!-- content heading -->
+<text x="84" y="432" class="label">CAPTION TRỰC TIẾP</text><rect x="349" y="411" width="115" height="30" rx="15" fill="#f0f2ed"/><text x="367" y="431" class="small">▤ Transcript</text>
+<!-- final card -->
+<rect x="78" y="455" width="386" height="230" class="card"/>
+<text x="98" y="485" class="small">00:18:31</text><rect x="354" y="466" width="89" height="25" rx="12" fill="#edf5ef"/><text x="369" y="484" class="small" style="font-weight:700;fill:#39734c">ĐÃ CHỐT</text>
+<text x="98" y="523" class="label">GỐC · VI</text><text x="98" y="552" class="cap">Khi tâm có chánh niệm, hành giả</text><text x="98" y="576" class="cap">nhận biết thân trên thân…</text>
+<line x1="98" y1="594" x2="444" y2="594" class="line"/>
+<text x="98" y="620" class="label">BẢN DỊCH · EN</text><text x="98" y="649" class="cap">With mindfulness, the meditator</text><text x="98" y="672" class="cap">contemplates the body…</text>
+<rect x="98" y="694" width="177" height="29" rx="14" fill="#fff4da"/><text x="112" y="714" class="small" style="font-weight:600;fill:#75591e">✦ AI gợi ý · chờ duyệt</text><text x="304" y="714" class="small">↶  Sửa</text>
+<!-- partial -->
+<rect x="78" y="741" width="386" height="101" class="sage" rx="16"/>
+<circle cx="98" cy="765" r="4" fill="#a57a24"/><text x="110" y="770" class="small" style="font-weight:700">ĐANG NHẬN</text><text x="394" y="770" class="small">00:18:39</text>
+<text x="98" y="804" class="cap">“Hành giả quán thân…”</text><text x="98" y="827" class="tiny">Bản dịch sẽ hiện sau khi câu được chốt</text>
+<!-- bottom dock -->
+<rect x="78" y="870" width="180" height="64" rx="20" fill="#f1f3ef" stroke="#dce2da"/><text x="107" y="908" class="darkText">Ⅱ  Tạm dừng</text>
+<rect x="272" y="870" width="192" height="64" rx="20" class="ink"/><text x="313" y="908" class="btnText">■  Kết thúc buổi</text>
+
+<!-- settings sheet -->
+<text x="552" y="150" class="h" style="font-size:22px">Cài đặt phiên</text><text x="552" y="178" class="pageSub">Chỉ mở khi cần · không chiếm chỗ transcript</text>
+<rect x="552" y="204" width="512" height="690" rx="26" class="device"/>
+<rect x="774" y="220" width="68" height="5" rx="3" fill="#d7ddd5"/><text x="584" y="264" class="h" style="font-size:20px">Tùy chọn nghe</text><text x="584" y="291" class="small">Áp dụng cho phiên hiện tại</text>
+<!-- setting sections -->
+<text x="584" y="335" class="label">NGUỒN ÂM THANH</text><rect x="584" y="350" width="448" height="76" class="subcard"/><circle cx="612" cy="388" r="13" fill="#e3eee5"/><text x="607" y="393" class="small">●</text><text x="639" y="382" class="h">Microphone</text><text x="639" y="405" class="small">Âm thanh từ phòng / người nói</text><text x="994" y="394" class="h">✓</text>
+<text x="584" y="462" class="label">NHẬN DẠNG GIỌNG NÓI</text><rect x="584" y="477" width="448" height="77" class="subcard"/><text x="609" y="508" class="h">Offline · Sherpa</text><text x="609" y="532" class="small">Tiếng Việt · model đã sẵn sàng</text><text x="993" y="521" class="h">›</text>
+<text x="584" y="590" class="label">HIỂN THỊ &amp; PHÁT</text><rect x="584" y="605" width="448" height="78" class="subcard"/><text x="609" y="637" class="h">Focus · Caption · Transcript</text><text x="609" y="661" class="small">Đang chọn: Caption</text><text x="993" y="650" class="h">›</text>
+<rect x="584" y="696" width="448" height="57" class="subcard"/><text x="609" y="731" class="h">Đọc bản dịch</text><rect x="960" y="713" width="50" height="27" rx="14" fill="#6c9c77"/><circle cx="995" cy="726" r="10" fill="#fff"/>
+<rect x="584" y="766" width="448" height="57" class="subcard"/><text x="609" y="801" class="h">Rà transcript bằng AI</text><rect x="960" y="783" width="50" height="27" rx="14" fill="#e0e4dd"/><circle cx="975" cy="796" r="10" fill="#fff"/>
+<text x="584" y="855" class="small">AI dùng provider đã cấu hình; xác nhận đích xử lý</text>
+
+<!-- principles -->
+<text x="1100" y="232" class="h" style="font-size:19px">Vì sao gọn hơn?</text>
+<circle cx="1112" cy="277" r="14" fill="#e3eee5"/><text x="1108" y="282" class="small" style="font-weight:700">1</text><text x="1140" y="273" class="body">Transcript chiếm</text><text x="1140" y="296" class="body">phần nhìn lớn nhất.</text>
+<circle cx="1112" cy="356" r="14" fill="#e3eee5"/><text x="1108" y="361" class="small" style="font-weight:700">2</text><text x="1140" y="352" class="body">Nguồn, thời gian và</text><text x="1140" y="375" class="body">lưu trữ luôn thấy.</text>
+<circle cx="1112" cy="435" r="14" fill="#e3eee5"/><text x="1108" y="440" class="small" style="font-weight:700">3</text><text x="1140" y="431" class="body">Pause và kết thúc</text><text x="1140" y="454" class="body">không đổi chỗ bất ngờ.</text>
+<circle cx="1112" cy="514" r="14" fill="#e3eee5"/><text x="1108" y="519" class="small" style="font-weight:700">4</text><text x="1140" y="510" class="body">Cài đặt nâng cao</text><text x="1140" y="533" class="body">mở trong sheet.</text>
+<circle cx="1112" cy="593" r="14" fill="#e3eee5"/><text x="1108" y="598" class="small" style="font-weight:700">5</text><text x="1140" y="589" class="body">AI hiện là gợi ý,</text><text x="1140" y="612" class="body">không phải đã duyệt.</text>
+<rect x="1100" y="685" width="286" height="128" rx="18" fill="#173c2e"/><text x="1122" y="721" class="btnText">Trạng thái paused</text><text x="1122" y="752" style="font:400 13px system-ui,sans-serif;fill:#e4efe5">Nút trái đổi thành</text><text x="1122" y="776" style="font:700 14px system-ui,sans-serif;fill:#fff">▶ Tiếp tục</text><text x="1122" y="798" style="font:400 12px system-ui,sans-serif;fill:#cfdfd0">Kết thúc vẫn luôn hiện.</text>
+<text x="56" y="1000" class="small">Wireframe concept · nội dung ví dụ · chưa phải screenshot hay giao diện hiện hành. Chi tiết platform cần QA iOS/Android/Windows.</text>
+</svg>

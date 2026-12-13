@@ -113,6 +113,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   bool _showWordlistPanel = false;
   bool _chromeVisible = true;
 
+  /// Thanh hệ thống phải đổi style khi chrome ẩn/hiện hoặc khi controller báo
+  /// trạng thái mới (đổi chủ đề đọc, chọn từ, vào/ra Text Mode). `setState`
+  /// KHÔNG đủ: `AnimatedBuilder` ở `build` nghe notifier này.
+  final ValueNotifier<int> _chromeListenable = ValueNotifier<int>(0);
+
   /// AUDIT-1.21.0 #4: preflight file TRƯỚC khi `PdfViewer.file` chạm PDFium.
   /// Che MỌI cửa vào PDF Reader (Gần đây, quick sheet, Thiết bị, empty state).
   PdfOpenIssue? _preflightIssue;
@@ -233,8 +238,22 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       await showMascotChatSheet(context,
         onOpenPalette: () {},
         onOpenFullChat: () {
-          if (mounted) Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AiChatScreen()));
+          if (mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                // SAFE-EDGE-001: route TỐI phủ lên PDF (canvas có thể SÁNG ở
+                // chủ đề ngày). Không khai báo thì registry còn giữ bề mặt PDF
+                // cho tới khi PDF dispose ⇒ icon tối nằm trên nền tối của màn
+                // chat. Bọc scope quanh route là đủ: nó đăng ký SAU nên thắng,
+                // và `dispose` khi pop tự trả style về PDF (HUB nghiệm thu
+                // lượt 2 nêu đúng ca này).
+                builder: (_) => SystemBarStyleScope(
+                  backgroundArgb: AppSurfaceTone.base.toARGB32(),
+                  child: const AiChatScreen(),
+                ),
+              ),
+            );
+          }
         },
         onHideBubble: () { unawaited(MascotBubbleVisibility.instance.setVisible(false)); });
     } finally {
@@ -312,13 +331,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final mustShowChrome = _controller.hasSelection ||
         _controller.viewMode == PdfViewMode.textMode;
     if (mustShowChrome && !_chromeVisible) _chromeVisible = true;
+    _bumpChrome();
     setState(() {});
   }
+
+  /// Báo "bề mặt thanh hệ thống có thể đã đổi" (chrome ẩn/hiện, chủ đề đọc,
+  /// chế độ xem). Tách khỏi `setState` để `AnimatedBuilder` ở `build` chỉ dựng
+  /// lại ĐÚNG lớp scope, không dựng lại viewer/Scaffold.
+  void _bumpChrome() => _chromeListenable.value++;
 
   void _showChrome() {
     if (!mounted) return;
     if (_chromeVisible) return;
     setState(() => _chromeVisible = true);
+    _bumpChrome();
   }
 
   void _clearViewerSelection() {
@@ -337,10 +363,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       return;
     }
     setState(() => _chromeVisible = !_chromeVisible);
+    _bumpChrome();
   }
 
   @override
   void dispose() {
+    _chromeListenable.dispose();
     _saraHost?.dispose();
     _searcher?.dispose();
     _searcher = null;
@@ -690,13 +718,35 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // SAFE-EDGE-001: thanh trạng thái nằm TRÊN nền canvas của viewer, mà màu
-    // canvas đổi theo chủ đề đọc (`PdfReaderTheme.day` #E6E6E9, `sepia`
-    // #C9B48F). Icon trắng cố định trên nền đó = 1.16:1 ⇒ vô hình; nên khai
-    // báo bề mặt thật để `SystemBarStyleScope` chọn icon tối cho nền sáng và
-    // trả lại nền tối của shell khi rời màn này.
-    return SystemBarStyleScope(
-      backgroundArgb: _readerTheme.surroundColorArgb,
+    // SAFE-EDGE-001 — BỀ MẶT THẬT của TỪNG thanh, không phải "một màu cho cả
+    // route" (HUB nghiệm thu lượt 2 nêu đúng chỗ này):
+    //
+    //  • ĐỈNH: khi chrome hiện, `PdfToolbar` nằm `Positioned(top: 0)` và tô
+    //    `AppSurfaceTone.elevated` (`#0B1B2B` ở mức mặc định) *gồm cả*
+    //    `systemTopInset` ⇒ pixel sau status bar là TOOLBAR, không phải canvas.
+    //    Chỉ khi chrome ẩn mới thật sự là canvas (`surroundColorArgb`).
+    //  • ĐÁY: ngược lại — `PdfTtsBar` cũng dùng `elevated`, nhưng khi chrome ẩn
+    //    nó trượt xuống dưới màn hình và `BottomSafeArea` chỉ còn chừa khoảng
+    //    trống ⇒ pixel sau thanh điều hướng là canvas.
+    //
+    // Nhờ vậy PDF chủ đề NGÀY (canvas `#E6E6E9`) vẫn ra icon TỐI khi chrome ẩn,
+    // nhưng ra icon SÁNG khi toolbar tối hiện — không còn icon tối trên nền tối.
+    return AnimatedBuilder(
+      animation: _chromeListenable,
+      builder: (context, child) {
+        final chrome = _showTopChrome;
+        final canvas = _readerTheme.surroundColorArgb;
+        return SystemBarStyleScope(
+          backgroundArgb: canvas,
+          topBackgroundArgb:
+              chrome ? AppSurfaceTone.elevated.toARGB32() : canvas,
+          bottomBackgroundArgb: chrome && _showBottomChrome
+              ? AppSurfaceTone.elevated.toARGB32()
+              : canvas,
+          child: child!,
+        );
+      },
+      // Scaffold dựng MỘT lần: đổi chrome chỉ đổi scope, không dựng lại viewer.
       child: _buildScaffold(context),
     );
   }

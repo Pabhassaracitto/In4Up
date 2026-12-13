@@ -586,13 +586,30 @@ void main() {
           reason: 'còn đặt cứng icon sáng = quay lại lỗi HUB nêu');
     });
 
-    test('màn PDF khai báo BỀ MẶT THẬT cho thanh hệ thống', () {
-      // PDF đổi nền canvas theo chủ đề đọc (day/sepia sáng) ⇒ phải khai báo màu
-      // nền thật để icon đổi phía; và khi rời màn, registry trả style về shell.
+    test('màn PDF khai báo BỀ MẶT THẬT cho TỪNG thanh theo trạng thái chrome', () {
+      // HUB nghiệm thu lượt 2: khai màu CANVAS cho cả route là SAI — khi chrome
+      // hiện, `PdfToolbar` tô `elevated` gồm cả `systemTopInset` nên pixel sau
+      // status bar là toolbar, còn thanh đáy (chrome ẩn) mới đúng là canvas.
+      // Test khoá cả BA mảnh: màu canvas, bề mặt riêng từng cạnh, và điều kiện
+      // theo trạng thái chrome.
       final code = codeOnly('lib/features/pdf_reader/pdf_reader_screen.dart');
       expect(code.contains('SystemBarStyleScope'), isTrue);
       expect(code.contains('surroundColorArgb'), isTrue,
           reason: 'phải dùng màu canvas THẬT của chủ đề đọc');
+      expect(code.contains('topBackgroundArgb'), isTrue,
+          reason: 'đỉnh có thể là toolbar tối khác canvas sáng');
+      expect(code.contains('bottomBackgroundArgb'), isTrue,
+          reason: 'đáy là canvas khi thanh TTS ẩn — khác bề mặt đỉnh');
+      expect(code.contains('_showTopChrome'), isTrue,
+          reason: 'bề mặt phải theo TRẠNG THÁI chrome, không phải hằng số');
+      // Route tối phủ lên PDF cũng phải tự khai báo (AiChatScreen từ _openSara).
+      expect(code.contains('AiChatScreen'), isTrue);
+      expect(
+          RegExp(r'SystemBarStyleScope[\s\S]{0,200}AiChatScreen')
+              .hasMatch(code),
+          isTrue,
+          reason: 'push màn chat tối phải bọc scope, nếu không registry giữ '
+              'bề mặt PDF ⇒ icon tối trên nền tối');
     });
 
     test('sheet: useSafeArea=true thì SafeArea bên trong PHẢI top:false', () {
@@ -725,46 +742,99 @@ void main() {
     });
   });
 
-  group('SAFE-EDGE-001 — SystemBarsRegistry', () {
+  group('SAFE-EDGE-001 — SystemBarsRegistry (hai cạnh ĐỘC LẬP)', () {
     setUp(SystemBarsRegistry.reset);
     tearDown(SystemBarsRegistry.reset);
 
-    test('rỗng ⇒ nền mặc định của app', () {
-      expect(SystemBarsRegistry.resolvedBackground,
-          kDefaultSystemBarBackground);
+    test('rỗng ⇒ nền mặc định của app cho CẢ hai thanh', () {
+      expect(SystemBarsRegistry.resolvedTop, kDefaultSystemBarBackground);
+      expect(SystemBarsRegistry.resolvedBottom, kDefaultSystemBarBackground);
     });
 
-    test('bề mặt đăng ký SAU CÙNG thắng (màn phủ lên màn)', () {
-      SystemBarsRegistry.add(kDefaultSystemBarBackground);
-      SystemBarsRegistry.add(pdfReaderSurroundColorArgb(PdfReaderTheme.day));
-      expect(SystemBarsRegistry.resolvedBackground,
+    test('lớp đăng ký SAU CÙNG thắng (route phủ lên route)', () {
+      SystemBarsRegistry.add(const SystemBarLayer.uniform(
+          kDefaultSystemBarBackground));
+      SystemBarsRegistry.add(SystemBarLayer.uniform(
+          pdfReaderSurroundColorArgb(PdfReaderTheme.day)));
+      expect(SystemBarsRegistry.resolvedTop,
+          pdfReaderSurroundColorArgb(PdfReaderTheme.day));
+      expect(SystemBarsRegistry.resolvedBottom,
           pdfReaderSurroundColorArgb(PdfReaderTheme.day));
     });
 
+    // ── Ba ca dưới đây là đúng ba điểm HUB nghiệm thu lượt 2 nêu. ──────────
+    test('ĐỈNH và ĐÁY khác nhau: toolbar tối ở đỉnh, canvas sáng ở đáy', () {
+      // PDF chủ đề NGÀY + chrome hiện: `PdfToolbar` tô `elevated` (#0B1B2B)
+      // gồm cả status bar ⇒ đỉnh TỐI; còn đáy, khi thanh TTS ẩn, là canvas
+      // SÁNG (#E6E6E9). Một màu cho cả hai thanh là SAI (lỗi HUB chỉ ra).
+      const toolbarArgb = 0xFF0B1B2B;
+      final canvasArgb = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      // KHÔNG `const`: `canvasArgb` lấy từ helper (không phải hằng compile-time).
+      SystemBarsRegistry
+          .add(SystemBarLayer(top: toolbarArgb, bottom: canvasArgb));
+      expect(SystemBarsRegistry.resolvedTop, toolbarArgb);
+      expect(SystemBarsRegistry.resolvedBottom, canvasArgb);
+      // Hệ quả về icon: hai thanh phải chọn HAI phía khác nhau.
+      expect(SystemBarSurface.forBackground(SystemBarsRegistry.resolvedTop)
+          .iconIsLight, isTrue);
+      expect(SystemBarSurface.forBackground(SystemBarsRegistry.resolvedBottom)
+          .iconIsLight, isFalse);
+    });
+
+    test('cạnh `null` ⇒ kế thừa lớp DƯỚI (không rơi về nền app)', () {
+      final canvasArgb = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      SystemBarsRegistry.add(SystemBarLayer.uniform(canvasArgb));
+      // Lớp trên chỉ biết bề mặt đỉnh (toolbar); đáy `null` ⇒ lấy canvas.
+      SystemBarsRegistry.add(const SystemBarLayer(top: 0xFF0B1B2B, bottom: null));
+      expect(SystemBarsRegistry.resolvedTop, 0xFF0B1B2B);
+      expect(SystemBarsRegistry.resolvedBottom, canvasArgb);
+    });
+
+    test('route TỐI phủ lên PDF SÁNG: cả hai thanh tối; pop ⇒ trả lại PDF', () {
+      // `AiChatScreen` push từ `_openSara` (nền `AppSurfaceTone.base` #06121E)
+      // trong khi PDF đang ở chủ đề ngày ⇒ trước bản sửa này registry vẫn giữ
+      // bề mặt PDF cho tới khi PDF dispose = icon tối trên nền tối.
+      final pdfArgb = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      const chatArgb = 0xFF06121E;
+      final pdfLayer = SystemBarLayer.uniform(pdfArgb);
+      final chatLayer = SystemBarLayer.uniform(chatArgb);
+      SystemBarsRegistry.add(pdfLayer);
+      SystemBarsRegistry.add(chatLayer);
+      expect(SystemBarsRegistry.resolvedTop, chatArgb);
+      expect(SystemBarsRegistry.resolvedBottom, chatArgb);
+      SystemBarsRegistry.remove(chatLayer); // pop
+      expect(SystemBarsRegistry.resolvedTop, pdfArgb,
+          reason: 'pop xong phải quay lại bề mặt PDF, không kẹt nền chat');
+      expect(SystemBarsRegistry.resolvedBottom, pdfArgb);
+    });
+
     test('rời màn sáng ⇒ quay lại nền tối của shell', () {
-      SystemBarsRegistry.add(kDefaultSystemBarBackground);
-      final pdf = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      SystemBarsRegistry.add(const SystemBarLayer.uniform(
+          kDefaultSystemBarBackground));
+      final pdf = SystemBarLayer.uniform(
+          pdfReaderSurroundColorArgb(PdfReaderTheme.day));
       SystemBarsRegistry.add(pdf);
       SystemBarsRegistry.remove(pdf);
-      expect(SystemBarsRegistry.resolvedBackground,
-          kDefaultSystemBarBackground);
+      expect(SystemBarsRegistry.resolvedTop, kDefaultSystemBarBackground);
       expect(SystemBarsRegistry.depth, 1);
     });
 
     test('đăng ký TRÙNG màu vẫn đếm riêng (dispose lệch thứ tự không hỏng)', () {
       const bg = kDefaultSystemBarBackground;
-      SystemBarsRegistry.add(bg);
-      SystemBarsRegistry.add(bg);
+      const layer = SystemBarLayer.uniform(bg);
+      SystemBarsRegistry.add(layer);
+      SystemBarsRegistry.add(layer);
       expect(SystemBarsRegistry.depth, 2);
-      SystemBarsRegistry.remove(bg);
-      expect(SystemBarsRegistry.resolvedBackground, bg,
+      SystemBarsRegistry.remove(layer);
+      expect(SystemBarsRegistry.resolvedTop, bg,
           reason: 'còn một lớp ⇒ vẫn là nền đó, không rơi về "không có gì"');
       expect(SystemBarsRegistry.depth, 1);
     });
 
-    test('remove màu không có ⇒ không ném, không đổi trạng thái', () {
-      SystemBarsRegistry.add(kDefaultSystemBarBackground);
-      SystemBarsRegistry.remove(0xFFE6E6E9);
+    test('remove lớp không có ⇒ không ném, không đổi trạng thái', () {
+      SystemBarsRegistry.add(const SystemBarLayer.uniform(
+          kDefaultSystemBarBackground));
+      SystemBarsRegistry.remove(const SystemBarLayer.uniform(0xFFE6E6E9));
       expect(SystemBarsRegistry.depth, 1);
     });
   });
@@ -823,8 +893,13 @@ void main() {
     });
 
     /// Gọi helper rồi nhường microtask để `SystemChrome` thật sự gửi đi.
-    Future<void> send({int? backgroundArgb}) async {
-      applySystemBarsStyle(backgroundArgb: backgroundArgb);
+    /// `backgroundArgb` = tiện cho ca hai thanh cùng màu.
+    Future<void> send(
+        {int? backgroundArgb, int? topArgb, int? bottomArgb}) async {
+      applySystemBarsStyle(
+        topBackgroundArgb: topArgb ?? backgroundArgb,
+        bottomBackgroundArgb: bottomArgb ?? backgroundArgb,
+      );
       await Future<void>.delayed(Duration.zero);
     }
 
@@ -859,6 +934,28 @@ void main() {
           reason: 'không tắt bảo vệ hệ thống trên bề mặt sáng');
       expect(sent['systemNavigationBarContrastEnforced'], true);
       expect(sent['statusBarColor'], 0x00000000, reason: 'vẫn tràn màn hình');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('PDF ngày + toolbar: ĐỈNH icon sáng (toolbar tối), ĐÁY icon tối '
+        '(canvas sáng) — hai thanh độc lập', () async {
+      // Đúng ca HUB nghiệm thu lượt 2: `PdfToolbar` tô `elevated` (#0B1B2B)
+      // gồm cả status bar, còn đáy là canvas #E6E6E9. Bản trước gửi icon TỐI
+      // cho cả hai ⇒ icon tối trên nền toolbar tối = không đọc được.
+      useAndroid();
+      final canvas = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      await send(topArgb: 0xFF0B1B2B, bottomArgb: canvas);
+      final sent = lastOf();
+      expect(sent['statusBarIconBrightness'], 'Brightness.light',
+          reason: 'sau status bar là TOOLBAR tối, không phải canvas ngày');
+      expect(sent['systemNavigationBarIconBrightness'], 'Brightness.dark',
+          reason: 'sau thanh điều hướng là canvas ngày (sáng)');
+      expect(sent['systemStatusBarContrastEnforced'], false,
+          reason: 'nền tối do app tự vẽ ⇒ tắt lớp phủ xám');
+      expect(sent['systemNavigationBarContrastEnforced'], true,
+          reason: 'nền sáng ⇒ để hệ thống tự bảo vệ');
+      expect(sent['statusBarBrightness'], 'Brightness.dark',
+          reason: 'iOS nghĩa ngược: dark = icon SÁNG');
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -900,7 +997,8 @@ void main() {
     testWidgets('SystemBarStyleScope: mở màn sáng rồi đóng ⇒ quay về nền tối',
         (tester) async {
       useAndroid();
-      SystemBarsRegistry.add(kDefaultSystemBarBackground);
+      SystemBarsRegistry
+          .add(const SystemBarLayer.uniform(kDefaultSystemBarBackground));
       applySystemBarsStyle();
       await tester.pump();
       expect(lastOf()['statusBarIconBrightness'], 'Brightness.light');
@@ -923,6 +1021,85 @@ void main() {
           reason: 'rời màn sáng mà không trả style = icon tối trên nền tối');
       expect(SystemBarsRegistry.depth, 1);
       // `testWidgets` kiểm biến debug foundation đã về null ngay sau thân ca.
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('PDF ngày: chrome HIỆN ⇒ cả hai thanh theo toolbar; ẨN ⇒ theo canvas',
+        (tester) async {
+      // Dựng ĐÚNG cặp widget thật của màn PDF: scope khai báo bề mặt theo
+      // trạng thái chrome, rồi `ValueNotifier` đổi trạng thái như `_bumpChrome`.
+      useAndroid();
+      const toolbarArgb = 0xFF0B1B2B;
+      final canvas = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      final chromeVisible = ValueNotifier<bool>(true);
+      addTearDown(chromeVisible.dispose);
+
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: chromeVisible,
+          builder: (context, chrome, _) => SystemBarStyleScope(
+            backgroundArgb: canvas,
+            topBackgroundArgb: chrome ? toolbarArgb : canvas,
+            bottomBackgroundArgb: chrome ? toolbarArgb : canvas,
+            child: const SizedBox(),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.light',
+          reason: 'chrome hiện ⇒ đỉnh là toolbar tối');
+      expect(lastOf()['systemNavigationBarIconBrightness'], 'Brightness.light');
+      expect(SystemBarsRegistry.depth, 1, reason: 'đổi trạng thái = THAY lớp');
+
+      chromeVisible.value = false; // chạm nền để ẩn chrome
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark',
+          reason: 'chrome ẩn ⇒ đỉnh là canvas ngày (sáng) ⇒ icon tối');
+      expect(lastOf()['systemNavigationBarIconBrightness'], 'Brightness.dark');
+      expect(SystemBarsRegistry.depth, 1, reason: 'vẫn MỘT lớp, không cộng dồn');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('route TỐI phủ lên PDF SÁNG rồi pop ⇒ trả lại đúng bề mặt PDF',
+        (tester) async {
+      // `AiChatScreen` (nền `base` #06121E) push từ `_openSara`: đăng ký lớp
+      // thứ hai ⇒ cả hai thanh tối. Pop ⇒ `dispose` gỡ lớp ⇒ quay lại PDF.
+      useAndroid();
+      final pdfArgb = pdfReaderSurroundColorArgb(PdfReaderTheme.day);
+      final chatOpen = ValueNotifier<bool>(false);
+      addTearDown(chatOpen.dispose);
+
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: SystemBarStyleScope(
+          backgroundArgb: pdfArgb,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: chatOpen,
+            builder: (context, open, _) => open
+                ? const SystemBarStyleScope(
+                    backgroundArgb: 0xFF06121E,
+                    child: SizedBox(),
+                  )
+                : const SizedBox(),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark',
+          reason: 'canvas PDF ngày ⇒ icon tối');
+
+      chatOpen.value = true; // push màn chat tối
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.light',
+          reason: 'route tối phủ lên ⇒ icon SÁNG, không giữ icon tối của PDF');
+      expect(SystemBarsRegistry.depth, 2);
+
+      chatOpen.value = false; // pop
+      await tester.pump();
+      expect(lastOf()['statusBarIconBrightness'], 'Brightness.dark',
+          reason: 'pop ⇒ quay lại bề mặt PDF, không kẹt nền chat');
+      expect(SystemBarsRegistry.depth, 1);
       debugDefaultTargetPlatformOverride = null;
     });
 

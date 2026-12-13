@@ -4,7 +4,7 @@
 >
 > **Lưu ý phép đo NFC:** số 14 thường + 14 hoa = 28 chỉ là kết quả **mô phỏng Python**, không phải phép đo Dart thật; 16 cặp cùng ccc là câu hỏi về chính sách so khớp, không phải lỗi NFC. Cần test Dart trực tiếp và QA trước khi kết luận về app. A/B/C chưa chọn. Xem `docs/Bangiao/DINH-CHINH-READ-RECALL-001.md`; THƯ-11 đã cấp để sửa phép mũ, THƯ-12 kiểm GPL chưa cấp.
 >
-> ADR-0102 và tài liệu/slide trực quan được dẫn bên dưới là bản trên nhánh đề xuất, **chưa được HUB nhập hoặc duyệt**. Đặc biệt số ADR cần kiểm trùng với công việc khác trước khi cấp.
+> Tài liệu/slide trực quan đã nhập chọn lọc làm tư liệu lịch sử từ #357 `dd8657c1`; **chưa được duyệt**. ADR-0102 chưa được HUB nhập hoặc cấp: cần xử lý trùng số trước. Các slide/PDF tách riêng không tự mang cảnh báo này.
 > **Phạm vi:** triết lý + cách đo + cách đặt tên điều hướng. **Không phải** đặc tả tính năng.
 >
 > ### ⚠️ Đây là **mô hình thiết kế / ẩn dụ**, KHÔNG phải kết quả thực nghiệm (HUB bắt ở `1553714a`)

@@ -236,6 +236,16 @@ def _(_):
     return None
 
 
+@pr_case("pr: LISTEN-REPEAT-001 được nhận ⇒ XANH", {"PR_BODY": f"CON NHẬN `LISTEN-REPEAT-001` — nhánh `{NHANH}`", "PR_HEAD": NHANH}, 0)
+def _(_):
+    return None
+
+
+@pr_case("pr: SAFE-EDGE-001 được nhận ⇒ XANH", {"PR_BODY": f"CON NHẬN `SAFE-EDGE-001` — nhánh `{NHANH}`", "PR_HEAD": NHANH}, 0)
+def _(_):
+    return None
+
+
 @pr_case("pr: thân PR trống ⇒ ĐỎ (thiếu khai)", {"PR_BODY": "", "PR_HEAD": NHANH}, 1)
 def _(_):
     return None

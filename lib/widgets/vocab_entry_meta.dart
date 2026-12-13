@@ -182,12 +182,12 @@ class VocabEntryMetaInfo extends StatelessWidget {
             ],
           ),
         ),
-        if (entry.meaning.trim().isNotEmpty) ...[
+        if (entry.displayMeanings.trim().isNotEmpty) ...[
           const SizedBox(height: 6),
           _MetaTextRow(
             icon: Icons.menu_book_outlined,
             label: 'Nghĩa',
-            value: entry.meaning,
+            value: entry.displayMeanings,
           ),
         ],
         if ((entry.example ?? '').trim().isNotEmpty) ...[

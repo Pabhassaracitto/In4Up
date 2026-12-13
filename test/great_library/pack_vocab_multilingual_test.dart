@@ -1,0 +1,173 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:in4up/features/great_library/models/pack_manifest.dart';
+import 'package:in4up/features/great_library/services/pack_content.dart';
+import 'package:in4up/features/great_library/services/pack_file.dart';
+import 'package:in4up/features/great_library/services/pack_import_service.dart';
+import 'package:in4up/features/great_library/services/pack_import_sinks_io.dart';
+import 'package:in4up/features/translation/glossary/glossary_store.dart';
+import 'package:in4up/models/word_entry.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
+
+class _Audio implements PackAudioSink {
+  @override
+  Future<PackSinkResult> importAudio(AudioPackPlan plan, PackMediaLookup media,
+          Map<String, Uint8List> dataFiles, {required bool isUpdate}) async =>
+      const PackSinkResult();
+}
+
+class _Image implements PackImageSink {
+  @override
+  Future<PackSinkResult> importImages(ImagePackPlan plan, PackMediaLookup media,
+          {required bool isUpdate}) async => const PackSinkResult();
+}
+
+PackContents _pack(String id, String target, String text, {int version = 1}) =>
+    PackContents(
+      manifest: PackManifest(
+        id: id, type: PackType.vocab, title: id, srcLang: 'en',
+        dstLang: target, version: version, license: PackLicense.permissionGranted,
+      ),
+      dataFiles: {
+        'entries.json': Uint8List.fromList(utf8.encode(jsonEncode([
+          {'word': 'peace', 'meaning': text},
+        ]))),
+      },
+      mediaFiles: const {},
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory root;
+  late VocabularyProvider vocabulary;
+  late MemoryInstalledPackStore store;
+  late PackImportService service;
+
+  setUpAll(() async {
+    root = await Directory.systemTemp.createTemp('library_meanings_');
+    Hive.init(root.path);
+    await VocabularyProvider.ensureBoxOpen();
+    final settings = await Hive.openBox('settings');
+    await settings.put('ipa_save_source', 'off');
+  });
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    vocabulary = VocabularyProvider();
+    store = MemoryInstalledPackStore();
+    service = PackImportService(
+      vocabSink: GlVocabPackSink(vocabulary: vocabulary),
+      audioSink: _Audio(), imageSink: _Image(), installedStore: store,
+    );
+  });
+  tearDown(() async {
+    await Hive.box<String>('vocabulary_v2').clear();
+    await Hive.box<String>('vocabulary_form_link_ops_v1').clear();
+    vocabulary.dispose();
+  });
+  tearDownAll(() async {
+    await Hive.close();
+    await root.delete(recursive: true);
+  });
+
+  for (final reverse in [false, true]) {
+    test('both target meanings survive import and reload (reverse=$reverse)', () async {
+      final vi = _pack('pack_vi', 'vi', 'bình an');
+      final zh = _pack('pack_zh', 'zh-TW', '平安');
+      final first = reverse ? zh : vi;
+      final second = reverse ? vi : zh;
+      expect((await service.importPack(first)).status, PackImportStatus.imported);
+      final original = vocabulary.findByWord('peace')!;
+      final id = original.id;
+      original.understand = .7;
+      // Simulate an existing personal edit, preserving the imported meaning.
+      vocabulary.updateWord(id, meaning: 'my own definition');
+      await Hive.box<String>('vocabulary_v2').flush();
+      final result = await service.importPack(second);
+      expect(result.status, PackImportStatus.imported);
+      expect(result.merged, 1);
+      final word = vocabulary.findByWord('peace')!;
+      expect(word.id, id);
+      expect(word.meaning, 'my own definition');
+      expect(word.understand, .7);
+      expect(word.libraryMeanings.map((m) => m.text).toSet(), {'bình an', '平安'});
+      expect(word.displayMeanings, contains('VI: bình an'));
+      expect(word.displayMeanings, contains('ZH-TW: 平安'));
+      expect(GlossarySync.fromWordEntry(word), isNull);
+      expect((await service.importPack(second)).status, PackImportStatus.alreadyInstalled);
+      await vocabulary.loadData();
+      final loaded = vocabulary.findByWord('peace')!;
+      expect(loaded.id, id);
+      expect(loaded.meaning, 'my own definition');
+      expect(loaded.libraryMeanings.map((m) => m.text).toSet(), {'bình an', '平安'});
+      expect(loaded.understand, .7);
+      expect(await store.readAll(), {'pack_vi': 1, 'pack_zh': 1});
+    });
+  }
+
+  test('updated pack appends changed meaning, preserving personal data', () async {
+    await service.importPack(_pack('pack_vi', 'vi', 'bình an'));
+    final result = await service.importPack(_pack('pack_vi', 'vi', 'an lạc', version: 2));
+    expect(result.status, PackImportStatus.updated);
+    final word = vocabulary.findByWord('peace')!;
+    expect(word.meaning, 'bình an');
+    expect(word.libraryMeanings.map((m) => m.text).toSet(), {'bình an', 'an lạc'});
+    expect((await store.readAll())['pack_vi'], 2);
+  });
+
+  test('unrelated source language is a conflict; no installed version', () async {
+    vocabulary.addWord(WordEntry(id: 'other', word: 'peace', meaning: 'original', language: 'de'));
+    await Hive.box<String>('vocabulary_v2').flush();
+    final result = await service.importPack(_pack('pack_vi', 'vi', 'bình an'));
+    expect(result.status, PackImportStatus.failed);
+    expect(result.errorMessage, contains('library-source-conflict'));
+    expect(await store.readAll(), isEmpty);
+    expect(vocabulary.findByWord('peace')!.meaning, 'original');
+  });
+
+  test('ambiguous existing senses fail before recording installation', () async {
+    vocabulary.allWords.addAll([
+      WordEntry(id: 'one', word: 'peace', meaning: 'first'),
+      WordEntry(id: 'two', word: 'Peace', meaning: 'second'),
+    ]);
+    final result = await service.importPack(_pack('pack_vi', 'vi', 'bình an'));
+    expect(result.status, PackImportStatus.failed);
+    expect(await store.readAll(), isEmpty);
+    expect(vocabulary.allWords.map((w) => w.meaning), ['first', 'second']);
+  });
+
+  test('punctuation-distinct words get distinct storage IDs', () async {
+    final contents = PackContents(
+      manifest: PackManifest(id: 'ids', type: PackType.vocab, title: 'ids',
+          srcLang: 'en', dstLang: 'vi', license: PackLicense.permissionGranted),
+      dataFiles: {'entries.json': Uint8List.fromList(utf8.encode(jsonEncode([
+        {'word': 'a-b', 'meaning': 'first'},
+        {'word': 'a b', 'meaning': 'second'},
+      ])))},
+      mediaFiles: const {},
+    );
+    expect((await service.importPack(contents)).status, PackImportStatus.imported);
+    expect(vocabulary.allWords.length, 2);
+    expect(vocabulary.allWords.map((w) => w.id).toSet().length, 2);
+    await vocabulary.loadData();
+    expect(vocabulary.allWords.length, 2);
+  });
+
+  test('old JSON and copy preserve additive meanings', () {
+    final legacy = WordEntry(id: 'x', word: 'peace', meaning: 'personal').toJson();
+    legacy.remove('libraryMeanings');
+    final word = WordEntry.fromJson(legacy);
+    expect(word.libraryMeanings, isEmpty);
+    word.libraryMeanings.add(const LibraryMeaning(packId: 'p', targetLanguage: 'vi', text: 'bình an'));
+    final copy = word.copyWith();
+    copy.libraryMeanings.clear();
+    expect(word.libraryMeanings.length, 1);
+    final roundTrip = WordEntry.fromJson(jsonDecode(jsonEncode(word.toJson())) as Map<String, dynamic>);
+    expect(roundTrip.libraryMeanings.single.text, 'bình an');
+    expect(roundTrip.meaning, 'personal');
+  });
+}

@@ -771,6 +771,54 @@ class VocabularyProvider extends ChangeNotifier {
 
   Future<void> forcePushAll() => _sync.pushAll();
 
+  /// Persist a Great Library import before reporting it as installed. Never
+  /// infer a glossary language from an imported translation. [expected] is a
+  /// snapshot of the existing entry, to avoid overwriting a concurrent edit.
+  Future<void> saveLibraryWord(WordEntry word, {String? expected}) async {
+    await ensureBoxOpen();
+    final index = _words.indexWhere((entry) => entry.id == word.id);
+    if (expected == null) {
+      if (index >= 0 || findByWord(word.word) != null || _box.containsKey(word.id)) {
+        throw StateError('library-word-conflict: ${word.word}');
+      }
+    } else {
+      if (index < 0 || !_box.containsKey(word.id) ||
+          jsonEncode(_words[index].toJson()) != expected) {
+        throw StateError('library-word-changed: ${word.word}');
+      }
+    }
+    await _box.put(word.id, jsonEncode(word.toJson()));
+    if (expected == null) {
+      final byId = _words.where((entry) => entry.id == word.id).firstOrNull;
+      if (byId != null || findByWord(word.word) != null) {
+        if (byId != null) {
+          await _box.put(byId.id, jsonEncode(byId.toJson()));
+        } else {
+          await _box.delete(word.id);
+        }
+        throw StateError('library-word-conflict: ${word.word}');
+      }
+      _words.add(word);
+      _recordLearningEvent(word.word);
+    } else {
+      // If a user changed this word while the write was in flight, restore
+      // their current version and fail rather than silently replace it.
+      if (index >= _words.length || _words[index].id != word.id ||
+          jsonEncode(_words[index].toJson()) != expected) {
+        final current = _words.where((entry) => entry.id == word.id).firstOrNull;
+        if (current != null) {
+          await _box.put(current.id, jsonEncode(current.toJson()));
+        } else {
+          await _box.delete(word.id);
+        }
+        throw StateError('library-word-changed: ${word.word}');
+      }
+      _words[index] = word;
+    }
+    if (_isSyncEnabled) _sync.markDirty(word.id);
+    notifyListeners();
+  }
+
   /// PSRC-262 — chẩn đoán "từ đã lưu trên cloud có nhiều hơn đang hiển thị
   /// không". Trả về số liệu best-effort (không ghi/xoá gì) để UI giải thích
   /// cho người dùng và gợi ý "Đồng bộ lại toàn bộ" khi cloud có nhiều hơn.

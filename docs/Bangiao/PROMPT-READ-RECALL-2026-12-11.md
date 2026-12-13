@@ -46,7 +46,9 @@ git log --oneline --all --grep='VOCAB-EXP-001' | head -5
 
 `lib/screens/memory_mode/models/memory_item.dart:116-125` — `_exp` là **chuỗi Taylor 10 số
 hạng**, không phải `exp`. Nó chỉ trả `0` khi `x < -10`, nên vùng `[-10, −4]` **không ai chặn**;
-chuỗi (bán kính hội tụ hữu hạn) cộng dồn thành giá trị **lớn dần**, rồi bị `clamp(0,1)` về `1.0`.
+đa thức Taylor **bị cắt bậc 10** (không phải "bán kính hội tụ hữu hạn" — Taylor của `exp`
+có bán kính hội tụ **vô hạn**; sai là do **cắt bậc**) cộng dồn thành giá trị **lớn dần**, rồi bị
+`clamp(0,1)` về `1.0`.
 
 | Số half-life trôi | `x` | `exp(x)` đúng | `_exp` hiện tại | Sai |
 |---|---|---|---|---|

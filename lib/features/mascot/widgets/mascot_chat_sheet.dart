@@ -364,7 +364,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               children: [
                 const Icon(Icons.manage_accounts_outlined, size: 20),
                 Text(context.uiText('Đổi nhân vật'),
-                    style: const TextStyle(fontSize: 10)),
+                    style: const TextStyle(fontSize: 11)),
               ],
             ),
           ),

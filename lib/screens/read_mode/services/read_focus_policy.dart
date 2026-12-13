@@ -13,9 +13,14 @@
 // widget tree). Số dưới đây là *sàn nghiệm thu* trong thư giao việc
 // `docs/Bangiao/THU-7-READ-FOCUS-003-2026-12-10.md`:
 //   * dòng hiện tại ≥ 1.6× cỡ chữ thường;
-//   * dòng khác mờ ≤ 0.35;
+//   * dòng khác giữ cỡ thường, còn chữ đủ tương phản và vẫn chạm được;
 //   * nền dòng hiện tại alpha ≥ 0.18, viền ≥ 0.5;
 //   * vùng chạm nút chuyển câu ≥ 48 dp, nằm ở 1/3 dưới màn hình.
+//
+// Trước đây dòng phụ bị bọc Opacity 0.35. Bỏ lớp alpha toàn dòng vì nó hạ
+// tương phản của chữ sau khi palette nền đã chọn màu AA (đặc biệt sáng/sepia).
+// Thứ bậc Focus vẫn đến từ dòng chính 1.6×, nền và viền riêng; không làm mờ
+// chữ, IPA, bản dịch hay màu từ.
 
 /// Hệ số cỡ chữ của dòng ĐANG ĐỌC so với cỡ chữ người dùng đặt.
 ///
@@ -23,13 +28,12 @@
 /// «to hơn một chút», người dùng vẫn phải nheo như danh sách thường.
 const double readFocusFontScale = 1.6;
 
-/// Độ mờ của các dòng KHÔNG phải dòng đang đọc.
+/// Opacity cho dòng KHÔNG phải dòng đang đọc.
 ///
-/// Chọn «mờ đi» (0.35) chứ không «ẩn hẳn»: ẩn hẳn thì mất ngữ cảnh câu trước /
-/// câu sau — người đọc không biết mình đang ở đâu trong đoạn, và muốn xem lại
-/// câu trước phải thoát chế độ tập trung. Mờ 0.35 vẫn đọc lướt được nhưng
-/// không tranh chấp thị giác với dòng chính (skill: «ít chi tiết TRANH NHAU»).
-const double readFocusDimOpacity = 0.35;
+/// Giữ 1.0 để bảo toàn tương phản của từng đường render trên nền Hệ thống /
+/// Sáng / Sepia / Tối; dòng phụ vẫn nhỏ hơn dòng chính và giữ ngữ cảnh/tap.
+/// Áp alpha lên cả widget sau khi tính màu chữ sẽ phá ngưỡng 4.5:1.
+const double readFocusSecondaryOpacity = 1;
 
 /// Nền dòng đang đọc: 0.22 (sàn nghiệm thu 0.18, trước khi sửa là 0.08).
 const double readFocusBackgroundAlpha = 0.22;
@@ -53,7 +57,7 @@ const double readFocusNavButtonSize = 56;
 double readFocusFontSize(double baseFontSize) =>
     baseFontSize * readFocusFontScale;
 
-/// Kết quả đo cho MỘT dòng: cỡ chữ và độ mờ phải vẽ.
+/// Kết quả đo cho MỘT dòng: cỡ chữ và opacity phải vẽ.
 class ReadFocusTextSpec {
   const ReadFocusTextSpec({
     required this.fontSize,
@@ -88,7 +92,7 @@ ReadFocusTextSpec readFocusTextSpec({
   }
   return ReadFocusTextSpec(
     fontSize: isCurrent ? readFocusFontSize(baseFontSize) : baseFontSize,
-    opacity: isCurrent ? 1 : readFocusDimOpacity,
+    opacity: isCurrent ? 1 : readFocusSecondaryOpacity,
     isCurrent: isCurrent,
   );
 }

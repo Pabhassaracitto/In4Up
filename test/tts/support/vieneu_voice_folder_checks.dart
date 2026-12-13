@@ -187,11 +187,17 @@ void registerVieneuCloneArtifactChecks() {
       expect(profile.voicedRatio, greaterThan(0.5));
     });
 
-    test('E. UI ghi âm dùng kVieneuCaptureSampleRate, không ghi thẳng số mẫu khác', () {
+    test('E. UI ghi âm dùng kVieneuCaptureSampleRate, không hạ về tốc độ thấp', () {
       final src = _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
-      expect(src.contains('sampleRate: kVieneuCaptureSampleRate'), isTrue,
-          reason: 'Ghi 16 kHz là gốc lỗi 1.40.1');
-      expect(src.contains('sampleRate: kVieneuTargetSampleRate,'), isFalse);
+      // `RecordConfig` nhận tốc độ qua tham số `rate` của closure `startAt`;
+      // bất biến thật là TỐC ĐỘ CHÍNH lấy từ hằng số, không phải số viết tay.
+      expect(src.contains('const int primaryRate = kVieneuCaptureSampleRate;'), isTrue,
+          reason: 'Ghi 16 kHz là gốc lỗi 1.40.1 — phải lấy từ hằng số, không ghim số');
+      expect(src.contains('await startAt(primaryRate);'), isTrue);
+      // Không được ghi thẳng 16 kHz ở bất kỳ đâu.
+      expect(RegExp(r'startAt\(\s*16000\s*\)').hasMatch(src), isFalse);
+      expect(src.contains('kVieneuLegacyCaptureSampleRate'), isFalse,
+          reason: 'Hằng số DI SẢN không bao giờ được dùng để ghi âm');
       // Không còn nhãn "16 kHz" cho người dùng thấy (comment giải thích lịch sử
       // thì được phép — nên chỉ soi chuỗi trong dấu nháy).
       final uiLiterals = RegExp(r"'[^'\n]*16 kHz[^'\n]*'").allMatches(src);

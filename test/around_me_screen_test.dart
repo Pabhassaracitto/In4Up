@@ -559,8 +559,11 @@ void main() {
     await save(tester);
     expect(stored, isNotNull);
     final saved = img.decodeJpg(stored!)!;
-    expect(saved.width, expectedCrop.width);
-    expect(saved.height, expectedCrop.height);
+    // Pointer global-to-local conversion can shift an edge by one source pixel;
+    // the pure viewport tests cover exact rounding, while this verifies the
+    // integrated gesture stays within that one-pixel boundary.
+    expect((saved.width - expectedCrop.width).abs(), lessThanOrEqualTo(1));
+    expect((saved.height - expectedCrop.height).abs(), lessThanOrEqualTo(1));
     final center = saved.getPixel(saved.width ~/ 2, saved.height ~/ 2);
     expect(center.r, greaterThan(center.b));
     expect(tester.takeException(), isNull);

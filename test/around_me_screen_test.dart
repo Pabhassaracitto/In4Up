@@ -112,6 +112,10 @@ void main() {
                     collector: collector,
                     recognition: recognition,
                     removeBackground: removeBackground,
+                    cropImage: (bytes, left, top, width, height) async =>
+                        cropAroundMeImage(bytes, left, top, width, height),
+                    normalizeCutout: (bytes) async =>
+                        normalizeAroundMeCutoutPng(bytes),
                     pickPhoto: pick ?? (_) async => photoBytes ?? photo,
                     preparePhoto: (bytes) async => bytes,
                   ),
@@ -142,11 +146,6 @@ void main() {
     for (var attempt = 0; attempt < 100; attempt++) {
       await tester.pump(const Duration(milliseconds: 50));
       if (find.byType(LinearProgressIndicator).evaluate().isEmpty) return;
-      // Crop and alpha normalization run through compute(). Let its real isolate
-      // port deliver results while the test binding's fake clock is paused.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
     }
     fail('Around Me task did not release its progress indicator.');
   }
@@ -403,68 +402,71 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    var attempts = 0;
-    Uint8List? removalInput;
-    final collector = AroundMeCollector(
-      lookup: (_, language) => null,
-      storePhoto: (_) async => 'local.png',
-      commit: (_, path, old) => true,
-    );
-    await open(
-      tester,
-      collector,
-      removeBackground: (bytes) async {
-        attempts++;
-        removalInput = Uint8List.fromList(bytes);
-        return attempts == 1 ? null : transparentCutout();
-      },
-    );
-    await fill(tester);
-    final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-    await tester.ensureVisible(removeButton);
-    expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNull);
+    try {
+      var attempts = 0;
+      Uint8List? removalInput;
+      final collector = AroundMeCollector(
+        lookup: (_, language) => null,
+        storePhoto: (_) async => 'local.png',
+        commit: (_, path, old) => true,
+      );
+      await open(
+        tester,
+        collector,
+        removeBackground: (bytes) async {
+          attempts++;
+          removalInput = Uint8List.fromList(bytes);
+          return attempts == 1 ? null : transparentCutout();
+        },
+      );
+      await fill(tester);
+      final removeButton = find.byKey(const ValueKey('around-remove-bg'));
+      await tester.ensureVisible(removeButton);
+      expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNull);
 
-    await cropWhole(tester);
-    await tester.ensureVisible(removeButton);
-    expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNotNull);
-    await tester.tap(removeButton);
-    await pumpUntilIdle(tester);
-    await tester.pumpAndSettle();
-    expect(attempts, 1);
-    expect(removalInput, isNotNull);
-    expect(img.decodeJpg(removalInput!), isNotNull);
-    expect(removalInput, isNot(equals(photo)));
-    // English resolves through the reviewed legacy fallback before the native
-    // pack. Assert the actual source translation and keep both clauses intact.
-    expect(
-      AppUITranslations.translate(
-        'Chưa thể tách nền trên thiết bị này. Ảnh gốc vẫn được giữ nguyên.',
-        'en',
-      ),
-      'Background removal is not available on this device. The original image is kept.',
-    );
-    expect(
-      find.text(
+      await cropWhole(tester);
+      await tester.ensureVisible(removeButton);
+      expect(tester.widget<OutlinedButton>(removeButton).onPressed, isNotNull);
+      await tester.tap(removeButton);
+      await pumpUntilIdle(tester);
+      await tester.pumpAndSettle();
+      expect(attempts, 1);
+      expect(removalInput, isNotNull);
+      expect(img.decodeJpg(removalInput!), isNotNull);
+      expect(removalInput, isNot(equals(photo)));
+      // English resolves through the reviewed legacy fallback before the native
+      // pack. Assert the actual source translation and keep both clauses intact.
+      expect(
+        AppUITranslations.translate(
+          'Chưa thể tách nền trên thiết bị này. Ảnh gốc vẫn được giữ nguyên.',
+          'en',
+        ),
         'Background removal is not available on this device. The original image is kept.',
-      ),
-      findsOneWidget,
-    );
-    final statusSemantics = tester.getSemantics(
-      find.byKey(const ValueKey('around-cutout-message-semantics')),
-    );
-    expect(statusSemantics.hasFlag(SemanticsFlag.isLiveRegion), isTrue);
-    expect(
-      statusSemantics.label,
-      'Background removal is not available on this device. The original image is kept.',
-    );
+      );
+      expect(
+        find.text(
+          'Background removal is not available on this device. The original image is kept.',
+        ),
+        findsOneWidget,
+      );
+      final statusSemantics = tester.getSemantics(
+        find.byKey(const ValueKey('around-cutout-message-semantics')),
+      );
+      expect(statusSemantics.hasFlag(SemanticsFlag.isLiveRegion), isTrue);
+      expect(
+        statusSemantics.label,
+        'Background removal is not available on this device. The original image is kept.',
+      );
 
-    await tester.tap(removeButton);
-    await pumpUntilIdle(tester);
-    await tester.pumpAndSettle();
-    expect(attempts, 2);
-    expect(find.text('Background removed with Google ML Kit.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      await tester.tap(removeButton);
+      await pumpUntilIdle(tester);
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(find.text('Background removed with Google ML Kit.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('dragging a landscape image crops the actual selected pixels', (
@@ -809,33 +811,36 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    final collector = AroundMeCollector(
-      lookup: (_, language) => null,
-      storePhoto: (_) async => 'local.jpg',
-      commit: (_, path, old) => true,
-    );
-    await open(tester, collector, photoBytes: twoTonePhoto());
-    await fill(tester);
-    final cropButton = find.byKey(const ValueKey('around-crop'));
-    await tester.ensureVisible(cropButton);
-    await tester.tap(cropButton);
-    await tester.pumpAndSettle();
+    try {
+      final collector = AroundMeCollector(
+        lookup: (_, language) => null,
+        storePhoto: (_) async => 'local.jpg',
+        commit: (_, path, old) => true,
+      );
+      await open(tester, collector, photoBytes: twoTonePhoto());
+      await fill(tester);
+      final cropButton = find.byKey(const ValueKey('around-crop'));
+      await tester.ensureVisible(cropButton);
+      await tester.tap(cropButton);
+      await tester.pumpAndSettle();
 
-    final viewportSemantics = tester.getSemantics(
-      find.byKey(const ValueKey('around-crop-viewport-semantics')),
-    );
-    expect(viewportSemantics.label, 'Vùng chọn crop ảnh');
-    expect(viewportSemantics.hint, contains('Kéo để chọn vùng'));
-    final wholePhoto = find.byKey(const ValueKey('around-crop-whole'));
-    expect(
-      tester.getSemantics(wholePhoto).hasFlag(SemanticsFlag.isButton),
-      isTrue,
-    );
-    await tester.tap(wholePhoto);
-    await completeCrop(tester);
-    expect(find.text('Selected area cropped.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      final viewportSemantics = tester.getSemantics(
+        find.byKey(const ValueKey('around-crop-viewport-semantics')),
+      );
+      expect(viewportSemantics.label, 'Vùng chọn crop ảnh');
+      expect(viewportSemantics.hint, contains('Kéo để chọn vùng'));
+      final wholePhoto = find.byKey(const ValueKey('around-crop-whole'));
+      expect(
+        tester.getSemantics(wholePhoto).hasFlag(SemanticsFlag.isButton),
+        isTrue,
+      );
+      await tester.tap(wholePhoto);
+      await completeCrop(tester);
+      expect(find.text('Selected area cropped.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('crop sheet remains scrollable and usable on a narrow screen', (
@@ -884,142 +889,145 @@ void main() {
       'crop and removal controls are localized for ${locale.toLanguageTag()}',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
-        final collector = AroundMeCollector(
-          lookup: (_, language) => null,
-          storePhoto: (_) async => 'local.jpg',
-          commit: (_, path, old) => true,
-        );
-        var removalAttempts = 0;
-        await open(
-          tester,
-          collector,
-          photoBytes: twoTonePhoto(),
-          locale: locale,
-          removeBackground: (_) async {
-            removalAttempts++;
-            return removalAttempts == 1 ? null : transparentCutout();
-          },
-        );
-        await fill(tester);
+        try {
+          final collector = AroundMeCollector(
+            lookup: (_, language) => null,
+            storePhoto: (_) async => 'local.jpg',
+            commit: (_, path, old) => true,
+          );
+          var removalAttempts = 0;
+          await open(
+            tester,
+            collector,
+            photoBytes: twoTonePhoto(),
+            locale: locale,
+            removeBackground: (_) async {
+              removalAttempts++;
+              return removalAttempts == 1 ? null : transparentCutout();
+            },
+          );
+          await fill(tester);
 
-        expect(
-          find.text(
-            AppUITranslations.translate(
-              'Crop vật chính',
-              locale.toLanguageTag(),
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Crop vật chính',
+                locale.toLanguageTag(),
+              ),
             ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(AppUITranslations.translate('Tách nền', locale.toLanguageTag())),
-          findsOneWidget,
-        );
-        expect(
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(const ValueKey('around-remove-bg')),
-              )
-              .onPressed,
-          isNull,
-        );
+            findsOneWidget,
+          );
+          expect(
+            find.text(AppUITranslations.translate('Tách nền', locale.toLanguageTag())),
+            findsOneWidget,
+          );
+          expect(
+            tester
+                .widget<OutlinedButton>(
+                  find.byKey(const ValueKey('around-remove-bg')),
+                )
+                .onPressed,
+            isNull,
+          );
 
-        final cropButton = find.byKey(const ValueKey('around-crop'));
-        await tester.ensureVisible(cropButton);
-        await tester.tap(cropButton);
-        await tester.pumpAndSettle();
-        final cropSemantics = tester.getSemantics(
-          find.byKey(const ValueKey('around-crop-viewport-semantics')),
-        );
-        expect(
-          cropSemantics.label,
-          AppUITranslations.translate('Vùng chọn crop ảnh', locale.toLanguageTag()),
-        );
-        expect(
-          cropSemantics.hint,
-          AppUITranslations.translate(
-            'Kéo để chọn vùng; nếu không thể kéo, hãy chọn Dùng toàn bộ ảnh.',
-            locale.toLanguageTag(),
-          ),
-        );
-        expect(
-          find.text(
+          final cropButton = find.byKey(const ValueKey('around-crop'));
+          await tester.ensureVisible(cropButton);
+          await tester.tap(cropButton);
+          await tester.pumpAndSettle();
+          final cropSemantics = tester.getSemantics(
+            find.byKey(const ValueKey('around-crop-viewport-semantics')),
+          );
+          expect(
+            cropSemantics.label,
+            AppUITranslations.translate('Vùng chọn crop ảnh', locale.toLanguageTag()),
+          );
+          expect(
+            cropSemantics.hint,
             AppUITranslations.translate(
-              'Áp dụng crop',
+              'Kéo để chọn vùng; nếu không thể kéo, hãy chọn Dùng toàn bộ ảnh.',
               locale.toLanguageTag(),
             ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            AppUITranslations.translate(
-              'Dùng toàn bộ ảnh',
-              locale.toLanguageTag(),
+          );
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Áp dụng crop',
+                locale.toLanguageTag(),
+              ),
             ),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const ValueKey('around-crop-cancel')));
-        await tester.pumpAndSettle();
+            findsOneWidget,
+          );
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Dùng toàn bộ ảnh',
+                locale.toLanguageTag(),
+              ),
+            ),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('around-crop-cancel')));
+          await tester.pumpAndSettle();
 
-        await cropWhole(tester);
-        final removeButton = find.byKey(const ValueKey('around-remove-bg'));
-        await tester.ensureVisible(removeButton);
-        await tester.tap(removeButton);
-        await pumpUntilIdle(tester);
-        await tester.pumpAndSettle();
-        expect(removalAttempts, 1);
-        expect(
-          find.text(
-            AppUITranslations.translate(
-              'Chưa thể tách nền trên thiết bị này. Ảnh gốc vẫn được giữ nguyên.',
-              locale.toLanguageTag(),
+          await cropWhole(tester);
+          final removeButton = find.byKey(const ValueKey('around-remove-bg'));
+          await tester.ensureVisible(removeButton);
+          await tester.tap(removeButton);
+          await pumpUntilIdle(tester);
+          await tester.pumpAndSettle();
+          expect(removalAttempts, 1);
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Chưa thể tách nền trên thiết bị này. Ảnh gốc vẫn được giữ nguyên.',
+                locale.toLanguageTag(),
+              ),
             ),
-          ),
-          findsOneWidget,
-        );
+            findsOneWidget,
+          );
 
-        await tester.ensureVisible(removeButton);
-        await tester.tap(removeButton);
-        await pumpUntilIdle(tester);
-        await tester.pumpAndSettle();
-        expect(removalAttempts, 2);
-        expect(
-          find.text(
-            AppUITranslations.translate(
-              'Đã tách nền bằng Google ML Kit.',
-              locale.toLanguageTag(),
+          await tester.ensureVisible(removeButton);
+          await tester.tap(removeButton);
+          await pumpUntilIdle(tester);
+          await tester.pumpAndSettle();
+          expect(removalAttempts, 2);
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Đã tách nền bằng Google ML Kit.',
+                locale.toLanguageTag(),
+              ),
             ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            AppUITranslations.translate(
-              'Ảnh tách nền lưu dạng PNG trong suốt; bản xem trước đặt trên nền trắng.',
-              locale.toLanguageTag(),
+            findsOneWidget,
+          );
+          expect(
+            find.text(
+              AppUITranslations.translate(
+                'Ảnh tách nền lưu dạng PNG trong suốt; bản xem trước đặt trên nền trắng.',
+                locale.toLanguageTag(),
+              ),
             ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(AppUITranslations.translate('Ảnh gốc', locale.toLanguageTag())),
-          findsOneWidget,
-        );
-        expect(
-          find.text(AppUITranslations.translate('Đã tách nền', locale.toLanguageTag())),
-          findsOneWidget,
-        );
-        final preview = tester.widget<Container>(
-          find.byKey(const ValueKey('around-photo-preview')),
-        );
-        expect(
-          (preview.decoration! as BoxDecoration).color,
-          const Color(0xFFFFFFFF),
-        );
-        expect(tester.takeException(), isNull);
+            findsOneWidget,
+          );
+          expect(
+            find.text(AppUITranslations.translate('Ảnh gốc', locale.toLanguageTag())),
+            findsOneWidget,
+          );
+          expect(
+            find.text(AppUITranslations.translate('Đã tách nền', locale.toLanguageTag())),
+            findsOneWidget,
+          );
+          final preview = tester.widget<Container>(
+            find.byKey(const ValueKey('around-photo-preview')),
+          );
+          expect(
+            (preview.decoration! as BoxDecoration).color,
+            const Color(0xFFFFFFFF),
+          );
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
   }

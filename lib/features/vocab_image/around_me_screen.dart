@@ -23,12 +23,17 @@ class AroundMeScreen extends StatefulWidget {
     super.key,
     this.pickPhoto,
     this.preparePhoto,
+    this.cropImage,
+    this.normalizeCutout,
     this.collector,
     this.recognition,
     this.removeBackground,
   });
   final Future<Uint8List?> Function(bool camera)? pickPhoto;
   final Future<Uint8List?> Function(Uint8List)? preparePhoto;
+  /// Optional test seams; production transformations remain isolate-backed.
+  final Future<Uint8List?> Function(Uint8List, int, int, int, int)? cropImage;
+  final Future<Uint8List?> Function(Uint8List)? normalizeCutout;
   final AroundMeCollector? collector;
   final AroundMeRecognition? recognition;
   /// Defaults to the on-device BackgroundRemovalService; injectable for tests.
@@ -194,13 +199,22 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
     if (epoch == null) return;
     setState(() => _cutoutMessage = null);
     try {
-      final cropped = await compute(cropAroundMeImageArgs, (
-        source,
-        selection.left,
-        selection.top,
-        selection.width,
-        selection.height,
-      ));
+      final cropImage = widget.cropImage;
+      final cropped = cropImage == null
+          ? await compute(cropAroundMeImageArgs, (
+              source,
+              selection.left,
+              selection.top,
+              selection.width,
+              selection.height,
+            ))
+          : await cropImage(
+              source,
+              selection.left,
+              selection.top,
+              selection.width,
+              selection.height,
+            );
       if (!_isCurrent(epoch)) return;
       if (cropped == null) {
         setState(
@@ -241,9 +255,13 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
           BackgroundRemovalService.instance.removeBackground;
       final cutout = await remove(source);
       if (!_isCurrent(epoch)) return;
-      final normalized = cutout == null
-          ? null
-          : await compute(normalizeAroundMeCutoutPng, cutout);
+      Uint8List? normalized;
+      if (cutout != null) {
+        final normalizeCutout = widget.normalizeCutout;
+        normalized = normalizeCutout == null
+            ? await compute(normalizeAroundMeCutoutPng, cutout)
+            : await normalizeCutout(cutout);
+      }
       if (!_isCurrent(epoch)) return;
       if (normalized == null) {
         setState(

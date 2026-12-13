@@ -252,6 +252,14 @@ void registerAroundMeCutoutTests() {
       expect(decoded.numChannels, greaterThanOrEqualTo(4));
     });
 
+    test('alpha PNG normalization is safe to call through compute', () async {
+      final bytes = _pngOf(40, 30, channels: 4);
+      final normalized = await compute(normalizeAroundMeCutoutPng, bytes);
+      expect(normalized, isNotNull);
+      final decoded = img.decodePng(normalized!)!;
+      expect(decoded.getPixel(0, 0).a, 0);
+    });
+
     test('rejects malformed or non-alpha removal output', () {
       expect(normalizeAroundMeCutout(Uint8List(1)), isNull);
       expect(normalizeAroundMeCutoutPng(Uint8List(0)), isNull);

@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/theme/tab_palette.dart';
 import 'package:in4up/models/read_background.dart';
+import 'package:in4up/services/ipa_styling.dart';
 import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 
@@ -128,7 +129,10 @@ void main() {
                 : palette.surface;
             for (final foreground in <Color>[
               palette.text,
+              Colors.white,
+              Colors.grey[400]!,
               TabPalette.read.color,
+              IpaStyling.baseIpaColor.withValues(alpha: 0.8),
             ]) {
               final paletteSafe = palette.readable(foreground, on: surface);
               final rendered = Color.alphaBlend(

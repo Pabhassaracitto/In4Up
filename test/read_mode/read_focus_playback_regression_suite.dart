@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:in4up/core/theme/app_theme.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/features/translation/translation_display_mode.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/tts/tts_settings.dart';
+import 'package:in4up/models/ipa_display_mode.dart';
 import 'package:in4up/models/playback_state.dart';
 import 'package:in4up/models/read_background.dart';
 import 'package:in4up/models/word_analysis.dart';
@@ -19,7 +21,9 @@ import 'package:in4up/screens/read_mode/controllers/read_mode_controller.dart';
 import 'package:in4up/screens/read_mode/models/playback_recipe.dart';
 import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_view.dart';
+import 'package:in4up/screens/read_mode/widgets/read_word_ipa.dart';
 import 'package:in4up/screens/read_mode/widgets/text_line_widget.dart';
+import 'package:in4up/services/line_ipa_service.dart';
 import 'package:in4up/services/syntax_highlighter_service.dart';
 
 import '../translation/support/translation_fakes.dart';
@@ -87,6 +91,26 @@ class _ControlledTts implements TtsService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IpaOverlayTextProvider extends TextProvider {
+  _IpaOverlayTextProvider(_ControlledTts tts) : super(ttsService: tts);
+
+  @override
+  IpaDisplayMode get ipaDisplayMode => IpaDisplayMode.all;
+
+  @override
+  List<IpaSegment>? lineIpaSegmentsFor(int index) {
+    if (index != 1) return null;
+    return const [
+      IpaSegment(
+        surface: 'The',
+        wordCore: 'The',
+        ipa: 'ðə',
+        phonemes: ['ð', 'ə'],
+      ),
+    ];
+  }
 }
 
 class _Player extends ChangeNotifier implements PlayerProvider {
@@ -202,8 +226,10 @@ void registerReadFocusPlaybackRegressionTests() {
     AppSurfaceTone.reset();
   });
 
-  TextProvider makeDocument(_ControlledTts tts) {
-    final provider = TextProvider(ttsService: tts)..toggleAutoSplit(false);
+  TextProvider makeDocument(_ControlledTts tts, {bool withIpa = false}) {
+    final provider = (withIpa
+        ? _IpaOverlayTextProvider(tts)
+        : TextProvider(ttsService: tts))..toggleAutoSplit(false);
     provider.loadText(_lines.join('\n'), title: 'Playback regression');
     for (var index = 0; index < provider.lines.length; index++) {
       provider.lines[index] = provider.lines[index].copyWith(
@@ -265,6 +291,31 @@ void registerReadFocusPlaybackRegressionTests() {
     );
     if (opacity.evaluate().isEmpty) return 1;
     return tester.widget<Opacity>(opacity.first).opacity;
+  }
+
+  void expectNoDimOpacity(WidgetTester tester, Finder content) {
+    final opacityAncestors = find.ancestor(
+      of: content,
+      matching: find.byType(Opacity),
+    );
+    for (final element in opacityAncestors.evaluate()) {
+      expect(
+        (element.widget as Opacity).opacity,
+        1,
+        reason: 'Focus must not alpha-wash a nested translation/IPA overlay',
+      );
+    }
+  }
+
+  List<Color> textRunColors(InlineSpan span, [Color? inherited]) {
+    final color = span.style?.color ?? inherited;
+    if (span is! TextSpan) return const [];
+    final colors = <Color>[];
+    if ((span.text?.isNotEmpty ?? false) && color != null) colors.add(color);
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      colors.addAll(textRunColors(child, color));
+    }
+    return colors;
   }
 
   final scenarios = [
@@ -480,6 +531,112 @@ void registerReadFocusPlaybackRegressionTests() {
       },
     );
   }
+
+  testWidgets(
+    'Focus leaves actual mixed-language and IPA overlays visible',
+    (tester) async {
+      AppSurfaceTone.set(BackgroundDarkness.standard);
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final tts = _ControlledTts();
+      final text = makeDocument(tts, withIpa: true);
+      const translation =
+          'El lector conserva la línea seleccionada durante la reproducción.';
+      text.lines[1] = text.lines[1].copyWith(translation: translation);
+      text.setCurrentLine(1);
+      text.setTranslationDisplayMode(TranslationDisplayMode.mixed8020);
+      final player = _Player();
+      final playback = _Playback();
+      final readController = _ReadController();
+      addTearDown(() {
+        readController.dispose();
+        playback.dispose();
+        player.dispose();
+        text.dispose();
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: text),
+            ChangeNotifierProvider<PlayerProvider>.value(value: player),
+            ChangeNotifierProvider<PlaybackController>.value(
+              value: playback,
+            ),
+            ChangeNotifierProvider<ReadModeController>.value(
+              value: readController,
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const Scaffold(body: ReadFocusView()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final mixedLine = find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText && widget.text.toPlainText().contains('lector'),
+        description: 'mixed-language reader line',
+      );
+      expect(mixedLine, findsOneWidget);
+      expectNoDimOpacity(tester, mixedLine);
+      final mixedColors = textRunColors(tester.widget<RichText>(mixedLine).text);
+      expect(mixedColors, isNotEmpty);
+      expect(
+        mixedColors.every((color) => color.alpha == 0xFF),
+        isTrue,
+        reason: 'the mixed source and keyword colors remain fully opaque',
+      );
+
+      // Reveal the source/translation stack inside the real mixed renderer so
+      // the IPA WidgetSpan and translated sentence are present in the same
+      // Focus row as the mixed line.
+      await tester.tap(mixedLine);
+      await tester.pumpAndSettle();
+      final ipaRichText = find.descendant(
+        of: find.byType(ReadWordIpa),
+        matching: find.byType(RichText),
+      );
+      expect(ipaRichText, findsOneWidget);
+      expect(find.text(translation), findsOneWidget);
+      expectNoDimOpacity(tester, mixedLine);
+      expectNoDimOpacity(tester, ipaRichText);
+      expectNoDimOpacity(tester, find.text(translation));
+
+      final rowColor =
+          lineDecoration(tester, 1).color ?? Colors.transparent;
+      final focusSurface = Color.alphaBlend(rowColor, AppSurfaceTone.base);
+      final ipaColors = textRunColors(tester.widget<RichText>(ipaRichText).text);
+      expect(ipaColors, isNotEmpty);
+      for (final color in ipaColors) {
+        final rendered = Color.alphaBlend(color, focusSurface);
+        expect(
+          ReadBackgroundPalette.contrast(rendered, focusSurface),
+          greaterThanOrEqualTo(4.5),
+          reason: 'actual IPA stays AA on the current Focus surface',
+        );
+      }
+      final translationText = tester.widget<Text>(find.text(translation));
+      final translationForeground =
+          translationText.style?.color ?? Colors.white;
+      final translationSurface = Color.alphaBlend(
+        Colors.white.withValues(alpha: 0.03),
+        focusSurface,
+      );
+      expect(
+        ReadBackgroundPalette.contrast(
+          Color.alphaBlend(translationForeground, translationSurface),
+          translationSurface,
+        ),
+        greaterThanOrEqualTo(4.5),
+        reason: 'actual translated text stays AA on the current Focus surface',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   test('all-lines TTS completion keeps the last real reading line selected',
       () async {

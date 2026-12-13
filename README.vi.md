@@ -9,8 +9,8 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **320** dòng; **154** xong, **117** đang làm, **43** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1149** file Dart; **479.385** dòng trong `lib/`; **589** file `*_test.dart`.
+- Kanban: **320** dòng; **154** xong, **117** đang làm, **42** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
+- **1151** file Dart; **480.071** dòng trong `lib/`; **589** file `*_test.dart`.
 - **126** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **32** module nghiệp vụ; **686 file** trong features; **7.822** dòng native; 22 workflow.
 - Lộ trình: **117** thẻ đang làm; CI/review/QA theo từng thẻ.
@@ -84,12 +84,12 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **320** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **43** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
+| Thẻ việc trên bảng | **320** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **42** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Quyết định kiến trúc | **126** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1149** file Dart · **479.385** dòng trong `lib/` · **589** file `*_test.dart` |
+| Quy mô mã nguồn | **1151** file Dart · **480.071** dòng trong `lib/` · **589** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (20 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release), `pr_identity.yml` (danh tính mã việc + nhánh cho từng PR), `nam_cham.yml` (file nam châm: agent không được sửa README/KANBAN/workflow/chính các cổng) |

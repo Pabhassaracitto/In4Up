@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -687,6 +688,7 @@ class _GlassFlagNotifier extends ChangeNotifier {
 }
 
 Widget _appBuilder(BuildContext context, Widget? child) {
+  applySystemBarsStyle();
   return _clampedMediaQuery(context, child!);
 }
 
@@ -700,6 +702,43 @@ Widget _clampedMediaQuery(BuildContext context, Widget? child) {
     ),
     child: child ?? const SizedBox.shrink(),
   );
+}
+
+/// Đã đặt style một lần chưa (xem [applySystemBarsStyle]).
+bool _systemBarsStyleApplied = false;
+
+/// SAFE-EDGE-001 (THƯ 19) — chỉ rõ cho hệ thống biết app vẽ TRÀN màn hình và
+/// MÀU NỀN thật của nó, để thanh trạng thái / thanh điều hướng tự chọn icon
+/// sáng-tối tương phản.
+///
+/// Không bật/tắt edge-to-edge ở đây (Android 15 đã ép sẵn; owner duyệt giữ
+/// tràn màn hình). Việc duy nhất: (1) `statusBarIconBrightness` SÁNG vì nền
+/// app luôn tối (`bgBase #06121E` — sáng/tối đều dùng chung một nền), (2)
+/// `systemNavigationBarColor` = `transparent` để nền tràn xuống dưới thanh
+/// điều hướng như phần còn lại của UI thay vì một dải đen lạc quẻ, và (3) tắt
+/// lớp phủ tương phản mặc định của hệ thống — nó tự tô một dải xám dưới thanh
+/// điều hướng 3 nút và làm hỏng "một nền liền".
+///
+/// Chỉ chạy khi `child` đã dựng: nếu gọi trước `runApp`, một số máy Android
+/// ghi đè lại style khi cửa sổ hiện ra.
+void applySystemBarsStyle() {
+  if (kIsWeb) return;
+  if (!Platform.isAndroid && !Platform.isIOS) return;
+  // `builder` chạy lại mỗi lần rebuild; gọi lại cùng một style qua platform
+  // channel là vô ích (và trên Android còn đánh thức cửa sổ).
+  if (_systemBarsStyleApplied) return;
+  _systemBarsStyleApplied = true;
+  final overlay = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark, // iOS đọc trường này (ngược nghĩa)
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  );
+  SystemChrome.setSystemUIOverlayStyle(overlay);
 }
 
 class _AppLoadingScreen extends StatelessWidget {

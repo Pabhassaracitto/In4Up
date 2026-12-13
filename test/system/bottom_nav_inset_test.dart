@@ -399,6 +399,32 @@ void main() {
       expect(code.contains('keyboardAwareBottomOffset'), isTrue);
     });
 
+    test('Shell: thanh trên tự dựng chừa status bar/cutout đúng MỘT lần', () {
+      // `Scaffold` chỉ cộng inset đỉnh cho `appBar:` — shell KHÔNG dùng `appBar:`
+      // (thanh trên là hàng tự dựng trong body). Trước đây `SafeArea` của body
+      // chừa đỉnh mà thanh trên thì không ⇒ dải nền trống phía trên + nội dung
+      // bị đẩy xuống; thanh đo được nằm ngay dưới mép (dưới vùng giờ/pin).
+      final code = codeOnly('lib/screens/main_shell.dart');
+      expect(
+          RegExp(r'SafeArea\(\s*top:\s*false,\s*bottom:\s*false,')
+              .hasMatch(code),
+          isTrue,
+          reason: 'body không chừa đỉnh — việc đó thuộc về thanh trên cùng');
+      expect(code.contains('systemTopInset'), isTrue,
+          reason: 'thanh trên phải cộng inset đỉnh thật (viewPadding.top)');
+    });
+
+    test('main: đặt style thanh hệ thống (nền trong suốt, icon sáng)', () {
+      final code = codeOnly('lib/main.dart');
+      expect(code.contains('SystemChrome.setSystemUIOverlayStyle'), isTrue,
+          reason: 'không đặt thì Android 15 tự tô nền đen + icon tự đoán');
+      expect(code.contains('systemNavigationBarContrastEnforced'), isTrue,
+          reason: 'lớp phủ tương phản mặc định tạo dải xám dưới 3 nút điều hướng');
+      expect(code.contains('systemStatusBarContrastEnforced'), isTrue);
+      expect(RegExp(r'statusBarIconBrightness:\s*Brightness\.light')
+          .hasMatch(code), isTrue);
+    });
+
     test('Thư viện văn bản + Thư viện nghe: có SafeArea ở body', () {
       // Hai màn này KHÔNG có AppBar (header tự dựng) ⇒ nếu không bọc SafeArea
       // thì tiêu đề/nút Quay lại nằm dưới status bar.

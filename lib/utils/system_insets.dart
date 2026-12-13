@@ -65,6 +65,15 @@ import 'package:flutter/widgets.dart';
 double systemBottomInset(BuildContext context) =>
     MediaQuery.paddingOf(context).bottom;
 
+/// Vùng đỉnh bị status bar / khe tai thỏ chiếm (0 nếu không có).
+///
+/// Dùng `viewPadding` chứ không phải `padding`: đây là "bao nhiêu chỗ bị chiếm"
+/// để một thanh TỰ DỰNG (không phải `Scaffold.appBar`) chừa ra. `padding` có thể
+/// đã bị `Scaffold` cắt mất (body) hoặc = 0 khi thanh trạng thái đang ẩn — cả
+/// hai trường hợp đều làm thanh tự dựng chui xuống dưới vùng giờ/pin.
+double systemTopInset(BuildContext context) =>
+    MediaQuery.viewPaddingOf(context).top;
+
 /// Vùng đáy mà hệ thống ĐANG chiếm theo `viewPadding` — không bị thanh điều
 /// hướng ẩn đi hay bàn phím nuốt mất.
 ///
@@ -102,9 +111,17 @@ double systemHorizontalInset(BuildContext context, {bool left = true}) {
   for (final feature in media.displayFeatures) {
     final overlap = feature.bounds.intersect(window);
     if (overlap.isEmpty) continue;
-    final protrudes =
-        left ? overlap.right : math.max(0.0, media.size.width - overlap.left);
-    fromFeatures = math.max(fromFeatures, protrudes);
+    // CHỈ tính feature THẬT SỰ dính mép đang xét. Thiếu bước này thì một
+    // cutout ở mép TRÁI cũng "lọt vào cửa sổ" và bị tính cho mép PHẢI thành
+    // `width - overlap.left` = cả chiều rộng màn hình ⇒ chừa một dải trống
+    // bằng nửa màn hình (và test đơn vị đỏ: mong 0, ra 800).
+    if (left) {
+      if (overlap.left > 0) continue;
+      fromFeatures = math.max(fromFeatures, overlap.right);
+    } else {
+      if (overlap.right < media.size.width) continue;
+      fromFeatures = math.max(fromFeatures, media.size.width - overlap.left);
+    }
   }
   return math.max(fromPadding, fromFeatures);
 }

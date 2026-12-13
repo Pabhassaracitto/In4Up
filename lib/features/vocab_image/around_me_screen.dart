@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

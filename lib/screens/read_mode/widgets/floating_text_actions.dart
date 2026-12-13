@@ -7,6 +7,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 import '../../../models/vocab_context.dart';
 import '../../../models/word_entry.dart';
@@ -34,8 +35,12 @@ class FloatingTextActions {
     final cleanText = trimBoundaryPunct(selectedText);
 
     final entry = OverlayEntry(
+      // SAFE-EDGE-001: overlay này gắn vào OVERLAY ROOT (ngoài `Scaffold`), nên
+      // `MediaQuery.padding` của nó KHÔNG được `Scaffold` cắt bớt — phải chừa
+      // vùng thanh điều hướng/bàn phím thật, nếu không thanh hành động nằm sau
+      // gesture bar hoặc bàn phím khi đang sửa cụm từ ngay trên thanh.
       builder: (overlayContext) => Positioned(
-        bottom: 100,
+        bottom: keyboardAwareBottomOffset(overlayContext, 100),
         left: 16,
         right: 16,
         child: _FloatingBar(

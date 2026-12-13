@@ -45,6 +45,7 @@ import 'widgets/smart_playback_bar.dart';
 import 'widgets/text_line_widget.dart';
 import 'widgets/word_mini_pop.dart';
 import '../../core/theme/tab_palette.dart';
+import '../../utils/system_insets.dart';
 class ReadModeScreen extends StatefulWidget {
   final RecentFile? currentFile;
 
@@ -640,7 +641,11 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
               // Focus mode exit FAB (≥44×44dp WCAG 2.2 / Apple HIG)
               if (isFocusMode)
                 Positioned(
-                  bottom: 24,
+                  // SAFE-EDGE-001: chip "Thoát Focus" là vùng CHẠM ở mép đáy.
+                  // Số cứng 24 nằm dưới thanh điều hướng/gesture bar trên máy
+                  // có nav bar ⇒ nút bấm không được (hoặc chạm nhầm ra ngoài
+                  // app). Cộng inset thật của từng thiết bị.
+                  bottom: keyboardAwareBottomOffset(context, 24),
                   right: 16,
                   child: GestureDetector(
                     key: const Key('read-focus-exit-button'),
@@ -755,7 +760,9 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
               // Focus entry pill for small screens
               if (isSmallScreen && !isFocusMode && _readerChromeVisible)
                 Positioned(
-                  bottom: 98,
+                  // SAFE-EDGE-001: pill "Focus" neo theo dock đáy ⇒ cộng inset
+                  // thật; số cứng 98 chỉ đúng trên máy không có nav bar.
+                  bottom: keyboardAwareBottomOffset(context, 98),
                   right: 16,
                   child: GestureDetector(
                     onTap: () {

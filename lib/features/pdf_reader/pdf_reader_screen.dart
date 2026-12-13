@@ -25,6 +25,7 @@ import '../mascot/mascot_bubble_visibility.dart';
 import '../mascot/mascot_context_builder.dart';
 import '../mascot/mascot_live_document.dart';
 import '../mascot/widgets/mascot_chat_sheet.dart';
+import '../mascot/widgets/reader_mascot_dock.dart';
 import '../translation/translation_service.dart';
 import '../ocr/ocr_cancel_token.dart';
 import '../../screens/ai_chat/ai_chat_screen.dart';
@@ -50,6 +51,7 @@ import 'services/pdf_search_query.dart';
 import 'services/pdf_shortcuts.dart';
 import 'services/pdf_word_hit_test.dart';
 import '../../utils/system_insets.dart';
+import '../../utils/system_bars.dart';
 import 'widgets/pdf_annotation_layer.dart';
 import 'widgets/pdf_annotation_sheet.dart';
 import 'widgets/pdf_export_row.dart';
@@ -111,6 +113,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   MascotLiveDocument? _saraHost;
   bool _showWordlistPanel = false;
   bool _chromeVisible = true;
+
+  /// Thanh hệ thống phải đổi style khi chrome ẩn/hiện hoặc khi controller báo
+  /// trạng thái mới (đổi chủ đề đọc, chọn từ, vào/ra Text Mode). `setState`
+  /// KHÔNG đủ: `AnimatedBuilder` ở `build` nghe notifier này.
+  final ValueNotifier<int> _chromeListenable = ValueNotifier<int>(0);
 
   /// AUDIT-1.21.0 #4: preflight file TRƯỚC khi `PdfViewer.file` chạm PDFium.
   /// Che MỌI cửa vào PDF Reader (Gần đây, quick sheet, Thiết bị, empty state).
@@ -232,8 +239,22 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       await showMascotChatSheet(context,
         onOpenPalette: () {},
         onOpenFullChat: () {
-          if (mounted) Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AiChatScreen()));
+          if (mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                // SAFE-EDGE-001: route TỐI phủ lên PDF (canvas có thể SÁNG ở
+                // chủ đề ngày). Không khai báo thì registry còn giữ bề mặt PDF
+                // cho tới khi PDF dispose ⇒ icon tối nằm trên nền tối của màn
+                // chat. Bọc scope quanh route là đủ: nó đăng ký SAU nên thắng,
+                // và `dispose` khi pop tự trả style về PDF (HUB nghiệm thu
+                // lượt 2 nêu đúng ca này).
+                builder: (_) => SystemBarStyleScope(
+                  backgroundArgb: AppSurfaceTone.base.toARGB32(),
+                  child: const AiChatScreen(),
+                ),
+              ),
+            );
+          }
         },
         onHideBubble: () { unawaited(MascotBubbleVisibility.instance.setVisible(false)); });
     } finally {
@@ -311,13 +332,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final mustShowChrome = _controller.hasSelection ||
         _controller.viewMode == PdfViewMode.textMode;
     if (mustShowChrome && !_chromeVisible) _chromeVisible = true;
+    _bumpChrome();
     setState(() {});
   }
+
+  /// Báo "bề mặt thanh hệ thống có thể đã đổi" (chrome ẩn/hiện, chủ đề đọc,
+  /// chế độ xem). Tách khỏi `setState` để `AnimatedBuilder` ở `build` chỉ dựng
+  /// lại ĐÚNG lớp scope, không dựng lại viewer/Scaffold.
+  void _bumpChrome() => _chromeListenable.value++;
 
   void _showChrome() {
     if (!mounted) return;
     if (_chromeVisible) return;
     setState(() => _chromeVisible = true);
+    _bumpChrome();
   }
 
   void _clearViewerSelection() {
@@ -336,10 +364,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       return;
     }
     setState(() => _chromeVisible = !_chromeVisible);
+    _bumpChrome();
   }
 
   @override
   void dispose() {
+    _chromeListenable.dispose();
     _saraHost?.dispose();
     _searcher?.dispose();
     _searcher = null;
@@ -689,6 +719,41 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // SAFE-EDGE-001 — BỀ MẶT THẬT của TỪNG thanh, không phải "một màu cho cả
+    // route" (HUB nghiệm thu lượt 2 nêu đúng chỗ này):
+    //
+    //  • ĐỈNH: khi chrome hiện, `PdfToolbar` nằm `Positioned(top: 0)` và tô
+    //    `AppSurfaceTone.elevated` (`#0B1B2B` ở mức mặc định) *gồm cả*
+    //    `systemTopInset` ⇒ pixel sau status bar là TOOLBAR, không phải canvas.
+    //    Chỉ khi chrome ẩn mới thật sự là canvas (`surroundColorArgb`).
+    //  • ĐÁY: ngược lại — `PdfTtsBar` cũng dùng `elevated`, nhưng khi chrome ẩn
+    //    nó trượt xuống dưới màn hình và `BottomSafeArea` chỉ còn chừa khoảng
+    //    trống ⇒ pixel sau thanh điều hướng là canvas.
+    //
+    // Nhờ vậy PDF chủ đề NGÀY (canvas `#E6E6E9`) vẫn ra icon TỐI khi chrome ẩn,
+    // nhưng ra icon SÁNG khi toolbar tối hiện — không còn icon tối trên nền tối.
+    return AnimatedBuilder(
+      animation: _chromeListenable,
+      builder: (context, child) {
+        final chrome = _showTopChrome;
+        final canvas = _readerTheme.surroundColorArgb;
+        return SystemBarStyleScope(
+          backgroundArgb: canvas,
+          topBackgroundArgb:
+              chrome ? AppSurfaceTone.elevated.toARGB32() : canvas,
+          // ĐÁY: dải inset đáy do `ColoredBox` tô màu CANVAS (không phải
+          // `elevated`), nên cả khi chrome hiện hay ẩn, pixel sau thanh điều
+          // hướng vẫn là canvas — HUB rà đúng chỗ này.
+          bottomBackgroundArgb: canvas,
+          child: child!,
+        );
+      },
+      // Scaffold dựng MỘT lần: đổi chrome chỉ đổi scope, không dựng lại viewer.
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       body: Focus(
@@ -780,42 +845,55 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               // SAFE-INSET-001: PDF reader là route toàn màn hình (KHÔNG có
               // bottomNavigationBar của shell) ⇒ phải tự chừa vùng thanh điều
               // hướng hệ thống, nếu không thanh TTS bị chìm dưới gesture bar.
-              child: BottomSafeArea(
-                child: IgnorePointer(
-                  ignoring: !_showBottomChrome,
-                  child: AnimatedSlide(
-                    duration: const Duration(milliseconds: 220),
-                    offset:
-                        _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: _showBottomChrome ? 1 : 0,
-                      // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
-                      // với chrome để không che nội dung khi đọc toàn màn hình.
-                      // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
-                      // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_controller.pageTranslatePanelVisible &&
-                              _controller.viewMode == PdfViewMode.pdfView)
-                            PdfPageTranslatePanel(
+              //
+              // SAFE-EDGE-001 (HUB rà 2026-12-13): `BottomSafeArea` chỉ trả
+              // `Padding` — nó KHÔNG tô nền. Trước đây dải inset đáy để lộ
+              // viewer (trang PDF trắng) trong khi scope vẫn khai bề mặt đáy là
+              // `elevated` ⇒ icon SÁNG trên nền trang TRẮNG = kém tương phản.
+              // Nay dải đó được TÔ đúng màu canvas của chủ đề đọc ⇒ bề mặt khai
+              // báo và bề mặt thật là một.
+              child: ColoredBox(
+                color: Color(_readerTheme.surroundColorArgb),
+                child: BottomSafeArea(
+                  child: IgnorePointer(
+                    ignoring: !_showBottomChrome,
+                    child: AnimatedSlide(
+                      duration: const Duration(milliseconds: 220),
+                      offset:
+                          _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: _showBottomChrome ? 1 : 0,
+                        // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
+                        // với chrome để không che nội dung khi đọc toàn màn hình.
+                        // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
+                        // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_controller.pageTranslatePanelVisible &&
+                                _controller.viewMode == PdfViewMode.pdfView)
+                              PdfPageTranslatePanel(
+                                controller: _controller,
+                                onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                              ),
+                            PdfTtsBar(
                               controller: _controller,
-                              onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                              // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
+                              // ⇒ thanh không được cộng `padding.bottom` lần nữa.
+                              insetBottom: false,
+                              onUserInteraction: () => _showChrome(),
+                              showWordlistPanel: _showWordlistPanel,
+                              onToggleWordlist: () {
+                                _showChrome();
+                                setState(
+                                  () => _showWordlistPanel = !_showWordlistPanel,
+                                );
+                              },
                             ),
-                          PdfTtsBar(
-                            controller: _controller,
-                            onUserInteraction: () => _showChrome(),
-                            showWordlistPanel: _showWordlistPanel,
-                            onToggleWordlist: () {
-                              _showChrome();
-                              setState(
-                                () => _showWordlistPanel = !_showWordlistPanel,
-                              );
-                            },
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -826,8 +904,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               Positioned(
                 // Neo vào safe area + chiều cao thật của thanh chrome thay vì
                 // số đo cứng 92/20 (khi chrome ẩn, thanh chọn đè lên FAB).
-                bottom: MediaQuery.of(context).padding.bottom +
-                    (_showBottomChrome ? 84 : 16),
+                // SAFE-EDGE-001: dùng helper để nhất quán (nav bar + clamp,
+                // và không cộng đúp nếu sau này dock đổi cách chừa).
+                bottom: bottomInsetOffset(
+                  context,
+                  _showBottomChrome ? 84 : 16,
+                ),
                 left: 16,
                 right: 16,
                 child: _SelectionBar(
@@ -839,6 +921,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   writingMode: widget.writingMode,
                 ),
               ),
+            ReaderMascotDock(
+              // Selection and translation get priority over the companion.
+              obscured: MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                  _controller.hasSelection ||
+                  _controller.pageTranslatePanelVisible || _searchOpen ||
+                  _showWordlistPanel || widget.writingMode,
+              bottom: _showBottomChrome ? 112 : 12,
+              top: _showTopChrome ? 112 : 12,
+              onTap: _openSara,
+            ),
             // Legend marker "từ đã lưu" — chỉ khi BẬT (READ-630-03)
             if (_controller.showRecallMarkers &&
                 _controller.viewMode == PdfViewMode.pdfView)
@@ -1115,9 +1207,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
     return Padding(
       padding: EdgeInsets.only(
-        top: widget.writingMode
-            ? MediaQuery.of(context).padding.top + 116
-            : 64,
+        // SAFE-EDGE-001: dùng `systemTopInset` (viewPadding) — `padding.top` ở
+        // route toàn màn hình có thể = 0 khi thanh trạng thái đang ẩn, và 116
+        // là số cứng của tầng dưới; một nguồn duy nhất cho inset đỉnh.
+        top: widget.writingMode ? systemTopInset(context) + 116 : 64,
         // SAFE-INSET-001: 84 là chiều cao dock; cộng thêm inset hệ thống để
         // nội dung không bị thanh điều hướng che ở route toàn màn hình.
         bottom: bottomInsetOffset(context, 84),

@@ -42,14 +42,18 @@ import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
+import '../mascot_conversation_view.dart';
 import '../mascot_reply_parser.dart';
 import '../mascot_stage_preference.dart';
+import '../mascot_skin_preference.dart';
 import '../mascot_tour_registry.dart';
 import '../mascot_tutor.dart';
 import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_avatar.dart';
+import 'mascot_conversation_view_controls.dart';
+import 'mascot_face_to_face_layout.dart';
 import 'mascot_source_citation.dart';
 import 'mascot_study_sheet.dart';
 import 'sara_live_stage_sheet.dart';
@@ -78,6 +82,7 @@ Future<void> showMascotChatSheet(
   String? initialQuestion,
   String? initialTutorBlock,
   MascotDharmaSource? initialDharmaSource,
+  bool enableFaceToFaceBeta = kMascotFaceToFaceBeta,
 }) {
   return showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
@@ -102,6 +107,7 @@ Future<void> showMascotChatSheet(
           initialQuestion: initialQuestion,
           initialTutorBlock: initialTutorBlock,
           initialDharmaSource: initialDharmaSource,
+          enableFaceToFaceBeta: enableFaceToFaceBeta,
         ),
       ),
       );
@@ -117,6 +123,7 @@ class _MascotChatSheet extends StatefulWidget {
   final String? initialQuestion;
   final String? initialTutorBlock;
   final MascotDharmaSource? initialDharmaSource;
+  final bool enableFaceToFaceBeta;
 
   const _MascotChatSheet({
     required this.language,
@@ -127,6 +134,7 @@ class _MascotChatSheet extends StatefulWidget {
     this.initialQuestion,
     this.initialTutorBlock,
     this.initialDharmaSource,
+    required this.enableFaceToFaceBeta,
   });
 
   @override
@@ -148,6 +156,23 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
 
   /// PLAN-065: Khung Sân khấu Streamer cỡ lớn ngay đầu sheet hội thoại Sara.
   bool _heroStageExpanded = false;
+
+  // Presentation only: reuse the existing controller, input and voice loop.
+  final _viewStore = const MascotConversationViewStore();
+  Future<void> _viewWrite = Future<void>.value();
+  MascotConversationView _view = MascotConversationView.chat;
+  bool get _faceToFace => _view != MascotConversationView.chat;
+  bool get _faceChatVisible => _view == MascotConversationView.split;
+
+  void _setConversationView(MascotConversationView value) {
+    if (_view == value) return;
+    if (value == MascotConversationView.character) {
+      FocusScope.of(context).unfocus();
+    }
+    setState(() => _view = value);
+    // Serialize rapid taps so an older write cannot win after a newer one.
+    _viewWrite = _viewWrite.then((_) => _viewStore.save(value));
+  }
   bool _didInitDesktopHeroStage = false;
 
   /// ADR-0100 D5: giữ nhãn từ/viseme 220 ms đồng bộ pha khép miệng cuối câu
@@ -175,6 +200,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   @override
   void initState() {
     super.initState();
+    if (widget.enableFaceToFaceBeta) _view = _viewStore.load();
     _voiceWiring = MascotVoiceWiring(
       language: widget.language,
       controller: context.read<MascotController>(),
@@ -262,24 +288,139 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         glassAlpha: 0.46,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         border: const Border(top: BorderSide(color: Color(0x4053D6BD))),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.82,
-          child: Column(
-            children: [
-              _buildHeader(),
-              if (_heroStageExpanded) _buildHeroStageBanner(),
-              Divider(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            height: (MediaQuery.of(context).size.height *
+                    (_faceToFace ? 0.95 : 0.82))
+                .clamp(0.0, constraints.maxHeight)
+                .toDouble(),
+            child: Column(
+              children: [
+                if (_faceToFace) _buildFaceHeader() else _buildHeader(),
+                if (_heroStageExpanded && !_faceToFace) _buildHeroStageBanner(),
+                Divider(
                   height: 1,
                   thickness: 1,
-                  color: Colors.white.withValues(alpha: 0.07)),
-              _buildQuickChips(),
-              Expanded(child: _buildMessages()),
-              _buildVoiceBanner(),
-              _buildInput(),
-            ],
+                  color: Colors.white.withValues(alpha: 0.07),
+                ),
+                if (_view != MascotConversationView.character)
+                  _buildQuickChips(),
+                Expanded(
+                  child: _faceToFace
+                      ? MascotFaceToFaceLayout(
+                          showConversation: _faceChatVisible,
+                          portrait: _buildFacePortrait(),
+                          conversation: _buildMessages(),
+                        )
+                      : _buildMessages(),
+                ),
+                _buildVoiceBanner(),
+                if (_view == MascotConversationView.character)
+                  _buildCharacterOnlyActions()
+                else
+                  _buildInput(),
+                if (widget.enableFaceToFaceBeta)
+                  MascotConversationViewControls(
+                    value: _view,
+                    onChanged: _setConversationView,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFaceHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: ListenableBuilder(
+              listenable: MascotSkinPreference.instance,
+              builder: (context, _) => Text(
+                context.uiText(MascotSkinPreference.instance.skin.titleVi),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _kIvory,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            key: const Key('mascot-face-skin-button'),
+            onPressed: () => showMascotSkinPickerSheet(context),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              foregroundColor: _kJade,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.manage_accounts_outlined, size: 20),
+                Text(context.uiText('Đổi nhân vật'),
+                    style: const TextStyle(fontSize: 11)),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: context.uiText('Đóng'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCharacterOnlyActions() {
+    return Consumer2<MascotController, AiServiceFacade>(
+      builder: (context, mascot, facade, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildMicButton(),
+          if (facade.isChatLoading)
+            IconButton(
+              tooltip: context.uiText('Dừng'),
+              onPressed: mascot.stop,
+              icon: const Icon(Icons.stop_circle_outlined),
+            ),
+          if (mascot.pendingAction != null)
+            TextButton(
+              onPressed: () => _setConversationView(MascotConversationView.split),
+              child: Text(context.uiText('Xem yêu cầu xác nhận')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFacePortrait() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final shortest = constraints.maxWidth < constraints.maxHeight
+            ? constraints.maxWidth
+            : constraints.maxHeight;
+        final size = shortest.clamp(0.0, 340.0).toDouble();
+        return SaraLipSyncStage(
+          key: const Key('mascot-face-portrait'),
+          surface: MascotLipSyncSurface.chat,
+          size: size,
+          circularClip: false,
+          showCompanionGestures: false,
+          onLongPress: () => showMascotSkinPickerSheet(context),
+          fallbackWhenHidden: MascotAvatar(size: size, circularClip: false),
+        );
+      },
     );
   }
 
@@ -805,7 +946,34 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                   ),
                 ),
               ),
-            if (mascot.actionFeedbackSource != null)
+            if (mascot.actionFeedbackSource != null && _faceToFace)
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Column(
+                      key: const ValueKey('sara-action-receipt'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.uiText(mascot.actionFeedbackSource!)),
+                        if (mascot.pendingAction != null) ...[
+                          Text(context.uiText(mascot.pendingAction!.label)),
+                          TextButton(
+                            key: const ValueKey('sara-confirm-action'),
+                            onPressed: () => mascot.confirmAction(),
+                            child: Text(context.uiText('Xác nhận')),
+                          ),
+                        ] else if (mascot.actionBusy)
+                          TextButton(
+                            onPressed: mascot.stop,
+                            child: Text(context.uiText('Hủy')),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (mascot.actionFeedbackSource != null && !_faceToFace)
               ListTile(
                 key: const ValueKey('sara-action-receipt'),
                 title: Text(context.uiText(mascot.actionFeedbackSource!)),
@@ -874,6 +1042,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   Widget _buildChatList(AiServiceFacade facade) {
     final messages = facade.chatMessages;
     if (messages.isEmpty) {
+      if (_faceToFace) {
+        return Center(child: Text(context.uiText('Hỏi Sara'),
+            textAlign: TextAlign.center));
+      }
       return _buildEmpty();
     }
     return ListView.builder(
@@ -1178,8 +1350,9 @@ class _MessageBubble extends StatelessWidget {
             if (canSpeak &&
                 (onSpeakText != null || onInspectMouth != null)) ...[
               const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
                 children: [
                   if (onSpeakText != null)
                     InkWell(
@@ -1212,7 +1385,6 @@ class _MessageBubble extends StatelessWidget {
                       ),
                     ),
                   if (onInspectMouth != null) ...[
-                    const SizedBox(width: 6),
                     InkWell(
                       onTap: () => onInspectMouth!(displayText),
                       borderRadius: BorderRadius.circular(8),

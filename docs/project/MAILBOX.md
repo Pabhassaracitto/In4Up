@@ -69,9 +69,16 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-24 | `SARA-BACKGROUND-READ-001` | [Sara đọc nền và bong bóng Android — rà phương án, chưa code](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) | 📬 CHỜ NHẬN · chờ Owner chốt |
+| THU-23 | `GLIB-CONTRIBUTOR-001` | [Cộng tác viên soạn pack và chuẩn bị công bố Thư Viện Chung](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) | 📬 CHỜ NHẬN · chờ tài liệu |
+| THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 📬 CHỜ NHẬN |
+| THU-21 | `LHB-OCR-QUICK-002` | [Thực hiện OCR/tạo lời sau khảo sát THƯ-16](../Bangiao/THU-21-LHB-OCR-QUICK-002.md) | 📬 CHỜ NHẬN |
+| THU-20 | `VOCAB-CUTOUT-FIX-002` | [Hoàn tất crop/tách nền, chuyển giao THƯ-15](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md) | 📬 CHỜ NHẬN |
+| THU-19 | `SAFE-EDGE-001` | [Giữ tràn màn hình, tránh vùng hệ thống che nội dung — P1](../Bangiao/THU-19-SAFE-EDGE-001.md) | 📬 CHỜ NHẬN |
+| THU-18 | `LISTEN-REPEAT-001` | [Lặp một bài/toàn danh sách ngay tab Nghe — P1](../Bangiao/THU-18-LISTEN-REPEAT-001.md) | 📬 CHỜ NHẬN |
 | THU-17 | `SARA-DEVICE-AUDIT-001` | [Khảo sát linh vật toàn thiết bị — P2](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) | 📬 CHỜ NHẬN |
-| THU-16 | `LHB-QUICK-FLOW-001` | [Khảo sát rút thao tác tạo lời và OCR — P1](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) | 📬 CHỜ NHẬN |
-| THU-15 | `VOCAB-CUTOUT-001` | [Around Me chọn vật và tách nền — P1](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) | 📬 CHỜ NHẬN |
+| THU-16 | `LHB-QUICK-FLOW-001` | [Khảo sát rút thao tác tạo lời và OCR — P1](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) | ✅ KHẢO SÁT ĐÃ NHẬP — code tiếp THU-21 |
+| THU-15 | `VOCAB-CUTOUT-001` | [Around Me chọn vật và tách nền — P1](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) | 🔄 CHUYỂN GIAO — nhận THU-20, không nhận trùng |
 | THU-14 | `READ-MIX-FIX-001` | [Khôi phục hiển thị trộn ngôn ngữ — P0](../Bangiao/THU-14-READ-MIX-FIX-001.md) | 📬 CHỜ NHẬN |
 | THU-13 | `READ-FOCUS-FIX-001` | [Sửa dòng nổi bật biến mất khi phát — P0](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) | 📬 CHỜ NHẬN |
 | THU-11 | `VOCAB-EXP-001` | [Sửa phép mũ recency trong tab Nhớ — xem thư](../Bangiao/THU-11-VOCAB-EXP-001.md) | 📬 CHỜ NHẬN |

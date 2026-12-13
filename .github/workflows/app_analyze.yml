@@ -197,6 +197,23 @@ jobs:
           fi
           exit $code
 
+      # Test the opt-in build separately and surface failures as annotations:
+      # artifact/log hosts are not reachable from every review environment.
+      - name: "SARA face-to-face beta — opt-in regression tests"
+        run: |
+          set +e
+          flutter test --dart-define=IN4UP_FACE_TO_FACE_BETA=true -r expanded \
+            test/mascot/mascot_conversation_view_test.dart \
+            test/mascot/mascot_face_to_face_layout_test.dart \
+            test/mascot/mascot_skin_preference_test.dart \
+            test/mascot/lipsync/sara_portrait_mesh_test.dart > sara_beta_test.log 2>&1
+          code=$?
+          tail -n 120 sara_beta_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py sara_beta_test.log "SARA beta test" 8
+          fi
+          exit $code
+
       - name: Upload analyze log
         if: always()
         uses: actions/upload-artifact@v4

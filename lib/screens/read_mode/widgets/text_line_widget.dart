@@ -45,8 +45,8 @@ class TextLineWidget extends StatelessWidget {
   /// không (1.6× cỡ chữ + nền/viền đậm hơn hẳn).
   final bool focusMode;
 
-  /// READ-FOCUS-003 — dòng khác trong chế độ tập trung: mờ 0.35 nhưng vẫn
-  /// hiện (giữ ngữ cảnh) và vẫn chạm được để nhảy tới.
+  /// READ-FOCUS-003 — dòng phụ không làm mờ (opacity 1.0) để palette bảo đảm
+  /// tương phản; cỡ thường giữ ngữ cảnh và dòng vẫn chạm được để nhảy tới.
   final bool dimmed;
 
   const TextLineWidget({
@@ -225,8 +225,8 @@ class TextLineWidget extends StatelessWidget {
     // vào từ phải phát âm NGAY (mất phản xạ "chạm là nghe"). Chạm giữ vẫn mở
     // `LineActionsSheet` như cũ nên không mất đường nào.
     final wordTapPlain = _usesWordTapPlainText(data);
-    // READ-FOCUS-003: dòng KHÔNG phải dòng đang đọc trong chế độ tập trung bị
-    // mờ 0.35 — vẫn hiện để giữ ngữ cảnh, vẫn chạm được để nhảy tới.
+    // READ-FOCUS-003: dòng phụ giữ cỡ thường và nguyên opacity để palette nền
+    // không bị alpha toàn hàng làm mất tương phản; vẫn giữ ngữ cảnh và chạm được.
     return _applyDim(
       data,
       GestureDetector(
@@ -357,8 +357,8 @@ class TextLineWidget extends StatelessWidget {
     );
   }
 
-  /// Bọc `Opacity` khi dòng phải mờ (chỉ chế độ tập trung, dòng phụ). Ngoài
-  /// chế độ tập trung trả nguyên `child` — không thêm layer thừa.
+  /// Chỉ bọc `Opacity` nếu policy yêu cầu alpha dưới 1.0; Focus hiện giữ chữ
+  /// nguyên opacity để màu AA không bị wash-out sau khi giải màu nền.
   Widget _applyDim(_LineData data, Widget child) {
     final spec = _focusSpecOf(data);
     if (spec.opacity >= 1) return child;

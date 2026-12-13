@@ -11,8 +11,8 @@
 //     tablet).
 //
 // Test này giữ 4 thứ khỏi bị lùi:
-//   1. SỐ ĐO (thuần Dart): dòng đang đọc 1.6× cỡ chữ, dòng khác mờ 0.35, nền
-//      ≥0.18, viền ≥0.5; ngoài chế độ tập trung KHÔNG đổi gì.
+//   1. SỐ ĐO (thuần Dart): dòng đang đọc 1.6× cỡ chữ; dòng phụ không bị alpha
+//      toàn hàng làm mất tương phản; nền ≥0.18, viền ≥0.5; ngoài Focus không đổi.
 //   2. VỊ TRÍ / KÍCH THƯỚC THẬT (widget test): hai nút cao 56 dp (≥48) và nằm
 //      trong 1/3 dưới màn hình khi dải nút ở đáy vùng đọc.
 //   3. NÚT BẤM ĐƯỢC: bấm «Câu sau» gọi callback; ở đầu/cuối thì nút khoá.
@@ -23,6 +23,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/theme/tab_palette.dart';
+import 'package:in4up/models/read_background.dart';
 import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 
@@ -47,16 +49,18 @@ void main() {
       expect(spec.opacity, 1, reason: 'dòng chính không được mờ');
     });
 
-    test('dòng khác mờ ≤ 0.35 và KHÔNG to lên', () {
+    test('dòng phụ giữ opacity 1 và cỡ thường để bảo toàn tương phản', () {
       final spec = readFocusTextSpec(
         baseFontSize: base,
         focusMode: true,
         isCurrent: false,
       );
       expect(spec.fontSize, base);
-      expect(spec.opacity, lessThanOrEqualTo(0.35));
-      expect(spec.opacity, greaterThan(0),
-          reason: 'vẫn phải đọc lướt được — ẩn hẳn là mất ngữ cảnh');
+      expect(
+        spec.opacity,
+        1,
+        reason: 'alpha toàn hàng hạ chữ đã cân màu xuống dưới WCAG AA',
+      );
     });
 
     test('dòng chính phải TO HƠN HẲN dòng khác (đây là điều owner phàn nàn)',
@@ -96,6 +100,52 @@ void main() {
       );
       expect(spec.fontSize, closeTo(64, 1e-9));
     });
+  });
+
+  group('Focus opacity — giữ tương phản trên nền đọc', () {
+    for (final background in ReadBackground.values) {
+      for (final brightness in Brightness.values) {
+        test('${background.name}/${brightness.name} keeps AA after focus style',
+            () {
+          final palette = ReadBackgroundPalette.resolve(
+            background,
+            systemBrightness: brightness,
+            seed: Colors.blue,
+          )!;
+          for (final isCurrent in <bool>[false, true]) {
+            final spec = readFocusTextSpec(
+              baseFontSize: 18,
+              focusMode: true,
+              isCurrent: isCurrent,
+            );
+            final surface = isCurrent
+                ? Color.alphaBlend(
+                    TabPalette.read.color.withValues(
+                      alpha: readFocusEmphasis.backgroundAlpha,
+                    ),
+                    palette.surface,
+                  )
+                : palette.surface;
+            for (final foreground in <Color>[
+              palette.text,
+              TabPalette.read.color,
+            ]) {
+              final paletteSafe = palette.readable(foreground, on: surface);
+              final rendered = Color.alphaBlend(
+                paletteSafe.withValues(alpha: spec.opacity),
+                surface,
+              );
+              expect(
+                ReadBackgroundPalette.contrast(rendered, surface),
+                greaterThanOrEqualTo(4.5),
+                reason: 'focus opacity must not attenuate palette-safe text '
+                    'on ${background.name}/${brightness.name}',
+              );
+            }
+          }
+        });
+      }
+    }
   });
 
   group('readFocusEmphasis — nền/viền dòng chính phải rõ hơn hẳn bản cũ', () {

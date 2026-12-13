@@ -331,7 +331,12 @@ void registerReadFocusPlaybackRegressionTests() {
         final selectedDecoration = lineDecoration(tester, 1);
         expect(selectedDecoration.color, isNot(Colors.transparent));
         expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+        if (focusMode) {
+          expect(focusOpacity(tester, _lines[1]), 1);
+          expect(_lineContent(_lines[0]), findsOneWidget);
+          expect(focusOpacity(tester, _lines[0]), 1);
+          expectReadableLine(tester, 0, _lines[0]);
+        }
 
         final firstSpeech = text.speakCurrentLine();
         await waitForSpeechCount(tester, tts, 1);

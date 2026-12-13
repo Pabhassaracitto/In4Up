@@ -499,48 +499,6 @@ class TtsCache {
     return path;
   }
 
-  /// Xoá mọi bản ghi của MỘT giọng (mọi engine/biến thể/tốc độ/cao độ).
-  ///
-  /// Vì sao cần: khoá cache là md5 của `engine_lang_voice_variant_speed_pitch_text`
-  /// — **không** chứa nội dung mẫu hay thời điểm tạo giọng. Người dùng tạo lại
-  /// giọng cùng tên (`Hải Đăng` → thu lại mẫu → tạo lại) thì voiceId không đổi,
-  /// nên các bản ghi do tham chiếu HỎNG cũ vẫn còn và được phát lại ⇒ lỗi
-  /// "ngắt quãng" tiếp tục tái hiện dù mã đã sửa. Xoá theo tiền tố không thể
-  /// (khoá là hash), nên dò ngược: mỗi file cache lưu phụ chú JSON cạnh file
-  /// (`<key>.json`, xem [put]) — đọc `voiceId` trong đó rồi xoá cặp file.
-  Future<void> clearVoice(String voiceId) async {
-    final wanted = voiceId.trim();
-    if (wanted.isEmpty) return;
-    final dir = Directory(await _cachePath);
-    if (!await dir.exists()) return;
-    var removed = 0;
-    try {
-      await for (final entity in dir.list()) {
-        if (entity is! File || !entity.path.endsWith('.json')) continue;
-        String? owner;
-        try {
-          final meta = jsonDecode(await entity.readAsString());
-          if (meta is Map) owner = meta['voiceId']?.toString();
-        } catch (_) {
-          continue; // phụ chú hỏng: để nguyên, không xoá bừa
-        }
-        if (owner == null || owner.trim() != wanted) continue;
-        final audio = File(
-          entity.path.substring(0, entity.path.length - '.json'.length),
-        );
-        try {
-          if (await audio.exists()) await audio.delete();
-          await entity.delete();
-          removed++;
-        } catch (_) {}
-      }
-    } catch (e) {
-      debugPrint('⚠️ TTS Cache: không xoá được cache của giọng "$wanted": $e');
-    }
-    if (removed > 0) {
-      debugPrint('🧹 TTS Cache: đã xoá $removed bản ghi của giọng "$wanted"');
-    }
-  }
 
   /// Xóa cache
   Future<void> clear() async {

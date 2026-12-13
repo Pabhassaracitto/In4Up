@@ -16,13 +16,65 @@
 //      - Thư mục trộn nhiều người nói bị ghép chung thành một giọng méo.
 //
 // Thông số chuẩn hoá cố định:
-//   - Đầu ra chuẩn: WAV PCM 16-bit little-endian, mono (1 kênh), 16000 Hz.
+//   - Đầu ra chuẩn: WAV PCM 16-bit little-endian, mono (1 kênh), **48000 Hz**
+//     —— ĐÚNG tốc độ bộ mã hoá tham chiếu của model (xem khối ⚠️ ngay dưới).
 //   - Cắt khoảng lặng đầu/cuối mỗi file: ngưỡng RMS -45 dBFS, cửa sổ 20 ms
-//     (320 mẫu @ 16 kHz), giữ đệm 100 ms (1600 mẫu) ở mỗi đầu.
-//   - Xếp hạng & ghép tối đa 8.0 s (`kVieneuMaxReferenceSeconds`, 128000 mẫu @ 16 kHz):
+//     (960 mẫu @ 48 kHz), giữ đệm 100 ms (4800 mẫu) ở mỗi đầu.
+//   - Xếp hạng & ghép tối đa 8.0 s (`kVieneuMaxReferenceSeconds`, 384000 mẫu @ 48 kHz):
 //     ưu tiên đoạn có tiếng nói liên tục dài nhất, không để khoảng lặng chiếm chỗ.
 //   - Chuẩn hoá biên độ đỉnh (peak normalize) một lần trên toàn bộ buffer đã ghép
 //     về -3.0 dBFS (`0.70794578`).
+//
+// ⚠️ VÌ SAO **48000 Hz** CHỨ KHÔNG PHẢI 16000 Hz — sửa 2026-12-13 (lỗi "giọng
+// clone còn ngắt quãng / kỳ lạ" owner báo trên bản 1.40.1, cả với mẫu tự thu lẫn
+// mẫu có sẵn):
+//
+// Bản 1.40.1 hạ MỌI mẫu tham chiếu xuống 16 kHz trước khi đưa cho `audio.cpp`.
+// Nhưng đường đi thật của tham chiếu trong audio.cpp ghim `f7ac446` (v0.9.4) là:
+//
+//   `prompt_tts_voice_clone.cpp` → `MossAudioTokenizerCodecRuntime::encode()`
+//   → codec `moss_audio_tokenizer_nano_config()` (session.cpp:503)
+//   → `sampling_rate = 48000`, `samples_per_frame = 3840` (80 ms),
+//     `quantizer.num_quantizers = 16` (16 codebook RVQ).
+//
+// (`tokenizer_speech_encoder.cpp:45` khai 24 kHz, nhưng lớp `Qwen3SpeechTokenizerEncoderRuntime`
+// đó KHÔNG được v3 Turbo dùng — session chỉ gọi `moss_speech_decoder_->encode()`;
+// `assets.cpp:82-83` cũng khai `input/output_sample_rate = 48000`.)
+//
+// ⚠️ Hệ quả của 16 kHz — ĐỌC KỸ, ĐÂY LÀ CHỖ DỄ KẾT LUẬN SAI NHẤT:
+//
+// `audio.cpp` KHÔNG nội suy tuyến tính: `prompt_tts_voice_clone.cpp:89-91` gọi
+// `resample_mono_torchaudio_sinc_hann()` (sinc cửa sổ Hann). Nên bản 1.40.1
+// KHÔNG sinh ra "nội suy rác" — nó sinh ra đúng một tín hiệu **bị mất toàn bộ
+// dải trên 8 kHz**.
+//
+// Với giọng nói, dải 8–20 kHz là: tiếng xát /s/ /x/ /ph/, tiếng bật /t/ /k/,
+// hơi thở, độ "mở" của nguyên âm. Codec RVQ nano (16 codebook, 80 ms/frame) mã
+// hoá phổ đầy đủ tới 24 kHz; đưa vào tín hiệu đã bị cắt cụt ở 8 kHz thì các
+// frame mã hoá ra một người nói "thiếu phụ âm" và thiếu cả năng lượng ở dải cao.
+// Khi tổng hợp lại, model tái tạo dải cao từ ngữ cảnh nên phần lớn nghe được,
+// nhưng đúng những chỗ phụ âm/hơi thở bị **rỗng và ngắt** — đó chính là
+// "âm thanh kỳ lạ, ngắt quãng" owner nghe thấy.
+//
+// Cho nên việc sửa là: **giữ dải thật** bằng cách thu và nhận mẫu ở tốc độ cao
+// (44,1 kHz là mức micro điện thoại nào cũng có) rồi chỉ resample MỘT lần, đúng
+// chuẩn (44,1 → 48 kHz, tỉ lệ 160:147), trước khi đưa cho native.
+//
+// Hai lỗi DSP khác trong cùng đường này cũng đã sửa (chúng cũng gây ngắt):
+//   * Cửa sổ 20 ms bị bỏ khi nén khoảng lặng ⇒ nối thẳng hai mép rời nhau ⇒ một
+//     bước nhảy biên độ (xung). Codec mã hoá xung đó thành tiếng "tách". Nay
+//     nối bằng equal-power crossfade (`kVieneuSeamCrossfadeMs`) và chỉ cắt phần
+//     GIỮA của khoảng lặng, luôn chừa đầu/đuôi.
+//   * Mọi độ dài DSP từng ghim theo 16 kHz (`160`/`320`/`1280`/`1600`). Ở 48 kHz
+//     chúng co lại 3 lần (fade còn 3 ms ⇒ vẫn "tách"; khung F0 còn 10,7 ms ⇒
+//     không đủ một chu kỳ). Nay 100% suy ra từ `kVieneuTargetSampleRate` qua
+//     `msToVieneuSamples()`.
+//
+// Giọng clone cũ (tạo trên 1.40.x từ mẫu 16 kHz) KHÔNG tái mã hoá được: native
+// vốn đã resample 16→48 kHz bằng sinc trước khi mã hoá, nên mã hoá lại từ chính
+// bản 16 kHz cho ra đúng bộ mã cũ. Muốn giọng tốt hơn thì phải **tạo lại giọng
+// từ mẫu có dải cao** (thu 48 kHz, hoặc import file gốc 44,1/48 kHz). Cache TTS
+// của giọng đó được xoá khi tạo lại nên không phát lại bản hỏng.
 //   - Phát hiện đa người nói (>= 2 file có tiếng nói): so sánh cao độ cơ bản F0
 //     (autocorrelation trên khung hữu thanh 65..400 Hz) + tỷ lệ vượt ngưỡng không
 //     (ZCR / độ sáng phổ) + mức năng lượng nói trung bình; tách cụm khi độ lệch vượt ngưỡng.
@@ -36,8 +88,41 @@ import 'package:path/path.dart' as p;
 import 'vieneu_tts_core.dart' show encodeWav16MonoFloat;
 import 'vieneu_tts_paths.dart';
 
-/// Tần số lấy mẫu chuẩn đầu vào cho luồng tạo giọng (khớp cấu hình ghi âm app).
-const int kVieneuTargetSampleRate = 16000;
+/// Tần số lấy mẫu chuẩn cho MẪU THAM CHIẾU (giọng clone).
+///
+/// **48000 Hz** = đúng `sampling_rate` của bộ mã hoá tham chiếu mà v3 Turbo
+/// dùng: `moss_audio_tokenizer_nano_config()` (audio.cpp `f7ac446`,
+/// `session.cpp:503` gọi `moss_speech_decoder_->encode()`), 3840 mẫu/frame = 80 ms.
+///
+/// Đưa đúng tốc độ này xuống native thì codec RVQ KHÔNG phải nội suy thêm, nên
+/// frame 80 ms không bị lệch. Bản 1.40.1 dùng 16 kHz nên **dải trên 8 kHz đã
+/// mất thật** trước khi codec nhìn thấy (native resample sinc bằng
+/// `resample_mono_torchaudio_sinc_hann`, đúng chuẩn — không phải "nội suy rác").
+/// Hệ quả là phụ âm xát/bật và hơi thở không có trong tham chiếu ⇒ đọc lại
+/// đúng những chỗ đó bị rỗng/ngắt. Xem khối ⚠️ ở đầu file (sửa 2026-12-13).
+const int kVieneuTargetSampleRate = 48000;
+
+/// Tốc độ **ghi âm trực tiếp** trong app (micro điện thoại): 48 kHz.
+///
+/// Chọn đúng bằng [kVieneuTargetSampleRate] để **không phải resample lần nào**:
+/// thiết bị ghi được 48 kHz (gần như mọi micro điện thoại đều hỗ trợ) thì file
+/// vào codec nguyên bản. `AudioEncoder.wav` (record) không mã hoá nén nên dung
+/// lượng thô 15 s chỉ ~2,9 MB — chấp nhận được và file tạm bị xoá ngay sau khi
+/// tạo giọng.
+///
+/// ⚠️ KHÔNG hạ xuống 16 kHz: đó là lỗi của 1.40.1. Codec tham chiếu
+/// (`moss_audio_tokenizer_nano_config`) chạy ở 48 kHz; native có resample sinc
+/// đúng chuẩn, nhưng từ 16 kHz lên thì dải 8–24 kHz **đã mất thật**, không phục
+/// hồi được — phụ âm xát/bật và hơi thở biến mất, và đó là chỗ nghe "ngắt".
+///
+/// Mẫu import từ ngoài (44,1 / 32 / 22,05 kHz…) vẫn dùng được: resample cửa sổ
+/// Hann-sinc một lần về [kVieneuTargetSampleRate], giữ nguyên dải tới Nyquist
+/// của nguồn.
+const int kVieneuCaptureSampleRate = 48000;
+
+/// Tốc độ ghi âm của app **trước 1.41** — chỉ dùng để nhận diện mẫu cũ khi
+/// hiển thị cảnh báo (mẫu 16 kHz vẫn hợp lệ, chỉ thiếu dải cao).
+const int kVieneuLegacyCaptureSampleRate = 16000;
 
 /// Số kênh chuẩn (mono).
 const int kVieneuTargetChannels = 1;
@@ -57,17 +142,42 @@ const int kVieneuMaxRawRecordSeconds = 15;
 /// Ngưỡng RMS cắt khoảng lặng đầu/cuối (`-45.0` dBFS ≈ `0.0056234`).
 const double kVieneuSilenceThresholdDbfs = -45.0;
 
-/// Cửa sổ đo RMS cắt khoảng lặng (`20` ms = 320 mẫu @ 16 kHz).
+/// Cửa sổ đo RMS cắt khoảng lặng (`20` ms = 960 mẫu @ 48 kHz).
 const int kVieneuSilenceWindowMs = 20;
 
-/// Đệm giữ lại ở đầu và cuối mỗi đoạn nói sau khi cắt khoảng lặng (`100` ms = 1600 mẫu @ 16 kHz).
+/// Bán kính dò điểm cắt "êm" khi mẫu dài hơn ngân sách 8 s (`80` ms).
+///
+/// Cắt đúng biên cửa sổ có thể rơi vào giữa nguyên âm ⇒ model học luôn một tiếng
+/// tắc ở cuối tham chiếu. Dò ±80 ms quanh đó để cắt vào chỗ im lặng gần nhất.
+const int kVieneuCutSearchMs = 80;
+
+/// Khoảng nghỉ GIỮA CÂU tối đa còn giữ lại sau khi nén (`200` ms).
+const int kVieneuMaxKeptPauseMs = 200;
+
+/// Khoảng nghỉ tối thiểu luôn giữ lại để không cắt sát chữ (`80` ms).
+const int kVieneuMinKeptPauseMs = 80;
+
+/// Độ dài crossfade khi nối hai dải âm thanh sau khi nén khoảng lặng (`12` ms).
+///
+/// Đây là con số chống "ngắt quãng": nối thẳng hai cửa sổ rời nhau tạo một bước
+/// nhảy biên độ, codec RVQ mã hoá bước nhảy đó thành tiếng "tách". Xem
+/// `_trimAndCompactSilence16k`.
+const int kVieneuSeamCrossfadeMs = 12;
+
+/// Đệm giữ lại ở đầu và cuối mỗi đoạn nói sau khi cắt khoảng lặng (`100` ms = 4800 mẫu @ 48 kHz).
 const int kVieneuSilencePadMs = 100;
 
 /// Mức đỉnh mục tiêu khi chuẩn hoá toàn bộ buffer tham chiếu (`-3.0` dBFS ≈ `0.707946`).
 const double kVieneuPeakNormalizeDbfs = -3.0;
 
 /// Tên file WAV tham chiếu duy nhất đã chuẩn hoá ghi vào `<voiceId>/samples/`.
-const String kVieneuNormalizedReferenceFileName = 'reference_16k_mono.wav';
+const String kVieneuNormalizedReferenceFileName = 'reference_48k_mono.wav';
+
+/// Tên file mà bản **1.40.x và trước** ghi vào `<voiceId>/samples/` (16 kHz).
+///
+/// Giữ lại để nhận diện thư mục giọng cũ và báo đúng "sẽ được chuẩn hoá lại"
+/// thay vì im lặng.
+const String kVieneuLegacyNormalizedReferenceFileName = 'reference_16k_mono.wav';
 
 final double _kSilenceLinearRms =
     math.pow(10.0, kVieneuSilenceThresholdDbfs / 20.0).toDouble();
@@ -88,9 +198,23 @@ enum VieneuSampleIssue {
   /// Thời lượng tiếng nói sau cắt khoảng lặng < 2.0 giây (cảnh báo mẫu quá ngắn).
   tooShort,
 
-  /// Tần số lấy mẫu gốc khác 16 kHz (chấp nhận và báo sẽ tự chuyển về 16 kHz).
+  /// Tần số lấy mẫu gốc khác 48 kHz (chấp nhận; báo là sẽ tự chuyển về 48 kHz).
+  ///
+  /// Giữ nguyên TÊN enum (`willResampleTo16k`) vì UI/test đang dùng tên này;
+  /// nghĩa thật nay là "sẽ được resample về tốc độ đích của codec tham chiếu".
   willResampleTo16k,
 }
+
+/// Đổi mili-giây sang số mẫu ở tốc độ đích [kVieneuTargetSampleRate].
+///
+/// Mọi độ dài DSP trong file này đi qua đây — không viết số mẫu cứng theo một
+/// tốc độ cụ thể. Bản 1.40.1 viết cứng (`160` mẫu = 10 ms @ 16 kHz); khi đổi
+/// tốc độ đích, các hằng đó âm thầm co lại và sinh tiếng "tách" ở mối nối.
+int msToVieneuSamples(int ms) => (kVieneuTargetSampleRate * ms) ~/ 1000;
+
+/// File mẫu này có phải bản chuẩn hoá **cũ (16 kHz)** do app < 1.41 ghi không?
+bool isLegacyVieneuNormalizedReference(String path) =>
+    p.basename(path).toLowerCase() == kVieneuLegacyNormalizedReferenceFileName;
 
 /// Thông tin giải mã thô từ một file WAV.
 class DecodedVieneuWav {
@@ -113,7 +237,7 @@ class DecodedVieneuWav {
       sampleRate > 0 ? monoSamples.length / sampleRate : 0.0;
 }
 
-/// Đặc trưng âm học gọn nhẹ của một người nói trên mẫu đã về 16 kHz.
+/// Đặc trưng âm học gọn nhẹ của một người nói trên mẫu đã về tốc độ đích.
 class VieneuSpeakerProfile {
   const VieneuSpeakerProfile({
     required this.medianPitchHz,
@@ -507,9 +631,9 @@ _SpeechTrimResult _trimAndCompactSilence16k(Float32List samples) {
   }
 
   const windowSamples =
-      (kVieneuTargetSampleRate * kVieneuSilenceWindowMs) ~/ 1000; // 320
+      (kVieneuTargetSampleRate * kVieneuSilenceWindowMs) ~/ 1000; // 960
   const padSamples =
-      (kVieneuTargetSampleRate * kVieneuSilencePadMs) ~/ 1000; // 1600
+      (kVieneuTargetSampleRate * kVieneuSilencePadMs) ~/ 1000; // 4800
   // Cho phép khoảng nghỉ tự nhiên tối đa 8 cửa sổ (160 ms) khi nối chuỗi liên tục.
   const maxNaturalPauseWindows = 8;
 
@@ -567,40 +691,117 @@ _SpeechTrimResult _trimAndCompactSilence16k(Float32List samples) {
     }
   }
 
-  // Cắt đầu/cuối với đệm 100 ms (1600 mẫu) mỗi bên.
+  // Cắt đầu/cuối với đệm 100 ms (4800 mẫu @ 48 kHz) mỗi bên.
   final rawStart = math.max(0, firstActive * windowSamples - padSamples);
   final rawEnd =
       math.min(samples.length, (lastActive + 1) * windowSamples + padSamples);
 
-  // Nén các khoảng im lặng giữa câu dài hơn 12 cửa sổ (240 ms) xuống còn 8 cửa sổ
-  // (160 ms) để giữ nhịp thở tự nhiên nhưng không lãng phí ngân sách 8.0 s.
+  // Nén khoảng im lặng GIỮA CÂU dài hơn [kVieneuMaxKeptPauseMs] xuống còn đúng
+  // ngần ấy, để giữ nhịp thở tự nhiên nhưng không lãng phí ngân sách 8,0 s.
+  //
+  // ⚠️ 2026-12-13 — chỗ này trước đây CẮT CỨNG THEO BIÊN CỬA SỔ 20 ms, nên nó
+  // có thể cắt vào ĐÚNG lúc phụ âm đang bật hơi hoặc đuôi vần đang tắt: một phần
+  // tiếng nói bị bỏ đi giữa từ. Nay khoảng im chỉ được lấy từ những cửa sổ mà
+  // CẢ cửa sổ đều dưới ngưỡng, và luôn chừa lại [kVieneuMinKeptPauseMs] — không
+  // bao giờ cắt sát chữ.
+  const maxKeptPauseWindows = kVieneuMaxKeptPauseMs ~/ kVieneuSilenceWindowMs;
+  const minKeptPauseWindows = kVieneuMinKeptPauseMs ~/ kVieneuSilenceWindowMs;
   final keptChunks = <int>[];
-  const maxInternalSilentWindows = 8; // 160 ms
-  final startWin = rawStart ~/ windowSamples;
-  final endWin = (rawEnd + windowSamples - 1) ~/ windowSamples;
+  final startWin = math.max(0, rawStart ~/ windowSamples);
+  final endWin = math.min(numWindows, (rawEnd + windowSamples - 1) ~/ windowSamples);
 
-  var consecutiveSilent = 0;
-  for (var w = startWin; w < endWin && w < numWindows; w++) {
+  // Gom từng cụm cửa sổ "im" liên tiếp, rồi quyết định giữ bao nhiêu cửa sổ.
+  var w = startWin;
+  while (w < endWin) {
     final isEdgePad = w < firstActive || w > lastActive;
     if (active[w] || isEdgePad) {
-      consecutiveSilent = 0;
       keptChunks.add(w);
-    } else {
-      consecutiveSilent++;
-      if (consecutiveSilent <= maxInternalSilentWindows) {
-        keptChunks.add(w);
-      }
+      w++;
+      continue;
     }
+    // Một cụm im lặng nội bộ: [w, runEnd)
+    var runEnd = w;
+    while (runEnd < endWin &&
+        runEnd <= lastActive &&
+        !active[runEnd] &&
+        runEnd >= firstActive) {
+      runEnd++;
+    }
+    final runLength = runEnd - w;
+    // Giữ đầu cụm (để không cắt sát chữ đứng trước) và đuôi cụm (để không cắt
+    // sát chữ đứng sau); chỉ bỏ phần GIỮA của cụm.
+    final keep = runLength <= maxKeptPauseWindows
+        ? runLength
+        : math.max(minKeptPauseWindows, maxKeptPauseWindows);
+    final keepHead = keep ~/ 2;
+    final keepTail = keep - keepHead;
+    for (var i = 0; i < keepHead; i++) {
+      keptChunks.add(w + i);
+    }
+    for (var i = keepTail; i > 0; i--) {
+      keptChunks.add(runEnd - i);
+    }
+    w = runEnd;
   }
 
-  // Ghép mượt các cửa sổ đã giữ lại.
-  final outSamples = <double>[];
+  // Ghép các cửa sổ đã giữ lại — CÓ CHUYỂN TIẾP MỀM.
+  //
+  // ⚠️ 2026-12-13 — GỐC CỦA TIẾNG "NGẮT QUÃNG".  Bản 1.40.1 nối THẲNG các cửa
+  // sổ: khi một khoảng im lặng bị bỏ bớt, mẫu cuối của cửa sổ trước được đặt
+  // ngay cạnh mẫu đầu của cửa sổ sau. Hai mẫu đó không liên tục về pha/biên độ
+  // ⇒ một xung nhọn (bước nhảy) trong waveform. Codec RVQ nhìn thấy xung đó như
+  // một sự kiện âm học lạ, mã hoá nó thành vài frame, và lúc tổng hợp lại thì
+  // nó phát ra thành tiếng "tách"/ngắt giữa chừng — đúng hiện tượng owner nghe.
+  //
+  // Nay: gom các cửa sổ liên tiếp thành DẢI, rồi nối hai dải bằng crossfade
+  // raised-cosine [kVieneuSeamCrossfadeMs] — không còn bước nhảy nào trong
+  // tham chiếu, nên codec không còn gì "lạ" để mã hoá.
+  final seams = <(int, int)>[]; // dải [start, end) theo mẫu
   for (var idx = 0; idx < keptChunks.length; idx++) {
     final w = keptChunks[idx];
     final segStart = math.max(rawStart, w * windowSamples);
     final segEnd = math.min(rawEnd, (w + 1) * windowSamples);
-    for (var i = segStart; i < segEnd; i++) {
+    if (segEnd <= segStart) continue;
+    if (seams.isNotEmpty && seams.last.$2 == segStart) {
+      seams[seams.length - 1] = (seams.last.$1, segEnd);
+    } else {
+      seams.add((segStart, segEnd));
+    }
+  }
+
+  final outSamples = <double>[];
+  if (seams.isNotEmpty) {
+    final fade = msToVieneuSamples(kVieneuSeamCrossfadeMs);
+    // Bắt đầu bằng đúng dải đầu tiên (không fade-in: đệm 100 ms đã có im lặng).
+    for (var i = seams.first.$1; i < seams.first.$2; i++) {
       outSamples.add(samples[i]);
+    }
+    for (var k = 1; k < seams.length; k++) {
+      final nextStart = seams[k].$1;
+      final nextEnd = seams[k].$2;
+      // Độ dài crossfade thực tế: không vượt quá 1/4 dải trước, 1/2 dải sau.
+      final overlap = math.min(
+        fade,
+        math.min(outSamples.length ~/ 4, (nextEnd - nextStart) ~/ 2),
+      );
+      if (overlap <= 0) {
+        for (var i = nextStart; i < nextEnd; i++) {
+          outSamples.add(samples[i]);
+        }
+        continue;
+      }
+      // equal-power crossfade: cos/sin để tổng năng lượng không đổi ở giữa.
+      for (var i = 0; i < overlap; i++) {
+        final t = (i + 1) / (overlap + 1);
+        final wOut = math.cos(t * math.pi / 2);
+        final wIn = math.sin(t * math.pi / 2);
+        final tailIndex = outSamples.length - overlap + i;
+        outSamples[tailIndex] =
+            outSamples[tailIndex] * wOut + samples[nextStart + i] * wIn;
+      }
+      for (var i = nextStart + overlap; i < nextEnd; i++) {
+        outSamples.add(samples[i]);
+      }
     }
   }
 
@@ -624,12 +825,17 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
     );
   }
 
-  // Khung 32 ms (512 mẫu @ 16 kHz), bước nhảy 16 ms (256 mẫu).
-  const frameLen = 512;
-  const hop = 256;
-  // Dải F0 giọng người: 65 Hz (lag 246) .. 400 Hz (lag 40).
-  const minLag = kVieneuTargetSampleRate ~/ 400; // 40
-  const maxLag = kVieneuTargetSampleRate ~/ 65; // 246
+  // Khung 32 ms, bước nhảy 16 ms — TÍNH THEO TỐC ĐỘ ĐÍCH, không viết cứng số mẫu.
+  //
+  // ⚠️ 2026-12-13: bản 1.41.0 ghim `frameLen = 512` (32 ms @ 16 kHz). Ở 48 kHz
+  // con số đó chỉ còn **10,7 ms** — ngắn hơn một chu kỳ của giọng trầm (F0 100 Hz
+  // = 10 ms), nên autocorrelation không đủ dữ liệu để tìm chu kỳ, F0 đọc ra sai
+  // hoàn toàn, và hệ quả kéo theo là phát hiện "nhiều người nói" bật loạn.
+  final frameLen = msToVieneuSamples(32); // 1536 @ 48 kHz
+  final hop = msToVieneuSamples(16); // 768 @ 48 kHz
+  // Dải F0 giọng người: 400 Hz (lag nhỏ) .. 65 Hz (lag lớn). Ở 48 kHz là 120..738.
+  const minLag = kVieneuTargetSampleRate ~/ 400; // 120 @ 48 kHz
+  const maxLag = kVieneuTargetSampleRate ~/ 65; // 738 @ 48 kHz
 
   final pitches = <double>[];
   var speechFrames = 0;
@@ -1042,7 +1248,7 @@ Float32List peakNormalizeCombined(
 /// trượt cửa sổ 8.0 s tìm vùng có tổng năng lượng tiếng nói cao nhất thay vì cắt mù 8s đầu.
 Float32List _selectBestSpeechWindow(Float32List samples, int capSamples) {
   if (samples.length <= capSamples) return samples;
-  const step = 1600; // bước nhảy 100 ms @ 16 kHz
+  final step = (kVieneuTargetSampleRate * 100) ~/ 1000; // 100 ms @ 48 kHz
   var bestStart = 0;
   var bestEnergy = -1.0;
 
@@ -1078,9 +1284,36 @@ Float32List _selectBestSpeechWindow(Float32List samples, int capSamples) {
     }
   }
 
-  return Float32List.fromList(
-    samples.sublist(bestStart, bestStart + capSamples),
-  );
+  // ⚠️ 2026-12-13 — TINH CHỈNH BIÊN CẮT VỀ CHỖ IM LẶNG GẦN NHẤT.
+  //
+  // Bản 1.40.1 cắt đúng `bestStart + capSamples` — rơi vào bất kỳ đâu trong câu,
+  // kể cả giữa một nguyên âm đang ngân. Đó là một vết cắt dọc, và vì là mẫu
+  // CUỐI của tham chiếu, model học luôn "câu nói kết thúc bằng một tiếng tắc".
+  // Nay: quanh vị trí cắt, dò ±[kVieneuCutSearchMs] và chọn điểm có năng lượng
+  // THẤP NHẤT (tức đang ở khoảng lặng ngắn giữa hai từ) để cắt.
+  final search = math.min(msToVieneuSamples(kVieneuCutSearchMs), bestStart);
+  var cut = bestStart + capSamples;
+  if (search > 0) {
+    const probe = 240; // 5 ms @ 48 kHz: đủ để đo năng lượng cục bộ
+    var lowest = double.infinity;
+    var lowestAt = cut;
+    for (var offset = -search; offset <= search; offset += probe) {
+      final at = bestStart + capSamples + offset;
+      if (at <= bestStart + probe || at >= samples.length) continue;
+      var energy = 0.0;
+      for (var i = at - probe; i < at; i++) {
+        energy += samples[i] * samples[i];
+      }
+      if (energy < lowest) {
+        lowest = energy;
+        lowestAt = at;
+      }
+    }
+    cut = lowestAt;
+  }
+
+  final end = math.min(samples.length, math.max(bestStart + 1, cut));
+  return Float32List.fromList(samples.sublist(bestStart, end));
 }
 
 /// Chuẩn hoá hoàn chỉnh danh sách phân tích mẫu thành 1 WAV duy nhất
@@ -1131,10 +1364,25 @@ PreparedVieneuVoiceSamples prepareVieneuVoiceSamplesFromAnalyses(
   });
 
   final capSamples =
-      (kVieneuMaxReferenceSeconds * kVieneuTargetSampleRate).round(); // 128000
-  // Đệm 80 ms im lặng rất nhẹ giữa hai file ghép nối để tránh click biên.
-  const interFileGapSamples = (kVieneuTargetSampleRate * 80) ~/ 1000; // 1280
-  const fadeSamples = 160; // 10 ms fade-in/out chống nổ bụp (click)
+      (kVieneuMaxReferenceSeconds * kVieneuTargetSampleRate).round(); // 384000 @ 48 kHz
+  // ⚠️ 2026-12-13 — CÁC CON SỐ NÀY TỪNG VIẾT CỨNG THEO 16 kHz, nay tính theo GIÂY.
+  //
+  // Vì sao quan trọng: `fadeSamples = 160` khi xưa là 10 ms @ 16 kHz; nếu đổi
+  // tốc độ đích lên 48 kHz mà giữ nguyên 160 thì fade chỉ còn **3,3 ms** — quá
+  // ngắn để triệt tiếng "bụp" ở mối nối. Nay mọi độ dài đều suy ra từ
+  // [kVieneuTargetSampleRate] nên không bao giờ lệch tốc độ nữa.
+  //
+  // Đệm giữa hai FILE khác nhau: 60 ms im lặng thật (không phải 80 ms) — đủ để
+  // tai tách hai lần nói nhưng không tạo cảm giác "ngắt quãng" khi model học
+  // nhịp điệu từ tham chiếu. Tham chiếu càng liền mạch thì giọng đọc ra càng
+  // liền mạch (đây chính là lỗi owner báo: "âm thanh kỳ lạ ngắt quãng").
+  final interFileGapSamples = msToVieneuSamples(60);
+  // Fade 12 ms hai đầu mỗi đoạn ghép: đủ dài để không nghe "bụp"/"tách", đủ ngắn
+  // để không làm mất phụ âm đầu (bật hơi) và đuôi vần.
+  final fadeSamples = msToVieneuSamples(12);
+  // Fade dài hơn ở ĐÚNG chỗ cắt giữa từ (khi file dài hơn ngân sách 8 s): cắt
+  // giữa nguyên âm mà fade ngắn thì nghe thành một tiếng "tách".
+  final cutFadeSamples = msToVieneuSamples(30);
 
   final combined = <double>[];
   final selectedFiles = <String>[];
@@ -1151,16 +1399,24 @@ PreparedVieneuVoiceSamples prepareVieneuVoiceSamplesFromAnalyses(
       room = capSamples - combined.length;
     }
 
-    final segment = item.trimmed16kMono.length > room
-        ? _selectBestSpeechWindow(item.trimmed16kMono, room)
-        : Float32List.fromList(item.trimmed16kMono);
+    final wholeFile = item.trimmed16kMono.length <= room;
+    final segment = wholeFile
+        ? Float32List.fromList(item.trimmed16kMono)
+        : _selectBestSpeechWindow(item.trimmed16kMono, room);
     if (segment.isEmpty) continue;
 
-    // Áp fade-in / fade-out 10 ms ở hai mép đoạn cắt để không tạo xung vuông.
-    final fadeLen = math.min(fadeSamples, segment.length ~/ 4);
-    for (var i = 0; i < fadeLen; i++) {
-      final w = i / fadeLen;
-      segment[i] *= w;
+    // Fade-in ở mép trái (chống "bụp" khi bắt đầu) và fade-out ở mép phải.
+    // Mép phải dùng fade DÀI hơn khi đây là chỗ cắt giữa file — vì phía sau nó
+    // là im lặng/đoạn khác, không còn là dòng chảy tự nhiên của câu.
+    final inLen = math.min(fadeSamples, segment.length ~/ 4);
+    final outLen =
+        math.min(wholeFile ? fadeSamples : cutFadeSamples, segment.length ~/ 3);
+    for (var i = 0; i < inLen; i++) {
+      segment[i] *= i / inLen;
+    }
+    for (var i = 0; i < outLen; i++) {
+      // cosin mềm (raised-cosine) — tuyến tính để lại một góc gãy vẫn nghe "tách"
+      final w = 0.5 * (1.0 + math.cos(math.pi * i / outLen));
       segment[segment.length - 1 - i] *= w;
     }
 

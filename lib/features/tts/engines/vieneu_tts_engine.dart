@@ -708,7 +708,7 @@ class VieneuTtsEngine implements TtsEngine {
         samplesDir: tempDir.path,
       );
       // cloneVoice writes codes under cloned_voices/<id>, not beside the
-      // imported sample. Keep the normalized 16 kHz mono WAV there so native
+      // imported sample. Keep the normalized 48 kHz mono WAV there so native
       // synthesis and future speaker-encoder conditioning use clean audio.
       final originals = Directory(p.join(p.dirname(out), 'samples'));
       await originals.create(recursive: true);

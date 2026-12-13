@@ -3,7 +3,7 @@
 // Kiểm thử tự động cho toàn bộ 3 nhóm sửa của TTS-001-VOICE-FOLDER:
 //   1. Chuẩn hoá mẫu WAV thuần Dart:
 //      - Giải mã PCM 16-bit / float32 / stereo → mono.
-//      - Resample cửa sổ Hann-sinc về 16000 Hz.
+//      - Resample cửa sổ Hann-sinc về 48000 Hz (tốc độ codec tham chiếu).
 //      - Cắt khoảng lặng đầu/cuối (-45 dBFS, cửa sổ 20 ms, đệm 100 ms) và không
 //        để khoảng lặng chiếm chỗ tiếng nói.
 //      - Ưu tiên đoạn nói liên tục dài nhất trong trần 8.0 s (không lấy theo thứ tự ABC).
@@ -13,7 +13,7 @@
 //   2. Quét thư mục hàng loạt theo đúng mô hình **1 GIỌNG = 1 THƯ MỤC**:
 //      - Mỗi thư mục con chứa `.wav` = 1 giọng riêng (tên giọng = tên thư mục con).
 //      - `.wav` ở thư mục gốc = 1 giọng riêng (tên giọng = tên thư mục gốc).
-//      - Báo đúng cảnh báo: mẫu ngắn < 2s, khác 16 kHz, đa người nói, bỏ qua file khác `.wav`.
+//      - Báo đúng cảnh báo: mẫu ngắn < 2s, khác 48 kHz, đa người nói, bỏ qua file khác `.wav`.
 //   3. Khoá cấu trúc UI & đa ngôn ngữ (8 locale trong `vieneuVoiceFolderUiLabels`):
 //      - Hiện trực tiếp quy tắc `sanitizeVieneuVoiceId` khi gõ tên.
 //      - Nghe thử từng mẫu bằng lazy `AudioPlayer` (không khởi tạo trong `initState`).
@@ -103,11 +103,171 @@ Uint8List _encodeStereoWav16(
   return out.buffer.asUint8List();
 }
 
-void registerVieneuVoiceFolderChecks() {
+/// TTS-001-CLONE-ARTIFACT (2026-12-13) — khoá ĐÚNG các gốc gây "âm thanh kỳ lạ,
+/// ngắt quãng" mà owner còn nghe thấy trên bản 1.40.1, cho CẢ mẫu tự thu lẫn
+/// mẫu import sẵn.
+///
+/// Chuỗi tham chiếu thật trong audio.cpp `f7ac446` (đã đọc mã, không đoán):
+///   `prompt_tts_voice_clone.cpp:89-91`  → `resample_mono_torchaudio_sinc_hann()`
+///   `MossAudioTokenizerCodecRuntime::encode` → `moss_audio_tokenizer_nano_config()`
+///   → 48000 Hz, 3840 mẫu/frame (80 ms), 16 codebook.
+/// Nên native resample ĐÚNG chuẩn; lỗi 1.40.1 là **đưa vào tham chiếu chỉ còn
+/// dải tới 8 kHz** (ghi thẳng 16 kHz), khiến phụ âm xát/bật + hơi thở không có
+/// trong bộ mã ⇒ đọc lại rỗng/ngắt đúng những chỗ ấy.
+void registerVieneuCloneArtifactChecks() {
+  group('TTS-001-CLONE-ARTIFACT — gốc của tiếng ngắt quãng khi đọc giọng clone', () {
+    test('A. tốc độ đích = 48000 Hz, và KHÔNG BAO GIỜ hạ mẫu tham chiếu xuống thấp hơn', () {
+      // `moss_audio_tokenizer_nano_config()` = 48000 Hz / 3840 mẫu (80 ms) / 16 RVQ.
+      expect(kVieneuTargetSampleRate, 48000);
+      // Ghi âm phải giữ trọn dải tới 24 kHz ⇒ ghi đúng tốc độ đích.
+      expect(kVieneuCaptureSampleRate, kVieneuTargetSampleRate,
+          reason: 'Ghi 16 kHz rồi nội suy lên chỉ còn dải tới 8 kHz — gốc lỗi 1.40.1');
+      expect(kVieneuLegacyCaptureSampleRate, 16000);
+      expect(kVieneuNormalizedReferenceFileName, contains('48k'));
+      expect(isLegacyVieneuNormalizedReference('/x/reference_16k_mono.wav'), isTrue);
+      expect(isLegacyVieneuNormalizedReference('/x/reference_48k_mono.wav'), isFalse);
+    });
+
+    test('B. mẫu 16 kHz vẫn dùng được nhưng được nâng dải bằng sinc, không phải cắt cụt', () {
+      final legacy = _synthVoicedSpeech(
+        sampleRate: 16000, f0Hz: 150.0, durationSec: 3.0, amplitude: 0.25);
+      final analysis = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(legacy, 16000),
+        path: '/tmp/legacy_16k.wav',
+      );
+      expect(analysis.isValidWav, isTrue);
+      expect(analysis.needsResample, isTrue);
+      expect(analysis.issues, contains(VieneuSampleIssue.willResampleTo16k));
+      final prepared = prepareVieneuVoiceSamplesFromAnalyses(
+        <VieneuSampleAnalysis>[analysis],
+      );
+      expect(prepared.sampleRate, 48000);
+      final decoded = decodeVieneuWavBytes(prepared.wavBytes);
+      expect(decoded, isNotNull);
+      expect(decoded!.sampleRate, 48000);
+      // Nâng tốc độ phải GIỮ thời lượng (không kéo dài/co ngắn).
+      expect(decoded.durationSeconds, closeTo(3.0, 0.25));
+    });
+
+    test('C. nén khoảng lặng KHÔNG để lại bước nhảy biên độ (crossfade thật)', () {
+      final rate = kVieneuTargetSampleRate;
+      final first = _synthVoicedSpeech(
+        sampleRate: rate, f0Hz: 130.0, durationSec: 0.8, amplitude: 0.3);
+      final second = _synthVoicedSpeech(
+        sampleRate: rate, f0Hz: 130.0, durationSec: 0.8, amplitude: 0.3);
+      final gap = Float32List((rate * 0.6).round());
+      final raw = Float32List.fromList(<double>[...first, ...gap, ...second]);
+      final analysis = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(raw, rate),
+        path: '/tmp/seam_test.wav',
+      );
+      expect(analysis.usable, isTrue);
+      final trimmed = analysis.trimmed16kMono;
+      expect(trimmed.length, lessThan(raw.length),
+          reason: 'khoảng lặng 600 ms phải bị nén');
+
+      var maxJump = 0.0;
+      for (var i = 1; i < trimmed.length; i++) {
+        final d = (trimmed[i] - trimmed[i - 1]).abs();
+        if (d > maxJump) maxJump = d;
+      }
+      // Sóng 130 Hz @ 48 kHz có độ dốc tối đa ~0,005/mẫu; ngưỡng 0,06 rất rộng
+      // nhưng vẫn bắt được kiểu "nối thẳng hai mép rời nhau" (~0,3).
+      expect(maxJump, lessThan(0.06),
+          reason: 'Mối nối phải crossfade, không được nhảy bậc (nguồn gốc tiếng "tách")');
+    });
+
+    test('D. speaker profile đo được F0 ở 48 kHz (khung 32 ms, không phải 512 mẫu)', () {
+      final rate = kVieneuTargetSampleRate;
+      final speech = _synthVoicedSpeech(
+        sampleRate: rate, f0Hz: 120.0, durationSec: 2.0, amplitude: 0.3);
+      final profile = computeVieneuSpeakerProfile(speech);
+      expect(profile.medianPitchHz, closeTo(120.0, 8.0),
+          reason: 'Ở 48 kHz, khung 512 mẫu chỉ 10,7 ms — không đủ một chu kỳ 120 Hz');
+      expect(profile.voicedRatio, greaterThan(0.5));
+    });
+
+    test('E. UI ghi âm dùng kVieneuCaptureSampleRate, không ghi thẳng số mẫu khác', () {
+      final src = _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
+      expect(src.contains('sampleRate: kVieneuCaptureSampleRate'), isTrue,
+          reason: 'Ghi 16 kHz là gốc lỗi 1.40.1');
+      expect(src.contains('sampleRate: kVieneuTargetSampleRate,'), isFalse);
+      // Không còn nhãn "16 kHz" cho người dùng thấy (comment giải thích lịch sử
+      // thì được phép — nên chỉ soi chuỗi trong dấu nháy).
+      final uiLiterals = RegExp(r"'[^'\n]*16 kHz[^'\n]*'").allMatches(src);
+      expect(uiLiterals.isEmpty, isTrue,
+          reason: 'Nhãn UI còn nói 16 kHz: ${uiLiterals.map((m) => m.group(0))}');
+    });
+
+    test('F. native resample tham chiếu bằng sinc (đừng "sửa" bằng cách tự cắt dải)', () {
+      final pvc = _read('native/tts_vieneu/vieneu_tts.cpp');
+      // Wrapper truyền voice_audio ở TỐC ĐỘ GỐC của file, để audio.cpp tự resample.
+      expect(pvc.contains('audiocpp_request_set_voice_audio'), isTrue);
+      expect(pvc.contains('reference.sample_rate'), isTrue);
+      // Nếu ai đó thêm resample tay vào wrapper thì sẽ resample hai lần.
+      expect(pvc.contains('resample_mono_torchaudio_sinc_hann'), isFalse);
+    });
+
+    test('E2. mọi chuỗi UI về mẫu tham chiếu đều KHỚP ĐÚNG key trong bảng dịch', () {
+      // Bản 1.41.0 đổi key dịch sang "48 kHz" nhưng nếu quên đổi chuỗi tra ở UI
+      // thì `uiText()` trả lại nguyên chuỗi đó — người dùng thấy tiếng Việt (hoặc
+      // chữ "16 kHz") và test i18n vẫn xanh vì nó chỉ soi bảng dịch.
+      // Test này bắt đúng cặp (chuỗi tra ở UI ↔ key trong bảng).
+      final section =
+          _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
+      final translated = vieneuVoiceFolderUiLabels.keys.toList();
+      final quoted = RegExp(r"'((?:[^'\\]|\\.)*)'")
+          .allMatches(section)
+          .map((m) => m.group(1)!)
+          .toSet();
+      final mustMatch = translated
+          .where((key) => key.contains('48 kHz') || key.contains('mẫu lý tưởng'))
+          .toList();
+      expect(mustMatch, isNotEmpty);
+      for (final key in mustMatch) {
+        expect(quoted.contains(key), isTrue,
+            reason: 'Chuỗi UI không còn khớp key dịch (sẽ rò tiếng Việt): $key');
+      }
+    });
+
+    test('F2. cache audio bị xoá khi tạo lại giọng cùng tên (nếu không, lỗi cũ tái hiện)', () {
+      final cache = _codeOnly(_read('lib/features/tts/cache/tts_cache.dart'));
+      // Khoá cache là hash, KHÔNG chứa nội dung mẫu ⇒ phải xoá được theo voiceId.
+      expect(cache.contains('Future<void> clearVoice(String voiceId)'), isTrue);
+      // put() phải ghi phụ chú danh tính để dò ngược được.
+      expect(cache.contains(r"'voiceId': voiceId"), isTrue);
+      // ... và phải dọn cả phụ chú, không chỉ file audio.
+      expect(cache.contains(r"entity.path.length - '.json'.length"), isTrue);
+
+      final section =
+          _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
+      expect(section.contains('clearVoice(voiceId)'), isTrue,
+          reason: 'Tạo lại giọng phải xoá audio cache của chính giọng đó');
+    });
+
+    test('G. mọi độ dài DSP suy ra từ tốc độ đích (không ghim số mẫu)', () {
+      final src = _read('packages/in4up_stt/lib/tts/vieneu_sample_normalizer.dart');
+      final code = _codeOnly(src);
+      // Các con số cũ chỉ đúng ở 16 kHz; ở 48 kHz chúng co lại 3 lần.
+      for (final hardcoded in <String>[
+        'const frameLen = 512;',
+        'const hop = 256;',
+        '= 160;',
+        '= 320;',
+      ]) {
+        expect(code.contains(hardcoded), isFalse,
+            reason: 'Ghim "$hardcoded" là ghim 16 kHz — sẽ sai ở 48 kHz');
+      }
+      expect(code.contains('msToVieneuSamples'), isTrue);
+    });
+  });
+}
+
+void registerVieneuVoiceFolderChecks() {void registerVieneuVoiceFolderChecks() {
   group('TTS-001-VOICE-FOLDER — Error 1: WAV DSP & sample normalization', () {
-    test('stereo 48 kHz WAV is downmixed to mono, resampled to 16 kHz, silence-trimmed, and peak-normalized to -3 dBFS', () {
+    test('stereo 16 kHz WAV is downmixed to mono, upsampled to 48 kHz (codec rate), silence-trimmed, and peak-normalized to -3 dBFS', () {
       final left = _synthVoicedSpeech(
-        sampleRate: 48000,
+        sampleRate: 16000,
         f0Hz: 140.0,
         durationSec: 3.0,
         amplitude: 0.20,
@@ -115,14 +275,14 @@ void registerVieneuVoiceFolderChecks() {
         tailSilenceSec: 1.5,
       );
       final right = Float32List(left.length); // kênh phải im lặng => mono = 0.5 * left
-      final wavBytes = _encodeStereoWav16(left, right, 48000);
+      final wavBytes = _encodeStereoWav16(left, right, 16000);
 
       final analysis = analyzeVieneuSampleBytes(
         wavBytes,
-        path: '/tmp/sample_48k_stereo.wav',
+        path: '/tmp/sample_16k_stereo.wav',
       );
       expect(analysis.isValidWav, isTrue);
-      expect(analysis.originalSampleRate, 48000);
+      expect(analysis.originalSampleRate, 16000);
       expect(analysis.originalChannels, 2);
       expect(analysis.needsResample, isTrue);
       expect(analysis.issues, contains(VieneuSampleIssue.willResampleTo16k));
@@ -131,13 +291,15 @@ void registerVieneuVoiceFolderChecks() {
       expect(analysis.trimmedDurationSeconds, closeTo(3.2, 0.15));
 
       final prepared = prepareVieneuVoiceSamplesFromAnalyses(<VieneuSampleAnalysis>[analysis]);
-      expect(prepared.sampleRate, 16000);
+      // 48 kHz = đúng tốc độ codec tham chiếu của model (không phải 16 kHz).
+      expect(prepared.sampleRate, kVieneuTargetSampleRate);
+      expect(kVieneuTargetSampleRate, 48000);
       // -3.0 dBFS = 10^(-3/20) ≈ 0.707946
       expect(prepared.peakLinearAfterNorm, closeTo(0.707946, 0.005));
 
       final redecoded = decodeVieneuWavBytes(prepared.wavBytes);
       expect(redecoded, isNotNull);
-      expect(redecoded!.sampleRate, 16000);
+      expect(redecoded!.sampleRate, 48000);
       expect(redecoded.channels, 1);
       expect(redecoded.bitsPerSample, 16);
     });
@@ -325,13 +487,13 @@ void registerVieneuVoiceFolderChecks() {
         final resolvedMixed = mixed.copyWithCluster(0);
         expect(resolvedMixed.canCreate, isTrue);
 
-        // Ghi chuẩn hoá ra thư mục đích: chỉ còn đúng 1 file WAV 16 kHz chuẩn hoá.
+        // Ghi chuẩn hoá ra thư mục đích: chỉ còn đúng 1 file WAV 48 kHz chuẩn hoá.
         final outSamplesDir = Directory(p.join(temp.path, '_out_samples'));
         final prepared = await prepareAndWriteVieneuVoiceSamples(
           samplePaths: coMai.wavPaths,
           targetSamplesDir: outSamplesDir,
         );
-        expect(prepared.sampleRate, 16000);
+        expect(prepared.sampleRate, kVieneuTargetSampleRate);
         final writtenFiles = await outSamplesDir.list().toList();
         expect(writtenFiles.length, 1);
         expect(

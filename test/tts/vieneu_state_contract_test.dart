@@ -88,6 +88,8 @@ void main() {
   registerVieneuL6Checks();
   // TTS-001-VOICE-FOLDER — chuẩn hoá mẫu WAV, quét thư mục tạo nhiều giọng & UI/i18n.
   registerVieneuVoiceFolderChecks();
+  // TTS-001-CLONE-ARTIFACT — gốc của "âm thanh kỳ lạ, ngắt quãng" (1.40.1).
+  registerVieneuCloneArtifactChecks();
 
   group('worker protocol — PSRC-183/184', () {
     final core = _codeOnly(_read('packages/in4up_stt/lib/tts/vieneu_tts_core.dart'));

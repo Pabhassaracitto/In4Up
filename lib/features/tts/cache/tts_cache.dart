@@ -33,7 +33,12 @@ class TtsCache {
   /// (nữ) nằm lại trên máy người dùng cũ. Khi phiên bản khoá đổi, toàn bộ
   /// thư mục phải bị xoá một lần; nếu không, người dùng đã cập nhật app vẫn
   /// nghe lại giọng sai cho tới khi cache hết hạn theo dung lượng.
-  static const int keyVersion = 2;
+  ///
+  /// **v3 (2026-12-13)** — đổi vì lỗi "giọng clone ngắt quãng": mọi bản ghi do
+  /// tham chiếu 16 kHz của 1.40.x sinh ra đều hỏng theo cùng một kiểu, và khoá
+  /// cache không chứa gì về mẫu tham chiếu nên chúng sẽ sống tiếp qua bản cập
+  /// nhật. Dọn một lần rồi từ đây giữ sạch bằng [clearVoice] khi tạo lại giọng.
+  static const int keyVersion = 3;
 
   /// Giới hạn kích thước cache TTS (MB). Khi vượt ngưỡng, xoá file DÙNG LÂU
   /// NHẤT RỒI (LRU — [get] làm mới thời điểm của file trúng) để tránh làm
@@ -155,6 +160,22 @@ class TtsCache {
     final file = File(path);
     await file.writeAsBytes(audioData);
 
+    // Phụ chú danh tính bản ghi — KHÔNG nằm trong khoá (khoá chỉ là hash) nhưng
+    // cần cho [clearVoice]: khi người dùng tạo lại giọng cùng tên, phải xoá được
+    // các bản ghi do tham chiếu cũ sinh ra. Lỗi ghi phụ chú không được làm hỏng
+    // việc phát: bọc try/catch và bỏ qua.
+    try {
+      await File('$path.json').writeAsString(jsonEncode(<String, Object?>{
+        'voiceId': voiceId,
+        'engineId': engineId,
+        'language': language,
+        'variant': modelVariant,
+        'speed': speed,
+        'pitch': pitch,
+        'createdAt': DateTime.now().toIso8601String(),
+      }));
+    } catch (_) {}
+
     debugPrint(
         '💾 TTS Cache saved: ${text.substring(0, text.length.clamp(0, 30))}...');
 
@@ -171,10 +192,27 @@ class TtsCache {
     final dir = Directory(await _cachePath);
     if (!await dir.exists()) return;
 
-    // Thu thập tất cả file kèm thời gian sửa đổi cuối cùng.
+    // Thu thập các file AUDIO (bỏ phụ chú `.json` — nếu tính cả chúng thì
+    // ngưỡng dung lượng bị thổi phồng gấp đôi và xoá nhầm).
     final files = <FileSystemEntity>[];
+    final sidecars = <File>[];
     await for (final entity in dir.list()) {
-      if (entity is File) files.add(entity);
+      if (entity is! File) continue;
+      if (entity.path.endsWith('.json')) {
+        sidecars.add(entity);
+        continue;
+      }
+      files.add(entity);
+    }
+    // Dọn phụ chú mồ côi (audio đã bị xoá ở lần trước).
+    for (final sidecar in sidecars) {
+      final audioPath =
+          sidecar.path.substring(0, sidecar.path.length - '.json'.length);
+      if (!await File(audioPath).exists()) {
+        try {
+          await sidecar.delete();
+        } catch (_) {}
+      }
     }
     if (files.isEmpty) return;
 
@@ -200,6 +238,10 @@ class TtsCache {
       final file = f as File;
       final size = await file.length();
       await file.delete();
+      // Xoá phụ chú đi kèm để không còn rác `.json` trỏ vào file đã mất.
+      try {
+        await File('${file.path}.json').delete();
+      } catch (_) {}
       totalBytes -= size;
     }
   }
@@ -240,6 +282,49 @@ class TtsCache {
     return null;
   }
 
+  /// Xoá mọi bản ghi của MỘT giọng (mọi engine/biến thể/tốc độ/cao độ).
+  ///
+  /// Vì sao cần: khoá cache là md5 của `engine_lang_voice_variant_speed_pitch_text`
+  /// — **không** chứa nội dung mẫu hay thời điểm tạo giọng. Người dùng tạo lại
+  /// giọng cùng tên (`Hải Đăng` → thu lại mẫu → tạo lại) thì voiceId không đổi,
+  /// nên các bản ghi do tham chiếu HỎNG cũ vẫn còn và được phát lại ⇒ lỗi
+  /// "ngắt quãng" tiếp tục tái hiện dù mã đã sửa. Xoá theo tiền tố không thể
+  /// (khoá là hash), nên dò ngược: mỗi file cache lưu phụ chú JSON cạnh file
+  /// (`<key>.json`, xem [put]) — đọc `voiceId` trong đó rồi xoá cặp file.
+  Future<void> clearVoice(String voiceId) async {
+    final wanted = voiceId.trim();
+    if (wanted.isEmpty) return;
+    final dir = Directory(await _cachePath);
+    if (!await dir.exists()) return;
+    var removed = 0;
+    try {
+      await for (final entity in dir.list()) {
+        if (entity is! File || !entity.path.endsWith('.json')) continue;
+        String? owner;
+        try {
+          final meta = jsonDecode(await entity.readAsString());
+          if (meta is Map) owner = meta['voiceId']?.toString();
+        } catch (_) {
+          continue; // phụ chú hỏng: để nguyên, không xoá bừa
+        }
+        if (owner == null || owner.trim() != wanted) continue;
+        final audio = File(
+          entity.path.substring(0, entity.path.length - '.json'.length),
+        );
+        try {
+          if (await audio.exists()) await audio.delete();
+          await entity.delete();
+          removed++;
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('⚠️ TTS Cache: không xoá được cache của giọng "$wanted": $e');
+    }
+    if (removed > 0) {
+      debugPrint('🧹 TTS Cache: đã xoá $removed bản ghi của giọng "$wanted"');
+    }
+  }
+
   /// Xóa cache
   Future<void> clear() async {
     final dir = Directory(await _cachePath);
@@ -257,7 +342,9 @@ class TtsCache {
 
     int totalBytes = 0;
     await for (final entity in dir.list()) {
-      if (entity is File) {
+      // Chỉ tính audio: phụ chú `.json` chỉ vài trăm byte nhưng làm sai lệch
+      // con số người dùng thấy trong Cài đặt.
+      if (entity is File && !entity.path.endsWith('.json')) {
         totalBytes += await entity.length();
       }
     }
@@ -271,7 +358,7 @@ class TtsCache {
 
     int count = 0;
     await for (final entity in dir.list()) {
-      if (entity is File) count++;
+      if (entity is File && !entity.path.endsWith('.json')) count++;
     }
     return count;
   }

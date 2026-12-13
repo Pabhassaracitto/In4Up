@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**335 card** — 🔨 **15** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**337 card** — 🔨 **15** đang làm · 📋 **61** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -131,10 +131,12 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **READ-IMPORT-001** — I4U Read Import Many: đánh giá độ khó + bổ sung nghĩa/IPA/ví dụ khi nhập batch
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 
-### 📋 Đề xuất (chưa nhận) (59)
+### 📋 Đề xuất (chưa nhận) (61)
 
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
+- **SARA-BACKGROUND-READ-001** — Sara đọc nền và bong bóng Android cho Web/PDF/Đọc
+- **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
 - **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
@@ -217,6 +219,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 |---|---|---|---|
 | READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | ⏳ **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** (cuộn mượt, ảnh trước/sau, nút câu trên tablet) · trước: 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc 
 | READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | ⏳ **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** · trước: 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc 
+| SARA-BACKGROUND-READ-001 | Sara đọc nền và bong bóng Android cho Web/PDF/Đọc | 📋 proposed — THU-24, chờ quyết định Owner; chưa code | [THU-24](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) |
+| GLIB-CONTRIBUTOR-001 | Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung | 📋 proposed — chờ nhận THU-23 và tài liệu | [THU-23](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) |
 | SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
 | VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
 | LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |

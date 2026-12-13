@@ -69,6 +69,8 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-24 | `SARA-BACKGROUND-READ-001` | [Sara đọc nền và bong bóng Android — rà phương án, chưa code](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) | 📬 CHỜ NHẬN · chờ Owner chốt |
+| THU-23 | `GLIB-CONTRIBUTOR-001` | [Cộng tác viên soạn pack và chuẩn bị công bố Thư Viện Chung](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) | 📬 CHỜ NHẬN · chờ tài liệu |
 | THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 📬 CHỜ NHẬN |
 | THU-21 | `LHB-OCR-QUICK-002` | [Thực hiện OCR/tạo lời sau khảo sát THƯ-16](../Bangiao/THU-21-LHB-OCR-QUICK-002.md) | 📬 CHỜ NHẬN |
 | THU-20 | `VOCAB-CUTOUT-FIX-002` | [Hoàn tất crop/tách nền, chuyển giao THƯ-15](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md) | 📬 CHỜ NHẬN |

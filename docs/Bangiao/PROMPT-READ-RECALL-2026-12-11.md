@@ -1,6 +1,8 @@
 # PROMPT v3 — Quãng nhớ trong tab Đọc
 
-> **Từ:** nhánh `arena/15fe4d7b-in4up` (tài liệu/mockup — **không đụng `lib/`**)
+> **HUB: tài liệu lịch sử, chưa cấp việc READ-RECALL-001; không dùng nguyên văn để code.** Phải đọc `DINH-CHINH-READ-RECALL-001.md` và THƯ-11 trước. Các tuyên bố số liệu/cấu trúc bên dưới có thể sai hoặc đã cũ; test Python 28 ca chỉ mô phỏng, không phải test Dart; A/B/C NFC chưa chọn.
+
+> **Từ:** nhánh `arena/15fe4d7b-in4up` (nhánh tài liệu/mockup — **không đụng `lib/`**)
 > **Đến:** HUB `arena/01a0251e-in4up`
 > **Ngày:** 2026-12-11 · **Bản:** **v3** — thay hoàn toàn v1/v2
 > **Người thẩm định:** HUB — v1 bắt **3 lỗi**, v2 bắt **3 lỗi nữa**; nhánh tài liệu kiểm lại

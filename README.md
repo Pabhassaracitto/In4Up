@@ -9,7 +9,7 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **318** rows; **154** done, **117** in flight, **41** proposed, **5** blocked (**100** cards await on-device acceptance).
+- Kanban: **337** rows; **154** done, **15** in flight, **59** proposed, **5** blocked (**104** cards await on-device acceptance).
 - **1149** Dart files; **479,385** lines in `lib/`; **589** `*_test.dart` files.
 - **127** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
 - **32** self-contained domain modules; **686 files** in features; **7,822** lines native; 22 workflows.
@@ -84,8 +84,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **335** rows — ✅ **154** done · 🔨 **15** in flight · 📋 **57** proposed · 🚫 **5** blocked · ⏳ **104** awaiting QA |
-| Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| Work cards on the board | **337** rows — ✅ **154** done · 🔨 **15** in flight · 📋 **59** proposed · 🚫 **5** blocked · ⏳ **104** awaiting QA | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | App version in `pubspec.yaml` | `1.40.2+47` (`versionCode 47` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Architecture decisions | **127** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
@@ -613,7 +612,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**15** cards in flight, **57** proposed, **104** waiting on QA). The shape of the queue today:
+Tracked live on the Kanban board (**15** cards in flight, **59** proposed, **104** waiting on QA). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

@@ -1,12 +1,16 @@
 # Bộ não phát triển In4Up — công thức g = η × λ × n × ln(γ)
 
-> **Trạng thái:** proposed — chờ owner duyệt (ADR-0102)
+> **Trạng thái HUB: BẢN ĐỀ XUẤT để thảo luận, chưa được Owner phê duyệt.** Nguồn: PR #357 · READ-RECALL-001, head `adfc01d8`. Việc nhập tài liệu không phải chấp nhận ADR, công thức, số liệu, thay đổi tab hay lộ trình; các câu mang giọng quyết định ở dưới chỉ là đề xuất của tác giả. Không triển khai theo tài liệu này nếu chưa có thư/quyết định riêng. Các số liệu repo là ảnh chụp cũ, không phải số hiện tại; % và điểm số là giả định, không phải đo hành vi hay kết quả học tập.
+>
+> **Lưu ý phép đo NFC:** số 14 thường + 14 hoa = 28 chỉ là kết quả **mô phỏng Python**, không phải phép đo Dart thật; 16 cặp cùng ccc là câu hỏi về chính sách so khớp, không phải lỗi NFC. Cần test Dart trực tiếp và QA trước khi kết luận về app. A/B/C chưa chọn. Xem `docs/Bangiao/DINH-CHINH-READ-RECALL-001.md`; THƯ-11 đã cấp để sửa phép mũ, THƯ-12 kiểm GPL chưa cấp.
+>
+> ADR-0102 và tài liệu/slide trực quan được dẫn bên dưới là bản trên nhánh đề xuất, **chưa được HUB nhập hoặc duyệt**. Đặc biệt số ADR cần kiểm trùng với công việc khác trước khi cấp.
 > **Phạm vi:** triết lý + cách đo + cách đặt tên điều hướng. **Không phải** đặc tả tính năng.
 >
 > ### ⚠️ Đây là **mô hình thiết kế / ẩn dụ**, KHÔNG phải kết quả thực nghiệm (HUB bắt ở `1553714a`)
 >
 > `g = η·λ·n·ln(γ)` là **cách nói một ý tưởng bằng ký hiệu** — để quyết định thiết kế cho nhất
-> quán. Nó **không** được kiểm bằng thực nghiệm, **không** có nghiên cứu nào cho ra dạng hàm này,
+> quán. Cách áp dụng và biến `η` cho việc học ở In4Up **chưa** được kiểm bằng thực nghiệm,
 > và **không** dùng để dự đoán. Ba giới hạn phải nói rõ:
 >
 > | Chỗ | Sự thật |
@@ -37,14 +41,14 @@ g = η × λ × n × ln(γ)
 | **η** | hiệu suất chuyển hóa | (hao phí) | `1 − điện trở` | nỗ lực thành nhiệt |
 | **g** | người học tiến bộ thật | Giải thoát | recall đúng · interval đổi | — |
 
-Là **phép nhân**. Một biến bằng 0 thì g bằng 0, hai biến còn lại cao đến đâu cũng vô ích.
+Là **phép nhân**: nếu một thừa số bằng 0 thì g bằng 0. Riêng γ phải dương để ln(γ) xác định; khi γ = 1 thì ln(γ) = 0. Đây là ẩn dụ thiết kế, không phải phép đo năng lực học.
 
 ### Vì sao phải thêm η
 
 Công thức gốc ngầm giả định **mọi nỗ lực đều thành bàn thắng**. Thực tế thì không:
 
 ```
-30 phút mở app  →  12 phút thật sự đổi trạng thái hiểu biết   →   η = 40%
+Ví dụ giả định: 30 phút mở app  →  12 phút tương tác   →   η proxy = 40% (không đo trực tiếp mức hiểu)
 ```
 
 Điện trở ăn vào `n` **trước khi** `n` kịp thành bàn thắng. Bỏ η đi thì mọi báo cáo "người dùng học 30 phút/ngày" đều là số đẹp nhưng vô nghĩa.
@@ -577,7 +581,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > ba vùng (0 nhịp = vững · 1 nhịp = đang phai · 2 nhịp = sắp quên). **Không** đổi `0,4/0,3/0,3`,
 > **không** đổi tab Nhớ, **không** cần ADR mới.
 >
-> **Đánh đổi đã chấp nhận:** `recency` không tính `accuracy` ⇒ từ ôn sai nhiều lần nhưng vừa ôn
+> **Đánh đổi tác giả đề xuất, chưa được Owner chốt:** `recency` không tính `accuracy` ⇒ từ ôn sai nhiều lần nhưng vừa ôn
 > vẫn "vững". `accuracy` **vẫn còn nguyên** trong tab Nhớ và `WordMiniPop` — không mất dữ liệu,
 > chỉ không đưa lên **gạch chân**.
 >
@@ -585,7 +589,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > xong** cho `0,5×1 + 0,5×0,4 = 0,70` = **"vững"**. Từ vừa ôn thì luôn xanh, bất kể sai bao
 > nhiêu ⇒ gạch chân gần như **một màu**. Vẽ ra cũng bằng không.
 >
-> > ### Chuẩn hoá Unicode: **14 ca lệch NFC thật · 16 cặp là chính sách** (đo bằng `tool/do_nfc_viet.py`)
+> > ### Chuẩn hoá Unicode: **14 ca thường theo mô phỏng Python · 16 cặp chính sách** (chưa test Dart)
 >
 > Prompt v1–v3 ghi `normalize()` — **không tồn tại** trong Dart core. Hàm có sẵn
 > `ShadowingTextScorer.composeNfc` (bảng tay **251 cặp**) đo trên **76 đầu vào**
@@ -594,14 +598,13 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 >
 > | | |
 > |---|---|
-> | **(1) canonical reordering** | **14 ca LỆCH NFC THẬT** (`tool/do_nfc_viet.py`): `ậ ặ ệ ộ` (nặng 220 sau mũ 230) + `ờ ớ ở ỡ ợ ừ ứ ử ữ ự` (thanh 230 trước móc 216) |
+> | **(1) canonical reordering** | **14 ca lệch NFC theo mô phỏng Python** (`tool/do_nfc_viet.py`), chưa chạy Dart: `ậ ặ ệ ộ` (nặng 220 sau mũ 230) + `ờ ớ ở ỡ ợ ừ ứ ử ữ ự` (thanh 230 trước móc 216) |
 > | **(2) hai dấu cùng ccc** | **16 cặp ↔ 16 ký tự**: `ằ ắ ẳ ẵ ầ ấ ẩ ẫ ề ế ể ễ ồ ố ổ ỗ` — Unicode **không** tương đương, gộp là **quyết định của In4Up**, không phải NFC |
 > | **Bảng đã đủ chưa?** | **ĐÃ ĐỦ** 10 cặp `ơ`/`ư`+thanh ở `:275–284`. Tôi từng khai "thiếu 10 cặp" — **SAI** |
 > | **Gốc** | móc `U+031B` ccc **216** · nặng `U+0323` ccc **220** · **mũ/trăng/huyền/sắc/ngã/hỏi đều ccc 230** ⇒ Unicode **không sắp lại** ⇒ cả hai thứ tự đều là input hợp lệ; bảng chỉ có dạng "biến âm trước" |
 >
 > **Ba lần tôi khai sai, cùng một chỗ:** (1) *"NFC và NFD ra hai khoá khác nhau"* — sai, NFD chuẩn
-> đi qua đủ · (2) *"thiếu 4 tổ hợp"* — chỉ là phần **nhìn thấy** khi thử NFD chuẩn, con số thật
-> **30** · (3) *"gọi `composeNfc` hai lượt là đủ"* — **sai**: lặp không tạo ra phép gộp mà bảng
+> đi qua đủ · (2) *"thiếu 4 tổ hợp"* — chỉ là phần **nhìn thấy** khi thử NFD chuẩn; con số **30** từng nêu cũng đã rút · (3) *"gọi `composeNfc` hai lượt là đủ"* — **sai**: lặp không tạo ra phép gộp mà bảng
 > không có (`ê`+`U+0323` vẫn rời sau 3 lượt).
 >
 > **14 ca canonical-reordering — phương án A/B/C CHƯA được chọn; khuyến nghị của tôi là B (hàm cục bộ, KHÔNG đổi hàm dùng chung), chờ owner quyết** (chi tiết:

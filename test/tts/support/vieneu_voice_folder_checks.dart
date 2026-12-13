@@ -111,17 +111,21 @@ Uint8List _encodeStereoWav16(
 ///   `prompt_tts_voice_clone.cpp:89-91`  → `resample_mono_torchaudio_sinc_hann()`
 ///   `MossAudioTokenizerCodecRuntime::encode` → `moss_audio_tokenizer_nano_config()`
 ///   → 48000 Hz, 3840 mẫu/frame (80 ms), 16 codebook.
-/// Nên native resample ĐÚNG chuẩn; lỗi 1.40.1 là **đưa vào tham chiếu chỉ còn
-/// dải tới 8 kHz** (ghi thẳng 16 kHz), khiến phụ âm xát/bật + hơi thở không có
-/// trong bộ mã ⇒ đọc lại rỗng/ngắt đúng những chỗ ấy.
+/// Nên native resample ĐÚNG chuẩn. Khuyết điểm ĐO ĐƯỢC của 1.40.1: đưa vào
+/// tham chiếu một tín hiệu chỉ còn dải tới 8 kHz (ghi thẳng 16 kHz), nên phụ âm
+/// xát/bật + hơi thở không có trong bộ mã.
+///
+/// ⚠️ Phần SUY LUẬN, chưa nghe thử: rằng "không có phụ âm trong tham chiếu" là
+/// nguyên nhân chính của triệu chứng ngắt. Ngoài nó còn lỗi mối nối (xung biên
+/// độ) và lỗi độ dài DSP, cùng khoảng trống giữa chunk khi PHÁT (chưa sửa).
 void registerVieneuCloneArtifactChecks() {
-  group('TTS-001-CLONE-ARTIFACT — gốc của tiếng ngắt quãng khi đọc giọng clone', () {
+  group('TTS-001-CLONE-ARTIFACT — khuyết điểm tham chiếu của giọng clone', () {
     test('A. tốc độ đích = 48000 Hz, và KHÔNG BAO GIỜ hạ mẫu tham chiếu xuống thấp hơn', () {
       // `moss_audio_tokenizer_nano_config()` = 48000 Hz / 3840 mẫu (80 ms) / 16 RVQ.
       expect(kVieneuTargetSampleRate, 48000);
       // Ghi âm phải giữ trọn dải tới 24 kHz ⇒ ghi đúng tốc độ đích.
       expect(kVieneuCaptureSampleRate, kVieneuTargetSampleRate,
-          reason: 'Ghi 16 kHz rồi nội suy lên chỉ còn dải tới 8 kHz — gốc lỗi 1.40.1');
+          reason: 'Ghi 16 kHz thì mất dải trên 8 kHz — khuyết điểm đo được của 1.40.1');
       expect(kVieneuLegacyCaptureSampleRate, 16000);
       expect(kVieneuNormalizedReferenceFileName, contains('48k'));
       expect(isLegacyVieneuNormalizedReference('/x/reference_16k_mono.wav'), isTrue);
@@ -192,7 +196,7 @@ void registerVieneuCloneArtifactChecks() {
       // `RecordConfig` nhận tốc độ qua tham số `rate` của closure `startAt`;
       // bất biến thật là TỐC ĐỘ CHÍNH lấy từ hằng số, không phải số viết tay.
       expect(src.contains('const int primaryRate = kVieneuCaptureSampleRate;'), isTrue,
-          reason: 'Ghi 16 kHz là gốc lỗi 1.40.1 — phải lấy từ hằng số, không ghim số');
+          reason: 'Ghi 16 kHz làm mất dải trên 8 kHz — phải lấy từ hằng số, không ghim số');
       expect(src.contains('await startAt(primaryRate);'), isTrue);
       // Không được ghi thẳng 16 kHz ở bất kỳ đâu.
       expect(RegExp(r'startAt\(\s*16000\s*\)').hasMatch(src), isFalse);

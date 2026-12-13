@@ -133,11 +133,17 @@ void main() {
   Future<void> fill(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('around-gallery')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('around-word')), 'kettle');
-    await tester.enterText(
-      find.byKey(const ValueKey('around-meaning')),
-      'ấm nước',
-    );
+    final list = find.byType(ListView).first;
+    final scrollable = find.descendant(
+      of: list,
+      matching: find.byType(Scrollable),
+    ).first;
+    final word = find.byKey(const ValueKey('around-word'));
+    await tester.scrollUntilVisible(word, 200, scrollable: scrollable);
+    await tester.enterText(word, 'kettle');
+    final meaning = find.byKey(const ValueKey('around-meaning'));
+    await tester.scrollUntilVisible(meaning, 200, scrollable: scrollable);
+    await tester.enterText(meaning, 'ấm nước');
     tester.testTextInput.hide();
     await tester.pump();
   }
@@ -334,6 +340,7 @@ void main() {
               )
               .first,
         );
+        await tester.ensureVisible(button);
         await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
@@ -518,10 +525,12 @@ void main() {
       end.dy,
     )!;
     final drag = await tester.startGesture(origin + start);
+    await tester.pump();
     await drag.moveTo(
       origin + end,
       timeStamp: const Duration(milliseconds: 200),
     );
+    await tester.pump();
     await drag.up();
     await tester.pumpAndSettle();
 
@@ -827,8 +836,17 @@ void main() {
       final viewportSemantics = tester.getSemantics(
         find.byKey(const ValueKey('around-crop-viewport-semantics')),
       );
-      expect(viewportSemantics.label, 'Vùng chọn crop ảnh');
-      expect(viewportSemantics.hint, contains('Kéo để chọn vùng'));
+      expect(
+        viewportSemantics.label,
+        AppUITranslations.translate('Vùng chọn crop ảnh', 'en'),
+      );
+      expect(
+        viewportSemantics.hint,
+        AppUITranslations.translate(
+          'Kéo để chọn vùng; nếu không thể kéo, hãy chọn Dùng toàn bộ ảnh.',
+          'en',
+        ),
+      );
       final wholePhoto = find.byKey(const ValueKey('around-crop-whole'));
       expect(
         tester.getSemantics(wholePhoto).hasFlag(SemanticsFlag.isButton),

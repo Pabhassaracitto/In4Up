@@ -50,7 +50,9 @@ Uint8List _pngHeaderWithDimensions(int width, int height) {
   return bytes;
 }
 
-void main() {
+void main() => registerAroundMeCutoutTests();
+
+void registerAroundMeCutoutTests() {
   group('AroundMeCropViewport', () {
     test('maps a landscape drag after top letterboxing to source pixels', () {
       const viewport = AroundMeCropViewport(

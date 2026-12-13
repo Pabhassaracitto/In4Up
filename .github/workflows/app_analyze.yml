@@ -224,7 +224,6 @@ jobs:
                    test/vocab_image_search_test.dart \
                    test/around_me_recognition_test.dart \
                    test/around_me_capture_test.dart \
-                   test/around_me_cutout_test.dart \
                    test/around_me_screen_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -11,6 +12,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/features/vocab_image/around_me_capture.dart';
 import 'package:in4up/features/vocab_image/around_me_cutout.dart';
 import 'package:in4up/features/vocab_image/around_me_screen.dart';
+import 'around_me_cutout_test.dart' as cutout_tests;
 
 Uint8List twoTonePhoto() {
   final image = img.Image(width: 200, height: 100, numChannels: 3);
@@ -64,6 +66,7 @@ class FakeRecognition extends AroundMeRecognition {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  cutout_tests.registerAroundMeCutoutTests();
   final photo = Uint8List.fromList(
     img.encodePng(img.Image(width: 20, height: 10)),
   );
@@ -505,7 +508,10 @@ void main() {
       end.dy,
     )!;
     final drag = await tester.startGesture(origin + start);
-    await drag.moveTo(origin + end, time: const Duration(milliseconds: 200));
+    await drag.moveTo(
+      origin + end,
+      timeStamp: const Duration(milliseconds: 200),
+    );
     await drag.up();
     await tester.pumpAndSettle();
 

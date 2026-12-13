@@ -1,53 +1,97 @@
-# HQ-003 — cổng ghi `docs/project/AGENT-SYNC.md` cần thêm vùng `SAFE` (đã làm) + 2 việc còn nợ của `SAFE-EDGE-001`
+# HQ-003 — `SAFE-EDGE-001`: bàn giao phần cổng/README cho nhánh tích hợp
 
 - **Từ (nhánh):** `arena/7f4a4c37-in4up` (SAFE-EDGE-001, THƯ 19)
 - **Đến (nhánh):** `arena/01a0251e-in4up` (cổng tích hợp `251e`)
 - **Mã việc:** `SAFE-EDGE-001`
-- **Trạng thái:** ⏳ mở
+- **Trạng thái:** ⏳ mở (2 việc còn nợ, xem §2–§3)
 
-## 1. Cổng `ma_viec_guard.py` — ĐÃ thêm `SAFE` (nhánh con tự sửa vì bắt buộc)
+## 1. Cổng `ma_viec_guard.py` — KHÔNG còn cần nhánh con sửa (đã tự xong ở base)
 
-`THU-19` cấp mã `SAFE-EDGE-001`; `KANBAN.md` và `MAILBOX.md` đã có dòng này
-trước khi có agent nhận. Nhưng `tool/ma_viec_guard.py` (phép 5) chỉ nhận
-`VALID_AREAS` cũ ⇒ dòng `AGENT-SYNC` bắt buộc để nhận việc bị **ĐỎ ngay**, và
-cách "sửa" duy nhất là đổi mã lệch khỏi thư/KANBAN — đúng thứ cổng này sinh ra
-để chặn.
+Lần nhận việc đầu tiên (2026-12-12), `VALID_AREAS` chưa có vùng `SAFE` nên dòng
+`AGENT-SYNC` bắt buộc để nhận `SAFE-EDGE-001` bị **ĐỎ** ngay ở phép 5 — và cách
+"sửa" duy nhất khi đó là đổi mã lệch khỏi THU-19/KANBAN, đúng thứ cổng sinh ra
+để chặn. Nhánh con đã thêm `"SAFE"` (kèm chú thích) để gỡ chặn.
 
-- Đã thêm duy nhất một vùng: `"SAFE"`, kèm chú thích lý do, vào **cả**
-  `tool/ma_viec_guard.py` và bản sao `tool/agent-kit/ma_viec_guard.py`
-  (`diff` hai tệp = rỗng, đúng điều kiện step "Bản sao agent-kit khớp bản thật").
-- Vùng `SAFE` có tiền lệ: `SAFE-INSET-001` (KANBAN, 2026-11-08) — cùng nghĩa
-  "vùng an toàn hệ thống".
-- Kiểm: `python3 tool/ma_viec_guard.py --check` → **exit 0**, 0 Đỏ
-  (còn 3 Vàng "mã mồ côi" có sẵn từ trước + dòng của việc này).
-  `python3 tool/test_ma_viec_guard.py` → **25/25 ca đạt** (gồm ca "mã rác vùng
-  lạ ⇒ ĐỎ", nên việc nới vùng này không làm cổng mù).
-- `tool/*.py` là file nam châm (`CAM`): nhánh con sửa nên **cổng cần duyệt tay**
-  (nhãn `nam-cham:owner-duyet`) hoặc tự áp lại khi hấp thụ. Nếu cổng không đồng
-  ý nới vùng, phương án thay thế là cổng tự đổi mã thành `AUDIT-…` — nhưng như
-  vậy lệch với KANBAN/MAILBOX/THU-19 nên nhánh này KHÔNG chọn.
-
-## 2. README stats — nhánh con không tự sửa
-
-`scripts/check_commit_ready.py` (trước và sau thay đổi của nhánh này) báo:
+**Nay không cần nữa:** base `da360f4` (`fix(gate): công nhận vùng LISTEN và
+SAFE đã được cấp việc`) đã tự thêm `SAFE`. Nhánh này đã **rebase lên `da360f4`
+và bỏ hẳn phần sửa `tool/` của mình**:
 
 ```
-[FAIL] README.md: thiếu/sai số liệu -> ['1.40.2+47', '**479,569** lines']
-[FAIL] README.vi.md: thiếu/sai số liệu -> ['**479.569** dòng']
+git diff origin/arena/01a0251e-in4up HEAD -- tool/     # ⇒ rỗng
 ```
 
-Đây là **nợ có sẵn trên `251e`** (không do nhánh này: chạy cùng lệnh trên cây
-sạch `e6bdbb5` cũng FAIL y hệt). README là file nam châm ⇒ đề nghị cổng chạy
-`python3 tool/refresh_readme_stats.py` sau khi hấp thụ.
+Hệ quả: không còn xung đột nam châm (`tool/*.py` = `CAM`) và không cần nhãn
+`nam-cham:owner-duyet` cho nhánh này.
 
-## 3. `lib/screens/main_shell.dart` — file nam châm, nhánh con KHÔNG sửa
+```
+BASE_SHA=origin/arena/01a0251e-in4up HEAD_SHA=HEAD \
+  PR_HEAD=arena/7f4a4c37-in4up python3 tool/nam_cham_guard.py --ci
+# 18 tệp đổi · 0 lỗi ĐỎ (2 VÀNG README = cổng README tự ghi, không tính agent con)  ⇒ exit 0
+python3 tool/ma_viec_guard.py --check    # exit 0, 0 Đỏ, 3 Vàng "mã mồ côi" có sẵn
+python3 tool/test_ma_viec_guard.py       # 27/27 ca đạt (base đã nâng 25 → 27)
+```
 
-Nhánh này **không cần** đổi shell: thanh tab đáy và rail dọc đã đúng
-(`_buildBottomNav` bọc `SafeArea(top: false)`, rail bọc `SafeArea(top: false)`,
-cụm đáy nằm trong `bottomNavigationBar` nên Flutter tự cộng chiều cao thật).
-Việc duy nhất nhánh này phát hiện ở shell được nêu trong PR (log đo), không sửa.
+## 2. README stats — nợ CÓ SẴN trên base, nhánh con không tự sửa
 
-## Ghi chú
+`tool/refresh_readme_stats.py --check` **đỏ y hệt trên `origin/arena/01a0251e-in4up`
+(`da360f4`)** khi chưa có commit nào của nhánh này:
 
-Không chờ trả lời để làm tiếp: nhánh này đã tự chọn phương án nêu ở §1 và ghi
-rõ cách kiểm. Nếu quá 2 lượt không có phản hồi, coi §1 là mặc định.
+```
+[FAIL] README.md: thiếu/sai số liệu -> ['1.40.2+47']
+```
+
+Đo trên `da360f4`: `pubspec.yaml` = `1.40.2+47`, nhưng README chỉ có
+`1.39.0+44` (badge dòng 29 + bảng dòng 89) và không có chuỗi `1.40.2+47`.
+Cổng `Số liệu README (cổng tự ghi)` tự bổ sung dòng/file nhưng **không** cập
+nhật số version ⇒ tự nó không gỡ được. README là nam châm ⇒ nhánh con không
+sửa; đề nghị cổng sửa (`refresh_readme_stats.py` nên ghi cả version từ
+`pubspec.yaml`).
+
+Vì vậy `Docs stats guard` / `Design guard` (bước `README stats --check`) đỏ ở
+**cả base lẫn nhánh** — không phải hồi quy của `SAFE-EDGE-001`.
+
+## 3. `lib/screens/main_shell.dart` — ĐÃ sửa (khác bản bàn giao trước)
+
+Bản HQ-003 trước ghi "shell không cần sửa". **Sai**, đã sửa lại sau khi đọc mã
+nguồn `Scaffold` (fetch `packages/flutter/lib/src/material/scaffold.dart`):
+
+- `Scaffold` chỉ `removeTopPadding: widget.appBar != null`. Shell **không** dùng
+  `Scaffold.appBar:` (thanh trên là hàng tự dựng trong `body`) ⇒ `padding.top`
+  vẫn còn, `SafeArea` của body chừa đỉnh, còn thanh tự dựng thì **không** ⇒
+  thanh nằm dưới vùng giờ/pin/tai thỏ, đồng thời có dải trống thừa phía trên.
+- Nay: `SafeArea(top: false, bottom: false)` cho body + thanh trên cộng
+  `systemTopInset(context)` (`MediaQuery.viewPaddingOf.top`, hàm mới trong
+  `lib/utils/system_insets.dart`).
+
+## 4. Việc của cổng khi hấp thụ
+
+1. Chạy `python3 tool/refresh_readme_stats.py` (và sửa để ghi cả version) — §2.
+2. Không cần áp lại gì từ `tool/` của nhánh (đã bỏ) — §1.
+3. QA máy thật vẫn là hạng mục **chưa kiểm** (sandbox không có Flutter SDK/thiết
+   bị): xoay ngang, tai thỏ, gesture + 3 nút, iOS home indicator, bàn phím,
+   fullscreen video.
+
+## 5. Vì sao cổng README tự sửa vẫn để đỏ (đo được, không suy đoán)
+
+Ba workflow cùng đỏ trên mọi nhánh, kể cả base:
+
+| workflow | bước đỏ | đo được |
+|---|---|---|
+| `Docs stats guard` | `Check README stats` | `refresh_readme_stats.py --check` → `[FAIL] README.md: thiếu/sai số liệu -> ['1.40.2+47']` |
+| `Design guard` | `README stats --check` | cùng phép kiểm trên |
+| `Số liệu README (cổng tự ghi)` | `Ghi số liệu nếu lệch` | `readme_stats_fix.py --ap-dung` trên cây sạch `da360f4`: **0 tệp đổi**, chỉ in 4+3 cảnh báo "dòng đã đổi câu chữ" |
+
+Nguyên nhân gốc (2 lỗi trong cổng, KHÔNG phải do nhánh con):
+
+1. `readme_stats_fix.py` chỉ thay các mẫu **đã có sẵn trong README**; mẫu cũ
+   (`**31** self-contained`, `**665 files**`, `**118** cards in flight, **34**
+   proposed`) đã bị đổi câu chữ trong README ⇒ không mẫu nào khớp ⇒ cổng in cảnh
+   báo và **không ghi gì** ⇒ `--check` vẫn đỏ vĩnh viễn.
+2. Chuỗi version: `check()` đòi `f"{s['version']}"` = `1.40.2+47`, nhưng README
+   ghi version dạng `1.39.0+44` trong câu văn (`pubspec-1.39.0+44`, bảng dòng 89)
+   — không có mẫu thay ⇒ kể cả khi (1) được sửa, version vẫn đỏ.
+
+Đề nghị (thuộc `tool/*.py` + `README*` = nam châm, cổng phải tự làm): cho
+`readme_stats_fix.py` thay theo **số liệu đo được** thay vì theo câu, và thêm
+mẫu version hiện hành; hoặc hạ `version` khỏi `check()` nếu README cố ý chỉ ghi
+version phát hành gần nhất.

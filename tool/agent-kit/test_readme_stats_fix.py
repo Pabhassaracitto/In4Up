@@ -84,17 +84,28 @@ def dung_repo(tmp: Path) -> None:
     en[12] = "- **1** Dart files; **4** lines in `lib/`; **1** `*_test.dart` files."
     en[13] = "- **1** ADR files; **1** PLAN entries; **1** ARB catalogues; **1** message keys."
     en[14] = "- **1** self-contained domain modules; **1 files** in features; **0** lines native; 1 workflows."
+    en[28] = "[![App version](https://img.shields.io/badge/pubspec-0.0.0%2B0-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)"
     en[86] = "| Work cards on the board | **2** rows — ✅ **1** done · 🔨 **1** in flight · 📋 **0** proposed · 🚫 **0** blocked · ⏳ **0** awaiting device |"
-    en[88] = "| Architecture decisions | **1** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |"
-    en[89] = "| Accepted plans | **1** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |"
-    en[90] = "| Code size | **1** Dart files · **4** lines in `lib/` · **1** `*_test.dart` files |"
-    en[92] = "| UI locales | **1** ARB catalogues · **1** message keys in `app_en.arb` |"
-    en[92] = en[92]
+    en[88] = "| App version in `pubspec.yaml` | `0.0.0+0` (`versionCode 0` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |"
+    en[89] = "| Architecture decisions | **1** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |"
+    en[90] = "| Accepted plans | **1** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |"
+    en[91] = "| Code size | **1** Dart files · **4** lines in `lib/` · **1** `*_test.dart` files |"
+    en[92] = "| Hand-written native code | **0** lines C/C++ (DSP + FFI glue) on top of submodules |"
+    en[93] = "| UI locales | **1** ARB catalogues · **1** message keys in `app_en.arb` |"
+    en[446] = "| `lib/features/` | **0** self-contained domain modules — **0 files** (example modules) |"
     en[451] = "| `lib/l10n/` | 1 ARB catalogues × **1** keys + generated localisations |"
     en[457] = "| `docs/` | Governance, Kanban (+ self-generated status index), **1** plans, **1** ADR files, agent skills, handovers, user guide |"
     en[458] = "| `test/`, `tool/`, `scripts/` | **1** `*_test.dart` files, i18n tooling, CI helpers, importers |"
+    en[615] = "Tracked live on the Kanban board (**0** cards in flight, **0** proposed, **0** waiting on device acceptance). The shape of the queue today:"
     (tmp / "README.md").write_text("\n".join(en), encoding="utf-8")
-    (tmp / "README.vi.md").write_text("\n".join(["x"] * 1000), encoding="utf-8")
+
+    vi = ["x"] * 1000
+    vi[28] = "[![Phiên bản app](https://img.shields.io/badge/pubspec-0.0.0%2B0-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)"
+    vi[88] = "| Phiên bản trong `pubspec.yaml` | `0.0.0+0` (`versionCode 0` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |"
+    vi[445] = "| `lib/l10n/` | 26 bộ ARB × **1** key + generated localisations |"
+    vi[446] = "| `native/` | · **7.822** dòng C/C++ tự viết |"
+    vi[589] = "Theo dõi trực tiếp trên bảng Kanban (**0** thẻ đang làm, **0** đề xuất, **0** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:"
+    (tmp / "README.vi.md").write_text("\n".join(vi), encoding="utf-8")
 
 
 def main() -> int:
@@ -109,18 +120,39 @@ def main() -> int:
         mod = nap_module(tmp)
         truoc = (tmp / "README.md").read_text(encoding="utf-8").split("\n")
         s = mod.measure()
-        canh_bao = mod.ap_dung(s, tmp / "README.md", mod.DONG_EN, mod.THAY_SO_EN, mod._so_trong_dong(s))
+        canh_bao = mod.ap_dung(s, tmp / "README.md", mod.DONG_EN, mod.THAY_SO_EN)
         sau = (tmp / "README.md").read_text(encoding="utf-8").split("\n")
+        p_vi = tmp / "README.vi.md"
+        canh_bao_vi = mod.ap_dung(s, p_vi, mod.DONG_VI, mod.THAY_SO_VI)
+        sau_vi = p_vi.read_text(encoding="utf-8").split("\n")
         total += 1
-        # dòng 12 phải đúng số đo thật (2 rows, 1 done, 1 doing)
-        ok = "**2** rows" in sau[11] and "**1** done" in sau[11] and "**1** in flight" in sau[11]
-        # số dòng KHÔNG được đổi
-        ok = ok and len(truoc) == len(sau)
-        print(f"{'✅' if ok else '❌'} sửa đúng dòng 12, KHÔNG đổi số dòng của tệp — {len(sau)} dòng")
+        # Số Kanban và phiên bản phải được dựng từ dữ liệu đo, không giữ số cũ.
+        ok = (
+            "**2** rows" in sau[11]
+            and "**1** done" in sau[11]
+            and "**1** in flight" in sau[11]
+            and "pubspec-1.2.3%2B4-" in sau[28]
+            and "`1.2.3+4`" in sau[88]
+            and "versionCode 4" in sau[88]
+            and "**1** self-contained domain modules — **1 files**" in sau[446]
+            and "**1** cards in flight, **0** proposed" in sau[615]
+            and "pubspec-1.2.3%2B4-" in sau_vi[28]
+            and "`1.2.3+4`" in sau_vi[88]
+            and "versionCode 4" in sau_vi[88]
+            and "**1** thẻ đang làm, **0** đề xuất" in sau_vi[589]
+            and not canh_bao
+            and not canh_bao_vi
+            and len(truoc) == len(sau)
+        )
+        print(f"{'✅' if ok else '❌'} ghi đúng số liệu/phiên bản ở đúng dòng, không đổi số dòng — {len(sau)} dòng")
         if not ok:
             failures += 1
-            print(f"     truoc[11]: {truoc[11][:90]}")
-            print(f"     sau[11]  : {sau[11][:90]}")
+            print(f"     cảnh báo EN: {canh_bao}")
+            print(f"     cảnh báo VI: {canh_bao_vi}")
+            print(f"     badge EN: {sau[28]}")
+            print(f"     version row EN: {sau[88]}")
+            print(f"     feature row: {sau[446]}")
+            print(f"     roadmap row: {sau[615]}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -135,7 +167,7 @@ def main() -> int:
         t = p.read_text(encoding="utf-8")
         p.write_text(t.replace("- Kanban: **2** rows", "- Kanban: **999** rows", 1), encoding="utf-8")
         s = mod.measure()
-        mod.ap_dung(s, p, mod.DONG_EN, mod.THAY_SO_EN, mod._so_trong_dong(s))
+        mod.ap_dung(s, p, mod.DONG_EN, mod.THAY_SO_EN)
         sau = p.read_text(encoding="utf-8").split("\n")
         total += 1
         ok = "**2** rows" in sau[11] and "999" not in sau[11]
@@ -153,13 +185,12 @@ def main() -> int:
         mod = nap_module(tmp)
         p = tmp / "README.md"
         t = p.read_text(encoding="utf-8")
-        p.write_text(t.replace("| `lib/l10n/` | 1 ARB catalogues ×", "| `lib/l10n/` | BỊ ĐỔI CÂU ×", 1), encoding="utf-8")
+        p.write_text(t.replace("lines C/C++ (DSP + FFI glue)", "native wording changed", 1), encoding="utf-8")
         s = mod.measure()
-        canh_bao = mod.ap_dung(s, p, mod.DONG_EN, mod.THAY_SO_EN, mod._so_trong_dong(s))
+        canh_bao = mod.ap_dung(s, p, mod.DONG_EN, mod.THAY_SO_EN)
         total += 1
-        # Các dòng khác của README giả còn lệch số thật nên cũng báo — chỉ cần chắc
-        # rằng dòng 452 (dòng duy nhất bị đổi câu chữ) CÓ trong cảnh báo.
-        ok = any("dòng 452" in m for m in canh_bao)
+        # Dòng 93 là mảnh văn bản không sinh lại cả dòng; đổi câu chữ phải báo.
+        ok = any("dòng 93" in m for m in canh_bao)
         print(f"{'✅' if ok else '❌'} dòng đổi câu chữ bị BÁO ({len(canh_bao)} cảnh báo), không đoán")
         if not ok:
             failures += 1

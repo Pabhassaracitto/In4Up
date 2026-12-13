@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**315 card** — 🔨 **117** đang làm · 📋 **38** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**317 card** — 🔨 **117** đang làm · 📋 **40** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -233,8 +233,10 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (38)
+### 📋 Đề xuất (chưa nhận) (40)
 
+- **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
+- **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
 - **LISTEN-REPEAT-001** — Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển
 - **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-FIX-001** — Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0)
@@ -296,6 +298,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
+| LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |
 | LISTEN-REPEAT-001 | Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển | 📋 proposed — chờ nhận THU-18 | [THU-18](../Bangiao/THU-18-LISTEN-REPEAT-001.md) |
 | SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | 📋 proposed — chờ nhận THU-19 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); đối chiếu SAFE-INSET-001 |
 | READ-FOCUS-FIX-001 | Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-13 | [THU-13](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) |

@@ -28,6 +28,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../mascot_skin_preference.dart';
+import '../../mascot_conversation_view.dart' show kMascotFaceToFaceBeta;
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
 
@@ -388,7 +389,10 @@ class SaraPortraitMeshGeometry {
 
       // Đưa mép môi dưới nâng nhẹ chạm vào rìa răng cửa hàm trên ở /f, v/ (lipBite)
       // một cách tự nhiên, không hở răng nhiều hay cong môi gượng.
-      final biteTuck = mWidth * 0.068 * rig.lipBite;
+      // Beta's softer spread lift also affects /f/; keep a narrow opening
+      // without changing the established non-beta mouth geometry.
+      final biteTuck = mWidth *
+          (kMascotFaceToFaceBeta ? 0.064 : 0.068) * rig.lipBite;
       final dyPressSeam = mWidth * 0.022 * pressAmount * envLower;
 
       final dyUpperSeam =

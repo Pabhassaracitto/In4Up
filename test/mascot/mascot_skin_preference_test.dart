@@ -301,10 +301,12 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 380,
-                child: MascotSkinSelectorCard(),
+            body: SingleChildScrollView(
+              child: Center(
+                child: SizedBox(
+                  width: 380,
+                  child: MascotSkinSelectorCard(),
+                ),
               ),
             ),
           ),
@@ -315,24 +317,34 @@ void main() {
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
 
       expect(find.byKey(const Key('mascot-skin-water')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-mitta-bodhi')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.mittaBodhiBoy);
 
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-in4up')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-in4up')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.in4upSignature);
 
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-sara-bodhi')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
 
       expect(find.byKey(const Key('mascot-skin-kalyana-kid')), findsNothing);
 
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-mitta-bodhi')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.mittaBodhiBoy);
 
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-origin')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-origin')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);

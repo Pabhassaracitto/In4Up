@@ -517,13 +517,15 @@ void main() {
       viewportWidth: viewportSize.width,
       viewportHeight: viewportSize.height,
     );
+    // Keep the intended edges between source pixels so floating-point hit-test
+    // transforms cannot move an exact boundary across floor/ceil by one pixel.
     final start = Offset(
-      viewport.imageLeft + viewport.displayedWidth * 0.10,
-      viewport.imageTop + viewport.displayedHeight * 0.10,
+      viewport.imageLeft + viewport.displayedWidth * 0.123,
+      viewport.imageTop + viewport.displayedHeight * 0.137,
     );
     final end = Offset(
-      viewport.imageLeft + viewport.displayedWidth * 0.45,
-      viewport.imageTop + viewport.displayedHeight * 0.90,
+      viewport.imageLeft + viewport.displayedWidth * 0.456,
+      viewport.imageTop + viewport.displayedHeight * 0.863,
     );
     final expectedCrop = viewport.mapSelection(
       start.dx,

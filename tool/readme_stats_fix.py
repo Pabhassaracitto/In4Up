@@ -39,7 +39,6 @@ Lệnh:
 
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +49,17 @@ from refresh_readme_stats import fmt_en, fmt_vi, measure  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 README_EN = REPO / "README.md"
 README_VI = REPO / "README.vi.md"
+
+
+def _version_badge(s: dict) -> str:
+    """Return the pubspec version escaped for shields.io's badge path."""
+    return s["version"].replace("+", "%2B")
+
+
+def _version_code(s: dict) -> str:
+    """Return the build number from version's `+N` suffix, if present."""
+    _, separator, code = s["version"].rpartition("+")
+    return code if separator else "?"
 
 
 class KhongChapNhanDuoc(Exception):
@@ -108,18 +118,22 @@ DONG_EN = {
                  f"**{s['arb_catalogues']}** ARB catalogues; **{s['en_keys']}** message keys.",
     15: lambda s: f"- **{s['features_modules']}** self-contained domain modules; **{s['features_files']} files** in features; "
                  f"**{fmt_en(s['native_lines'])}** lines native; {s['workflows']} workflows.",
+    29: lambda s: f"[![App version](https://img.shields.io/badge/pubspec-{_version_badge(s)}-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)",
     87: lambda s: f"| Work cards on the board | **{s['kanban_rows']}** rows — ✅ **{s['kanban_status'].get('done', 0)}** done · "
                  f"🔨 **{s['kanban_status'].get('doing', 0)}** in flight · 📋 **{s['kanban_status'].get('proposed', 0)}** proposed · "
                  f"🚫 **{s['kanban_status'].get('blocked', 0)}** blocked · ⏳ **100** awaiting device |",
+    89: lambda s: f"| App version in `pubspec.yaml` | `{s['version']}` (`versionCode {_version_code(s)}` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |",
     90: lambda s: f"| Architecture decisions | **{s['adr_files']}** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |",
     91: lambda s: f"| Accepted plans | **{s['plans']}** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |",
     92: lambda s: f"| Code size | **{s['lib_files']}** Dart files · **{fmt_en(s['lib_lines'])}** lines in `lib/` · "
                  f"**{s['test_files']}** `*_test.dart` files |",
     94: lambda s: f"| UI locales | **{s['arb_catalogues']}** ARB catalogues · **{s['en_keys']}** message keys in `app_en.arb` |",
+    447: lambda s: f"| `lib/features/` | **{s['features_modules']}** self-contained domain modules — **{s['features_files']} files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |",
     452: lambda s: f"| `lib/l10n/` | {s['arb_catalogues']} ARB catalogues × **{s['en_keys']}** keys + generated localisations |",
     458: lambda s: f"| `docs/` | Governance, Kanban (+ self-generated status index), **{s['plans']}** plans, "
                   f"**{s['adr_files']}** ADR files, agent skills, handovers, user guide |",
     459: lambda s: f"| `test/`, `tool/`, `scripts/` | **{s['test_files']}** `*_test.dart` files, i18n tooling, CI helpers, importers |",
+    616: lambda s: f"Tracked live on the Kanban board (**{s['kanban_status'].get('doing', 0)}** cards in flight, **{s['kanban_status'].get('proposed', 0)}** proposed, **101** waiting on device acceptance). The shape of the queue today:",
 }
 
 DONG_VI = {
@@ -132,9 +146,11 @@ DONG_VI = {
                  f"**{s['arb_catalogues']}** bộ ARB; **{s['en_keys']}** key.",
     15: lambda s: f"- **{s['features_modules']}** module nghiệp vụ; **{s['features_files']} file** trong features; "
                  f"**{fmt_vi(s['native_lines'])}** dòng native; {s['workflows']} workflow.",
+    29: lambda s: f"[![Phiên bản app](https://img.shields.io/badge/pubspec-{_version_badge(s)}-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)",
     87: lambda s: f"| Thẻ việc trên bảng | **{s['kanban_rows']}** dòng — ✅ **{s['kanban_status'].get('done', 0)}** xong · "
                  f"🔨 **{s['kanban_status'].get('doing', 0)}** đang làm · 📋 **{s['kanban_status'].get('proposed', 0)}** đề xuất · "
                  f"🚫 **{s['kanban_status'].get('blocked', 0)}** nghẽn · ⏳ **100** chờ nghiệm thu máy |",
+    89: lambda s: f"| Phiên bản trong `pubspec.yaml` | `{s['version']}` (`versionCode {_version_code(s)}` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |",
     90: lambda s: f"| Quyết định kiến trúc | **{s['adr_files']}** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |",
     91: lambda s: f"| Kế hoạch đã tiếp nhận | **{s['plans']}** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |",
     92: lambda s: f"| Quy mô mã nguồn | **{s['lib_files']}** file Dart · **{fmt_vi(s['lib_lines'])}** dòng trong `lib/` · "
@@ -143,6 +159,7 @@ DONG_VI = {
     452: lambda s: f"| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **{s['plans']}** kế hoạch, "
                   f"**{s['adr_files']}** file ADR, skill agent, bàn giao, hướng dẫn người dùng |",
     453: lambda s: f"| `test/`, `tool/`, `scripts/` | **{s['test_files']}** file `*_test.dart`, công cụ i18n, script CI, importer |",
+    590: lambda s: f"Theo dõi trực tiếp trên bảng Kanban (**{s['kanban_status'].get('doing', 0)}** thẻ đang làm, **{s['kanban_status'].get('proposed', 0)}** đề xuất, **101** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:",
 }
 
 
@@ -158,40 +175,15 @@ DONG_VI = {
 # (số dòng, chuỗi con CẦN TÌM, hàm tạo chuỗi thay thế)
 THAY_SO_EN = [
     (93, "lines C/C++ (DSP + FFI glue)", lambda s: f"lines C/C++ (DSP + FFI glue)"),
-    (447, "self-contained domain modules — **665 files**",
-     lambda s: f"self-contained domain modules — **{s['features_files']} files**"),
-    (452, "26 ARB catalogues ×", lambda s: f"{s['arb_catalogues']} ARB catalogues ×"),
-    (616, "**118** cards in flight, **34** proposed",
-     lambda s: f"**{s['kanban_status'].get('doing', 0)}** cards in flight, **{s['kanban_status'].get('proposed', 0)}** proposed"),
 ]
 THAY_SO_VI = [
     (446, "26 bộ ARB ×", lambda s: f"{s['arb_catalogues']} bộ ARB ×"),
     (447, "· **7.822** dòng C/C++ tự viết", lambda s: f"· **{fmt_vi(s['native_lines'])}** dòng C/C++ tự viết"),
-    (590, "**118** thẻ đang làm, **34** đề xuất",
-     lambda s: f"**{s['kanban_status'].get('doing', 0)}** thẻ đang làm, **{s['kanban_status'].get('proposed', 0)}** đề xuất"),
     # Ghi chú: dòng 631 của bản VI là MÃ LỆNH (`grep ... # dòng C/C++ tự viết`), KHÔNG
     # phải số liệu. Đã thử thêm rồi bỏ — cổng báo "không thấy", đúng như thiết kế.
 ]
 
-# Các mục cần thay cả dòng nhưng con số nằm trong danh sách dài: chỉ thay đúng con số
-# đi kèm nhãn của nó, không đụng phần còn lại của dòng.
-def _so_trong_dong(s: dict) -> dict:
-    k = s["kanban_status"]
-    return {
-        15: [("**665 files**", f"**{s['features_files']} files**"),
-             ("**7,822** lines native", f"**{fmt_en(s['native_lines'])}** lines native"),
-             (f"**31** self-contained", f"**{s['features_modules']}** self-contained")],
-        }
-def _so_trong_dong_vi(s: dict) -> dict:
-    k = s["kanban_status"]
-    return {
-        15: [("**665 file**", f"**{s['features_files']} file**"),
-             ("**7.822** dòng native", f"**{fmt_vi(s['native_lines'])}** dòng native"),
-             (f"**31** module", f"**{s['features_modules']}** module")],
-        }
-
-
-def ap_dung(s: dict, path: Path, dong: dict, thay_so: list, thay_trong_dong: dict | None = None) -> list[str]:
+def ap_dung(s: dict, path: Path, dong: dict, thay_so: list) -> list[str]:
     """Ghi số đo vào đúng số dòng đã biết. Trả về cảnh báo (rỗng = sạch).
 
     KHÔNG dò lại dòng khi lệch, và KHÔNG dùng regex. Dò lại chính là cách bản đầu khớp
@@ -217,16 +209,6 @@ def ap_dung(s: dict, path: Path, dong: dict, thay_so: list, thay_trong_dong: dic
             continue
         lines[so - 1] = lines[so - 1].replace(can_tim, tao(s), 1)
 
-    for so, cap in (thay_trong_dong or {}).items():
-        if so > len(lines):
-            canh_bao.append(f"dòng {so}: tệp chỉ có {len(lines)} dòng")
-            continue
-        for can_tim, thay in cap:
-            if can_tim not in lines[so - 1]:
-                canh_bao.append(f"dòng {so}: không thấy `{can_tim[:40]}`")
-                continue
-            lines[so - 1] = lines[so - 1].replace(can_tim, thay, 1)
-
     path.write_text("\n".join(lines), encoding="utf-8")
     return canh_bao
 
@@ -241,11 +223,11 @@ def chay_check() -> int:
 def ghi(s: dict) -> int:
     """Ghi số liệu vào 2 README. Trả về số mẫu không khớp (0 = ghi sạch)."""
     loi = 0
-    for path, dong, thay_so, trong_dong, fn in (
-        (README_EN, DONG_EN, THAY_SO_EN, _so_trong_dong, None),
-        (README_VI, DONG_VI, THAY_SO_VI, _so_trong_dong_vi, None),
+    for path, dong, thay_so in (
+        (README_EN, DONG_EN, THAY_SO_EN),
+        (README_VI, DONG_VI, THAY_SO_VI),
     ):
-        canh_bao = ap_dung(s, path, dong, thay_so, trong_dong(s))
+        canh_bao = ap_dung(s, path, dong, thay_so)
         if canh_bao:
             loi += len(canh_bao)
             print(f"⚠️  {path.name}: {len(canh_bao)} chỗ KHÔNG khớp — cổng BÁO, không đoán:")

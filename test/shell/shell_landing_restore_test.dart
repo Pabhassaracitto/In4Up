@@ -513,12 +513,17 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('lưu `remember` ⇒ không mở Home/Đọc/Hiểu', (tester) async {
+    testWidgets('lưu `remember` ⇒ mở tab Nhớ, không mở Home/Đọc/Hiểu',
+        (tester) async {
       await setStoredTab('remember');
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsNothing);
       expect(find.byType(ReadModeScreen), findsNothing);
       expect(find.byType(UnderstandWorkspaceScreen), findsNothing);
+      await tester.pump(const Duration(milliseconds: 80));
+      final l10n = AppLocalizations.of(tester.element(find.byType(MainShell)));
+      expect(tester.widget<Semantics>(primaryTab(l10n.remember)).properties.selected,
+          isTrue);
       await closeApp(tester);
     });
 

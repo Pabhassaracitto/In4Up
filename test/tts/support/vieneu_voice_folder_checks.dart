@@ -263,7 +263,7 @@ void registerVieneuCloneArtifactChecks() {
   });
 }
 
-void registerVieneuVoiceFolderChecks() {void registerVieneuVoiceFolderChecks() {
+void registerVieneuVoiceFolderChecks() {
   group('TTS-001-VOICE-FOLDER — Error 1: WAV DSP & sample normalization', () {
     test('stereo 16 kHz WAV is downmixed to mono, upsampled to 48 kHz (codec rate), silence-trimmed, and peak-normalized to -3 dBFS', () {
       final left = _synthVoicedSpeech(

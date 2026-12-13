@@ -943,6 +943,7 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
                         Positioned.fill(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
+                            dragStartBehavior: DragStartBehavior.down,
                             onPanStart: viewport == null
                                 ? null
                                 : (details) => setState(() {

@@ -84,30 +84,133 @@ Princeton University and LICENSEE agrees to preserve same.
 - Giấy phép: **Unicode License v3** (SPDX `Unicode-3.0`) —
   <https://www.unicode.org/license.txt>.
 - File annotations KHÔNG được đóng gói; tuy nhiên LỰA CHỌN cặp từ→emoji
-  trong `icon_index.bin` dẫn xuất từ annotations lúc build. Unicode-3.0
-  cho phép notice nằm "in associated Documentation" → notice dưới đây trong
-  file đóng gói kèm app là đủ; KHÔNG yêu cầu hiển thị UI:
-  > Copyright © 1991-2026 Unicode, Inc. All rights reserved.
-  > Distributed under the Terms of Use in
-  > <https://www.unicode.org/copyright.html>. UNICODE LICENSE V3 — toàn văn:
-  > <https://www.unicode.org/license.txt>. Dữ liệu được cung cấp "AS IS",
-  > không kèm bảo đảm dưới bất kỳ hình thức nào.
+  trong `icon_index.bin` dẫn xuất từ annotations lúc build. Unicode-3.0 điều
+  kiện (a)/(b): "this copyright and permission notice" phải xuất hiện kèm
+  bản sao HOẶC trong associated Documentation → chép NGUYÊN VĂN dưới đây
+  (từ file `LICENSE` của đúng bản cldr-json đã dùng); KHÔNG yêu cầu UI.
+- Phiên bản nguồn đã dùng: repo `unicode-org/cldr-json`, commit
+  `7d2b9cb11cec` (main, 2026-10-26); file
+  `cldr-json/cldr-annotations-full/annotations/en/annotations.json`
+  git-blob `e8c3ab09106c18940475c5e9d3d370e5170170f6`,
+  sha256 `6b6b6e0e5f211bc31cf3fa39f385d80dea6cd19ee19bbc6db9071fce3ae5d360`.
+- Toàn văn notice (verbatim `LICENSE`, cùng commit):
+
+```text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 2015-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+
+SPDX-License-Identifier: Unicode-3.0
+```
 
 ## 5. wordfreq — xếp hạng tần suất (CHỈ DÙNG LÚC BUILD, không bundle)
 
 - Nguồn: thư viện Python `wordfreq` 3.1.1 (Robyn Speer) — pip.
-- Vai trò danh nghĩa: thứ tự tần suất để cắt `--max-icons`. **Đã chứng minh
-  bằng rebuild đối chứng (12/2026): với asset hiện tại wordfreq KHÔNG ảnh
-  hưởng byte nào** — số ứng viên match (1.227) < trần 2.000 nên không có
-  cắt xếp hạng, và mọi bảng đầu ra sort theo khóa chữ cái. Rebuild với stub
-  `zipf_frequency ≡ 0` cho ra 3 file .bin sha256 GIỐNG HỆT. Kết luận:
-  không có nội dung dẫn xuất từ wordfreq trong bản phân phối; chỉ ghi nhận
-  nguồn tại đây. (Nếu sau này số ứng viên vượt trần, xem lại mục này.)
+- Vai trò danh nghĩa: thứ tự tần suất để cắt `--max-icons`. Quan sát
+  (phạm vi GIỚI HẠN ở đúng bộ đầu vào/phiên bản ghi ở mục "Tái lập" dưới):
+  rebuild đối chứng với stub `zipf_frequency ≡ 0` cho ra 3 file .bin sha256
+  giống hệt — nhất quán với code (`pick_icons` chỉ dùng freq để sort ứng
+  viên; 1.227 ứng viên < trần 2.000 nên không có cắt; mọi writer sort theo
+  khóa chữ cái). KHÔNG khái quát thành khẳng định pháp lý tuyệt đối cho
+  mọi đầu vào; nếu số ứng viên vượt trần hoặc đổi nguồn, mục này phải xem
+  lại. HUB **chưa tái lập độc lập** thí nghiệm (trạng thái 12/2026).
+
+### Tái lập thí nghiệm + định danh đầu vào/đầu ra (build 12/2026)
+
+Đầu vào (sha256, Python 3.11.2, wordfreq 3.1.1):
+
+| File | sha256 / định danh |
+|---|---|
+| `lancaster_norms.csv` (mirror `julianeugarten/Lancaster-Sensorimotor-Norms`, git-blob `54e012a6c642…`; gốc osf.io/7emr6) | `b827794ad4e2a4f3f985aa755b1fca0a4b4bba28b2f6900d7444cddc79a2cbb5` |
+| `wordnet.zip` (nltk/nltk_data gh-pages, packages/corpora, git-blob `3c68cd207844…`) | `cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59` |
+| `cldr_annotations_en.json` (cldr-json commit `7d2b9cb11cec`) | `6b6b6e0e5f211bc31cf3fa39f385d80dea6cd19ee19bbc6db9071fce3ae5d360` |
+| Twemoji `assets/svg` | commit `b6b55fef1e8636b540a6d016a4729ca8cdf2e60b` |
+
+Đầu ra cam kết trong repo (sha256):
+
+| File | sha256 |
+|---|---|
+| `concreteness.bin` | `710034ddba65b122828d6f947ab59e67cbf018ad6a9ac5e021372dad1935e162` |
+| `icon_index.bin` | `16cae6f72e138eaf8cf004e2d503a7dbba3af892c05157f85c7d973ba12d4e89` |
+| `icons_bundle.bin` | `2c39e79acbc293c8ca7cffb89787e117a029c43fbcf498f00e854e9c7765f382` |
+
+Lệnh tái lập stub (từ gốc repo, nguồn ở `/tmp/iconize_src`):
+
+```bash
+mkdir -p /tmp/nofreq_stub /tmp/out_nofreq
+printf 'def zipf_frequency(word, lang): return 0.0\n' \
+  > /tmp/nofreq_stub/wordfreq.py
+PYTHONPATH=/tmp/nofreq_stub python3 tool/iconize/build_icon_assets.py \
+  --lancaster /tmp/iconize_src/lancaster_norms.csv \
+  --wordnet   /tmp/iconize_src/wordnet \
+  --cldr      /tmp/iconize_src/cldr_annotations_en.json \
+  --twemoji   /tmp/iconize_src/twemoji/assets/svg \
+  --out       /tmp/out_nofreq --max-icons 2000
+for f in concreteness.bin icon_index.bin icons_bundle.bin; do
+  cmp -s assets/iconize/$f /tmp/out_nofreq/$f && echo "$f IDENTICAL"
+done
+```
 
 ## 6. Ảnh người dùng gán cho từ vựng
 
 - Là tài sản của người dùng, chỉ lưu cục bộ trên máy (Hive/local storage),
   không thuộc phạm vi ghi công này.
+
+## Bằng chứng đóng gói file này vào bản phân phối
+
+- Khai báo: `pubspec.yaml` mục `assets:` có dòng `- assets/iconize/` → theo
+  cơ chế Flutter, MỌI file trong thư mục (kể cả `ATTRIBUTION.md`) được chép
+  vào `flutter_assets/assets/iconize/` của artifact. Đây là KHAI BÁO,
+  chưa phải bằng chứng trên artifact thật.
+- Trạng thái kiểm trên artifact: **chưa kiểm** (12/2026) — kiểm khi QA beta
+  gộp kế tiếp, không build nhánh lẻ. Lệnh kiểm theo nền:
+  - Android APK: `unzip -l app.apk | grep "assets/iconize/ATTRIBUTION.md"`
+    (đường dẫn đầy đủ `assets/flutter_assets/assets/iconize/…`).
+  - Windows: tồn tại file `data/flutter_assets/assets/iconize/ATTRIBUTION.md`
+    cạnh file .exe.
+  - Web: file xuất hiện dưới `assets/assets/iconize/…` trong thư mục build
+    và trong `AssetManifest`.
+- Đường tiếp cận cho người nhận bản phân phối ("associated documentation"):
+  file nằm ngay trong artifact theo đường trên; phần ghi công người dùng
+  cuối đọc được trực tiếp trong app qua sheet "Nguồn icon & giấy phép"
+  (Twemoji/Lancaster/WordNet/CLDR + link). Toàn văn các giấy phép = file
+  này trong artifact + bản sao trong repo nguồn.
 
 ## Bảng tóm tắt + phân loại nghĩa vụ notice (theo prompt HUB 12/2026)
 
@@ -123,7 +226,7 @@ không cần đổi UI. Sheet ghi công trong app (đã có, đã test) là mứ
 | Lancaster Norms 2020 | CC BY 4.0 (trang OSF 7emr6 ghi "CC-By Attribution 4.0 International") | ✔ `concreteness.bin` (dẫn xuất) | [A] như trên + ghi rõ có sửa đổi | file này (mục 2) + sheet in-app |
 | Princeton WordNet 3.0 | WordNet License | ✔ byte POS (dẫn xuất) | [A] toàn văn notice trên mọi bản sao | toàn văn ở mục 3, đóng gói |
 | Unicode CLDR | Unicode-3.0 | ✘ data; ✔ lựa chọn map (dẫn xuất) | [A] notice trong "associated Documentation" | notice ở mục 4, đóng gói |
-| wordfreq 3.1.1 | thư viện build | ✘ (chứng minh 0 ảnh hưởng byte) | [C] | mục 5 |
+| wordfreq 3.1.1 | thư viện build | ✘ (quan sát 0 ảnh hưởng byte với đầu vào đã pin — mục 5) | [C] | mục 5 |
 | Ảnh người dùng | của người dùng | cục bộ | — | mục 6 |
 
 Không nguồn nào thuộc [B] (bắt buộc hiện UI) — sheet in-app hiện có là tự

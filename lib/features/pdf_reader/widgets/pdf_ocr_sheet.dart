@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/text_provider.dart';
 import '../../ocr/ocr_script.dart';
 import '../../ocr/ocr_script_picker.dart';
+import '../../ocr/ocr_script_preferences.dart';
 import '../../ocr/ocr_study_document.dart';
 import '../services/pdf_file_identity.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -56,11 +57,13 @@ class PdfOcrRequest {
 class PdfOcrSheet extends StatefulWidget {
   final PdfReaderController controller;
   final PdfOcrScope initialScope;
+  final OcrScript initialScript;
 
   const PdfOcrSheet({
     super.key,
     required this.controller,
     this.initialScope = PdfOcrScope.currentPage,
+    this.initialScript = OcrScript.latin,
   });
 
   /// Mở sheet. Trả về null khi user đóng; trả về kế hoạch khi bấm bắt đầu.
@@ -68,7 +71,11 @@ class PdfOcrSheet extends StatefulWidget {
     BuildContext context, {
     required PdfReaderController controller,
     PdfOcrScope initialScope = PdfOcrScope.currentPage,
-  }) {
+    OcrScript? initialScript,
+  }) async {
+    final resolvedScript =
+        initialScript ?? await OcrScriptPreferences.readLastUsed();
+    if (!context.mounted) return null;
     return showAppGlassModalSheet<PdfOcrRequest>(
       context: context,
       backgroundColor: AppSurfaceTone.modal,
@@ -79,7 +86,11 @@ class PdfOcrSheet extends StatefulWidget {
       ),
       builder: (_) => SafeArea(
         top: false,
-        child: PdfOcrSheet(controller: controller, initialScope: initialScope),
+        child: PdfOcrSheet(
+          controller: controller,
+          initialScope: initialScope,
+          initialScript: resolvedScript,
+        ),
       ),
     );
   }
@@ -99,6 +110,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
   void initState() {
     super.initState();
     _scope = widget.initialScope;
+    _script = widget.initialScript;
     // clamp(1, totalPages) throw khi tài liệu chưa mở xong (totalPages 0) —
     // menu ⋮ có thể được bấm trong lúc loading, sheet không được crash.
     final total = widget.controller.totalPages;

@@ -1,5 +1,6 @@
 import '../../core/language/localized_material.dart';
 import 'ocr_script.dart';
+import 'ocr_script_preferences.dart';
 
 String ocrScriptLabel(OcrScript script) => switch (script) {
   OcrScript.latin => 'Latin (Việt, Anh, Pāḷi Roman)',
@@ -13,12 +14,18 @@ class OcrScriptPicker extends StatelessWidget {
 
   static Future<OcrScript?> show(
     BuildContext context, {
-    OcrScript initial = OcrScript.latin,
-  }) => showAppGlassModalSheet<OcrScript>(
-    context: context,
-    builder: (_) =>
-        SafeArea(top: false, child: OcrScriptPicker(initial: initial)),
-  );
+    OcrScript? initial,
+  }) async {
+    final resolvedInitial = initial ?? await OcrScriptPreferences.readLastUsed();
+    if (!context.mounted) return null;
+    final selected = await showAppGlassModalSheet<OcrScript>(
+      context: context,
+      builder: (_) =>
+          SafeArea(top: false, child: OcrScriptPicker(initial: resolvedInitial)),
+    );
+    if (selected != null) await OcrScriptPreferences.remember(selected);
+    return selected;
+  }
 
   @override
   Widget build(BuildContext context) => Column(

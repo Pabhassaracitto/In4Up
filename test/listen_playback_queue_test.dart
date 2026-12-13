@@ -6,6 +6,8 @@ import 'package:in4up/models/audio_library_entry.dart';
 import 'package:in4up/models/audio_playlist.dart';
 import 'package:in4up/providers/player/playback_queue_controller.dart';
 
+import 'listen_repeat_mode_test.dart';
+
 AudioQueueItem track(String name) => AudioQueueItem(source: name, title: name);
 
 void main() {
@@ -117,6 +119,57 @@ void main() {
       expect(await queue.advanceAfterCompletion(), isFalse);
     });
 
+    test('repeat-all wraps to the head once per completion event', () async {
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      expect(await queue.advanceAfterCompletion(), isTrue); // a → b
+      expect(await queue.advanceAfterCompletion(), isTrue); // b → c
+      expect(queue.activeIndex, 2);
+      expect(queue.canGoNext, isFalse);
+
+      // LISTEN-REPEAT-001: hết bài cuối với lặp toàn danh sách ⇒ quay đầu.
+      expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
+      expect(queue.activeIndex, 0);
+      expect(queue.cursor, 0);
+      // Quay vòng vẫn bắt đầu từ đầu bài, không khôi phục vị trí cũ.
+      expect(resumes.last, isFalse);
+
+      // Một completion nữa lại đi tiếp bình thường (vòng mới, không tự quay).
+      expect(await queue.advanceAfterCompletion(), isTrue);
+      expect(queue.activeIndex, 1);
+    });
+
+    test('wrap on a single-track queue restarts that track, never spins',
+        () async {
+      expect(await queue.replace([track('solo')]), isTrue);
+      expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
+      expect(queue.activeIndex, 0);
+      expect(loads, ['solo', 'solo']);
+      expect(resumes, [true, false]);
+      expect(queue.isLoading, isFalse);
+    });
+
+    test('wrap without an active item (empty or all failed) stops safely',
+        () async {
+      expect(await queue.replace([]), isFalse);
+      expect(await queue.advanceAfterCompletion(wrap: true), isFalse);
+
+      queue.dispose();
+      queue = PlaybackQueueController(
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          return false;
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b')]), isFalse);
+      expect(queue.activeIndex, -1);
+      // Không có bài hoạt động ⇒ trả false ngay, không quét, không vòng
+      // gọi vô tận kể cả khi bật lặp toàn danh sách.
+      expect(await queue.advanceAfterCompletion(wrap: true), isFalse);
+      expect(queue.isLoading, isFalse);
+    });
+
     test('all remaining files failing terminates and leaves errors visible',
         () async {
       queue.dispose();
@@ -215,4 +268,7 @@ void main() {
       expect(starts, isEmpty);
     });
   });
+
+  // LISTEN-REPEAT-001: nhóm lặp đăng ký từ file riêng (CI chạy host này).
+  registerListenRepeatModeTests();
 }

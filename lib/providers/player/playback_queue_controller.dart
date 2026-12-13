@@ -40,6 +40,7 @@ class PlaybackQueueController {
   Future<void> _tail = Future<void>.value();
 
   List<AudioQueueItem> get items => _items;
+  int get length => _items.length;
   Set<int> get failedIndices => Set<int>.unmodifiable(_failedIndices);
   int get activeIndex => _activeIndex;
   int get cursor => _cursor;
@@ -94,10 +95,19 @@ class PlaybackQueueController {
     return _schedule(_cursor - 1, resumePosition: false);
   }
 
-  /// Natural completion skips unavailable items at most once, never wraps.
-  Future<bool> advanceAfterCompletion() {
-    if (_loading || _activeIndex < 0 || _activeIndex >= _items.length - 1) {
+  /// Natural completion skips unavailable items at most once.
+  ///
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — finishing the last item
+  /// restarts at the head instead of stopping. One wrap attempt is bounded by
+  /// one completion event per track (skipFailures scans the queue at most
+  /// once), so an empty/all-failing queue returns false and never spins.
+  Future<bool> advanceAfterCompletion({bool wrap = false}) {
+    if (_loading || _activeIndex < 0) {
       return Future<bool>.value(false);
+    }
+    if (_activeIndex >= _items.length - 1) {
+      if (!wrap) return Future<bool>.value(false);
+      return _schedule(0, resumePosition: false, skipFailures: true);
     }
     return _schedule(_activeIndex + 1,
         resumePosition: false, skipFailures: true);

@@ -13,6 +13,7 @@ import 'package:in4up/services/audio_library_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'listen_repeat_toggle_widget_test.dart';
 import 'support/fake_queue_player.dart';
 
 class StubAudioLibrary extends AudioLibraryProvider {
@@ -229,4 +230,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  // LISTEN-REPEAT-001: nhóm nút lặp đăng ký từ file riêng (CI chạy host này).
+  registerListenRepeatToggleWidgetTests();
 }

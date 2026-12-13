@@ -410,6 +410,11 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > = 66 + 10 = **76**; **không** `đ×5` — `đ` không nhận thanh; **không** `8×5×2`=80,
    > **không** `9×5×2`=90) ⇒ **(1) 14 ca lệch NFC thật, CHỮ THƯỜNG**
    > (**14 ca nữa ở chữ HOA — cùng nguyên nhân ⇒ 28 ca cả hai kiểu chữ**)
+   >
+   > ⚠️ **28 ca là trong PHẠM VI MÔ PHỎNG, không phải test Dart.** Con số do bản mô phỏng
+   > Python của `composeNfc` tính ra. Nếu mô phỏng sai thì số sai theo, và test Python
+   > **không bắt được** vì nó kiểm chính bản mô phỏng. Chỉ tin được khi có **test Dart thật**
+   > trên `composeNfc` thật + QA thiết bị. Chưa cấp việc sửa `lib/` thì chưa có test đó.
    > (`ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự`) · **(2) 16 cặp** cùng-ccc **không tương đương chuẩn tắc**.
    >
    > | Thứ tự dấu đầu vào | Kết quả |

@@ -222,6 +222,11 @@ def main() -> int:
     print("    KHÔNG đo: chữ ngoài tiếng Việt, chữ Việt có 1 dấu (đã kiểm tay: 0 hỏng),")
     print("      tổ hợp không phải tiếng Việt (vd 'o'+ngã), từ thật trong kho, hành vi app.")
     print("    ⇒ KHÔNG suy ra được gì về 'chuẩn NFC toàn Unicode' hay về QA thiết bị.")
+    print()
+    print("⚠️ PHƯƠNG PHÁP: các con số trên do BẢN MÔ PHỎNG PYTHON của `composeNfc`")
+    print("   tính ra, KHÔNG phải `composeNfc` thật chạy trong Dart. Nếu bản mô phỏng")
+    print("   sai chỗ nào thì con số sai theo, và test Python không bắt được vì nó")
+    print("   kiểm chính bản mô phỏng. Chỉ TIN được khi có test Dart thật + QA thiết bị.")
 
     if "--check" in args:
         # Hợp đồng: cây này CHỈ là công cụ ĐO, không phải cổng CI. `--check` trả 1

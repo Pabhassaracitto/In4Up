@@ -103,6 +103,7 @@ def main() -> int:
     kiem("CLI KHÔNG in '30/75'", "30/75" in out, False)
     kiem("CLI KHÔNG in 'LOẠI A'", "LOẠI A" in out, False)
     kiem("CLI KHÔNG dùng công thức sai 8×5×2", "8×5×2" in out, False)
+    kiem("CLI nói rõ là MÔ PHỎNG, không phải test Dart", "MÔ PHỎNG PYTHON" in out, True)
 
     # ── TEST ÂM: chứng minh regex THẬT SỰ bắt được lỗi, không phải xanh cho có.
     gia = out.replace(": 14", ": 13", 1)

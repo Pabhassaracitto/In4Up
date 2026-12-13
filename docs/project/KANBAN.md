@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**318 card** — 🔨 **117** đang làm · 📋 **41** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**319 card** — 🔨 **117** đang làm · 📋 **42** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -233,8 +233,9 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (41)
+### 📋 Đề xuất (chưa nhận) (42)
 
+- **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
 - **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
@@ -299,6 +300,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| GLIB-CONTRIBUTOR-001 | Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung | 📋 proposed — chờ nhận THU-23 và tài liệu | [THU-23](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) |
 | SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
 | VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
 | LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |

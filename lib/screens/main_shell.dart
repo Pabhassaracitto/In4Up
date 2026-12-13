@@ -126,6 +126,7 @@ import '../widgets/collapsible_action_bar.dart';
 import '../widgets/floating_bubble_dismiss_zone.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../widgets/workspace_navigation/workspace_navigation.dart';
+import '../utils/system_insets.dart';
 import 'tools/youglish/youglish_screen.dart';
 import 'understand_mode/services/understand_ai_coach_launcher.dart';
 import 'understand_mode/understand_workspace_screen.dart';
@@ -2677,6 +2678,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           SafeArea(
+            top: false,
             bottom: false,
             child: Builder(
               builder: (bodyContext) {
@@ -2897,6 +2899,12 @@ class _MainShellState extends State<MainShell> {
   String get _rightLibraryTooltip =>
       _leftLibraryIsAudio ? 'Thư viện văn bản' : 'Thư viện âm thanh';
 
+  /// SAFE-EDGE-001: thanh trên là một hàng TỰ DỰNG trong `body` (shell không
+  /// dùng `Scaffold.appBar:`), nên `Scaffold` không cộng inset đỉnh cho nó và
+  /// nó nằm lọt dưới vùng giờ/pin/tai thỏ. Đọc `viewPadding.top` (không phải
+  /// `padding.top`: `padding` đã bị `SafeArea`/`Scaffold` cắt nên dễ ra 0 =
+  /// chừa đúp lần nữa) và chừa đúng MỘT lần tại đây — `SafeArea` của body đã
+  /// đặt `top: false` để không cộng hai lần.
   Widget _buildAppBar(BuildContext context) {
     final hasMappedLibraryPair =
         _currentTab != _PrimaryTab.home &&
@@ -2908,12 +2916,14 @@ class _MainShellState extends State<MainShell> {
         (_listenModeIndex == 0 || _listenModeIndex == 1);
     final isReader = _currentTab == _PrimaryTab.read && _readModeIndex == 0;
 
+    final topInset = systemTopInset(context);
+
     return AppleGlassSurface(
       layer: AppGlassLayer.bar,
       solidColor: AppSurfaceTone.elevated,
       accentTint: _currentAccent,
       glassAlpha: 0.88,
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      padding: EdgeInsets.fromLTRB(8, 8 + topInset, 8, 8),
       // Tắt gương: viền theo accent như cũ. Bật gương: mép ngọc bích Sara.
       border: Border(
         bottom: BorderSide(

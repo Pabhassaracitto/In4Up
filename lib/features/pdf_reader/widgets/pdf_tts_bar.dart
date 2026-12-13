@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 import '../../mascot/mascot_bubble_visibility.dart';
 import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
@@ -33,12 +34,23 @@ class PdfTtsBar extends StatelessWidget {
   final bool showWordlistPanel;
   final VoidCallback? onToggleWordlist;
 
+  /// SAFE-EDGE-001 — [insetBottom]: thanh tự chừa vùng thanh điều hướng hệ
+  /// thống hay không.
+  ///
+  /// Dock ở `pdf_reader_screen.dart` đã bọc `BottomSafeArea` (SAFE-INSET-001);
+  /// thanh cộng thêm `padding.bottom` lần nữa là **cộng đúp** ⇒ một dải trống
+  /// đúng bằng chiều cao gesture bar dưới thanh TTS, đẩy nội dung đọc lên.
+  /// Mặc định `true` giữ nguyên hành vi cho nơi dùng thanh này độc lập (không
+  /// có SafeArea bọc ngoài), dock truyền `false`.
+  final bool insetBottom;
+
   const PdfTtsBar({
     super.key,
     required this.controller,
     this.onUserInteraction,
     this.showWordlistPanel = false,
     this.onToggleWordlist,
+    this.insetBottom = true,
   });
 
   @override
@@ -54,7 +66,10 @@ class PdfTtsBar extends StatelessWidget {
         left: 12,
         right: 12,
         top: 8,
-        bottom: MediaQuery.of(context).padding.bottom + 8,
+        // SAFE-EDGE-001: chỉ cộng inset hệ thống khi KHÔNG có `BottomSafeArea`
+        // bọc ngoài (dock PDF đã bọc) — nếu không sẽ cộng đúp và hở một dải
+        // đúng bằng chiều cao thanh điều hướng.
+        bottom: (insetBottom ? systemBottomInset(context) : 0) + 8,
       ),
       decoration: BoxDecoration(
         color: AppSurfaceTone.elevated,
@@ -472,7 +487,9 @@ class TtsSpeedPickerSheet {
                   );
                 }).toList(),
               ),
-              SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
+              // SAFE-EDGE-001: sheet này đã bọc `SafeArea` ⇒ không cộng
+              // `padding.bottom` lần nữa (cộng đúp = dải trống dưới đáy).
+              SizedBox(height: 8),
             ],
           ),
         ),

@@ -6,11 +6,12 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**320 card** — 🔨 **117** đang làm · 📋 **43** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
-Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**320 card** — 🔨 **117** đang làm · 📋 **42** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (102) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
+- **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
@@ -233,7 +234,7 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (43)
+### 📋 Đề xuất (chưa nhận) (42)
 
 - **SARA-BACKGROUND-READ-001** — Sara đọc nền và bong bóng Android cho Web/PDF/Đọc
 - **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
@@ -241,7 +242,6 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
 - **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
 - **LISTEN-REPEAT-001** — Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển
-- **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-FIX-001** — Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0)
 - **READ-MIX-FIX-001** — Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0)
 - **VOCAB-CUTOUT-001** — Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1)
@@ -307,7 +307,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
 | LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |
 | LISTEN-REPEAT-001 | Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển | 📋 proposed — chờ nhận THU-18 | [THU-18](../Bangiao/THU-18-LISTEN-REPEAT-001.md) |
-| SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | 📋 proposed — chờ nhận THU-19 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); đối chiếu SAFE-INSET-001 |
+| SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | ⏳ chờ QA máy thật — code đã nhập từ PR #363 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); PR #363 `4c65b6a` Oracle 49132690623; QA gộp beta |
 | READ-FOCUS-FIX-001 | Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-13 | [THU-13](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) |
 | READ-MIX-FIX-001 | Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-14 | [THU-14](../Bangiao/THU-14-READ-MIX-FIX-001.md) |
 | VOCAB-CUTOUT-001 | Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-15 | [THU-15](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) |

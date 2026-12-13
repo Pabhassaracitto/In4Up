@@ -262,6 +262,32 @@ class _MainShellState extends State<MainShell> {
   }
 
   _PrimaryTab _currentTab = _PrimaryTab.home;
+
+  // ===== SHELL-LANDING-001 — tab cấp 1 của phiên trước =====
+  // Mở app nguội đáp về tab cấp 1 cuối phiên trước. Chỉ một khóa mới
+  // `shell_landing_tab_v1` (giá trị = tên `_PrimaryTab`), đọc/ghi qua
+  // `StorageService` sẵn có — không thêm service/package.
+  //
+  // Bốn bất biến giữ cho tính năng không phá hành vi cũ:
+  //  1. `_landingRestoreAllowed` — CHỈ lượt dựng shell đầu tiên của tiến trình
+  //     được khôi phục. Shell dựng lại vì lý do khác (đăng xuất/đăng nhập, đổi
+  //     ngôn ngữ, hot restart…) đã mang sẵn `_currentTab` trong State và không
+  //     được nhảy tab sau lưng người dùng.
+  //  2. `_tabIntentDeclared` — đã có ý định tường minh (người dùng chạm tab,
+  //     share/mở tệp, điều hướng shell, widget, deep link). Từ đó restore
+  //     KHÔNG bao giờ ghi đè nữa. Ý định được khai TRƯỚC `await` đầu tiên của
+  //     luồng nhập tệp, nên intent đến trong lúc restore còn chờ đọc vẫn thắng.
+  //  3. Ghi preference là fire-and-forget có kiểm thứ tự: mỗi lần ghi mang số
+  //     thứ tự, lần ghi cũ về muộn KHÔNG được ghi đè giá trị mới hơn.
+  //  4. Đọc preference lỗi/giá trị lạ ⇒ Home. Không có dữ liệu ⇒ Home.
+  bool _landingRestoreAllowed = true;
+  bool _tabIntentDeclared = false;
+  int _landingWriteSeq = 0;
+  int _landingWriteAcked = 0;
+
+  /// Chuỗi ghi tuần tự cho khóa tab cấp 1 (xem `_persistLandingTab`).
+  Future<void> _landingWriteChain = Future<void>.value();
+
   int _listenModeIndex = 0;
   int _readModeIndex = 0;
   // Mặc định: Đọc trước Nghe (yêu cầu 2026-10-25) — đồng bộ với shell_content_order.dart
@@ -284,10 +310,25 @@ class _MainShellState extends State<MainShell> {
       _MainShellWidgetActionHost(this);
   final HomeWidgetSyncCoordinator _homeWidgetSync = HomeWidgetSyncCoordinator();
 
+  /// Phiên bản `WidgetsBinding` đã dùng quyền khôi phục. `WidgetsBinding` là
+  /// singleton của MỘT tiến trình (và của MỘT lần chạy test), nên:
+  ///  * tiến trình mới / lần chạy test mới ⇒ id khác ⇒ được khôi phục;
+  ///  * shell dựng lại trong CÙNG tiến trình (đổi ngôn ngữ/theme, màn hình
+  ///    xoay, mở lại route) ⇒ id trùng ⇒ KHÔNG khôi phục đè lên tab đang mở.
+  /// Không dùng cờ `static bool` trần: nó sẽ chặn luôn lần chạy sau trong cùng
+  /// isolate (test kế tiếp) và biến "mở nguội" thành không kiểm được.
+  static int? _landingClaimedBindingId;
+
   @override
   void initState() {
     super.initState();
+    // SHELL-LANDING-001: nhận cờ khôi phục TRƯỚC mọi thứ khác để không đường
+    // nào lỡ đánh dấu ý định trước khi biết lượt dựng này có được khôi phục.
+    final bindingId = identityHashCode(WidgetsBinding.instance);
+    _landingRestoreAllowed = _landingClaimedBindingId != bindingId;
+    _landingClaimedBindingId = bindingId;
     _loadShellUiSettings();
+    if (_landingRestoreAllowed) _restoreLandingTab();
     // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
     // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
     // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
@@ -673,7 +714,98 @@ class _MainShellState extends State<MainShell> {
     return _leftLibraryTooltip;
   }
 
+  // ═════════════════════════════════════════════════════════════════════════
+  // SHELL-LANDING-001 — khôi phục tab cấp 1 của phiên trước
+  // ═════════════════════════════════════════════════════════════════════════
+
+  /// Khóa lưu tab cấp 1 cuối phiên (`_v1` theo yêu cầu THU-22). Giá trị là tên
+  /// của [_PrimaryTab]; `home` cũng được lưu để lần sau mở nguội vẫn về Home.
+  static const String kLandingTabPreferenceKey = 'shell_landing_tab_v1';
+
+  /// Cờ đã khai ý định tường minh — nhận diện được từ test qua
+  /// `_tabIntentDeclared`; restore chỉ được chạy khi cờ còn `false`.
+  void _declareTabIntent() {
+    _tabIntentDeclared = true;
+  }
+
+  /// Khôi phục tab cấp 1 của phiên trước.
+  ///
+  /// Chạy MỘT lần trong `initState` của lượt dựng shell đầu tiên, đọc đồng bộ
+  /// từ `StorageService` (Hive box đã mở trước `runApp`). Không dựng thêm
+  /// frame thừa: chưa có gì để người dùng thấy trước frame đầu, nên việc đổi
+  /// tab xảy ra an toàn trước `build`.
+  ///
+  /// Luật thắng của ý định tường minh: nếu trong lúc đọc (đồng bộ, nhưng vẫn
+  /// có thể có callback/route chen vào ở bản dựng web) đã có intent thì bỏ
+  /// restore — intent luôn thắng route lưu.
+  void _restoreLandingTab() {
+    if (!_landingRestoreAllowed || _tabIntentDeclared) return;
+    final restored = _readLandingTab();
+    // Đọc xong: nếu trong lúc đó đã có intent thì intent thắng.
+    if (!_landingRestoreAllowed || _tabIntentDeclared) return;
+    if (!mounted) return;
+    if (restored == _currentTab) return;
+    setState(() {
+      _currentTab = restored;
+      // Tab Đọc cần nguồn đúng với nội dung đang có; chế độ con giữ nguyên
+      // theo prefs sẵn có (`_loadShellUiSettings` đã nạp trước đó).
+      _syncModeSwitchVisibility();
+    });
+  }
+
+  /// Đọc tab đã lưu. Mọi bất thường (thiếu khóa, giá trị lạ, box chưa mở,
+  /// ngoại lệ) đều rơi về Home — không đoán, không ném lỗi ra UI.
+  _PrimaryTab _readLandingTab() {
+    try {
+      final raw = _storage.getSetting<String>(kLandingTabPreferenceKey);
+      return _primaryTabFromPreference(raw) ?? _PrimaryTab.home;
+    } catch (e) {
+      debugPrint('[SHELL-LANDING-001] đọc tab đã lưu lỗi ($e) ⇒ Home');
+      return _PrimaryTab.home;
+    }
+  }
+
+  /// Chỉ nhận đúng tên của tab cấp 1; mọi chuỗi khác (kể cả rỗng) ⇒ `null`.
+  static _PrimaryTab? _primaryTabFromPreference(Object? raw) {
+    if (raw is! String) return null;
+    final clean = raw.trim();
+    if (clean.isEmpty) return null;
+    for (final tab in _PrimaryTab.values) {
+      if (tab.name == clean) return tab;
+    }
+    return null;
+  }
+
+  /// Ghi tab cấp 1 vừa chọn — fire-and-forget, KHÔNG chặn frame đầu.
+  ///
+  /// Thứ tự ghi:
+  ///  * Mỗi lần gọi nhận một số thứ tự tăng dần (`_landingWriteSeq`).
+  ///  * Các lần ghi xếp thành MỘT chuỗi (`_landingWriteChain`) — lần sau chỉ
+  ///    chạy khi lần trước xong ⇒ không có hai `put` chồng nhau.
+  ///  * Lần ghi đã bị lựa chọn mới hơn vượt qua (seq < seq hiện tại) thì BỎ
+  ///    hẳn, nên chuỗi luôn kết thúc bằng giá trị mới nhất: bấm nhanh
+  ///    Home → Đọc → Nghe trong cùng một frame vẫn lưu `listen`.
+  ///
+  /// Lỗi (Hive đóng/đầy đĩa) chỉ đếm + log; không ném ra UI, không chặn điều
+  /// hướng. Chuỗi không `setState` và không chạm `context` ⇒ chạy tiếp sau khi
+  /// State bị `dispose()` vẫn an toàn.
+  void _persistLandingTab(_PrimaryTab tab) {
+    final seq = ++_landingWriteSeq;
+    _landingWriteChain = _landingWriteChain.then((_) async {
+      if (seq < _landingWriteSeq) return; // đã có lựa chọn mới hơn xếp sau
+      try {
+        await _storage.saveSetting(kLandingTabPreferenceKey, tab.name);
+        if (seq > _landingWriteAcked) _landingWriteAcked = seq;
+      } catch (e) {
+        // Lỗi lưu không được biến thành lỗi điều hướng: người dùng vẫn ở đúng
+        // tab vừa chọn, chỉ là lần mở sau sẽ về tab cũ.
+        debugPrint('[SHELL-LANDING-001] ghi tab lỗi ($e)');
+      }
+    });
+  }
+
   void _setPrimaryTab(_PrimaryTab tab) {
+    _declareTabIntent();
     if (_currentTab == tab) {
       if ((tab == _PrimaryTab.listen || tab == _PrimaryTab.read) &&
           (_compactModeSwitch || _autoHideModeSwitch)) {
@@ -702,6 +834,7 @@ class _MainShellState extends State<MainShell> {
       }
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(tab);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _scheduleShellHintIfNeeded());
   }
@@ -726,6 +859,10 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openIncomingPdf(String localPath) async {
     if (!mounted) return;
+    // SHELL-LANDING-001: khai ý định NGAY, trước `await` đầu tiên — share PDF
+    // trong lúc restore còn đang chờ phải thắng tab đã lưu, kể cả khi restore
+    // hoàn tất sau intent.
+    _declareTabIntent();
     final persisted =
         await UnifiedReadImportService.instance.persistImportedFile(
       localPath,
@@ -740,6 +877,7 @@ class _MainShellState extends State<MainShell> {
       _readSource = ReadContentSource.document;
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.read);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PdfReaderScreen(pdfPath: persisted),
@@ -752,6 +890,7 @@ class _MainShellState extends State<MainShell> {
     String displayName,
   ) async {
     if (!mounted) return;
+    _declareTabIntent(); // SHELL-LANDING-001 — xem `_openIncomingPdf`.
     final persisted =
         await UnifiedReadImportService.instance.persistImportedFile(
       localPath,
@@ -766,6 +905,7 @@ class _MainShellState extends State<MainShell> {
       _readSource = ReadContentSource.document;
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.read);
     final textProvider = context.read<TextProvider>();
     final loaded = await textProvider.loadTextFile(persisted);
     if (!mounted) return;
@@ -782,6 +922,7 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openIncomingAudio(String localPath, String displayName) async {
     if (!mounted) return;
+    _declareTabIntent(); // SHELL-LANDING-001 — xem `_openIncomingPdf`.
     var resolvedPath = localPath;
     try {
       final imported = await AudioImportService.instance.ensurePersistent(
@@ -794,8 +935,12 @@ class _MainShellState extends State<MainShell> {
     }
     if (!mounted) return;
     _popOverlaysToShellRoot();
-    _setListenMode(0);
     final title = p.basenameWithoutExtension(displayName).trim();
+    // SHELL-LANDING-001: chuyển tab Nghe TRƯỚC khi nạp bài. `LazyIndexedStack`
+    // của tab Nghe chỉ dựng con đang hiện; nạp bài khi tab Nghe chưa hiện thì
+    // thanh phát không có chỗ để hiện và tệp người dùng vừa share trông như
+    // "không mở". Đổi tab là đồng bộ nên frame kế tiếp đã có màn Nghe.
+    _setListenMode(0);
     final loaded = await context.read<PlayerProvider>().loadSong(
           path: resolvedPath,
           title: title.isEmpty ? displayName : title,
@@ -809,6 +954,7 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openIncomingVideo(String localPath, String displayName) async {
     if (!mounted) return;
+    _declareTabIntent(); // SHELL-LANDING-001 — xem `_openIncomingPdf`.
     final stat = await File(localPath).stat();
     final rawTitle = p.basenameWithoutExtension(displayName).trim();
     final title = rawTitle.isEmpty ? displayName : rawTitle;
@@ -886,6 +1032,7 @@ class _MainShellState extends State<MainShell> {
   /// App Icon Shortcut hoặc Quick Settings Tile.
   Future<void> _executeWidgetAction(WidgetActionRequest request) async {
     if (!mounted) return;
+    _declareTabIntent(); // SHELL-LANDING-001 — widget/shortcut thắng tab lưu.
     switch (request.kind) {
       case WidgetActionKind.dictSearch:
         _popOverlaysToShellRoot();
@@ -1195,12 +1342,14 @@ class _MainShellState extends State<MainShell> {
   void _setListenMode(int index) {
     // SHELL-GEAR-001: log swap screen Nghe/Nói/Xem (IndexedStack index đổi).
     _shellGearLog('set-listen-mode: $_listenModeIndex→$index (surface swap)');
+    _declareTabIntent();
     setState(() {
       _currentTab = _PrimaryTab.listen;
       _listenModeIndex = index;
       _storage.saveShellListenSubMode(index);
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.listen);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _scheduleShellHintIfNeeded());
   }
@@ -1209,6 +1358,9 @@ class _MainShellState extends State<MainShell> {
   void _onShellNavigationRequest() {
     final target = ShellNavigationRequest.pending.value;
     if (target == null || !mounted) return;
+    // SHELL-LANDING-001: điều hướng shell là ý định tường minh của người dùng
+    // hoặc màn đang mở — phải thắng tab lưu của phiên trước.
+    _declareTabIntent();
     ShellNavigationRequest.pending.value = null;
     switch (target) {
       case ShellNavigationTarget.read:
@@ -1236,23 +1388,27 @@ class _MainShellState extends State<MainShell> {
   void _setReadMode(int index) {
     // SHELL-GEAR-001: log swap screen Đọc/Viết.
     _shellGearLog('set-read-mode: $_readModeIndex→$index (surface swap)');
+    _declareTabIntent();
     setState(() {
       _currentTab = _PrimaryTab.read;
       _readModeIndex = index;
       _storage.saveShellReadSubMode(index);
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.read);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _scheduleShellHintIfNeeded());
   }
 
   void _setReadSource(ReadContentSource source, {bool openSource = false}) {
+    _declareTabIntent();
     setState(() {
       _currentTab = _PrimaryTab.read;
       _readSource = source;
       _storage.saveReadContentSource(source);
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.read);
     if (openSource) _openReadSource(source);
   }
 
@@ -1274,12 +1430,14 @@ class _MainShellState extends State<MainShell> {
     ListenContentSource source, {
     bool openSource = false,
   }) {
+    _declareTabIntent();
     setState(() {
       _currentTab = _PrimaryTab.listen;
       _listenSource = source;
       _storage.saveListenContentSource(source);
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.listen);
     if (openSource) _openListenSource(source);
   }
 
@@ -1302,12 +1460,14 @@ class _MainShellState extends State<MainShell> {
     if (_understandMode == mode && _currentTab == _PrimaryTab.understand) {
       return;
     }
+    _declareTabIntent();
     setState(() {
       _currentTab = _PrimaryTab.understand;
       _understandMode = mode;
       _storage.saveUnderstandWorkspaceMode(mode);
       _syncModeSwitchVisibility();
     });
+    _persistLandingTab(_PrimaryTab.understand);
   }
 
   UnderstandLearningMode get _understandLearningMode {

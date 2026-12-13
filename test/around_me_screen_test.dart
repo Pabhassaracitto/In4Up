@@ -142,6 +142,11 @@ void main() {
     for (var attempt = 0; attempt < 100; attempt++) {
       await tester.pump(const Duration(milliseconds: 50));
       if (find.byType(LinearProgressIndicator).evaluate().isEmpty) return;
+      // Crop and alpha normalization run through compute(). Let its real isolate
+      // port deliver results while the test binding's fake clock is paused.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
     }
     fail('Around Me task did not release its progress indicator.');
   }
@@ -253,6 +258,7 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     // Dismiss by navigating back rather than relying on locale label text.
     Navigator.of(tester.element(find.byType(AlertDialog))).pop(false);
+    await pumpUntilIdle(tester);
     await tester.pumpAndSettle();
     expect(writes, 0);
     expect(stores, 0);
@@ -336,6 +342,7 @@ void main() {
         expect(recognizer.uploads, 0);
         if (!approve) {
           Navigator.of(tester.element(find.byType(AlertDialog))).pop(false);
+          await pumpUntilIdle(tester);
           await tester.pumpAndSettle();
           expect(recognizer.uploads, 0);
         } else {
@@ -350,6 +357,7 @@ void main() {
           expect(recognizer.uploads, 1);
           expect(find.text('mug'), findsOneWidget);
           await tester.tap(find.text('mug'));
+          await pumpUntilIdle(tester);
           await tester.pumpAndSettle();
         }
         expect(writes, 0);

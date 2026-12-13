@@ -25,9 +25,10 @@
 // CÙNG State (đổi ngôn ngữ/nền) thì tab đang mở được giữ nguyên vì `main.dart`
 // không key lại `MainShell`.
 //
-// Hai router ngoài (`IncomingFileRouter`, `WidgetActionRouter`) xếp yêu cầu
-// TRƯỚC khi shell mount ⇒ tab khôi phục phải nhường. Test gọi đúng thứ tự
-// native (`start()`/`enqueue` trước, `pumpWidget` sau).
+// Yêu cầu đến từ ngoài (`IncomingFileRouter`, `WidgetActionRouter`,
+// `ShellNavigationRequest`) được xếp vào hàng đợi TRƯỚC khi shell mount và chỉ
+// xả ở post-frame đầu tiên, tức SAU khi khôi phục xong ⇒ ý định thắng tab lưu.
+// Test gọi đúng thứ tự native (`enqueue` trước, `pumpWidget` sau).
 //
 // Chạy trong CI: CHƯA — bước "Linux shell tests" của `app_analyze.yml` mới chỉ
 // liệt kê `linux_shell_regression_test.dart`, `shell_side_rail_layout_test.dart`

@@ -121,11 +121,21 @@ một lần nữa. Không ai phải sửa `README*` tay — README là nam châm
 Trừ khi HUB chọn phương án đổi mã việc (§1). Nếu chọn đổi mã, em cần: mã mới + xác nhận
 rằng thẻ KANBAN/thư cũng đổi theo, rồi em rebase và đổi tên trong code/test/thân PR.
 
-## 6. Trạng thái cuối — head `360a01db` trên base `ae6e77f1` (đo tại máy)
+## 6. Trạng thái cuối — head `380c4c79` trên base `ae6e77f1` (đo bằng API + tại máy)
 
 Sau khi rebase lên `ae6e77f1` (base lại đi tiếp: `832ed5b1` → `04b5020` → `ae6e77f1`) và để
-**cổng** ghi lại README (`360a01db`, commit `arena-agent`), toàn bộ cổng chạy được bằng
-Python tại máy đều **xanh**, trừ đúng phép kiểm vùng mã việc:
+**cổng** ghi lại README (`360a01db`, commit `arena-agent`):
+
+| Workflow `pull_request` (head `380c4c79`) | Kết quả |
+|---|---|
+| `Design guard` | 🟢 success (8/8 bước, gồm `README stats --check`) |
+| `Docs stats guard` | 🟢 success |
+| `Nam châm (chỉ cổng được ghi)` | 🟢 success |
+| `Listen queue regression tests` | 🟢 success |
+| `PR danh tính` | 🔴 failure — `Kiểm danh tính PR` (vùng `SHELL`, §1) |
+| `App Analyze + Locale Test` | 🔴 failure — bước 11 `KHỚP LỆNH` (§1); bước 12–111 `skipped` ⇒ Flutter chưa từng được cài |
+
+Cổng chạy được bằng Python tại máy trên head này:
 
 ```
 python3 tool/design_lint.py                                  # 0
@@ -133,17 +143,23 @@ python3 tool/gen_tab_palette.py --check                      # 0  OK
 python3 tool/gen_design_preview.py --check                   # 0  OK
 python3 tool/kanban_index.py --check                         # 0  OK (320 card)
 python3 tool/refresh_readme_stats.py --check                 # 0  OK (sau commit cổng 360a01db)
-python3 tool/nam_cham_guard.py --ci --base ae6e77f1 --head HEAD   # 0 (0 lỗi ĐỎ, 4 tệp đổi + README của cổng)
+python3 tool/nam_cham_guard.py --ci --base ae6e77f1 --head HEAD   # 0 (0 lỗi ĐỎ)
 python3 tool/test_ma_viec_guard.py                           # 0  27/27 ca
 python3 tool/ban_giao_guard.py --nhanh arena/7dc97da9-in4up   # 0
+python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-22-SHELL-LANDING-001.md  # 0
 python3 tool/ma_viec_guard.py --check                        # 1  ← CHỈ vì vùng SHELL (§1)
 ```
 
-`git diff ae6e77f1 HEAD` = 6 tệp: `main_shell.dart` (+161), `test/shell/shell_landing_restore_test.dart`
-(+781, mới), `AGENT-SYNC.md` (+1 dòng của em), `docs/handoff/HQ-004…` (mới), `README.md`/`README.vi.md`
-(chỉ **cổng** ghi). Parse Dart: 0 ERROR node ở cả hai tệp.
+`git diff ae6e77f1 HEAD` gồm: `lib/screens/main_shell.dart` (+161), `test/shell/shell_landing_restore_test.dart`
+(+781, file mới), `docs/project/AGENT-SYNC.md` (+1 dòng của em), `docs/handoff/HQ-004…` (file mới),
+và `README.md`/`README.vi.md` do **cổng** ghi. Parse Dart (tree-sitter): **0** ERROR node ở cả
+`main_shell.dart` và file test — đây không phải `flutter analyze`, chỉ là kiểm cú pháp.
 
-**Một điều cần owner biết (không phải lỗi của nhánh):** 6 workflow PR trên head `360a01db`
-đều dừng ở `action_required` — GitHub đang **giữ** lượt chạy (commit head do bot cổng tạo).
-Cùng commit đó chạy ở chế độ `push` thì bình thường. Nếu HUB cần số CI chính thức, phải bấm
-**Approve and run** cho lượt `pull_request` (hoặc rebase để head là commit người).
+**Chuyện hạ tầng đã gặp & cách gỡ (để HUB không phải đoán):**
+
+1. Trên head `360a01db` (commit của bot cổng), cả 6 workflow `pull_request` dừng ở
+   `action_required` — GitHub giữ lượt chạy; cùng commit đó ở chế độ `push` chạy bình thường.
+   Thêm một commit người là lượt `pull_request` chạy lại.
+2. Cổng `Số liệu README (cổng tự ghi)` báo `failure` ở run `49160200433` dù đã ghi README:
+   bước tự kiểm (5 ca) 🟢, chỉ bước ghi bị đỏ — nhìn `--check` tại máy sau đó thì **xanh**.
+   Nếu gặp lại, chạy `python3 tool/refresh_readme_stats.py --check` để biết trạng thái thật.

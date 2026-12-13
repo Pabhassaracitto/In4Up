@@ -269,10 +269,11 @@ class _MainShellState extends State<MainShell> {
   // `StorageService` sẵn có — không thêm service/package.
   //
   // Bốn bất biến giữ cho tính năng không phá hành vi cũ:
-  //  1. `_landingRestoreAllowed` — CHỈ lượt dựng shell đầu tiên của tiến trình
-  //     được khôi phục. Shell dựng lại vì lý do khác (đăng xuất/đăng nhập, đổi
-  //     ngôn ngữ, hot restart…) đã mang sẵn `_currentTab` trong State và không
-  //     được nhảy tab sau lưng người dùng.
+  //  1. Khôi phục chỉ chạy MỘT lần cho mỗi State, ngay trong `initState` của
+  //     lượt dựng ĐẦU của shell. Không đọc lại prefs ở bất kỳ chỗ nào khác:
+  //     shell dựng lại vì lý do khác (đổi ngôn ngữ/nền, xoay màn, mở lại
+  //     route) mang theo CÙNG State/`_currentTab` ⇒ tab người dùng đang mở
+  //     không bị nhảy sau lưng. (`main.dart` cố ý không key lại `MainShell`.)
   //  2. `_tabIntentDeclared` — đã có ý định tường minh (người dùng chạm tab,
   //     share/mở tệp, điều hướng shell, widget, deep link). Từ đó restore
   //     KHÔNG bao giờ ghi đè nữa. Ý định được khai TRƯỚC `await` đầu tiên của
@@ -280,7 +281,12 @@ class _MainShellState extends State<MainShell> {
   //  3. Ghi preference là fire-and-forget có kiểm thứ tự: mỗi lần ghi mang số
   //     thứ tự, lần ghi cũ về muộn KHÔNG được ghi đè giá trị mới hơn.
   //  4. Đọc preference lỗi/giá trị lạ ⇒ Home. Không có dữ liệu ⇒ Home.
-  bool _landingRestoreAllowed = true;
+  //  5. Mọi yêu cầu đến từ ngoài (share/mở tệp, widget/deep link,
+  //     `ShellNavigationRequest`) đều được xử lý SAU frame đầu — router gắn
+  //     host ở post-frame. Vì restore chạy đồng bộ trong `initState`, nó luôn
+  //     xong trước, nên không có cửa sổ nào để nó ghi đè intent.
+  /// Đã khôi phục tab trong lượt dựng này chưa (chỉ một lần cho mỗi State).
+  bool _landingRestoreDone = false;
   bool _tabIntentDeclared = false;
   int _landingWriteSeq = 0;
   int _landingWriteAcked = 0;
@@ -310,25 +316,13 @@ class _MainShellState extends State<MainShell> {
       _MainShellWidgetActionHost(this);
   final HomeWidgetSyncCoordinator _homeWidgetSync = HomeWidgetSyncCoordinator();
 
-  /// Phiên bản `WidgetsBinding` đã dùng quyền khôi phục. `WidgetsBinding` là
-  /// singleton của MỘT tiến trình (và của MỘT lần chạy test), nên:
-  ///  * tiến trình mới / lần chạy test mới ⇒ id khác ⇒ được khôi phục;
-  ///  * shell dựng lại trong CÙNG tiến trình (đổi ngôn ngữ/theme, màn hình
-  ///    xoay, mở lại route) ⇒ id trùng ⇒ KHÔNG khôi phục đè lên tab đang mở.
-  /// Không dùng cờ `static bool` trần: nó sẽ chặn luôn lần chạy sau trong cùng
-  /// isolate (test kế tiếp) và biến "mở nguội" thành không kiểm được.
-  static int? _landingClaimedBindingId;
-
   @override
   void initState() {
     super.initState();
-    // SHELL-LANDING-001: nhận cờ khôi phục TRƯỚC mọi thứ khác để không đường
-    // nào lỡ đánh dấu ý định trước khi biết lượt dựng này có được khôi phục.
-    final bindingId = identityHashCode(WidgetsBinding.instance);
-    _landingRestoreAllowed = _landingClaimedBindingId != bindingId;
-    _landingClaimedBindingId = bindingId;
     _loadShellUiSettings();
-    if (_landingRestoreAllowed) _restoreLandingTab();
+    // SHELL-LANDING-001: khôi phục tab cấp 1 của phiên trước, ngay sau khi đã
+    // nạp cấu hình shell (chế độ con/source phải sẵn trước khi tab đổi).
+    _restoreLandingTab();
     // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
     // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
     // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
@@ -730,19 +724,23 @@ class _MainShellState extends State<MainShell> {
 
   /// Khôi phục tab cấp 1 của phiên trước.
   ///
-  /// Chạy MỘT lần trong `initState` của lượt dựng shell đầu tiên, đọc đồng bộ
-  /// từ `StorageService` (Hive box đã mở trước `runApp`). Không dựng thêm
-  /// frame thừa: chưa có gì để người dùng thấy trước frame đầu, nên việc đổi
-  /// tab xảy ra an toàn trước `build`.
+  /// Chạy MỘT lần trong `initState` của mỗi State, đọc ĐỒNG BỘ từ
+  /// `StorageService` (Hive box đã mở trước `runApp`) nên không thêm frame và
+  /// không chặn frame đầu.
   ///
-  /// Luật thắng của ý định tường minh: nếu trong lúc đọc (đồng bộ, nhưng vẫn
-  /// có thể có callback/route chen vào ở bản dựng web) đã có intent thì bỏ
-  /// restore — intent luôn thắng route lưu.
+  /// Vì sao đồng bộ là quan trọng (chứ không phải "cho nhanh"): mọi ý định
+  /// tường minh đều đến SAU `initState` — người dùng chạm tab ở frame sau,
+  /// còn tệp chia sẻ / widget / điều hướng shell được xử lý ở post-frame đầu
+  /// tiên (router chỉ gắn host ở đó). Restore xong trước mọi đường đó ⇒ không
+  /// có cửa sổ nào để một tab cũ ghi đè lên ý định của người dùng. Vẫn kiểm
+  /// lại `_tabIntentDeclared` sau khi đọc để phòng đường nào đó khai intent
+  /// đồng bộ trong lúc đọc (bản dựng web/plugin lạ).
   void _restoreLandingTab() {
-    if (!_landingRestoreAllowed || _tabIntentDeclared) return;
+    if (_landingRestoreDone || _tabIntentDeclared) return;
+    _landingRestoreDone = true;
     final restored = _readLandingTab();
     // Đọc xong: nếu trong lúc đó đã có intent thì intent thắng.
-    if (!_landingRestoreAllowed || _tabIntentDeclared) return;
+    if (_tabIntentDeclared) return;
     if (!mounted) return;
     if (restored == _currentTab) return;
     setState(() {

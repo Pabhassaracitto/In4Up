@@ -19,15 +19,22 @@
 //     dispose, các điểm điều hướng thực có trong app (shell, widget).
 //
 // "Mở app nguội" ở đây = dựng shell với một `GlobalKey` MỚI. Bản thân shell
-// không cần biết chuyện đó: cờ chỉ-khôi-phục-một-lần tách theo
-// `WidgetsBinding.instance`. Ca "dựng lại shell trong CÙNG tiến trình" (đổi
-// ngôn ngữ/theme ⇒ không nhảy tab) KHÔNG kiểm được bằng widget test vì
-// `flutter_test` giữ một `WidgetsBinding` cho cả file; đường đó khoá bằng mã ở
-// nhánh `_landingClaimedBindingId` + QA máy thật.
+// không phân biệt "mở nguội" với "dựng lại": nó khôi phục đúng một lần trong
+// `initState` của mỗi State. Vì vậy ca (b) — lưu `read` rồi dựng shell lại ⇒
+// Đọc — chính là ca thật của người dùng (mở lại app), và dựng lại shell trong
+// CÙNG State (đổi ngôn ngữ/nền) thì tab đang mở được giữ nguyên vì `main.dart`
+// không key lại `MainShell`.
 //
-// Chạy trong CI: file nằm trong bước "Linux shell tests" của
-// `.github/workflows/app_analyze.yml` (cùng nhóm `main_shell.dart`).
+// Hai router ngoài (`IncomingFileRouter`, `WidgetActionRouter`) xếp yêu cầu
+// TRƯỚC khi shell mount ⇒ tab khôi phục phải nhường. Test gọi đúng thứ tự
+// native (`start()`/`enqueue` trước, `pumpWidget` sau).
+//
+// Chạy trong CI: CHƯA — bước "Linux shell tests" của `app_analyze.yml` mới chỉ
+// liệt kê `linux_shell_regression_test.dart`, `shell_side_rail_layout_test.dart`
+// và các file khác; nối file này vào danh sách đó là việc của cổng (workflow là
+// file nam châm, agent không sửa). Xem thân PR #366.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -115,15 +122,34 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getApplicationSupportPath() async => documentsPath;
 }
 
-/// Host trung chuyển: router RIÊNG của test phân loại tệp + chép vào bộ nhớ bền
-/// vững (code thật), rồi chuyền payload đã chuẩn hoá sang
-/// `IncomingFileRouter.instance` — chính instance mà `MainShell` gắn vào. Nhờ
-/// vậy đường mở vẫn là đường thật (`_openIncomingPdf` → `PdfReaderScreen`) mà
-/// không phụ thuộc host mà test khác trong cùng tiến trình đã gắn.
-class _OpenRelayHost implements IncomingFileOpenHost {
-  _OpenRelayHost(this.onUnsupported);
+/// Router RIÊNG cho mỗi ca: cùng code thật (`IncomingFileRouter`), nhưng đăng
+/// ký trên kênh riêng và tự chuyển yêu cầu sang `IncomingFileRouter.instance` —
+/// chính singleton mà `MainShell` gắn host.
+///
+/// Vì sao cần một router thay vì đẩy thẳng vào singleton: kênh `in4up/files`
+/// của singleton có thể đã bị ca khác/plugin khác gắn handler trong cùng tiến
+/// trình test. Kênh riêng cho mỗi ca là cách duy nhất không phụ thuộc thứ tự.
+///
+/// Vì sao phải dựng router này TRƯỚC `pumpWidget`: lúc shell `initState` chạy,
+/// `IncomingFileRouter.instance` chưa có host; yêu cầu relay sang đó sẽ nằm
+/// trong hàng đợi của nó cho tới post-frame đầu tiên — đúng thứ tự native khi
+/// người dùng bấm «Chia sẻ → in4up» từ app khác rồi app mới mở.
+class _ShareHarness implements IncomingFileOpenHost {
+  _ShareHarness({required this.docsDir, required this.onUnsupported}) {
+    _router = IncomingFileRouter(
+      channel: MethodChannel('in4up_test/shell_landing_share'),
+      appDocumentsDirProvider: () async => docsDir,
+      audioPersister: ({required sourcePath, required displayName}) async =>
+          sourcePath,
+    );
+    // Gắn host của router RIÊNG ngay: nhờ vậy `enqueue` xử lý được cả khi
+    // shell chưa tồn tại, đúng lúc native gửi intent lúc khởi động lạnh.
+    unawaited(_router.attachHost(this));
+  }
 
+  final Directory docsDir;
   final void Function(IncomingUnsupportedReason reason) onUnsupported;
+  late final IncomingFileRouter _router;
 
   @override
   bool get isReady => true;
@@ -325,42 +351,30 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  /// Đẩy một tệp share qua `IncomingFileRouter` THẬT bằng router riêng — cùng
-  /// mẫu với `test/files/incoming_file_open_test.dart`, nên phân loại, chép
-  /// bền vững và khử trùng lặp đều là code thật.
+  /// Đẩy một tệp share ĐÚNG thứ tự native: shell CHƯA được dựng.
+  ///
+  /// Router riêng của ca chạy code thật (phân loại theo đuôi + chữ ký byte,
+  /// chép bền vững vào `in4up_pdfs/`, khử trùng lặp) rồi chuyển yêu cầu sang
+  /// `IncomingFileRouter.instance`; singleton chưa có host nên giữ yêu cầu
+  /// trong hàng đợi của nó cho tới post-frame đầu tiên của shell.
   Future<void> shareFile(
     String fileName,
     List<int> bytes, {
     required String mimeType,
     void Function(IncomingUnsupportedReason reason)? onUnsupported,
   }) async {
-    final channelName = 'in4up_test/shell_landing_$fileName';
-    final channel = MethodChannel(channelName);
     final stageDir = Directory('${docsDir.path}/in4up_incoming')
       ..createSync(recursive: true);
     final staged = File('${stageDir.path}/$fileName')
       ..writeAsBytesSync(bytes, flush: true);
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async => null);
-    addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
-    });
-
-    final router = IncomingFileRouter(
-      channel: channel,
-      appDocumentsDirProvider: () async => docsDir,
-      audioPersister: ({required sourcePath, required displayName}) async =>
-          sourcePath,
-    );
-    await router.attachHost(
-      _OpenRelayHost(onUnsupported ?? (reason) {
+    final harness = _ShareHarness(
+      docsDir: docsDir,
+      onUnsupported: onUnsupported ?? (reason) {
         debugPrint('[test] unsupported: $reason');
-      }),
+      },
     );
-    await router.start(const <String>[]);
-    await router.enqueue(
+    await harness._router.enqueue(
       IncomingFilePayload(
         localPath: staged.path,
         displayName: fileName,
@@ -411,6 +425,25 @@ void main() {
       await setStoredTab(7);
       expect(StorageService().getSetting<String>(_kLandingKey), isNull);
       expect(_kLandingKey.endsWith('_v1'), isTrue);
+      // Chỉ MỘT khóa mới, đúng hậu tố `_v1` theo THU-22.
+      expect(_kLandingKey, 'shell_landing_tab_v1');
+    });
+
+    testWidgets('sai kiểu (số) ⇒ shell dựng ra Home, không ném lỗi',
+        (tester) async {
+      await setStoredTab(7);
+      await pumpShell(tester);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await closeApp(tester);
+    });
+
+    testWidgets('giá trị " hợp lệ " có khoảng trắng ⇒ vẫn về đúng tab',
+        (tester) async {
+      await setStoredTab('  read  ');
+      await pumpShell(tester);
+      expect(find.byType(ReadModeScreen), findsOneWidget);
+      await closeApp(tester);
     });
   });
 
@@ -505,15 +538,15 @@ void main() {
         'cold start: lưu `listen` + share PDF ⇒ mở ĐÚNG file ở tab Đọc',
         (tester) async {
       await setStoredTab('listen');
-      // Thứ tự native: intent vào hàng đợi TRƯỚC khi UI sẵn sàng.
+      // Thứ tự native: yêu cầu mở tệp đến TRƯỚC khi UI sẵn sàng.
       await shareFile('giao_trinh.pdf', _pdfBytes('cold start'),
           mimeType: 'application/pdf');
-
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
       // 1. ĐÚNG tab.
-      expect(find.byType(ReadModeScreen), findsOneWidget);
+      expect(find.byType(ReadModeScreen), findsOneWidget,
+          reason: 'tab phải là Đọc, không phải tab đã lưu (listen)');
       expect(find.byType(ListenModeScreen), findsNothing);
 
       // 2. ĐÚNG route: màn đọc PDF được mở. Không dựng viewer pdfrx trong
@@ -536,13 +569,24 @@ void main() {
       await setStoredTab('listen');
       await shareFile('ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
           mimeType: 'text/plain');
-
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(find.byType(ListenModeScreen), findsNothing);
       expect(find.byType(PdfReaderScreen), findsNothing);
+
+      // ĐÚNG nội dung: đúng tệp người dùng chia sẻ đã được nạp vào workspace
+      // Đọc (không phải mở một tab trống).
+      final text = Provider.of<TextProvider>(
+        tester.element(find.byType(ReadModeScreen)),
+        listen: false,
+      );
+      expect(
+        text.lines.map((line) => line.content).join('\n'),
+        contains('Dòng một'),
+      );
+
       await tester.pump(const Duration(milliseconds: 40));
       expect(storedTab(), 'read');
     });
@@ -551,7 +595,6 @@ void main() {
       await setStoredTab('read');
       await shareFile('bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
-
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
@@ -567,12 +610,15 @@ void main() {
           mimeType: 'text/plain', // giả mạo text/plain: vẫn phải bị chặn
           onUnsupported: (reason) => reported = reason);
 
-      await pumpShell(tester);
-      await tester.pump(const Duration(milliseconds: 400));
-
-      // Không có tab nào bị "cướp" và người dùng được báo (không im lặng).
-      expect(find.byType(ListenModeScreen), findsOneWidget);
+      // Tệp bị chặn ngay ở cổng phân loại ⇒ KHÔNG có gì chờ shell ⇒ không phải
+      // intent, người dùng được báo chứ không im lặng.
       expect(reported, IncomingUnsupportedReason.blockedExecutable);
+
+      await pumpShell(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Tệp độc hại không được "cướp" tab: vẫn đáp đúng tab đã lưu.
+      expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(storedTab(), 'listen');
     });
 
@@ -611,6 +657,21 @@ void main() {
       expect(storedTab(), 'read');
     });
 
+    testWidgets('cold start: `ShellNavigationRequest` đến TRƯỚC khi shell mount',
+        (tester) async {
+      await setStoredTab('remember');
+      // Cầu Cabin/YouTube/Mascot phát yêu cầu khi shell chưa dựng.
+      ShellNavigationRequest.openRead();
+      expect(ShellNavigationRequest.pending.value,
+          isNotNull);
+
+      await pumpShell(tester);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.byType(ReadModeScreen), findsOneWidget);
+      expect(storedTab(), 'read');
+    });
+
     testWidgets('widget `in4up://nav/studio?target=read` thắng tab đã lưu',
         (tester) async {
       await setStoredTab('listen');
@@ -637,6 +698,8 @@ void main() {
       await pumpShell(tester);
       final labels = shellLabels(tester);
 
+      // Ba lần chạm trong CÙNG một frame: mỗi lần một số thứ tự, chỉ lần cuối
+      // được ghi; `put` không chồng nhau.
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
@@ -644,6 +707,12 @@ void main() {
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);
+
+      // Ngược lại: dừng ở Nghe ⇒ `listen` thắng, không bị `home` ghi đè.
+      await tester.tap(primaryTab(labels['listen']!));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(storedTab(), 'listen');
+      expect(find.byType(ListenModeScreen), findsOneWidget);
     });
 
     testWidgets('dispose ngay sau khi chạm tab ⇒ không lỗi, vẫn lưu',

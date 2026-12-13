@@ -24,6 +24,7 @@ import '../features/ocr/ocr_study_store.dart';
 import '../models/color_mode.dart';
 import '../models/ipa_color_visibility.dart';
 import '../models/read_chrome_layout.dart';
+import '../models/read_background.dart';
 import '../models/ipa_display_mode.dart';
 import '../models/sentence_structure_display_mode.dart';
 import '../models/text_item.dart';
@@ -216,6 +217,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ==================== DISPLAY SETTINGS ====================
   double _fontSize = 18.0;
+
+  // Null means the reader predates this setting and keeps its old appearance.
+  ReadBackground? _readBackground;
+  ReadBackground? get readBackground => _readBackground;
 
   /// READ-FONT-001 / #15 — font của vùng đọc. `serif` (có chân) là mặc định;
   /// người dùng vẫn đổi sang `sans` bất cứ lúc nào.
@@ -416,6 +421,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     try {
       _fontSize = _storage.getFontSize();
+      _readBackground = ReadBackground.fromStorage(_storage.getReadBackground());
       _readerLineHeight = _storage.getReaderLineHeight();
       _readFontFamily = ReadFontFamily.fromStorage(
         _storage.getReadFontFamily(),
@@ -2078,6 +2084,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // ★ THÊM: Persist
     _storage.saveFontSize(_fontSize);
 
+    notifyListeners();
+  }
+
+  /// Stores the reader's choice separately from the Tipiṭaka reader.
+  void setReadBackground(ReadBackground background) {
+    if (_readBackground == background) return;
+    _readBackground = background;
+    unawaited(_storage.saveReadBackground(background.name));
     notifyListeners();
   }
 

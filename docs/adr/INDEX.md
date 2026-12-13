@@ -2,9 +2,9 @@
 
 > **Sinh bởi** `tool/gen_adr_index.py` — **đừng sửa tay**.
 > Chạy lại sau mỗi ADR mới: `python3 tool/gen_adr_index.py`.
-> **Vì sao có file này:** 126 ADR nhưng **23 số bị dùng nhiều lần** (25 file dư). Trích một số ADR là **không đủ** — phải dùng **đường dẫn file**.
+> **Vì sao có file này:** 127 ADR nhưng **23 số bị dùng nhiều lần** (25 file dư). Trích một số ADR là **không đủ** — phải dùng **đường dẫn file**.
 
-**Tổng:** 126 file · 101 số · 23 số trùng
+**Tổng:** 127 file · 102 số · 23 số trùng
 
 ## Số bị trùng (23)
 
@@ -163,4 +163,5 @@
 | 0098 | `0098-around-me-api-and-optional-offline-labels.md` | ADR-0098 — Photo vocabulary suggestions: existing API + optional offline labels |
 | 0099 | `0099-linh-vat-render-2d-default-3d-ondemand.md` | ADR-0099 — Chiến lược render linh vật: 2D mặc định + 3D on-demand phân lớp (không bundle) |
 | 0100 | `0100-mascot-articulatory-accuracy-bilingual-prosody-and-xray-anatomy.md` | ADR-0100 — Mascot Articulatory Accuracy, Bilingual Prosody & Anatomical X-Ray (Amending 00 |
+| 0101 | `0101-iconize-visual-context.md` | ADR-0101 — Iconize Visual Context: tầng render ephemeral cho học từ vựng qua ngữ cảnh thị  |
 | 0102 | `0102-nobel-g-formula-eta-va-in4up-pipeline.md` | ADR-0102 — Công thức g = η·λ·n·ln(γ) làm bộ não phát triển In4Up |

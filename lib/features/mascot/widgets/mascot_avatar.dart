@@ -98,6 +98,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   int _previewIndex = 0;
   bool _idleBlinkActive = false;
   bool _depsReady = false;
+  bool _disableAnimations = false;
   late final SaraIdleBlinkDriver _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
@@ -105,8 +106,7 @@ class _MascotAvatarState extends State<MascotAvatar>
 
   bool get _ttsSpeaking => _coord.isActive && !_coord.isPaused;
   bool get _ttsPausedHold => _coord.isActive && _coord.isPaused;
-  bool get _liveAnimated =>
-      _ttsSpeaking || widget.speaking || widget.listening;
+  bool get _liveAnimated => _ttsSpeaking || widget.speaking || widget.listening;
 
   @override
   void initState() {
@@ -124,6 +124,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _depsReady = true;
+    _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _syncIdleBlink();
   }
 
@@ -164,9 +165,10 @@ class _MascotAvatarState extends State<MascotAvatar>
       return false;
     }
     if (_coord.isActive || widget.speaking || widget.listening) return false;
-    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil))
+      return false;
     if (!_displayPose.isRest) return false;
-    return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    return !_disableAnimations;
   }
 
   void _syncIdleBlink() {
@@ -282,8 +284,8 @@ class _MascotAvatarState extends State<MascotAvatar>
       final localT = scaled - scaled.floor();
       final smoothT = localT * localT * (3.0 - 2.0 * localT);
       _previewIndex = localT < 0.5 ? index : nextIndex;
-      _displayRig =
-          _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
+      _displayRig = _kPreviewKeyframes[index]
+          .lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
     } else if (widget.listening) {
       _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
@@ -370,6 +372,7 @@ class _MascotAvatarState extends State<MascotAvatar>
       showCompanionGestures: showGestures,
       viseme: activeViseme,
       articulation: activeMeta,
+      geometry: _coord.isActive ? _coord.targetGeometry : null,
     );
   }
 }
@@ -446,7 +449,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-origin'),
                       skin: MascotSkin.originLotusBoy,
                       selected: current == MascotSkin.originLotusBoy,
-                      avatarSize: 52,
+                      avatarSize: 48,
                       onTap: () => _select(MascotSkin.originLotusBoy),
                     ),
                   ),
@@ -456,8 +459,18 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-water'),
                       skin: MascotSkin.waterLotusBoy,
                       selected: current == MascotSkin.waterLotusBoy,
-                      avatarSize: 52,
+                      avatarSize: 48,
                       onTap: () => _select(MascotSkin.waterLotusBoy),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-in4up'),
+                      skin: MascotSkin.in4upSignature,
+                      selected: current == MascotSkin.in4upSignature,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.in4upSignature),
                     ),
                   ),
                 ],
@@ -500,16 +513,6 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       selected: current == MascotSkin.mittaBodhiBoy,
                       avatarSize: 44,
                       onTap: () => _select(MascotSkin.mittaBodhiBoy),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
-                      key: const Key('mascot-skin-bodhi-sprout'),
-                      skin: MascotSkin.sunnyBodhiSprout,
-                      selected: current == MascotSkin.sunnyBodhiSprout,
-                      avatarSize: 44,
-                      onTap: () => _select(MascotSkin.sunnyBodhiSprout),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -627,7 +630,8 @@ class _SkinOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(999),

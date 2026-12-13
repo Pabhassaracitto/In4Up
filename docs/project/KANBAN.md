@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**325 card** — 🔨 **15** đang xây · ⏳ **104** chờ qa (code xong) · 📋 **47** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**335 card** — 🔨 **15** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -113,7 +113,7 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang xây (15)
+### 🔨 Đang làm (15)
 
 - **PDF-W0** — Wave 0 PDF Reader: nối selection + TTS câu + định danh file + hệ toạ độ + i18n + test sàn
 - **PDF-W1** — Wave 1+2 PDF Reader (đợt A+B+C): mục lục + tìm trong file + thumbnail + nhảy trang + phím tắt + chủ đề đọc +…
@@ -131,115 +131,20 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **READ-IMPORT-001** — I4U Read Import Many: đánh giá độ khó + bổ sung nghĩa/IPA/ví dụ khi nhập batch
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 
-### ⏳ Chờ QA (code xong) (104)
+### 📋 Đề xuất (chưa nhận) (59)
 
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
-- **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
-- **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
-- **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
-- **SARA-ACTION-001** — Sara: action receipts, PDF thật, hủy và playback
-- **MLKIT-LANG-001** — Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit
-- **MLKIT-STUDY-001** — Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen
-- **MLKIT-SCRIPT-001** — OCR Chinese + Devanagari optional, Latin mặc định
-- **VOCAB-MASTERY-001** — Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn
-- **READ-UI-121** — Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA
-- **PLAN-039** — Tab Nghe: queue phiên, chuyển bài và phát liên tiếp
-- **READ-GRAMMAR-001** — Read: chất lượng từ loại — bỏ fallback đoán theo đuôi -ing/-ed, giữ đúng POS theo ngữ cảnh; chú giải gọn cuộn…
-- **CABIN-BUBBLE-001** — PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng
-- **TPI-LEARN-001** — Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu dễ–khó / độ thành thạo (study rail ở library +…
-- **KARAOKE-001** — Nghe/Hiểu: theo dòng hiện hành và hai chế độ karaoke
-- **CONCEPT-001** — Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023)
-- **WORDLIST-TTS-001** — WordList đọc Từ + Nghĩa (PLAN-043 mục 2)
-- **WORDLIST-AI-IMPORT-001** — WordList thêm hàng loạt bằng prompt + AI trong app (PLAN-043 mục 3)
-- **IMG-WEB-002** — Hình ghi nhớ: Pixabay + tìm gộp/phân trang + ảnh nhẹ (PLAN-043 mục 4)
-- **LOTTIE-LIB-001** — Animation không dán link: hướng dẫn + gói offline (PLAN-043 mục 5)
-- **DHRM-001** — Pháp thoại Drive (P1): danh mục theo Thầy/khoá + nghe tiếp theo danh tính nội dung (episodeKey) trên audio đã…
-- **API-002** — WP1: LLM chat/analysis qua API + SSE streaming (AiEngineRemote cắm vào AiEngine)
-- **API-003** — WP2: STT file qua API (SttEngineRemote — whisper-large-v3, chunk + LRC chung)
-- **TTS-EDGE-ROUTE-001** — Windows Edge TTS không hoạt động dù đã chọn giọng Edge
-- **TTS-EDGE-VOICE-001** — Edge TTS chọn giọng theo ngôn ngữ (trước đây Edge luôn dùng mặc định nữ vi-VN-HoaiMyNeural — app chỉ có…
-- **BETA-1.29.0** — Beta hub v1.29.0 — 11 lane / 35 issue audit 1.28.0, đã land đủ, chờ nghiệm thu máy
-- **WHISPER-CLI-WIN-001** — Windows: Whisper không chạy — app tự cài bộ chạy + chẩn đoán thiếu DLL (audit 1.29.0-Beta)
-- **TTS-VIENEU-SHIP-001** — Đưa engine native VieNeu-TTS vào bản cài (gitlink third_party/audio.cpp + SEA-G2P + build NDK + từ điển phát…
-- **AUDIT-1.21.0-01** — I4U - Audit v1.21.0 (owner 2026-11-06): 8 mục — overlay chồng chữ, TTS sherpa văng app, Cabin 2 dòng trùng…
-- **DICT-CLEAN-001** — Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng…
-- **WORD-INSIGHT-001** — PDF Reader: chạm từ phải thấy NGAY nghĩa + IPA (ưu tiên mạng → từ điển MDX → offline) thay vì bắt người dùng…
-- **WEB-LOAD-001** — Web Reader: spinner/load "kẹt" — trang đã load xong mà vẫn xoay + load (kể cả khi bấm icon "eye" đánh dấu từ…
-- **WEB-RDR-001** — Web Reader: dịch đoạn chọn (TranslationService) + lưu bài đọc thành file âm thanh (TTS → file, mở trong tab…
-- **WEB-BUILD-002** — Web VẪN TRẮNG + YouTube -1 tái phát sau fix 001 — thiếu home: + thiếu loader/.nojekyll
-- **READ-UI-120** — Tab Đọc: gộp chrome theo 3 nhóm + một cửa vào TTS, bỏ chặn "dịch xong mới phát"
-- **UI-ORDER-001** — (2026-10-25) Đổi thứ tự tab Đọc trước Nghe (đồng bộ thư viện/drawer + Studio ở Home) + Home bỏ 1 trong 2 icon…
-- **CI-ANDROID-01** — Fix job Android build.yml: --flavor stable + rename đúng tên
-- **CI-ANDROID-03** — APK release KHÔNG CÀI ĐƯỢC (local + Actions): release không có signingConfig ⇒ APK unsigned
-- **MODELS-002** — Trung tâm model: quản lý AI Chat GGUF 1 chỗ + UX import rõ (PLAN-018)
-- **AI-NATIVE-WIN-001** — Windows Gemma báo thiếu lib/in4up_ai_native, chạy mock thay vì backend thật
-- **AI-CHAT-01** — Chat: báo "Chưa nạp model AI" sau khi gửi + nút gửi xoay vòng mãi
-- **AUTH-LINUX-01** — Linux: đăng nhập Google + sync từ vựng qua Firebase REST (fallback FlutterFire không có plugin native)
-- **TTS-EDGE-VOICE-002** — Giọng Edge: danh sách quá dài (1.f) + chọn giọng nam vẫn nghe giọng nữ (1.g)
-- **DICT-LINK-001** — Từ điển: mất lựa chọn "Liên kết thư mục", lời thoại dung lượng gây hiểu nhầm
-- **XLAT-SCR-003** — Dịch màn hình toàn hệ thống: chạm bong bóng không có gì xảy ra
-- **OCR-SCAN-CRASH-001** — Thư viện đọc ▸ Quét ảnh ▸ "Chụp & quét tài liệu" làm sập app
-- **XLAT-SCR-004** — (IN4-17/IN4-12) Bong bóng dịch màn hình: crash pendingIntentBackgroundActivityStartMode + engine nền không…
-- **TIPI-IMPORT-001** — (IN4-80) Import bản dịch Tipitaka lỗi SQLITE_READONLY_DBMOVED (1032)
-- **TIPI-LANG-001** — Tipiṭaka đã import tiếng Việt nhưng reader chỉ thấy Pāli
-- **YT-PROGRESS-001** — (IN4-81) YouTube: lời/dịch chặn player, video load lâu, đổi video lẫn lời cũ
-- **YT-LR-002** — (IN4-85) Chế độ YouTube còn sơ sài: thiếu menu Subtitle Settings, bảng tra cứu từ vựng (phiên âm / thanh tần…
-- **YT-LR-003** — (IN4-85/86/88/81 + IN4-93) 5 lỗi sau nghiệm thu máy thật YT-LR-002: mất bản dịch khi bấm dòng · "Làm mờ"…
-- **YT-LR-004** — (IN4-95) Nhấn icon YouTube vẫn rơi vào tầng 1 cũ (bottom sheet chỉ có ô dán URL, muốn tìm phải bấm thêm "Khám…
-- **YT-AUDIT-001** — (IN4-97/98/99/100/101/102) Audit YouTube 2026-10-20 — đợt 1/4, 6 lỗi nhỏ: tải audio chỉ được một đoạn rồi…
-- **YT-EXPLORER-A-001** — (YT1-03) Tầng 1: đổi kênh/gõ tìm kiếm trong lúc đang tải bị nuốt im lặng (if (_loading) return;) → kết quả…
-- **YT-EXPLORER-A-002** — (YT1-02) Tầng 1: "Kênh của tôi" (YtChannelStore) không xuất hiện trong sidebar Explorer — import OPML xong…
-- **YT-EXPLORER-A-003** — (YT1-04) Tầng 1: ~10 nhãn hard-code tiếng Việt + viewLabel/dateLabel dựng câu có nội suy rồi mới bọc uiText
-- **YT-LEVEL-001** — (YT1-01) Tầng 1: thanh trượt "Cấp độ từ vựng" là điều khiển giả; langRank trong player cũng chỉ là số thứ tự…
-- **LOGIN-REL-001** — (IN4-15) Đăng nhập release vẫn văng app (debug com.in4up.dev thì OK)
-- **READ-SELECT-002** — Tab Đọc: không kéo chọn được nhiều từ ở chế độ ô chữ
-- **READ-LINEEDIT-001** — (IN4-36) Tab Đọc: chạm giữ sửa dòng ít hữu ích + nút Xóa sát nút X (đóng) dễ XÓA NHẦM dòng
-- **VOCAB-MEDIA-003** — Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation
-- **DICT-HUB-001** — Từ điển 1.37.0: tra từ chậm + ba mục Tools rời rạc (Từ điển · Từ điển MDX · Tải bộ)
-- **DICT-VIEW-001** — Từ điển hiển thị "dẹt", ảnh/âm thanh không như bản gốc Eudic/MDict — chọn nguồn hiển thị DB / bản gốc
-- **STT-LATIN-001** — Tạo lời Whisper: Hindi (và script ngoài Latin) ra CHỮ LATIN thay vì Devanagari — chuẩn hóa mã ngôn ngữ +…
-- **IMG-WEB-001** — Wordlist: thêm hình cho từ — ƯU TIÊN tìm ảnh TRÊN MẠNG qua API key (Pexels+Unsplash cùng bật, fallback…
-- **READ-POP-003** — Tab Đọc: chạm một từ ⇒ phát âm + pop nhanh KHÔNG tối nền / KHÔNG chặn chạm (chạm chỗ khác tự ẩn, chạm từ khác…
-- **READ-SELECT-003** — Tab Đọc: giữ im một từ ⇒ chọn nhiều từ THÔNG MINH (chỉ từ liền kề, kéo/quẹt chọn nhanh), chạm chỗ khác ⇒ về…
-- **DICT-CLEAN-002** — Từ điển: chọn từ đã có trong từ điển nhưng hiện nhiều phần dư và KHÔNG có nghĩa ("0000015105 reading …")
-- **DICT-VIEW-002** — Từ điển: hiển thị theo thứ bậc trang in (nhóm loại từ + đếm nghĩa, đánh số lại từ 1 mỗi loại từ, ví dụ thụt…
-- **DICT-SCREEN-001** — ADR-0018 P1: màn hình Từ điển riêng (ô tìm + gợi ý theo tiền tố + lịch sử + trang nghĩa đầy đủ) — đích duy…
-- **READ-WORDSTYLE-001** — Tab Đọc: chọn kiểu hiển thị từ (nền màu / chỉ màu chữ / gạch chân) trong Cài đặt
-- **READ-ALIGN-001** — Tab Đọc: mặc định văn bản căn GIỮA (thay vì trái) + lựa chọn căn lề được lưu bền
-- **DICT-PACK-001** — Tải bộ từ điển trong app (setting home): danh mục JSON tự host + link trực tiếp, kiểm sha256, giải nén an…
-- **CABIN-SAVE-001** — Cabin Save: lưu ghi âm WAV + text song ngữ (LRC) + mở trong Tab Đọc (PLAN-030)
-- **CI-BUILD-ABI-001** — Release 1.10.3 (build bằng Actions) "có 3 chip" dù đã có lệnh 1-chip; tên APK ghi arm64-v8a nhưng file là…
-- **OCR-001** — ML Kit Text Recognition v2 (OCR) + Document Scanner làm nguồn văn bản thứ 4 — ảnh trang sách / sách scan /…
-- **I4U18-HOME-AI-001** — Home/Chat/Tab Viết: phản hồi AI chậm, fallback sai nội dung, summary/topic/action rỗng; thêm lựa chọn Server…
-- **I4U18-DICT-001** — Từ điển: import/link thư mục MDX/MDD/CSS và quản lý nguồn dùng ngay
-- **I4U18-VIDEO-LIB-001** — Tab Video: quét thư mục, thư viện trực quan, chọn/phát nhiều file thay vì chỉ thêm đơn lẻ
-- **VID-AB-001** — Tab Video: A–B loop, lặp theo câu phụ đề, xuất audio theo đoạn (PLAN-048)
-- **I4U18-LISTEN-LIB-001** — Tab Nghe: thư viện lọc theo album, tác giả, yêu thích và playlist thủ công/thông minh
-- **I4U18-READ-IPA-001** — Tab Đọc IPA: file Word ở chế độ dòng chưa hiện; thêm chỉ dẫn bottom-sheet/snackbar đủ thời gian đọc
-- **I4U18-TRANSLATE-001** — Dịch: Hy-MT vẫn chưa chạy ổn; cho phép chọn LLM Server/API làm engine dịch
-- **I4U18-MODEL-IMPORT-001** — Settings/Home model import: eSpeak/Piper/STT offline nhận diện sai khi chọn nhiều file hoặc chọn thư mục
-- **I4U18-PDF-OCR-TTS-001** — PDF/OCR Reader: spinner OCR khi mở PDF và TTS play/pause/next-line không dừng đúng
-- **TPI-DISPLAY-03** — Tipiṭaka P4b–P6: ấn bản song hành split, highlight/ghi chú đoạn, footnote apparatus, share+citation, bundle…
-- **TIPI-PERF-01** — Tipiṭaka mở chậm (demo và sau khi thêm gói ngôn ngữ): tối ưu tốc độ mở thư viện/bài đọc, bỏ vòng xoay chờ
-- **PDF-OCR-002** — PDF Reader: Batch OCR — chọn quét trang hiện tại / khoảng trang / toàn bộ tài liệu (bỏ qua trang đã có lớp…
-- **XLAT-SCR-001** — Dịch màn hình IN-APP cho PDF Reader: nút 🌐 trên toolbar → dịch trang hiện tại (câu từ lớp chữ; trang scan tự…
-- **XLAT-SCR-002** — Dịch màn hình TOÀN HỆ THỐNG Android (MediaProjection + bubble overlay + OCR ML Kit + TranslationService)…
-- **PSRC-23** — Huỷ copy model
-- **PSRC-21** — WordList xoá hàng loạt
-- **PSRC-19** — AI chat: chỉ báo đang suy nghĩ
-- **PSRC-22** — Vườn nhớ: nhấn giữ chấm điểm và onboarding
-- **CABIN-SYS-001** — Live Cabin: âm thanh hệ thống Android + Windows, bong bóng toàn hệ thống
-- **DICT-PROCESS-001** — ACTION_PROCESS_TEXT: chuỗi chọn ngoài app → tách thông minh (1 từ ⇒ Từ điển · cụm/câu ⇒ Dịch)
-- **AI-CHAT-P1-001** — AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049)
-- **OPT-001** — Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · Phase 1:…
-- **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
-- **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
-- **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
-- **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
-
-### 📋 Đề xuất (chưa nhận) (47)
-
+- **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
+- **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
+- **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
+- **LISTEN-REPEAT-001** — Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển
+- **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
+- **READ-FOCUS-FIX-001** — Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0)
+- **READ-MIX-FIX-001** — Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0)
+- **VOCAB-CUTOUT-001** — Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1)
+- **LHB-QUICK-FLOW-001** — Khảo sát rút thao tác tạo lời và OCR — audit Owner 1.40.1 (P1)
+- **SARA-DEVICE-AUDIT-001** — Khảo sát linh vật toàn thiết bị — audit Owner 1.40.1 (P2)
 - **VOCAB-EXP-001** — Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength
 - **AUDIT-GPL-001** — Kiểm kê giấy phép — ffmpeg_kit_flutter_new 4.6.8 (transitive qua packages/in4up_stt, mô tả package ghi Full…
 - **READ-BG-001** — Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp
@@ -296,9 +201,9 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (154)</summary>
+<details><summary>✅ <b>Đã xong</b> (155)</summary>
 
-WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · MAIN-GUARD-002 · ORCH-001 · VOCAB-UNDO-001 · SARA-MESH-001 · DPD-PALI-001 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta · NOBEL-DOC-001
+WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · MAIN-GUARD-002 · ORCH-001 · VOCAB-UNDO-001 · SARA-MESH-001 · DPD-PALI-001 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta · NOBEL-DOC-001
 
 </details>
 
@@ -312,6 +217,16 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 |---|---|---|---|
 | READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | ⏳ **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** (cuộn mượt, ảnh trước/sau, nút câu trên tablet) · trước: 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc 
 | READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | ⏳ **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** · trước: 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc 
+| SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
+| VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
+| LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |
+| LISTEN-REPEAT-001 | Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển | 📋 proposed — chờ nhận THU-18 | [THU-18](../Bangiao/THU-18-LISTEN-REPEAT-001.md) |
+| SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | 📋 proposed — chờ nhận THU-19 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); đối chiếu SAFE-INSET-001 |
+| READ-FOCUS-FIX-001 | Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-13 | [THU-13](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) |
+| READ-MIX-FIX-001 | Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-14 | [THU-14](../Bangiao/THU-14-READ-MIX-FIX-001.md) |
+| VOCAB-CUTOUT-001 | Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-15 | [THU-15](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) |
+| LHB-QUICK-FLOW-001 | Khảo sát rút thao tác tạo lời và OCR — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-16 | [THU-16](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) |
+| SARA-DEVICE-AUDIT-001 | Khảo sát linh vật toàn thiết bị — audit Owner 1.40.1 (P2) | 📋 proposed — chờ nhận THU-17 | [THU-17](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) |
 | VOCAB-EXP-001 | Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength | 📋 proposed — chờ nhận THU-11 | [THU-11](../Bangiao/THU-11-VOCAB-EXP-001.md); HUB `023581b` |
 | AUDIT-GPL-001 | **Kiểm kê giấy phép** — `ffmpeg_kit_flutter_new` 4.6.8 (**transitive** qua `packages/in4up_stt`, mô tả package ghi Full GPL) + code gọi `libx264` (`media_command_builder.dart:109`) trong khi `LICENSE` repo hạn chế thương mại. **Đây là rủi ro tuân thủ cần đối chiếu theo TỪNG cấu hình và hình thức phân phối — KHÔNG kết luận pháp lý rằng toàn app phải GPL** (chưa kiểm việc liên kết + giấy phép từng binary). Bản FFmpeg Kit `full` **không có x264** ⇒ không tự đổi `full-gpl`→`lgpl` một dòng | 📋 proposed — **CHƯA được cấp**; cần HUB thêm dòng vào `docs/project/MAILBOX.md`. `--kiem-thu` exit 0 chỉ là đúng DẠNG, không phải đã cấp | `pubspec.lock:396`; `docs/Bangiao/THU-12-AUDIT-GPL-001.md`; HUB comment `7643306582` |
 | READ-BG-001 | Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp | 📋 proposed — chờ agent nhận THU-10 | [THU-10](../Bangiao/THU-10-READ-BG-001.md), issue #354 |

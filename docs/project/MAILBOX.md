@@ -69,9 +69,21 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 📬 CHỜ NHẬN |
+| THU-21 | `LHB-OCR-QUICK-002` | [Thực hiện OCR/tạo lời sau khảo sát THƯ-16](../Bangiao/THU-21-LHB-OCR-QUICK-002.md) | 📬 CHỜ NHẬN |
+| THU-20 | `VOCAB-CUTOUT-FIX-002` | [Hoàn tất crop/tách nền, chuyển giao THƯ-15](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md) | 📬 CHỜ NHẬN |
+| THU-19 | `SAFE-EDGE-001` | [Giữ tràn màn hình, tránh vùng hệ thống che nội dung — P1](../Bangiao/THU-19-SAFE-EDGE-001.md) | 📬 CHỜ NHẬN |
+| THU-18 | `LISTEN-REPEAT-001` | [Lặp một bài/toàn danh sách ngay tab Nghe — P1](../Bangiao/THU-18-LISTEN-REPEAT-001.md) | 📬 CHỜ NHẬN |
+| THU-17 | `SARA-DEVICE-AUDIT-001` | [Khảo sát linh vật toàn thiết bị — P2](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) | 📬 CHỜ NHẬN |
+| THU-16 | `LHB-QUICK-FLOW-001` | [Khảo sát rút thao tác tạo lời và OCR — P1](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) | ✅ KHẢO SÁT ĐÃ NHẬP — code tiếp THU-21 |
+| THU-15 | `VOCAB-CUTOUT-001` | [Around Me chọn vật và tách nền — P1](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) | 🔄 CHUYỂN GIAO — nhận THU-20, không nhận trùng |
+| THU-14 | `READ-MIX-FIX-001` | [Khôi phục hiển thị trộn ngôn ngữ — P0](../Bangiao/THU-14-READ-MIX-FIX-001.md) | 📬 CHỜ NHẬN |
+| THU-13 | `READ-FOCUS-FIX-001` | [Sửa dòng nổi bật biến mất khi phát — P0](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) | 📬 CHỜ NHẬN |
 | THU-11 | `VOCAB-EXP-001` | [Sửa phép mũ recency trong tab Nhớ — xem thư](../Bangiao/THU-11-VOCAB-EXP-001.md) | 📬 CHỜ NHẬN |
 | THU-10 | `READ-BG-001` | [Nền đọc kế thừa Tipiṭaka — xem thư](../Bangiao/THU-10-READ-BG-001.md) | 📬 CHỜ NHẬN |
 | THU-01 | `HUB-THU-001` | Nhận SKILL-001-MAILBOX từ MicroView, dựng 2 hòm thư | ✅ ĐÃ XONG (2026-12-10) |
+
+> **Ưu tiên audit Owner 1.40.1:** THU-13 và THU-14 (P0), tiếp THU-15 và THU-16 (P1), THU-17 (P2). Kiểm ba lớp và tình trạng trùng trước khi nhận; một thư một chủ đề. #356 đang làm nền đọc, #353 đã được hỏi về ý tưởng linh vật.
 
 ## HÀNG ĐỢI VIỆC — giao cho thợ (agent đọc mục này để nhận)
 

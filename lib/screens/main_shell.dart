@@ -2757,7 +2757,12 @@ class _MainShellState extends State<MainShell> {
                         ),
                         child: KeyedSubtree(
                           key: _tourKeyMascotBubble,
-                          child: MascotBubble(onTap: _openMascotChatSheet),
+                          child: MascotBubble(
+                            onTap: _openMascotChatSheet,
+                            showSagittalToggle:
+                                _currentTab == _PrimaryTab.listen &&
+                                    _listenModeIndex == 1,
+                          ),
                         ),
                       ),
                     FloatingBubbleDismissZone(bottomOffset: navClearance + 14),

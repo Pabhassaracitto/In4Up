@@ -3,7 +3,7 @@ description: In4Up - Read, remember, learn, and listen with the UltraTimeStretch
 
 publish_to: 'none'
 
-version: 1.40.0+45
+version: 1.40.2+47
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -68,6 +68,8 @@ dependencies:
   # Utilities
   rxdart: ^0.28.0  # Stream utilities
   equatable: ^2.0.5
+
+  flutter_svg: ^2.0.10+1  # ICONIZE-001d: render Twemoji SVG từ icons_bundle.bin
 
   # NEW
   hive: ^2.2.3                    # Local database
@@ -203,6 +205,7 @@ flutter:
     - assets/tts/vieneu/
     - assets/dictionary/ 
     - assets/icons/   
+    - assets/iconize/
     - assets/whisper_models/
     - assets/glossary/
     # PLAN-041 LOTTIE-LIB-001 — curated concept animation pack (original CC0 assets).

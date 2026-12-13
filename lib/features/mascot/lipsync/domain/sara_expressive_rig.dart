@@ -195,7 +195,8 @@ class SaraExpressivePose {
         // vẫn có dáng nghiêng đầu nhẹ + tay chống cằm + hào quang tuệ giác.
         final floatWave = elapsedMs == 0 ? 0.0 : math.sin(t * 2.1) * 0.008;
         return SaraExpressivePose(
-          headTiltRad: -0.018 + (elapsedMs == 0 ? 0.0 : math.sin(t * 1.4) * 0.004),
+          headTiltRad:
+              -0.018 + (elapsedMs == 0 ? 0.0 : math.sin(t * 1.4) * 0.004),
           headNodDy: -0.008 + floatWave,
           headScale: 1.0,
           blinkAmount: elapsedMs == 0 ? 0.0 : blink,
@@ -271,11 +272,9 @@ class SaraExpressivePose {
         // Chân mày thân thiện theo NHẤN NGỮ ĐIỆU, không bị /a/ mở hàm kéo vọt
         // thành dáng ngạc nhiên/nheo mày (Audit A/B).
         final stress = stressLevel.clamp(0.0, 1.0);
-        final brow = (0.20 +
-                0.10 * rig.lipSpread +
-                0.08 * speechEnergy +
-                0.26 * stress)
-            .clamp(0.0, 0.72);
+        final brow =
+            (0.20 + 0.10 * rig.lipSpread + 0.08 * speechEnergy + 0.26 * stress)
+                .clamp(0.0, 0.72);
         final openGesture = rig.jawOpen > 0.46 || rig.lipSpread > 0.45;
         final beatL = math.sin(t * 5.2) * 0.022 * (0.4 + speechEnergy);
         final beatR = math.cos(t * 4.7) * 0.024 * (0.4 + speechEnergy);
@@ -301,23 +300,11 @@ class SaraExpressivePose {
     }
   }
 
-  /// Đường cong chớp mắt sinh học người thật (nhắm nhanh ~65 ms, mở mượt ~105 ms,
-  /// chu kỳ ~3.6 s kèm chớp đôi tự nhiên mỗi chu kỳ thứ 3).
+  /// Brief single blinks during speech; no repeated closure that can look
+  /// like a held blink when inspecting slow playback. No artificial hold.
   static double _computeNaturalBlink(int elapsedMs) {
     if (elapsedMs <= 0) return 0.0;
-    const cycleMs = 3600;
-    final cycleIdx = elapsedMs ~/ cycleMs;
-    final phaseMs = elapsedMs % cycleMs;
-
-    // Đợt chớp chính tại mốc 1.450 ms trong chu kỳ.
-    final primary = _singleBlinkPulse(phaseMs - 1450);
-    if (primary > 0.0) return primary;
-
-    // Cứ mỗi chu kỳ thứ 3 có thêm một nhịp chớp đôi sinh động sau 260 ms.
-    if (cycleIdx % 3 == 1) {
-      return _singleBlinkPulse(phaseMs - 1710);
-    }
-    return 0.0;
+    return _singleBlinkPulse(elapsedMs % 4400 - 1450);
   }
 
   /// Xung chớp mắt tĩnh tại [elapsedMs] cho timer chớp nhàn rỗi một lần theo
@@ -441,11 +428,11 @@ double _channelValue(ArticulatoryRig7 r, _RigChannel c) => switch (c) {
   switch (c) {
     case _RigChannel.press:
       // Môi khép trước & giữ suốt thởi gian tắc /p,b,m/; nhả sau sườn bật.
-      return rising ? (24.0, 10.0) : (12.0, 34.0);
+      return rising ? (38.0, 10.0) : (12.0, 34.0);
     case _RigChannel.bite:
-      return rising ? (26.0, 12.0) : (14.0, 32.0);
+      return rising ? (40.0, 12.0) : (14.0, 32.0);
     case _RigChannel.jaw:
-      if (rightId == VisemeId.pp) return (26.0, 14.0);
+      if (rightId == VisemeId.pp) return (44.0, 14.0);
       if (leftId == VisemeId.pp) return (16.0, 68.0);
       if (rightId == VisemeId.sil) {
         return rightDur >= 90 ? (55.0, 24.0) : (22.0, 16.0);
@@ -569,7 +556,7 @@ double _channelAt({
 /// Nội suy đồng cấu âm liên tục C¹ (Dominance Coarticulation bất đối xứng theo
 /// từng kênh cơ — ADR-0100 D4) dọc theo [timeline] tại [queryMs] kèm cổng năng
 /// lượng âm học thực [acousticEnergy] (0.0..1.0 từ PCM `.wav` nếu có):
-///   * `PP` khép môi trong ~24 ms trước biên + 10 ms sau biên và giữ nguyên vùng
+///   * `PP` khép môi trong ~38 ms trước biên + 10 ms sau biên và giữ nguyên vùng
 ///     tắc; `FF` giữ tiếp xúc răng–môi; hàm nhả sau tắc môi ~68 ms.
 ///   * Chu môi tiên liệu ~60 ms trước nguyên âm tròn / coda việt hóa môi; giữ
 ///     lượng tròn tối thiểu khi phụ âm ngắn kẹp giữa hai âm tròn môi.

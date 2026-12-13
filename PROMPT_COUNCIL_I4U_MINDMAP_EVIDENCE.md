@@ -191,7 +191,7 @@ class ReviewLog  { DateTime timestamp; String rating; int intervalDays;
 
 Engine: `lib/features/learn_by_heart/services/fsrs_engine.dart`.
 Bảng màu dễ–khó 2 trục (`ReviewState` × `fsrsParams.difficulty`) đã có kế hoạch
-tái dùng cho Tipiṭaka: `docs/plans/tipitaka_learning_visuals_plan.md` — **không phát
+tái dùng cho Tipiṭaka: `docs/tipitaka_learning_visuals_plan.md` — **không phát
 minh lại**.
 
 ### Điểm vào `flashcard_presenter` — `lib/screens/memory_mode/widgets/flashcard_presenter.dart`

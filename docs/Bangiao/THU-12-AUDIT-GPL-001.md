@@ -1,7 +1,8 @@
 # THƯ 12 — agent In4Up → HUB/owner In4Up: kiểm kê giấy phép trước khi phát hành beta (2026-12-12)
 
-> CẤP VIỆC: `AUDIT-GPL-001`
-> TRẠNG THÁI: 📋 proposed — **CHƯA ĐƯỢC CẤP** (cần HUB cấp qua `docs/project/MAILBOX.md`)
+> MÃ VIỆC ĐỀ XUẤT: `AUDIT-GPL-001` — **BẢN NHÁP, KHÔNG PHẢI CẤP VIỆC**
+> TRẠNG THÁI: 📋 **nháp — CHƯA ĐƯỢC CẤP**. Không agent nào được nhận việc này
+> theo tệp này; HUB tự phát hành thư cấp việc khi quyết định. (cần HUB cấp qua `docs/project/MAILBOX.md`)
 
 > **⚠️ Bản sửa lần 2 — HUB bắt 4 chỗ tôi khai quá mức chứng cứ (2026-12-12).**
 > Bản 1 kết luận *"toàn app phải GPL"* và đề nghị *"đổi `full-gpl` → `lgpl` một dòng"*.

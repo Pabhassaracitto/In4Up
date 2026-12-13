@@ -44,8 +44,8 @@
 
 **Card:** `I4U18-HOME-AI-001`
 **Liên quan:** `API-001`, `API-002`, `API-004`, `AI-CHAT-01`, `AI-CHAT-02`,
-`MODELS-002`, `docs/plans/server_api_tu_van.md`, `PROMPT_AGENT_SERVER_API.md`,
-`docs/plans/write_tab_blueprint.md`.
+`MODELS-002`, `docs/server_api_tu_van.md`, `PROMPT_AGENT_SERVER_API.md`,
+`docs/write_tab_blueprint.md`.
 
 ### Nhiệm vụ
 
@@ -155,7 +155,7 @@
 
 **Cards:** `I4U18-VIDEO-LIB-001`, `I4U18-LISTEN-LIB-001`
 **Liên quan:** `VID-001`, `AUDLIB-001`, `LISTEN-*`, `docs/Bangiao/bangiao_video.md`,
-`docs/plans/audio_library_plan.md`.
+`docs/audio_library_plan.md`.
 
 ### Nhiệm vụ
 
@@ -193,14 +193,14 @@
 
 **Card:** `I4U18-TIPITAKA-001`
 **Liên quan:** `TIPITAKA-001`, `docs/Bangiao/bangiao_tipitaka.md`,
-`docs/tipitaka_database.md`, `docs/plans/tipitaka_worklist_learning_plan.md`,
+`docs/tipitaka_database.md`, `docs/tipitaka_worklist_learning_plan.md`,
 `lib/features/tipitaka/**`, `test/tipitaka_*`.
 
 ### Bắt buộc đọc nhánh 06931 trước khi làm
 
 ```bash
 git fetch origin arena/01a06931-in4up:refs/remotes/origin/arena/01a06931-in4up
-git diff --name-only HEAD..origin/arena/01a06931-in4up -- lib/features/tipitaka docs/tipitaka_database.md docs/plans/tipitaka_worklist_learning_plan.md test/tipitaka_*.dart
+git diff --name-only HEAD..origin/arena/01a06931-in4up -- lib/features/tipitaka docs/tipitaka_database.md docs/tipitaka_worklist_learning_plan.md test/tipitaka_*.dart
 git show origin/arena/01a06931-in4up:docs/tipitaka_database.md
 ```
 
@@ -232,7 +232,7 @@ hoặc port tay từng file sau khi hiểu diff.
 
 **Cards:** `I4U18-READ-IPA-001`, `I4U18-PDF-OCR-TTS-001`
 **Liên quan:** `READ-IPA-001…006`, `SRC-630-01`, `PDF-W0`, `PDF-W1`, `OCR-001`,
-`docs/design/pdf_reader_readera_upgrade.md`, ADR-0003/0004/0009.
+`docs/pdf_reader_readera_upgrade.md`, ADR-0003/0004/0009.
 
 ### Nhiệm vụ
 

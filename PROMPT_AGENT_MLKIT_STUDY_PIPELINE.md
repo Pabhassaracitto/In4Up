@@ -11,7 +11,7 @@ không switch/create/rename branch, không tự merge/release/deploy.
 ## Đọc trước và audit bắt buộc
 
 Đọc `AGENTS.md`, `docs/GOVERNANCE.md`, PLAN-064, ADR-0009, ADR-0003,
-`docs/plans/mlkit_ocr_integration_plan.md`, `docs/skills/i18n-localization/SKILL.md`
+`docs/mlkit_ocr_integration_plan.md`, `docs/skills/i18n-localization/SKILL.md`
 (nếu file không tồn tại, ghi rõ rồi áp dụng luật trong AGENTS), `test/ocr/`,
 `ocr_flow.dart`, `ocr_result_dialog.dart`, `ocr_precheck.dart`, `ocr_scan_guard.dart`,
 `ocr_service.dart`, `pdf_page_ocr.dart`, `pdf_batch_ocr.dart`, `pdf_ocr_sheet.dart`,

@@ -8,7 +8,7 @@
 >
 > **CẬP NHẬT v1.1:**
 > - ⚠️ `docs/` nằm trong `.gitignore` → file này phải được thêm bằng `git add -f`; nếu bạn không thấy file trên GitHub, hãy báo người push dùng `-f`.
-> - File CI workflow được đặt kèm ở `docs/ci/soundlist_ci_workflow.yml` (vì GitHub App token thiếu quyền `workflows`, không push trực tiếp vào `.github/workflows/` được — copy file này sang `.github/workflows/soundlist_tests.yml` rồi push là CI chạy).
+> - File CI workflow được đặt kèm ở `docs/soundlist_ci_workflow.yml` (vì GitHub App token thiếu quyền `workflows`, không push trực tiếp vào `.github/workflows/` được — copy file này sang `.github/workflows/soundlist_tests.yml` rồi push là CI chạy).
 
 ---
 
@@ -231,10 +231,10 @@ buildFileIndex() → List<SoundFileIndex>            # cho thư viện (gắn tr
 | Provider `SoundlistProvider` tạo trong MultiProvider dùng `ctx.read<PlayerProvider>()` — cần xác minh thứ tự provider | Med | Nếu lỗi runtime: đổi sang lazy (attach sau post-frame) |
 
 ### 8.4 CÁCH KÍCH HOẠT CI (quan trọng)
-- File workflow: `docs/ci/soundlist_ci_workflow.yml` (bản gốc `.github/workflows/soundlist_tests.yml` — pattern theo `knowledge_tests.yml` có sẵn, đã chạy 78 lần thành công).
+- File workflow: `docs/soundlist_ci_workflow.yml` (bản gốc `.github/workflows/soundlist_tests.yml` — pattern theo `knowledge_tests.yml` có sẵn, đã chạy 78 lần thành công).
 - GitHub App token của agent **thiếu quyền `workflows`** → không push được file vào `.github/workflows/`. Hai cách:
   1. **Cấp quyền `Workflows: Read and write`** cho GitHub App (Settings → Developer settings → GitHub Apps) → agent tự push và chạy CI.
-  2. **Thủ công:** copy `docs/ci/soundlist_ci_workflow.yml` → `.github/workflows/soundlist_tests.yml` → commit → push nhánh `arena/01a0018e-in4up` (lần push đó tự kích hoạt workflow vì paths filter khớp).
+  2. **Thủ công:** copy `docs/soundlist_ci_workflow.yml` → `.github/workflows/soundlist_tests.yml` → commit → push nhánh `arena/01a0018e-in4up` (lần push đó tự kích hoạt workflow vì paths filter khớp).
 - Workflow: `flutter pub get` → `flutter analyze` (scope module) → `flutter test test/sound_auto_toc_test.dart`.
 
 ---

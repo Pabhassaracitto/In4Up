@@ -9,7 +9,7 @@
 > 3. **Bổ sung theo owner**: tab Đọc đang hiển thị chữ — cơ chế đọc âm thanh thì
 >    sao? Cần cho người dùng **tùy chọn phát âm ngôn ngữ** (mục E).
 >
-> Nguyên tắc xuyên suốt (kế thừa `docs/plans/tipitaka_worklist_learning_plan.md`):
+> Nguyên tắc xuyên suốt (kế thừa `docs/tipitaka_worklist_learning_plan.md`):
 > **không tạo một hệ thống từ vựng thứ ba**; tái dùng `WordEntry`,
 > `VocabularyProvider`, `VocabularyBridge`.
 

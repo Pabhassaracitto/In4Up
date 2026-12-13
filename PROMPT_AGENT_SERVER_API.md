@@ -4,7 +4,7 @@
 > `origin/arena/01a0251e-in4up`, fetch mới nhất TRƯỚC khi bắt đầu).
 > Thu hoạch + nghiệm thu: **agent `arena/01a0251e-in4up`** (nhánh leader 251e)
 > — sau khi agent topic báo SHA. Người duyệt cuối: owner.
-> Ngày giao: 2026-09-26 · Nguồn: `docs/plans/server_api_tu_van.md` (bản tư vấn đầy đủ,
+> Ngày giao: 2026-09-26 · Nguồn: `docs/server_api_tu_van.md` (bản tư vấn đầy đủ,
 > fetch nhánh `origin/arena/01a0ddd1-in4up` để đọc — KHÔNG merge nhánh đó).
 
 ---
@@ -32,7 +32,7 @@ cần đổi thứ tự giao WP, không đổi nội dung WP):
 4. Preset cloud đầu tiên: **Gemini** (chat/dịch) + **Groq** (STT) — đều BYOK.
 5. Giữ on-device: live STT cabin/shadowing (Zipformer), VAD Silero (dùng cắt
    chunk TRƯỚC khi upload), ML Kit + các engine offline (lớp fallback cuối).
-6. **Server đặt ở đâu — 3 mô hình** (chi tiết Phụ lục B `docs/plans/server_api_tu_van.md`,
+6. **Server đặt ở đâu — 3 mô hình** (chi tiết Phụ lục B `docs/server_api_tu_van.md`,
    nhánh `origin/arena/01a0ddd1-in4up`): **A) Cloud** (Groq/Gemini/OpenAI…
    qua Internet) và **B) PC trong LAN** ("Server Box" docker-compose — WP5)
    là 2 mô hình hỗ trợ chính thức. **C) Server chạy trên chính chiếc Android
@@ -358,7 +358,7 @@ owner) → KANBAN đóng card.
 
 ## 11. Tài liệu tham khảo trong repo
 
-- `docs/plans/server_api_tu_van.md` (nhánh `origin/arena/01a0ddd1-in4up`) — bản tư
+- `docs/server_api_tu_van.md` (nhánh `origin/arena/01a0ddd1-in4up`) — bản tư
   vấn đầy đủ: bảng nhà cung cấp, kiến trúc router, rủi ro/đối sách.
 - `AGENTS.md` + `docs/GOVERNANCE.md` — quy tắc vàng, KANBAN/PLAN.
 - `docs/project/MODELS.md` — model offline đang dùng + thư mục đặt model.

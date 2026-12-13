@@ -1,4 +1,10 @@
 # I4U × Nobel · g = λ · n · ln(γ)
+
+> ⚠️ **BẢN ĐỀ XUẤT ĐỂ THẢO LUẬN — KHÔNG PHẢI QUYẾT ĐỊNH ĐÃ DUYỆT.**
+> Bộ trình bày này trình bày một **mô hình/ẩn dụ thiết kế**, không đo mức hiểu của người học.
+> Công thức chưa được Owner duyệt; không suy ra ADR/tab đã được chốt.
+> Số NFC (14 thường + 14 HOA = 28) là **mô phỏng Python**, không phải test Dart.
+
 ### Sơ đồ chuyển hóa cho In4Up — bản đọc dạng văn bản
 *Chưa code. Chỉ phô bày điều chưa hay khó thấy — để thấy quả ngọt tương lai thì hiện tại mới vui vẻ đổ mồ hôi gieo trồng.*
 

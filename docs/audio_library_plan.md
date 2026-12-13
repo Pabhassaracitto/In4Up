@@ -1,6 +1,6 @@
 # 📚 KẾ HOẠCH TRIỂN KHAI — PHỤ LỤC A: THƯ VIỆN ÂM THANH (Audio Library)
 
-> **Bối cảnh:** Phụ lục A của `docs/Bangiao/handoff_soundlist_v1.md` — vấn đề "mở file âm thanh khó" (phải điều hướng sâu qua FilePicker từng lần, không quét, không chỉ mục, không cấu hình thư mục).
+> **Bối cảnh:** Phụ lục A của `docs/handoff_soundlist_v1.md` — vấn đề "mở file âm thanh khó" (phải điều hướng sâu qua FilePicker từng lần, không quét, không chỉ mục, không cấu hình thư mục).
 > **Mục tiêu:** Âm thanh "có mặt" trong app một cách có tổ chức — quét được, tìm được, có địa chỉ ổn định — làm nền cho Soundlist (điểm/chương/đoạn đều key bằng `audioPath`).
 > **Ràng buộc:** ZERO dependency mới (file_picker 11.0.2 đã có; MediaStore/SAF qua MethodChannel tự viết trong `MainActivity.kt` đã có sẵn). Không đổi tên box Hive. Offline-first.
 > **Trạng thái:** Kế hoạch — CHƯA code. Chờ nghiệm thu tay Soundlist + chốt của Hội đồng.

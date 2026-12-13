@@ -11,7 +11,7 @@ checkout/create/rename branch, không tự merge/release/deploy.
 ## Đọc trước
 
 `AGENTS.md`, `docs/GOVERNANCE.md`, PLAN-064, ADR-0009, ADR-0074,
-`docs/plans/mlkit_ocr_integration_plan.md`, `docs/skills/i18n-localization/SKILL.md`
+`docs/mlkit_ocr_integration_plan.md`, `docs/skills/i18n-localization/SKILL.md`
 (nếu file không tồn tại, báo rõ và dùng luật i18n trong AGENTS), toàn bộ
 `lib/features/ocr/ocr_service.dart`, `ocr_cancel_token.dart`, `ocr_block.dart`,
 `ocr_result_dialog.dart`, và `test/ocr/`.

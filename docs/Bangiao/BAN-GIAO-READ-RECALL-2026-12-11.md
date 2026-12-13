@@ -197,5 +197,5 @@ Cần khi làm: **test Dart thật** + **test hồi quy shadowing** nếu đổi
 |---|---|
 | Toàn bộ chi tiết + nhật ký 3 vòng nghiệm thu | `docs/Bangiao/PROMPT-READ-RECALL-2026-12-11.md` |
 | Công thức gốc + luật η | `docs/strategy/NOBEL-G-FORMULA.md` |
-| Quyết định kiến trúc | `docs/adr/0102-nobel-g-formula-eta-va-in4up-pipeline.md` (D26–D29g) |
+| Quyết định kiến trúc | **Bản nháp, CHƯA đánh số ADR** — `docs/Bangiao/nhap/DE-XUAT-ADR-nobel-g-formula.md` (D26–D29g). Số `0102` chưa được cấp |
 | Bản vẽ bấm thử | `docs/visual/prototype/tabs/index.html` |

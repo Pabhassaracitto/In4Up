@@ -74,30 +74,47 @@ dùng Hive ghi đĩa và `dart:io`, giống `test/linux_shell_regression_test.da
   code, 781 dòng test, đã auto-merge sạch với `SAFE-EDGE-001` (`SafeArea(top: false)`,
   `systemTopInset(context)` vẫn còn; parse tree-sitter: 0 lỗi).
 
-## 4. Hai cổng đỏ **có sẵn trên base**, không phải hồi quy của nhánh này
+## 4. Cổng đỏ còn lại tại head `561f79e7` (base `04b5020`) — đo bằng API, không suy đoán
 
-| Cổng | Trên base `832ed5b1` | Trên nhánh này (rebase lên `04b5020`) |
+Sau khi rebase lên `04b5020` và để **cổng** ghi lại số liệu README (`01686472`), bức tranh
+đỏ đã hẹp lại còn **đúng một nguyên nhân**: vùng `SHELL` thiếu trong `VALID_AREAS`.
+
+| Workflow (run) | Kết quả | Ghi chú |
 |---|---|---|
-| `README stats --check` | 🔴 (base `832ed5b1`: `['**481,628** lines', '**596** *_test.dart files']`) | 🔴 do nhánh thêm **1** file test + 796 dòng: `['**482,626** lines', '**597** *_test.dart files']`. Đây là **cửa sổ hẹp**: commit `9e788cd` của **cổng** đã ghi đúng số của cây hợp tại thời điểm đó (Design guard **xanh** ở run 49156806375), nhưng base đổi tiếp (`04b5020`) và nhánh này thêm file test ⇒ lệch lại. Cổng `Số liệu README (cổng tự ghi)` sẽ ghi lại sau khi land ⇒ không cần ai sửa README tay. |
-| `Design guard` | 🟢 trên base | 🔴 **cùng bước `README stats --check`** (design_lint / tab palette / preview đều 🟢). Không phải lỗi thiết kế. |
+| `Design guard` (49157870189 + push 49157864138) | 🟢 **success** | cả 8 bước, gồm `README stats --check` — sau commit `01686472` của cổng |
+| `Docs stats guard` (49157870387) | 🟢 **success** | `README stats` + `kanban_index` |
+| `Nam châm (chỉ cổng được ghi)` (49157870245) | 🟢 **success** | nhánh này **không** sửa file nam châm trái phép |
+| `Listen queue regression tests` (49157870210) | 🟢 **success** | |
+| `PR danh tính` (49157870214) | 🔴 failure | bước `Kiểm danh tính PR`: `SHELL-LANDING-001` bị coi là mã không hợp lệ (§1) |
+| `App Analyze + Locale Test` (49157870175) | 🔴 failure | bước 11 `KHỚP LỆNH` (§1) ⇒ bước 12–111 `skipped`, **Flutter chưa từng được cài** |
 
-Tái hiện tại máy trên nhánh này:
+Đọc bảng này đúng cách: `App Analyze` **không** đỏ ở `Analyze full app` hay ở test nào —
+hai bước đó bị `skipped` vì bước 11 chặn trước khi cài Flutter. Vài bước `if: always()`
+báo `exit code 127` (`flutter: command not found`) chỉ là **hệ quả**.
+
+Tái hiện tại máy (Python, không cần Flutter) trên head này:
 
 ```
-python3 tool/refresh_readme_stats.py --check     # exit 1 (đo: lib 481,628 dòng · 596 test)
 python3 tool/design_lint.py                      # exit 0 ✓ (0 tái phát)
 python3 tool/gen_tab_palette.py --check          # exit 0 OK
 python3 tool/gen_design_preview.py --check       # exit 0 OK
 python3 tool/kanban_index.py --check             # exit 0 OK (320 card)
+python3 tool/refresh_readme_stats.py --check     # exit 0 OK (sau commit 01686472 của cổng)
 python3 tool/nam_cham_guard.py --ci --base 04b5020 --head HEAD
-                                                 # 0 lỗi ĐỎ (2 VÀNG = commit README của cổng)
-python3 tool/ma_viec_guard.py --check            # exit 1 — chỉ vì phép 5 (vùng SHELL) + 3 VÀNG mã mồ côi có sẵn
+                                                 # 0 lỗi ĐỎ · 6 tệp đổi (2 VÀNG = README do cổng ghi)
 python3 tool/test_ma_viec_guard.py               # 27/27 đạt
-python3 tool/ban_giao_guard.py                   # exit 0
+python3 tool/ban_giao_guard.py --nhanh arena/7dc97da9-in4up  # exit 0
+python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-22-SHELL-LANDING-001.md  # exit 0
+python3 tool/ma_viec_guard.py --check            # exit 1 — CHỈ vì phép 5 (vùng SHELL) + 3 VÀNG mã mồ côi có sẵn
 ```
 
-Đề nghị: cổng `Số liệu README (cổng tự ghi)` chạy lại **sau khi** hai việc ở §1–§2
-vào `251e` — khi đó `README stats` tự xanh, không cần ai sửa README tay.
+Parse Dart (tree-sitter + tree_sitter_dart) sau rebase: `lib/screens/main_shell.dart` **0**
+ERROR node, `test/shell/shell_landing_restore_test.dart` **0** ERROR node. Đó **không**
+phải `flutter analyze` — chỉ là kiểm cú pháp.
+
+**Nợ README khi land (một lần, không phải lỗi của nhánh):** nhánh này thêm **1** file test
+⇒ sau khi land cây hợp sẽ là `597` file test; cổng `Số liệu README (cổng tự ghi)` phải chạy
+một lần nữa. Không ai phải sửa `README*` tay — README là nam châm.
 
 ## 5. Không còn gì để agent con làm trên nhánh này
 

@@ -438,11 +438,26 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('giá trị " hợp lệ " có khoảng trắng ⇒ vẫn về đúng tab',
+    testWidgets('giá trị có khoảng trắng thừa ⇒ vẫn về đúng tab',
         (tester) async {
       await setStoredTab('  read  ');
       await pumpShell(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
+      await closeApp(tester);
+    });
+
+    testWidgets('khóa bị xoá giữa hai phiên ⇒ Home', (tester) async {
+      await setStoredTab('read');
+      await pumpShell(tester);
+      expect(find.byType(ReadModeScreen), findsOneWidget);
+      await closeApp(tester);
+
+      // Người dùng 「xoá dữ liệu」 / box được dựng lại: mở app lần nữa.
+      await Hive.box<dynamic>('settings').delete(_kLandingKey);
+      expect(storedTab(), isNull);
+      await pumpShell(tester);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(ReadModeScreen), findsNothing);
       await closeApp(tester);
     });
   });
@@ -515,6 +530,26 @@ void main() {
       await tapTab(tester, labels['home']!);
       await tester.pump(const Duration(milliseconds: 20));
       expect(storedTab(), 'home');
+    });
+
+    testWidgets('cùng State dựng lại ⇒ giữ tab đang mở, không đọc lại prefs',
+        (tester) async {
+      await setStoredTab('read');
+      await pumpShell(tester);
+      expect(find.byType(ReadModeScreen), findsOneWidget);
+      final labels = shellLabels(tester);
+
+      // Người dùng chuyển sang Nghe TRONG phiên này.
+      await tapTab(tester, labels['listen']!);
+      expect(find.byType(ListenModeScreen), findsOneWidget);
+
+      // Dựng lại cây (đổi nền/ngôn ngữ ở app thật) nhưng GIỮ State: màn Nghe
+      // phải còn nguyên, không nhảy về `read` đã lưu.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.byType(ListenModeScreen), findsOneWidget);
+      expect(find.byType(ReadModeScreen), findsNothing);
+      expect(storedTab(), 'listen');
     });
 
     testWidgets('mở nguội rồi đổi tab: giá trị cũ KHÔNG quay lại',

@@ -285,6 +285,7 @@ class _MainShellState extends State<MainShell> {
   //     `ShellNavigationRequest`) đều được xử lý SAU frame đầu — router gắn
   //     host ở post-frame. Vì restore chạy đồng bộ trong `initState`, nó luôn
   //     xong trước, nên không có cửa sổ nào để nó ghi đè intent.
+
   /// Đã khôi phục tab trong lượt dựng này chưa (chỉ một lần cho mỗi State).
   bool _landingRestoreDone = false;
   bool _tabIntentDeclared = false;

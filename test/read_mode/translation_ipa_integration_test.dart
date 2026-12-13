@@ -9,6 +9,7 @@ import 'package:in4up/features/translation/cache/translation_cache.dart';
 import 'package:in4up/features/translation/translation_display_mode.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/models/color_mode.dart';
+import 'package:in4up/models/read_background.dart';
 import 'package:in4up/models/ipa_color_visibility.dart';
 import 'package:in4up/models/ipa_display_mode.dart';
 import 'package:in4up/models/word_analysis.dart';
@@ -36,6 +37,8 @@ class _IpaDocument extends TranslationTestDocument implements TextProvider {
   int? get focusCueLineIndex => null;
   @override
   ColorMode get colorMode => ColorMode.none;
+  @override
+  ReadBackground? get readBackground => null;
   @override
   WordColorStyle get wordColorStyle => WordColorStyle.textOnly;
   @override

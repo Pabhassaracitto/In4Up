@@ -314,6 +314,31 @@ Vì `tail -n 14` chỉ bắt được vết dọn dẹp, CI giờ bắt thêm ha
 mọi dòng tiến trình `+N` (25 dòng cuối) và **30 dòng đầu** của log (chỗ `flutter` ghi lỗi khởi
 động trước khi có reporter).
 
+### CHẨN ĐOÁN CUỐI — suite CÓ chạy; hai lỗi thật, không phải "treo mù"
+
+Run `49230109829`, annotation `head of log` + `progress` (đọc được nhờ bắn log vào
+annotation). Log thật:
+
+```
+00:00 +0: loading test/shell/shell_landing_restore_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: prefs trống ⇒ mở app đáp ở Home
+00:01 +0 -1: prefs trống ⇒ ... [E]
+25:00:01 +0 -1: giá trị lạ ⇒ Home, không ném lỗi
+30:03:56 +0 -2: loading ... [E]        ← bị SIGTERM giữa ca thứ 2
+```
+
+⇒ **Ca 1 chạy xong và ĐỎ**, ca 2 **treo 3m50s**. Hai nguyên nhân, khác nhau:
+
+| # | Lỗi | Bằng chứng | Sửa |
+|---|---|---|---|
+| 1 | `The value of a foundation debug variable was changed by the test` (`debugAssertAllFoundationVarsUnset`) | Ca 1 đỏ ở `TestWidgetsFlutterBinding._verifyInvariants`, chạy **ngay sau thân ca, TRƯỚC `tearDown`** ⇒ trả `debugDefaultTargetPlatformOverride` trong `tearDown` là **quá muộn** | `closeApp()` trả `null` ở cuối thân ca; `pumpShell` ghi rõ không dựa vào `tearDown` |
+| 2 | Ca 2 treo 3m50s — và nó là **ca ĐẦU TIÊN dùng `runAsync`** | Ca 1 (không `runAsync`) chạy xong; ca 2 (có `runAsync`) treo | Bỏ `runAsync`: `unawaited(box.put(...))` + `pump()` (giá trị vào map trong bộ nhớ **ngay**, `getSetting` đọc map đó); `shareFile` cũng bỏ `runAsync`, `unawaited(enqueue)` + `pump()` |
+
+Bài học đắt: bản sửa `runAsync` ở lượt trước **chính là thứ gây treo**, dù nó đúng "mẫu repo".
+Chỉ log mới nói được điều đó — vì vậy việc bắn log vào annotation là bước bắt buộc, không
+phải phụ.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

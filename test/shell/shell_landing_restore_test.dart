@@ -260,6 +260,8 @@ void main() {
   /// Dựng shell thật với bộ provider tối thiểu đã chứng minh chạy trên CI
   /// (`test/linux_shell_regression_test.dart`, `test/theme/shell_side_rail_layout_test.dart`).
   Future<void> pumpShell(WidgetTester tester) async {
+    // Trả lại trong `closeApp` (cuối thân ca) — KHÔNG dựa vào tearDown, vì invariant
+    // của flutter_test chạy trước tearDown.
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 720);
@@ -336,24 +338,30 @@ void main() {
   Future<void> closeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 20));
+    // `debugDefaultTargetPlatformOverride` phải trả lại TRƯỚC khi thân ca kết thúc:
+    // `TestWidgetsFlutterBinding._verifyInvariants` chạy ngay sau thân ca (trước
+    // tearDown) và ném "The value of a foundation debug variable was changed by the
+    // test" (đo được ở run 49230109829, ca 1).
+    debugDefaultTargetPlatformOverride = null;
   }
 
-  /// Ghi Hive là **IO đĩa thật**. Trong `testWidgets`, thân ca chạy trong vùng
-  /// fake-async ⇒ `await` một future IO thật mà không có gì bơm đồng hồ là
-  /// **deadlock** (đây là kết luận đo được, xem HQ-004 §probe: probe exit 79 =
-  /// tệp NẠP + BIÊN DỊCH ổn, và `--timeout` theo ca không bao giờ bắn vì timer
-  /// của gói test không trôi trong fake-async; bản CI chỉ chết ở `timeout` ngoài).
-  /// Vì vậy mọi lần ghi đi qua `tester.runAsync` — đúng cách repo đã dùng ở
-  /// `test/lrc_editor_timing_test.dart` và `test/ocr/ocr_study_ui_test.dart`.
   /// Cho các ca `test(...)` THUẦN (không có `tester`, không có fake-async):
-  /// ở đó `await` IO thật là hợp lệ và không cần `runAsync`.
+  /// ở đó `await` IO thật là hợp lệ.
   Future<void> setStoredTabPlain(Object? value) =>
       Hive.box<dynamic>('settings').put(_kLandingKey, value);
 
+  /// Ghi vào Hive **không chờ đĩa**: `Box.put` cập nhật map trong bộ nhớ NGAY (đồng
+  /// bộ) rồi mới ghi đĩa ở nền; `StorageService.getSetting` đọc map đó ⇒ giá trị
+  /// mới thấy được ngay sau `pump()`. Đây là điều test cần (khôi phục đọc lúc
+  /// `initState`), không phải chờ đĩa.
+  ///
+  /// Vì sao KHÔNG bọc `tester.runAsync`: đã ĐO (run 49230109829) — ca 2, ca ĐẦU TIÊN
+  /// dùng `runAsync`, treo 3m50s và bị cắt; trong khi ca 1 (không `runAsync`) chạy
+  /// xong. `runAsync` treo ở đây vì future hoàn tất của box được tạo trong
+  /// `setUpAll` (vùng đồng hồ của test), không phải vì `put` chậm.
   Future<void> setStoredTab(WidgetTester tester, Object? value) async {
-    await tester.runAsync(
-      () => Hive.box<dynamic>('settings').put(_kLandingKey, value),
-    );
+    unawaited(Hive.box<dynamic>('settings').put(_kLandingKey, value));
+    await tester.pump();
   }
 
   Object? storedTab() => Hive.box<dynamic>('settings').get(_kLandingKey);
@@ -384,10 +392,9 @@ void main() {
   /// chép bền vững vào `in4up_pdfs/`, khử trùng lặp) rồi chuyển yêu cầu sang
   /// `IncomingFileRouter.instance`; singleton chưa có host nên giữ yêu cầu
   /// trong hàng đợi của nó cho tới post-frame đầu tiên của shell.
-  /// `enqueue` của router đọc header tệp thật + chép tệp thật ⇒ cũng là IO thật
-  /// trong vùng fake-async, y như `setStoredTab`. Vì vậy nhận `tester` và chạy
-  /// trong `runAsync`. Tệp staged được tạo **đồng bộ** trước đó nên vẫn tồn tại
-  /// khi router đọc.
+  /// Tệp staged được tạo **đồng bộ** ở đây nên chắc chắn tồn tại khi router đọc.
+  /// `tester` vẫn nhận để đồng nhất với `setStoredTab` và để `pump()` sau khi xếp
+  /// hàng (không `runAsync` — xem chú thích `setStoredTab`).
   Future<void> shareFile(
     WidgetTester tester,
     String fileName,
@@ -406,8 +413,12 @@ void main() {
         debugPrint('[test] unsupported: $reason');
       },
     );
-    await tester.runAsync(
-      () => harness._router.enqueue(
+    // KHÔNG `runAsync` (đã đo: nó treo — xem chú thích `setStoredTab`). Ở đây router
+    // xử lý trong vùng fake-async: `enqueue` hỏi `isReady` (chưa có host ⇒ chỉ xếp
+    // hàng), rồi `pumpShell` gắn host và hút hàng đợi — đúng thứ tự native "intent
+    // đến trước khi UI sẵn sàng" mà các ca (c) cần. Tệp staged đã ghi đồng bộ ở trên.
+    unawaited(
+      harness._router.enqueue(
         IncomingFilePayload(
           localPath: staged.path,
           displayName: fileName,
@@ -417,6 +428,7 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
   }
 
   // ───────────────────────────────────────────────────────────────────────

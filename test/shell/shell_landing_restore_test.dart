@@ -345,6 +345,11 @@ void main() {
   /// của gói test không trôi trong fake-async; bản CI chỉ chết ở `timeout` ngoài).
   /// Vì vậy mọi lần ghi đi qua `tester.runAsync` — đúng cách repo đã dùng ở
   /// `test/lrc_editor_timing_test.dart` và `test/ocr/ocr_study_ui_test.dart`.
+  /// Cho các ca `test(...)` THUẦN (không có `tester`, không có fake-async):
+  /// ở đó `await` IO thật là hợp lệ và không cần `runAsync`.
+  Future<void> setStoredTabPlain(Object? value) =>
+      Hive.box<dynamic>('settings').put(_kLandingKey, value);
+
   Future<void> setStoredTab(WidgetTester tester, Object? value) async {
     await tester.runAsync(
       () => Hive.box<dynamic>('settings').put(_kLandingKey, value),
@@ -379,7 +384,12 @@ void main() {
   /// chép bền vững vào `in4up_pdfs/`, khử trùng lặp) rồi chuyển yêu cầu sang
   /// `IncomingFileRouter.instance`; singleton chưa có host nên giữ yêu cầu
   /// trong hàng đợi của nó cho tới post-frame đầu tiên của shell.
+  /// `enqueue` của router đọc header tệp thật + chép tệp thật ⇒ cũng là IO thật
+  /// trong vùng fake-async, y như `setStoredTab`. Vì vậy nhận `tester` và chạy
+  /// trong `runAsync`. Tệp staged được tạo **đồng bộ** trước đó nên vẫn tồn tại
+  /// khi router đọc.
   Future<void> shareFile(
+    WidgetTester tester,
     String fileName,
     List<int> bytes, {
     required String mimeType,
@@ -396,13 +406,15 @@ void main() {
         debugPrint('[test] unsupported: $reason');
       },
     );
-    await harness._router.enqueue(
-      IncomingFilePayload(
-        localPath: staged.path,
-        displayName: fileName,
-        mimeType: mimeType,
-        originalUri: 'content://share/$fileName',
-        source: 'android_view',
+    await tester.runAsync(
+      () => harness._router.enqueue(
+        IncomingFilePayload(
+          localPath: staged.path,
+          displayName: fileName,
+          mimeType: mimeType,
+          originalUri: 'content://share/$fileName',
+          source: 'android_view',
+        ),
       ),
     );
   }
@@ -444,7 +456,7 @@ void main() {
     });
 
     test('sai kiểu (số) ⇒ `getSetting<String>` trả null ⇒ Home', () async {
-      await setStoredTab(tester, 7);
+      await setStoredTabPlain(7);
       expect(StorageService().getSetting<String>(_kLandingKey), isNull);
       expect(_kLandingKey.endsWith('_v1'), isTrue);
       // Chỉ MỘT khóa mới, đúng hậu tố `_v1` theo THU-22.
@@ -601,7 +613,7 @@ void main() {
         (tester) async {
       await setStoredTab(tester, 'listen');
       // Thứ tự native: yêu cầu mở tệp đến TRƯỚC khi UI sẵn sàng.
-      await shareFile('giao_trinh.pdf', _pdfBytes('cold start'),
+      await shareFile(tester, 'giao_trinh.pdf', _pdfBytes('cold start'),
           mimeType: 'application/pdf');
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -629,7 +641,7 @@ void main() {
 
     testWidgets('share tệp văn bản ⇒ tab Đọc, tệp được nạp', (tester) async {
       await setStoredTab(tester, 'listen');
-      await shareFile('ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
+      await shareFile(tester, 'ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
           mimeType: 'text/plain');
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -655,7 +667,7 @@ void main() {
 
     testWidgets('share âm thanh ⇒ tab Nghe dù đã lưu `read`', (tester) async {
       await setStoredTab(tester, 'read');
-      await shareFile('bai_nghe.mp3', List<int>.filled(256, 3),
+      await shareFile(tester, 'bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
       await pumpShell(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -668,7 +680,7 @@ void main() {
         (tester) async {
       await setStoredTab(tester, 'listen');
       IncomingUnsupportedReason? reported;
-      await shareFile('cai_dat.apk', List<int>.filled(64, 0),
+      await shareFile(tester, 'cai_dat.apk', List<int>.filled(64, 0),
           mimeType: 'text/plain', // giả mạo text/plain: vẫn phải bị chặn
           onUnsupported: (reason) => reported = reason);
 
@@ -690,7 +702,7 @@ void main() {
       await pumpShell(tester);
       expect(find.byType(ListenModeScreen), findsOneWidget);
 
-      await shareFile('sau_khi_mo.pdf', _pdfBytes('sau khi shell dựng'),
+      await shareFile(tester, 'sau_khi_mo.pdf', _pdfBytes('sau khi shell dựng'),
           mimeType: 'application/pdf');
       await tester.pump(const Duration(milliseconds: 400));
 

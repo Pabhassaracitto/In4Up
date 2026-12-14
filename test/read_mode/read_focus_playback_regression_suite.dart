@@ -539,6 +539,7 @@ void registerReadFocusPlaybackRegressionTests() {
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },
+      timeout: const Timeout(Duration(seconds: 20)),
     );
   }
 
@@ -646,6 +647,7 @@ void registerReadFocusPlaybackRegressionTests() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
+    timeout: const Timeout(Duration(seconds: 20)),
   );
 
   test('all-lines TTS completion keeps the last real reading line selected',
@@ -675,5 +677,5 @@ void registerReadFocusPlaybackRegressionTests() {
     expect(text.isSpeaking, isFalse);
     expect(text.currentLineIndex, 2);
     expect(text.isLineBeingSpoken(2), isFalse);
-  });
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }

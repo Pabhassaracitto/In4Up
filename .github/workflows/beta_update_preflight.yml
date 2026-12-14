@@ -18,6 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v4
       - name: Prepare release signing (debug fallback forbidden)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -43,6 +44,8 @@ jobs:
           apk="$RUNNER_TEMP/prior/in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk"
           echo '817a3c99b8d8f0e0ebb80183d291ebbcf28a6f509ae047ecd1147bbfd1e0aab4  '"$apk" | sha256sum -c -
           sdkmanager 'build-tools;35.0.0' >/dev/null
+          command -v gh >/dev/null
+          echo 'Downloaded previous APK and located Android SDK tools.'
           tools="$ANDROID_HOME/build-tools/35.0.0"
           badging=$("$tools/aapt" dump badging "$apk" | head -1)
           echo "$badging"

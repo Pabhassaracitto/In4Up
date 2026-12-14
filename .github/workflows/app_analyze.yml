@@ -408,11 +408,16 @@ jobs:
           # 4 phút: chặn trần cái treo, không để nó ăn hết ngân sách job (25 phút).
           # `--timeout=30s`: nếu chỉ MỘT ca treo (không phải cả tệp) thì ca đó lộ tên.
           timeout -k 10s 4m flutter test --concurrency=1 --reporter=expanded \
-            --timeout=30s \
+            --timeout=15s \
             test/shell/shell_landing_restore_test.dart > shell_landing_test.log 2>&1
           code=$?
           echo "::warning title=SHELL-LANDING-001 widget suite exit $code::Tầng này ADVISORY (treo trên CI). Log: artifact app-shell-landing-test-log."
           cat shell_landing_test.log
+          # Artifact BỊ CHẶN egress (chỉ đọc được 926 byte) nên đuôi log phải đi vào
+          # ANNOTATION — kênh duy nhất đọc được từ xa. Lấy 14 dòng cuối: dòng cuối
+          # của reporter expanded chính là ca đang chạy khi bị cắt ⇒ biết ca nào treo.
+          tail_msg=$(tail -n 14 shell_landing_test.log 2>/dev/null | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 tail (exit $code)::$tail_msg"
           exit 0
 
       - name: Upload SHELL-LANDING-001 test logs

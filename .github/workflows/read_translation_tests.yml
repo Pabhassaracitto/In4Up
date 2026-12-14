@@ -99,3 +99,52 @@ jobs:
           name: read-translation-test-log
           path: read_translation_test.log
           if-no-files-found: ignore
+
+  read-focus-fix-001-playback:
+    name: READ-FOCUS-FIX-001 playback regression (focused)
+    if: github.ref == 'refs/heads/arena/ae77895d-in4up' || github.head_ref == 'arena/ae77895d-in4up'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Run only the Focus playback regression on PR head and THƯ-10 integration
+        timeout-minutes: 7
+        env:
+          THU10_REF: refs/heads/arena/1cf3d64e-in4up
+          FOCUS_SUITE: test/read_mode/read_focus_playback_regression_suite.dart
+          FOCUS_FILTER: READ-FOCUS-FIX-001 playback regression
+        run: |
+          set -euo pipefail
+          focus_sha="$(git rev-parse HEAD)"
+          echo "Focus PR head: ${focus_sha}"
+          flutter test "$FOCUS_SUITE" --plain-name "$FOCUS_FILTER" --concurrency=1 -r expanded
+
+          git fetch --no-tags origin "${THU10_REF}:refs/remotes/origin/thu10-integration"
+          thu10_sha="$(git rev-parse refs/remotes/origin/thu10-integration)"
+          echo "THƯ-10 integrated tree: ${thu10_sha}"
+          worktree="${RUNNER_TEMP}/read-focus-thu10"
+          git worktree add --detach "$worktree" "$thu10_sha"
+          suite="${worktree}/${FOCUS_SUITE}"
+          if ! grep -q '^void main()' "$suite"; then
+            cat >> "$suite" <<'DART'
+          void main() {
+            group('READ-FOCUS-FIX-001 playback regression', () {
+              registerReadFocusPlaybackRegressionTests();
+            });
+          }
+          DART
+          fi
+          (
+            cd "$worktree"
+            flutter pub get
+            flutter test "$FOCUS_SUITE" --plain-name "$FOCUS_FILTER" --concurrency=1 -r expanded
+          )

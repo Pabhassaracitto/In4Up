@@ -689,3 +689,11 @@ void registerReadFocusPlaybackRegressionTests() {
     expect(text.isLineBeingSpoken(2), isFalse);
   }, timeout: const Timeout(Duration(seconds: 20)));
 }
+
+// Keep the regression suite directly runnable, so CI can select only this
+// Focus group without invoking the broader Read translation integration lane.
+void main() {
+  group('READ-FOCUS-FIX-001 playback regression', () {
+    registerReadFocusPlaybackRegressionTests();
+  });
+}

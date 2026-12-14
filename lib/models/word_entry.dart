@@ -997,6 +997,7 @@ class WordEntry {
         readData: readData,
         lastReviewed: lastReviewed,
         createdAt: createdAt,
+        updatedAt: updatedAt,
         vocabType: vocabType ?? this.vocabType,
         contexts: contexts,
         tipitakaAnchors: tipitakaAnchors,

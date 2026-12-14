@@ -79,10 +79,19 @@ class GlVocabPackSink implements PackVocabSink {
     if (targetLanguage.isEmpty || sourceLanguage.isEmpty) {
       throw StateError('library-language-missing');
     }
-    // Refuse an ambiguous identity instead of joining different source words.
+    // The pack schema has no sense ID. Different translations for the same
+    // source spelling within one pack cannot safely be treated as one sense.
+    // Check the entire plan before the first write so a conflict is retryable.
+    final packMeanings = <String, String>{};
     for (final item in plan.items) {
+      final key = item.word.trim().toLowerCase();
+      final previous = packMeanings[key];
+      if (previous != null && previous != item.meaning.trim()) {
+        throw StateError('library-sense-conflict: ${item.word}');
+      }
+      packMeanings[key] = item.meaning.trim();
       final matches = _vocabulary.allWords.where((word) =>
-          word.word.trim().toLowerCase() == item.word.trim().toLowerCase()).toList();
+          word.word.trim().toLowerCase() == key).toList();
       if (matches.length > 1 || (matches.isNotEmpty &&
           !matches.single.languages.any((lang) =>
               lang.trim().replaceAll('_', '-').toLowerCase().split('-').first ==
@@ -92,7 +101,18 @@ class GlVocabPackSink implements PackVocabSink {
     }
 
     for (final item in plan.items) {
-      final existing = _vocabulary.findByWord(item.word);
+      final key = item.word.trim().toLowerCase();
+      final matches = _vocabulary.allWords.where(
+        (word) => word.word.trim().toLowerCase() == key,
+      ).toList();
+      // Recheck after earlier asynchronous writes: the collection may change.
+      if (matches.length > 1 || (matches.isNotEmpty &&
+          !matches.single.languages.any((lang) =>
+              lang.trim().replaceAll('_', '-').toLowerCase().split('-').first ==
+              sourceLanguage.toLowerCase().split('-').first))) {
+        throw StateError('library-source-conflict: ${item.word}');
+      }
+      final existing = matches.isEmpty ? null : matches.single;
       if (existing == null) {
         String? imagePath;
         final imageName = item.imageName;

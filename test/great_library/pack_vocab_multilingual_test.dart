@@ -140,6 +140,39 @@ void main() {
     expect(vocabulary.allWords.map((w) => w.meaning), ['first', 'second']);
   });
 
+  test('matching source words use the same whitespace normalization', () async {
+    vocabulary.addWord(WordEntry(
+        id: 'existing', word: ' Peace ', meaning: 'personal', language: 'en'));
+    await Hive.box<String>('vocabulary_v2').flush();
+    final result = await service.importPack(_pack('pack_vi', 'vi', 'bình an'));
+    expect(result.status, PackImportStatus.imported);
+    expect(result.merged, 1);
+    expect(vocabulary.allWords.length, 1);
+    expect(vocabulary.allWords.single.id, 'existing');
+    expect(vocabulary.allWords.single.meaning, 'personal');
+    expect(vocabulary.allWords.single.libraryMeanings.single.text, 'bình an');
+  });
+
+  test('ambiguous senses in one pack fail before any word is written', () async {
+    final contents = PackContents(
+      manifest: PackManifest(id: 'ambiguous', type: PackType.vocab,
+          title: 'ambiguous', srcLang: 'en', dstLang: 'vi',
+          license: PackLicense.permissionGranted),
+      dataFiles: {'entries.json': Uint8List.fromList(utf8.encode(jsonEncode([
+        {'word': 'first', 'meaning': 'đầu tiên'},
+        {'word': 'bank', 'meaning': 'bờ sông'},
+        {'word': 'Bank', 'meaning': 'ngân hàng'},
+      ])))},
+      mediaFiles: const {},
+    );
+    final result = await service.importPack(contents);
+    expect(result.status, PackImportStatus.failed);
+    expect(result.errorMessage, contains('library-sense-conflict'));
+    expect(vocabulary.allWords, isEmpty);
+    expect(await store.readAll(), isEmpty);
+    expect(Hive.box<String>('vocabulary_v2').isEmpty, isTrue);
+  });
+
   test('punctuation-distinct words get distinct storage IDs', () async {
     final contents = PackContents(
       manifest: PackManifest(id: 'ids', type: PackType.vocab, title: 'ids',
@@ -161,6 +194,8 @@ void main() {
     final legacy = WordEntry(id: 'x', word: 'peace', meaning: 'personal').toJson();
     legacy.remove('libraryMeanings');
     final word = WordEntry.fromJson(legacy);
+    word.updatedAt = DateTime.utc(2024, 5, 6);
+    expect(word.copyWith().toJson(), word.toJson());
     expect(word.libraryMeanings, isEmpty);
     word.libraryMeanings.add(const LibraryMeaning(packId: 'p', targetLanguage: 'vi', text: 'bình an'));
     final copy = word.copyWith();

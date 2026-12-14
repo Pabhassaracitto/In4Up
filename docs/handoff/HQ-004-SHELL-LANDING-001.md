@@ -273,6 +273,27 @@ Bài học: đổi chữ ký hàng loạt phải kiểm **từng** chỗ gọi t
 
 Chưa chạy lại được ở máy soạn nhánh (không có SDK) — lượt CI kế tiếp sẽ nói.
 
+### Kết quả sau khi bọc `runAsync`: **vẫn treo** ⇒ lý thuyết deadlock chưa đủ
+
+Run `49225167763` (pull_request, head `f3d3dd82`): `flutter analyze` 🟢 (lỗi `tester` đã hết),
+job 🟢 120/120 bước, nhưng **vẫn**:
+
+```
+SHELL-LANDING-001: probe exit 79                       [warning]
+SHELL-LANDING-001 widget suite exit 124                [warning]   (4m00s)
+```
+
+Trung thực mà nói: 22 × `setStoredTab` + 5 × `shareFile` đã bọc `runAsync` đúng cách repo
+(`lrc_editor_timing_test`, `ocr_study_ui_test`) **mà chưa hết treo**. Vậy còn ít nhất một
+đường IO thật / plugin thật nữa nằm trong cây `MainShell` khi dựng đầy đủ provider — ví dụ
+`Hive.box('settings')` **đọc** trong `StorageService.getSetting` lúc `initState`, hoặc một
+`Future` của provider/`PlaybackController`/`AudioService` bị chờ trong fake-async.
+
+⇒ Bước tiếp theo là **đọc được ca nào treo**, không phải đoán thêm. Đã thêm: khi hết giờ,
+đuôi 14 dòng cuối của log (dòng cuối của reporter `expanded` = ca đang chạy) được bắn vào
+**annotation** `SHELL-LANDING-001 tail`, vì artifact bị chặn egress (lượt đầu chỉ đọc được
+926 byte). Pin THUẦN giữ cả mục này.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

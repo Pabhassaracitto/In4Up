@@ -123,6 +123,18 @@ void main() {
           reason: 'Kết quả probe phải đi vào annotation, không chỉ vào log file.');
     });
 
+    test('đuôi log đi vào annotation (artifact bị chặn egress)', () {
+      // Bằng chứng: lượt đầu chỉ đọc được 926 byte của artifact. Không có mục này
+      // thì mỗi lượt treo lại là 10 phút câm. Giữ `tail` + `%0A` để 1 dòng thành
+      // nhiều dòng trong annotation.
+      final block = _stepBlock(workflow, 'shell-landing-widget-tests');
+      expect(block.contains('tail -n 14'), isTrue,
+          reason: 'Dòng cuối của reporter expanded = ca đang chạy khi bị cắt.');
+      expect(block.contains('::warning title=SHELL-LANDING-001 tail'), isTrue);
+      expect(block.contains('%0A'), isTrue,
+          reason: 'Annotation là MỘT dòng; xuống dòng phải là %0A.');
+    });
+
     test('chạy tuần tự: các ca dùng chung Hive box + router singleton', () {
       expect(_stepBlock(workflow, 'shell-landing-tests').contains('--concurrency=1'),
           isTrue,

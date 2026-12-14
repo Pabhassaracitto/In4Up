@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:in4up/core/theme/app_theme.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/features/translation/mixed_language_8020.dart';
 import 'package:in4up/features/translation/translation_display_mode.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
@@ -210,6 +211,14 @@ class _RegularReadList extends StatelessWidget {
 void registerReadFocusPlaybackRegressionTests() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late TranslationService translationService;
+  final testTrace = <String>[];
+
+  tearDownAll(() {
+    final incomplete = testTrace.where((entry) => !entry.endsWith(':finished'));
+    if (incomplete.isNotEmpty) {
+      debugPrint('READ-FOCUS-TRACE: ${incomplete.join(' | ')}');
+    }
+  });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -341,7 +350,12 @@ void registerReadFocusPlaybackRegressionTests() {
       'keeps real line content and emphasis through playback states '
       '(${background.name}, $layoutName)',
       (tester) async {
+        var stage = 'setup';
+        addTearDown(() => testTrace.add(
+              '${background.name}/$layoutName:$stage',
+            ));
         AppSurfaceTone.set(background);
+        stage = 'setSurfaceSize';
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final tts = _ControlledTts();
@@ -358,6 +372,7 @@ void registerReadFocusPlaybackRegressionTests() {
           text.dispose();
         });
 
+        stage = 'initial pumpWidget';
         text.setCurrentLine(1);
         await tester.pumpWidget(
           MultiProvider(
@@ -381,7 +396,9 @@ void registerReadFocusPlaybackRegressionTests() {
             ),
           ),
         );
+        stage = 'initial pumpFocusAnimations';
         await pumpFocusAnimations(tester);
+        stage = 'create semantics';
         final semantics = tester.ensureSemantics();
         addTearDown(semantics.dispose);
 
@@ -399,8 +416,11 @@ void registerReadFocusPlaybackRegressionTests() {
           expectReadableLine(tester, 0, _lines[0]);
         }
 
+        stage = 'start first speech';
         final firstSpeech = text.speakCurrentLine();
+        stage = 'wait for first speech';
         await waitForSpeechCount(tester, tts, 1);
+        stage = 'pump first speech';
         await pumpFocusAnimations(tester);
         expect(text.isLineBeingSpoken(1), isTrue);
         expect(_lineContent(_lines[1]), findsOneWidget);
@@ -415,8 +435,11 @@ void registerReadFocusPlaybackRegressionTests() {
         // Stop active speech without discarding the reader's current line.
         // Before the fix this set the cursor to -1; focus mode then clamped to
         // line zero and dimmed the line the user had selected.
+        stage = 'stop speaking';
         await text.stopSpeaking();
+        stage = 'wait for stopped first speech';
         await firstSpeech;
+        stage = 'pump stopped speech';
         await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 1);
         expect(text.isLineBeingSpoken(1), isFalse);
@@ -426,15 +449,20 @@ void registerReadFocusPlaybackRegressionTests() {
         expectReadableLine(tester, 1, _lines[1]);
         if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
 
+        stage = 'start second speech';
         final secondSpeech = text.speakCurrentLine();
+        stage = 'wait for second speech';
         await waitForSpeechCount(tester, tts, 2);
+        stage = 'pump second speech';
         await pumpFocusAnimations(tester);
         expect(text.isLineBeingSpoken(1), isTrue);
         expect(_lineContent(_lines[1]), findsOneWidget);
         expectReadableLine(tester, 1, _lines[1]);
         if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
 
+        stage = 'pause speech';
         await tts.pause();
+        stage = 'pump paused speech';
         await tester.pump();
         expect(tts.isPaused, isTrue);
         expect(text.currentLineIndex, 1);
@@ -443,7 +471,9 @@ void registerReadFocusPlaybackRegressionTests() {
         expectReadableLine(tester, 1, _lines[1]);
         if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
 
+        stage = 'resume speech';
         await tts.resume();
+        stage = 'pump resumed speech';
         await tester.pump();
         expect(tts.isPaused, isFalse);
         expect(text.isLineBeingSpoken(1), isTrue);
@@ -453,11 +483,15 @@ void registerReadFocusPlaybackRegressionTests() {
 
         // Switch line during speech. Starting the next preview stops the prior
         // TTS request; its stale completion must not clear the new cursor.
+        stage = 'start third speech';
         text.setCurrentLine(2);
         playback.startAt(2);
         final thirdSpeech = text.speakCurrentLine();
+        stage = 'wait for third speech';
         await waitForSpeechCount(tester, tts, 3);
+        stage = 'pump third speech';
         await pumpFocusAnimations(tester);
+        stage = 'wait for stopped second speech';
         await secondSpeech;
         expect(text.currentLineIndex, 2);
         expect(text.isLineBeingSpoken(2), isTrue);
@@ -465,8 +499,11 @@ void registerReadFocusPlaybackRegressionTests() {
         expectReadableLine(tester, 2, _lines[2]);
         if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
 
+        stage = 'complete third speech';
         tts.completeSpeech(2);
+        stage = 'wait for completed third speech';
         await thirdSpeech;
+        stage = 'pump completed third speech';
         await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 2);
         expect(text.isLineBeingSpoken(2), isFalse);
@@ -485,6 +522,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 25),
         );
+        stage = 'pump player playing';
         await pumpFocusAnimations(tester);
         expect(playback.isRunning, isTrue);
         expect(player.isPlaying, isTrue);
@@ -495,6 +533,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.paused,
           position: const Duration(seconds: 25),
         );
+        stage = 'pump player paused';
         await pumpFocusAnimations(tester);
         expect(playback.isRunning, isTrue);
         expect(player.isPlaying, isFalse);
@@ -506,6 +545,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 25),
         );
+        stage = 'pump player resumed';
         await pumpFocusAnimations(tester);
         expect(player.isPlaying, isTrue);
         expectReadableLine(tester, 2, _lines[2]);
@@ -517,6 +557,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 15),
         );
+        stage = 'pump player seeked to line one';
         await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 1);
         expect(_lineContent(_lines[1]), findsOneWidget);
@@ -528,6 +569,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.completed,
           position: const Duration(seconds: 20),
         );
+        stage = 'pump player completion';
         await pumpFocusAnimations(tester);
         expect(playback.isRunning, isFalse);
         expect(text.currentLineIndex, 1);
@@ -537,7 +579,9 @@ void registerReadFocusPlaybackRegressionTests() {
         expectReadableLine(tester, 1, _lines[1]);
         if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
         expect(tester.takeException(), isNull);
+        stage = 'cleanup widget tree';
         await tester.pumpWidget(const SizedBox.shrink());
+        stage = 'finished';
       },
       timeout: const Timeout(Duration(seconds: 20)),
     );
@@ -546,6 +590,8 @@ void registerReadFocusPlaybackRegressionTests() {
   testWidgets(
     'Focus leaves actual mixed-language and IPA overlays visible',
     (tester) async {
+      var overlayStage = 'setup';
+      addTearDown(() => testTrace.add('mixed-ipa:$overlayStage'));
       AppSurfaceTone.set(BackgroundDarkness.standard);
       await tester.binding.setSurfaceSize(const Size(320, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -556,6 +602,11 @@ void registerReadFocusPlaybackRegressionTests() {
       text.lines[1] = text.lines[1].copyWith(translation: translation);
       text.setCurrentLine(1);
       text.setTranslationDisplayMode(TranslationDisplayMode.mixed8020);
+      expect(text.translationDisplayMode, TranslationDisplayMode.mixed8020);
+      expect(text.lines[1].translation, translation);
+      final mixedResult = buildMixed8020(_lines[1], translation);
+      expect(mixedResult.hasKeywords, isTrue);
+      expect(mixedResult.text, contains('lector'));
       final player = _Player();
       final playback = _Playback();
       final readController = _ReadController();
@@ -566,6 +617,7 @@ void registerReadFocusPlaybackRegressionTests() {
         text.dispose();
       });
 
+      overlayStage = 'initial pumpWidget';
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -584,6 +636,7 @@ void registerReadFocusPlaybackRegressionTests() {
           ),
         ),
       );
+      overlayStage = 'pump focus animations';
       await pumpFocusAnimations(tester);
 
       final mixedLine = find.byWidgetPredicate(
@@ -604,7 +657,9 @@ void registerReadFocusPlaybackRegressionTests() {
       // Reveal the source/translation stack inside the real mixed renderer so
       // the IPA WidgetSpan and translated sentence are present in the same
       // Focus row as the mixed line.
+      overlayStage = 'tap mixed line';
       await tester.tap(mixedLine);
+      overlayStage = 'pump revealed overlays';
       await pumpFocusAnimations(tester);
       final ipaRichText = find.descendant(
         of: find.byType(ReadWordIpa),
@@ -645,7 +700,9 @@ void registerReadFocusPlaybackRegressionTests() {
         reason: 'actual translated text stays AA on the current Focus surface',
       );
       expect(tester.takeException(), isNull);
+      overlayStage = 'cleanup widget tree';
       await tester.pumpWidget(const SizedBox.shrink());
+      overlayStage = 'finished';
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );

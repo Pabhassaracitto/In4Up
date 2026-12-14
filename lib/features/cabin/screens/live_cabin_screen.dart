@@ -12,6 +12,7 @@ import 'package:in4up_stt/sherpa_model_manager.dart';
 import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 
 import '../models/cabin_caption.dart';
+import '../models/cabin_control_state.dart';
 import '../models/cabin_session.dart';
 import '../services/cabin_asr_plan.dart';
 import '../services/stts_cabin_service.dart';
@@ -21,8 +22,16 @@ import '../../translation/translation_service.dart';
 import '../services/cabin_session_settings.dart';
 import '../services/cabin_session_store.dart';
 import '../widgets/cabin_save_sheet.dart';
+import '../widgets/cabin_expandable_caption_text.dart';
 import 'cabin_sessions_screen.dart';
 import '../../../core/theme/tab_palette.dart';
+
+enum _CabinOverflowAction {
+  savedSessions,
+  copyTranscript,
+  clearVisibleTranscript,
+}
+
 class LiveCabinScreen extends StatefulWidget {
   const LiveCabinScreen({super.key});
 
@@ -124,21 +133,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
 
   Widget _buildRecIndicator() {
     final rec = _service.sessionRecorder;
-    if (rec == null) {
-      return IconButton(
-        tooltip: _service.canRecordAudio
-            ? context.uiText('Cài đặt lưu phiên')
-            : context.uiText(
-                'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'),
-        icon: Icon(
-          _service.canRecordAudio
-              ? Icons.fiber_manual_record_outlined
-              : Icons.notes_rounded,
-          size: 20,
-        ),
-        onPressed: () => showCabinSaveSettingsSheet(context),
-      );
-    }
+    if (rec == null) return const SizedBox.shrink();
     final audio = rec.hasAudio;
     final color = audio ? AppColors.danger : Colors.white70;
     return Tooltip(
@@ -202,7 +197,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   }
 
   Future<void> _chooseAudioSource(CabinAudioSource source) async {
-    if (_service.isListening || _service.isPaused || _service.isStartingSystemAudio) return;
+    if (_service.isListening || _service.isPaused || _service.isStarting) return;
     if (source == CabinAudioSource.systemAudio && !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
       try {
@@ -268,8 +263,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   }
 
   void _showLanguagePicker({required bool isSource}) {
-    if (isSource && _service.audioSource == CabinAudioSource.systemAudio &&
-        (_service.isListening || _service.isStartingSystemAudio)) return;
+    if (isSource && (_service.isListening || _service.isPaused || _service.isStarting)) return;
     showAppGlassModalSheet(
       context: context,
       backgroundColor: AppSurfaceTone.modal,
@@ -396,6 +390,32 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return null;
   }
 
+  Future<void> _confirmClearVisibleTranscript() async {
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Xóa khỏi màn hình?')),
+        content: Text(dialogContext.uiText(
+          'Thao tác này chỉ xóa transcript khỏi màn hình hiện tại. Phiên đã lưu và bản ghi âm không bị xóa.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Hủy')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Xóa khỏi màn hình')),
+          ),
+        ],
+      ),
+    );
+    if (shouldClear == true && mounted) {
+      _service.clearHistory();
+      HapticFeedback.lightImpact();
+    }
+  }
+
   void _copyAllTranscript() {
     if (_service.history.isEmpty) return;
     final buffer = StringBuffer();
@@ -436,35 +456,69 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           children: [
             Icon(Icons.interpreter_mode_rounded, color: AppColors.success, size: 22),
             const SizedBox(width: 8),
-            Text(
-              context.uiText('Dịch Live Cabin'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            Flexible(
+              child: Text(
+                context.uiText('Dịch Live Cabin'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: MediaQuery.sizeOf(context).width < 400 ? 15 : 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),
         actions: [
           _buildRecIndicator(),
           IconButton(
-            tooltip: context.uiText('Phiên đã lưu'),
-            icon: const Icon(Icons.folder_open_rounded, size: 20),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CabinSessionsScreen()),
+            tooltip: context.uiText('Cài đặt lưu phiên'),
+            icon: const Icon(Icons.save_alt_rounded, size: 20),
+            onPressed: () => showCabinSaveSettingsSheet(context),
+          ),
+          if (MediaQuery.sizeOf(context).width >= 400)
+            IconButton(
+              tooltip: context.uiText('Phiên đã lưu'),
+              icon: const Icon(Icons.folder_open_rounded, size: 20),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CabinSessionsScreen()),
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: context.uiText('Sao chép văn bản'),
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            onPressed: _service.history.isNotEmpty ? _copyAllTranscript : null,
-          ),
-          IconButton(
-            tooltip: context.uiText('Xóa lịch sử'),
-            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            onPressed: _service.history.isNotEmpty
-                ? () {
-                    _service.clearHistory();
-                    HapticFeedback.lightImpact();
-                  }
-                : null,
+          PopupMenuButton<_CabinOverflowAction>(
+            tooltip: context.uiText('Thêm tùy chọn'),
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (action) {
+              switch (action) {
+                case _CabinOverflowAction.savedSessions:
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CabinSessionsScreen()),
+                  );
+                  break;
+                case _CabinOverflowAction.copyTranscript:
+                  _copyAllTranscript();
+                  break;
+                case _CabinOverflowAction.clearVisibleTranscript:
+                  unawaited(_confirmClearVisibleTranscript());
+                  break;
+              }
+            },
+            itemBuilder: (menuContext) => [
+              if (MediaQuery.sizeOf(context).width < 400)
+                PopupMenuItem(
+                  value: _CabinOverflowAction.savedSessions,
+                  child: Text(menuContext.uiText('Phiên đã lưu')),
+                ),
+              PopupMenuItem(
+                value: _CabinOverflowAction.copyTranscript,
+                enabled: _service.history.isNotEmpty,
+                child: Text(menuContext.uiText('Sao chép văn bản')),
+              ),
+              PopupMenuItem(
+                value: _CabinOverflowAction.clearVisibleTranscript,
+                enabled: _service.history.isNotEmpty || _service.activeCaption != null,
+                child: Text(menuContext.uiText('Xóa khỏi màn hình')),
+              ),
+            ],
           ),
         ],
       ),
@@ -473,11 +527,15 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         child: SafeArea(
           child: Column(
             children: [
-              // Top Bar: Language Pair Selector & Mode Chips
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
-                child: SingleChildScrollView(child: _buildLanguageAndModeBar()),
-              ),
+              // Setup keeps the complete configuration visible. During capture,
+              // collapse it to a compact summary and put advanced controls in a sheet.
+              if (_service.isListening || _service.isPaused || _service.isStarting)
+                _buildLiveSessionSummary()
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
+                  child: SingleChildScrollView(child: _buildLanguageAndModeBar()),
+                ),
 
               // Headphone Warning Banner
               if (_showHeadphoneBanner) _buildHeadphoneReminder(),
@@ -503,6 +561,209 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     );
   }
 
+  Widget _buildLiveSessionSummary() {
+    final sourceName = _supportedLanguages[_service.sourceLanguage] ??
+        _service.sourceLanguage.toUpperCase();
+    final targetName = _supportedLanguages[_service.targetLanguage] ??
+        _service.targetLanguage.toUpperCase();
+    final audioSourceLabel = _service.audioSource == CabinAudioSource.microphone
+        ? 'Micro'
+        : 'Âm thanh hệ thống';
+    final statusLabel = _service.isPaused
+        ? context.uiText('Tạm dừng')
+        : _service.isStarting
+            ? context.uiText('Đang khởi động')
+            : context.uiText('Đang nghe');
+
+    Widget languagePair() => Row(
+          children: [
+            Flexible(
+              child: Text(
+                '$sourceName (${_service.sourceLanguage.toUpperCase()})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.arrow_forward_rounded,
+                  size: 15, color: Colors.white54),
+            ),
+            Flexible(
+              child: Text(
+                '$targetName (${_service.targetLanguage.toUpperCase()})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+
+    final status = Semantics(
+      liveRegion: true,
+      label: statusLabel,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _service.isPaused ? Icons.pause_circle_outline_rounded : Icons.circle,
+            color: _service.isPaused ? AppColors.warning : AppColors.success,
+            size: 12,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            statusLabel,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+    final source = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          _service.audioSource == CabinAudioSource.microphone
+              ? Icons.mic_none_rounded
+              : Icons.graphic_eq_rounded,
+          size: 15,
+          color: AppColors.success,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            context.uiText(audioSourceLabel),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ),
+      ],
+    );
+    final settingsAction = IconButton(
+      tooltip: context.uiText('Cài đặt phiên'),
+      onPressed: _showSessionSettings,
+      icon: const Icon(Icons.tune_rounded),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 480;
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(16, compact ? 8 : 10, 12, compact ? 8 : 10),
+          decoration: const BoxDecoration(
+            color: Color(0xFF141A32),
+            border: Border(bottom: BorderSide(color: Colors.white10)),
+          ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: languagePair()),
+                        const SizedBox(width: 4),
+                        settingsAction,
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        status,
+                        const SizedBox(width: 12),
+                        Expanded(child: source),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    status,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [languagePair(), const SizedBox(height: 4), source],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _showSessionSettings,
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: Text(context.uiText('Cài đặt phiên')),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
+  void _showSessionSettings() {
+    showAppGlassModalSheet<void>(
+      context: context,
+      backgroundColor: AppSurfaceTone.modal,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sheetContext.uiText('Cài đặt phiên'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: sheetContext.uiText('Đóng'),
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: _buildLanguageAndModeBar(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLanguageAndModeBar() {
     final srcName = _supportedLanguages[_service.sourceLanguage] ?? _service.sourceLanguage.toUpperCase();
     final tgtName = _supportedLanguages[_service.targetLanguage] ?? _service.targetLanguage.toUpperCase();
@@ -520,7 +781,8 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               // Source Lang Button
               Expanded(
                 child: InkWell(
-                  onTap: () => _showLanguagePicker(isSource: true),
+                  onTap: _service.isListening || _service.isPaused || _service.isStarting
+                      ? null : () => _showLanguagePicker(isSource: true),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -556,8 +818,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: IconButton(
                   icon: Icon(Icons.swap_horiz_rounded, color: AppColors.success),
-                  onPressed: _service.audioSource == CabinAudioSource.systemAudio &&
-                          (_service.isListening || _service.isStartingSystemAudio)
+                  onPressed: _service.isListening || _service.isPaused || _service.isStarting
                       ? null : () {
                     HapticFeedback.selectionClick();
                     _service.swapLanguages();
@@ -605,11 +866,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           // Display Mode Segmented Control
           Row(
             children: [
-              _buildModeChip('1 Chữ', CabinDisplayMode.oneWord),
+              _buildModeChip(context.uiText('Từ cuối'), CabinDisplayMode.oneWord),
               const SizedBox(width: 8),
-              _buildModeChip('1 Dòng', CabinDisplayMode.oneLine),
+              _buildModeChip(context.uiText('Phụ đề'), CabinDisplayMode.oneLine),
               const SizedBox(width: 8),
-              _buildModeChip('Toàn bộ', CabinDisplayMode.fullTranscript),
+              _buildModeChip(context.uiText('Bản chép lời'), CabinDisplayMode.fullTranscript),
             ],
           ),
           const SizedBox(height: 8),
@@ -622,19 +883,19 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 ChoiceChip(
                   label: Text(context.uiText('Micro')),
                   selected: _service.audioSource == CabinAudioSource.microphone,
-                  onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                  onSelected: _service.isListening || _service.isPaused || _service.isStarting
                       ? null : (_) => _chooseAudioSource(CabinAudioSource.microphone),
                 ),
                 ChoiceChip(
                   label: Text(context.uiText('Âm thanh hệ thống')),
                   selected: _service.audioSource == CabinAudioSource.systemAudio,
-                  onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                  onSelected: _service.isListening || _service.isPaused || _service.isStarting
                       ? null : (_) => _chooseAudioSource(CabinAudioSource.systemAudio),
                 ),
                 FilterChip(
                     label: Text(context.uiText('Bong bóng toàn hệ thống')),
                     selected: _service.systemOverlay,
-                    onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                    onSelected: _service.isListening || _service.isPaused || _service.isStarting
                         ? null : _service.setSystemOverlay,
                   ),
               ],
@@ -856,7 +1117,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     final isSelected = _service.sttEngineType == type;
     return Expanded(
       child: InkWell(
-        onTap: _service.isStartingSystemAudio ||
+        onTap: _service.isListening || _service.isPaused || _service.isStarting ||
                 (_service.audioSource == CabinAudioSource.systemAudio && type == CabinSttEngineType.system)
             ? null : () => _handleEngineTap(type),
         borderRadius: BorderRadius.circular(8),
@@ -923,7 +1184,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ),
           ),
           child: Text(
-            context.uiText(label),
+            label,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
@@ -1299,9 +1560,13 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       items.add(_service.activeCaption!);
     }
 
+    final compact = MediaQuery.sizeOf(context).width < 480;
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 16,
+        vertical: compact ? 8 : 12,
+      ),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final caption = items[index];
@@ -1360,6 +1625,18 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     }
   }
 
+  void _copyCaption(CabinCaption caption) {
+    Clipboard.setData(
+      ClipboardData(text: '${caption.sourceText}\n${caption.translatedText}'),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Đã chép câu dịch!')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
   Widget _buildTranscriptCard(CabinCaption caption, int index) {
     // CABIN-STAGE-001 (port từ nhánh c26 `fb3c1261`): badge giai đoạn xử lý.
     // Đây là "cơ chế xác nhận" owner thấy chuyên nghiệp hơn: nhìn 1 cái là biết
@@ -1375,10 +1652,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         : caption.isFinal
             ? const Color(0xFF64B5F6)
             : AppColors.warning;
+    final compact = MediaQuery.sizeOf(context).width < 480;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: EdgeInsets.only(bottom: compact ? 8 : 12),
+      padding: EdgeInsets.all(compact ? 12 : 14),
       decoration: BoxDecoration(
         color: const Color(0xFF141A32),
         borderRadius: BorderRadius.circular(14),
@@ -1390,104 +1668,135 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: stageColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: stageColor.withValues(alpha: 0.45),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 5,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: stageColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: stageColor.withValues(alpha: 0.45)),
+                      ),
+                      child: Text(
+                        stageLabel,
+                        style: TextStyle(
+                          color: stageColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      stageLabel,
-                      style: TextStyle(
-                        color: stageColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Text(
+                      context.uiText('#${index + 1} · ${_fmtTime(caption.timestamp)}'),
+                      style: const TextStyle(color: Colors.grey, fontSize: 11),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    context.uiText('#${index + 1} · ${_fmtTime(caption.timestamp)}'),
-                    style: const TextStyle(color: Colors.grey, fontSize: 11),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (caption.isFinal) ...[
-                    IconButton(
-                      tooltip: context.uiText('Chỉnh sửa'),
-                      icon: const Icon(Icons.edit_outlined, size: 16, color: Colors.grey),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _editCaption(caption),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: context.uiText('Xoá'),
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.grey),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _mutateCaption(caption.id, delete: true),
-                    ),
-                    const SizedBox(width: 8),
                   ],
-                  if (caption.translatedText.isNotEmpty)
-                    IconButton(
-                      icon: Icon(Icons.volume_up_rounded, size: 16, color: AppColors.success),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _service.replayCaption(caption),
-                    ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.grey),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: '${caption.sourceText}\n${caption.translatedText}'));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(context.uiText('Đã chép câu dịch!')), duration: const Duration(seconds: 1)),
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
+              if (compact)
+                PopupMenuButton<String>(
+                  tooltip: context.uiText('Thêm tùy chọn'),
+                  icon: const Icon(Icons.more_horiz_rounded, color: Colors.white70),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'edit':
+                        unawaited(_editCaption(caption));
+                        break;
+                      case 'delete':
+                        unawaited(_mutateCaption(caption.id, delete: true));
+                        break;
+                      case 'replay':
+                        unawaited(
+                          _service.replayCaption(caption).then<void>((_) {}),
+                        );
+                        break;
+                      case 'copy':
+                        _copyCaption(caption);
+                        break;
+                    }
+                  },
+                  itemBuilder: (menuContext) => [
+                    if (caption.isFinal)
+                      PopupMenuItem(value: 'edit', child: Text(menuContext.uiText('Chỉnh sửa'))),
+                    if (caption.isFinal)
+                      PopupMenuItem(value: 'delete', child: Text(menuContext.uiText('Xoá'))),
+                    if (caption.translatedText.isNotEmpty)
+                      PopupMenuItem(value: 'replay', child: Text(menuContext.uiText('Nghe lại'))),
+                    PopupMenuItem(value: 'copy', child: Text(menuContext.uiText('Sao chép văn bản'))),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (caption.isFinal) ...[
+                      IconButton(
+                        tooltip: context.uiText('Chỉnh sửa'),
+                        icon: const Icon(Icons.edit_outlined, size: 16, color: Colors.grey),
+                        onPressed: () => _editCaption(caption),
+                      ),
+                      IconButton(
+                        tooltip: context.uiText('Xoá'),
+                        icon: const Icon(Icons.delete_outline, size: 16, color: Colors.grey),
+                        onPressed: () => _mutateCaption(caption.id, delete: true),
+                      ),
+                    ],
+                    if (caption.translatedText.isNotEmpty)
+                      IconButton(
+                        tooltip: context.uiText('Nghe lại'),
+                        icon: Icon(Icons.volume_up_rounded, size: 16, color: AppColors.success),
+                        onPressed: () => _service.replayCaption(caption),
+                      ),
+                    IconButton(
+                      tooltip: context.uiText('Sao chép văn bản'),
+                      icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.grey),
+                      onPressed: () => _copyCaption(caption),
+                    ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            caption.sourceText,
+          CabinExpandableCaptionText(
+            key: ValueKey(caption.id),
+            text: caption.sourceText,
+            secondaryText: caption.translatedText.isNotEmpty
+                ? caption.translatedText
+                : null,
+            compact: MediaQuery.sizeOf(context).width < 480,
             style: const TextStyle(color: Colors.white70, fontSize: 14),
-          ),
-          if (caption.translatedText.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              caption.translatedText,
-              style: const TextStyle(
-                color: AppColors.success,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+            secondaryStyle: const TextStyle(
+              color: AppColors.success,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
   Widget _buildBottomControlBar() {
-    final isListening = _service.isListening || _service.isStartingSystemAudio;
+    final controls = CabinControlState.from(
+      state: _service.state,
+      isStarting: _service.isStarting,
+    );
+    final isListening = _service.isListening;
+    final isPaused = controls.isPaused;
+    final isStarting = controls.primaryAction == CabinPrimaryAction.disabled;
+    final primaryLabel = context.uiText(
+      isStarting
+          ? 'Đang khởi động'
+          : controls.primaryAction == CabinPrimaryAction.stop
+              ? 'Dừng phiên'
+              : 'Bắt đầu',
+    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -1535,50 +1844,68 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ),
           ),
 
-          // Main Mic Toggle Button
-          GestureDetector(
-            onTap: () async {
-              HapticFeedback.heavyImpact();
-              if (isListening) {
-                await _service.stopCabin();
-              } else {
-                if (!await _ensureOverlayPermission()) return;
-                await _service.startCabin();
-              }
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isListening ? AppColors.danger : AppColors.success,
-                boxShadow: [
-                  BoxShadow(
-                    color: (isListening ? AppColors.danger : AppColors.success).withValues(alpha: 0.4),
-                    blurRadius: 18,
-                    spreadRadius: 2,
+          // Primary transport action: Start only when stopped, Stop even while paused.
+          Tooltip(
+            message: primaryLabel,
+            child: Semantics(
+              button: true,
+              enabled: !isStarting,
+              label: primaryLabel,
+              child: GestureDetector(
+                onTap: isStarting ? null : () async {
+                  HapticFeedback.heavyImpact();
+                  if (controls.primaryAction == CabinPrimaryAction.stop) {
+                    await _service.stopCabin();
+                  } else {
+                    if (!await _ensureOverlayPermission()) return;
+                    await _service.startCabin();
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isStarting
+                        ? Colors.white24
+                        : controls.primaryAction == CabinPrimaryAction.stop
+                            ? AppColors.danger
+                            : AppColors.success,
+                    boxShadow: isStarting ? const [] : [
+                      BoxShadow(
+                        color: (controls.primaryAction == CabinPrimaryAction.stop
+                            ? AppColors.danger : AppColors.success)
+                            .withValues(alpha: 0.4),
+                        blurRadius: 18,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Icon(
-                isListening ? Icons.stop_rounded :
-                    (_service.audioSource == CabinAudioSource.systemAudio
-                        ? Icons.graphic_eq_rounded : Icons.mic_rounded),
-                color: Colors.black,
-                size: 32,
+                  child: Icon(
+                    isStarting
+                        ? Icons.hourglass_top_rounded
+                        : controls.primaryAction == CabinPrimaryAction.stop
+                            ? Icons.stop_rounded
+                            : (_service.audioSource == CabinAudioSource.systemAudio
+                                ? Icons.graphic_eq_rounded : Icons.mic_rounded),
+                    color: Colors.black,
+                    size: 32,
+                  ),
+                ),
               ),
             ),
           ),
 
-          // Pause / Resume Button
+          // Pause / Resume remains a distinct secondary action.
           IconButton(
+            tooltip: context.uiText(isPaused ? 'Tiếp tục nghe' : 'Tạm dừng nghe'),
             icon: Icon(
-              _service.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              color: isListening || _service.isPaused ? Colors.white : Colors.white30,
+              isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              color: isListening || isPaused ? Colors.white : Colors.white30,
               size: 28,
             ),
-            onPressed: _service.isListening || _service.isPaused
+            onPressed: !_service.isStarting && (isListening || isPaused)
                 ? () {
                     HapticFeedback.mediumImpact();
                     _service.togglePause();

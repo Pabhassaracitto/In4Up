@@ -4616,5 +4616,16 @@
   "Trang Twemoji": "Twemoji page",
   "Giấy phép CC-BY 4.0": "CC-BY 4.0 license",
   "Không mở được liên kết.": "Could not open the link.",
-  "Mở cài đặt mật độ icon hóa": "Open iconize density settings"
+  "Mở cài đặt mật độ icon hóa": "Open iconize density settings",
+  "Dừng phiên": "Stop session",
+  "Tạm dừng nghe": "Pause listening",
+  "Tiếp tục nghe": "Resume listening",
+  "Đang khởi động": "Starting…",
+  "Cài đặt phiên": "Session settings",
+  "Thêm tùy chọn": "More options",
+  "Xóa khỏi màn hình": "Remove from screen",
+  "Xóa khỏi màn hình?": "Remove from screen?",
+  "Thao tác này chỉ xóa transcript khỏi màn hình hiện tại. Phiên đã lưu và bản ghi âm không bị xóa.": "This only clears the transcript from the current screen. Saved sessions and audio recordings will not be deleted.",
+  "Từ cuối": "Focus",
+  "Bản chép lời": "Transcript"
 }

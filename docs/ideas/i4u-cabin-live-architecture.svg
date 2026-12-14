@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" role="img" aria-labelledby="title desc">
+<title id="title">I4U Cabin Live — buffer AI rà transcript và review trước sau</title>
+<desc id="desc">Sơ đồ raw transcript bất biến, dịch tức thời, AI hiệu chỉnh trong buffer, revision có track changes và review cuối buổi. Insight họp và Tipitaka dùng bản người dùng chọn.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8f6ef"/><stop offset="1" stop-color="#eceee6"/></linearGradient>
+ <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#18372c" flood-opacity=".10"/></filter>
+ <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#829388"/></marker>
+ <style>
+ .title{font:700 31px system-ui,-apple-system,'Segoe UI',sans-serif;fill:#16392d}.sub{font:400 16px system-ui,sans-serif;fill:#65766b}.h{font:700 17px system-ui,sans-serif;fill:#183a2f}.t{font:400 14px system-ui,sans-serif;fill:#42594d}.small{font:400 12px system-ui,sans-serif;fill:#68786d}.foot{font:600 14px system-ui,sans-serif;fill:#fff}.card{fill:#fffefa;stroke:#d9e1d7;stroke-width:1.5;rx:16;filter:url(#shadow)}.green{fill:#e7f1e8;stroke:#bed4c2}.gold{fill:#fff1d1;stroke:#e4cc91}.blue{fill:#e9eff2;stroke:#c8d8de}.gray{fill:#f0f1ec;stroke:#d9ddd4}.line{fill:none;stroke:#829388;stroke-width:2.4;marker-end:url(#arrow)}.dash{fill:none;stroke:#ad9b69;stroke-width:2.2;stroke-dasharray:7 6;marker-end:url(#arrow)}
+ </style>
+</defs>
+<rect width="1500" height="940" fill="url(#bg)"/>
+<text x="58" y="58" class="title">I4U Cabin Live · AI nghe rà có kiểm soát</text>
+<text x="58" y="88" class="sub">Nhanh trước · sửa có track changes · người dùng chốt · không mất bản gốc</text>
+<rect x="1174" y="37" width="270" height="38" rx="19" fill="#e5efe5"/><circle cx="1198" cy="56" r="6" fill="#4b8c61"/><text x="1214" y="61" class="small" style="font-weight:700">Đề xuất · chưa triển khai</text>
+
+<!-- realtime input row -->
+<rect x="58" y="132" width="195" height="96" class="card"/><text x="82" y="168" class="h">Âm thanh</text><text x="82" y="197" class="t">Mic / nguồn cho phép</text>
+<rect x="303" y="132" width="205" height="96" class="card green"/><text x="328" y="168" class="h">Cabin capture</text><text x="328" y="197" class="t">Một PCM pipeline</text>
+<rect x="558" y="132" width="205" height="96" class="card green"/><text x="583" y="168" class="h">STT live</text><text x="583" y="197" class="t">System / Sherpa</text>
+<rect x="813" y="132" width="245" height="96" class="card"/><text x="838" y="168" class="h">Raw transcript</text><text x="838" y="197" class="t">entryId · timecode · bất biến</text>
+<path d="M253 180H294M508 180H549M763 180H804" class="line"/>
+
+<!-- fast path -->
+<path d="M935 228V276H365V322" class="line"/>
+<rect x="204" y="322" width="322" height="105" class="card blue"/><text x="229" y="359" class="h">Caption + dịch v0</text><text x="229" y="388" class="t">Xuất hiện ngay · theo raw STT</text><text x="229" y="410" class="small">Đánh dấu là bản sơ bộ</text>
+
+<!-- AI lane -->
+<path d="M935 228V276H812V322" class="dash"/>
+<rect x="626" y="322" width="372" height="105" class="card gold"/><text x="651" y="359" class="h">Buffer AI rà (câu đã final)</text><text x="651" y="388" class="t">context giới hạn · text mặc định</text><text x="651" y="410" class="small">Không chờ AI mới hiện caption</text>
+<path d="M812 427V466" class="line"/>
+<rect x="626" y="466" width="372" height="104" class="card gold"/><text x="651" y="503" class="h">Đề xuất sửa + diff + risk flags</text><text x="651" y="532" class="t">Không sửa raw · không tự bịa cho tròn câu</text><text x="651" y="553" class="small">Tên / số / phủ định / Pāḷi → cần duyệt</text>
+<path d="M812 570V604" class="line"/>
+<rect x="626" y="604" width="372" height="100" class="card"/><text x="651" y="641" class="h">Chọn revision làm việc</text><text x="651" y="670" class="t">Gợi ý · hoặc auto-insert opt-in rủi ro thấp</text><text x="651" y="691" class="small">Có nhãn nguồn và Undo</text>
+<path d="M998 654H1084" class="line"/>
+<rect x="1084" y="604" width="300" height="100" class="card green"/><text x="1109" y="641" class="h">Dịch v1 theo revision</text><text x="1109" y="670" class="t">sourceRevisionId khớp</text><text x="1109" y="691" class="small">Giữ dịch cũ / chỉnh tay</text>
+
+<!-- stop review -->
+<path d="M365 427V758H458" class="line"/><path d="M812 704V758H458" class="line"/><path d="M1234 704V758" class="line"/>
+<rect x="204" y="758" width="508" height="114" class="card blue"/><text x="232" y="795" class="h">Sau Stop · đối chiếu Before / After</text><text x="232" y="824" class="t">Nghe đoạn · diff · accept / sửa / giữ gốc / undo</text><text x="232" y="850" class="small">“Hỏi AI sửa đoạn này” → đề xuất; user mới áp dụng</text>
+<path d="M712 815H773" class="line"/>
+<rect x="773" y="758" width="260" height="114" class="card gold"/><text x="798" y="795" class="h">Meeting notes</text><text x="798" y="824" class="t">Chủ đề · quyết định · việc</text><text x="798" y="850" class="small">Evidence → timecode</text>
+<path d="M1033 815H1094" class="line"/>
+<rect x="1094" y="758" width="290" height="114" class="card green"/><text x="1119" y="795" class="h">Pháp thoại + Tipiṭaka</text><text x="1119" y="824" class="t">Gợi ý candidate có nguồn</text><text x="1119" y="850" class="small">Mở đoạn / bỏ qua / quay lại nghe</text>
+<rect x="204" y="895" width="1180" height="32" rx="16" fill="#173b30"/><text x="794" y="916" text-anchor="middle" class="foot">Raw luôn giữ · AI không tự gửi cloud · lỗi AI không chặn buổi · user kiểm soát mọi thay đổi có ý nghĩa</text>
+</svg>

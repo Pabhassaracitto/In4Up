@@ -12,7 +12,7 @@ target-branch snapshot numbers in the overview below; they are not device accept
 - Kanban: **320** rows; **154** done, **117** in flight, **42** proposed, **5** blocked (**100** cards await on-device acceptance).
 - **1158** Dart files; **482,457** lines in `lib/`; **597** `*_test.dart` files.
 - **126** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
-- **32** self-contained domain modules; **693 files** in features; **7,822** lines native; 22 workflows.
+- **32** self-contained domain modules; **693 files** in features; **7,822** lines native; 23 workflows.
 - Roadmap: **117** cards in flight; CI/review/device gates remain per card.
 
 

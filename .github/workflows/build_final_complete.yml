@@ -428,6 +428,22 @@ jobs:
           name: android-apk
           path: build/app/outputs/flutter-apk/in4up-Android-*.apk
 
+      - name: Require passing CI for exact beta commit
+        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/beta-checks.json"
+          for workflow in 'App Analyze + Locale Test (wide oracle)' 'Design guard'; do
+            if ! jq -e --arg workflow "$workflow" '[.workflow_runs[] | select(.name == $workflow and .status == "completed" and .conclusion == "success")] | length > 0' "$RUNNER_TEMP/beta-checks.json" >/dev/null; then
+              echo "::error::No successful completed $workflow run for exact beta SHA $GITHUB_SHA; release blocked."
+              exit 1
+            fi
+          done
+          echo "Required CI passed for $GITHUB_SHA."
+
       - name: Push APKs to GitHub Release
         uses: ncipollo/release-action@v1
         with:

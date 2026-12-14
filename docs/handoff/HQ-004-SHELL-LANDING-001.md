@@ -249,9 +249,28 @@ await Hive.box<dynamic>('settings').put(_kLandingKey, value);   // IO đĩa th�
 (`SharedPreferences.getInstance()` **không** phải thủ phạm: `test/linux_shell_regression_test.dart`
 — bước `Linux shell tests` 🟢 — dùng đúng mẫu đó.)
 
-**Đã sửa**: `setStoredTab(WidgetTester tester, Object? value)` ghi qua
-`tester.runAsync(...)`, và **cả 22** chỗ gọi đã đổi sang `await setStoredTab(tester, …)`
-(đúng cách repo đã dùng ở `test/lrc_editor_timing_test.dart`, `test/ocr/ocr_study_ui_test.dart`).
+**Đã sửa** (cùng một lớp nguyên nhân, hai lối vào IO thật):
+
+| Đường IO thật | Sửa | Số chỗ |
+|---|---|---|
+| `Hive.box('settings').put(...)` | `setStoredTab(tester, value)` → `tester.runAsync` | **22** |
+| `_router.enqueue(...)` (đọc header tệp + chép tệp thật) | `shareFile(tester, …)` → `tester.runAsync` | **5** |
+| ca `test(...)` THUẦN (không có `tester`, không fake-async) | `setStoredTabPlain(value)` | 1 |
+
+Đúng cách repo đã dùng ở `test/lrc_editor_timing_test.dart`, `test/ocr/ocr_study_ui_test.dart`.
+
+### Một lỗi analyzer do chính bản sửa đầu gây ra (ghi lại để không tái phạm)
+
+`flutter analyze` 🟢 đã chuyển sang 🔴 ở run `49224343408`:
+
+```
+error • Undefined name 'tester' • test/shell/shell_landing_restore_test.dart:447:26
+```
+
+Vì thay `setStoredTab(` bằng `setStoredTab(tester, ` **máy móc** đã chèn `tester` vào một ca
+`test(...)` thuần — nơi không có biến đó. Đã tách `setStoredTabPlain` cho ca thuần.
+Bài học: đổi chữ ký hàng loạt phải kiểm **từng** chỗ gọi thuộc `testWidgets` hay `test`.
+
 Chưa chạy lại được ở máy soạn nhánh (không có SDK) — lượt CI kế tiếp sẽ nói.
 
 ### Việc còn lại (cần người có Flutter SDK)

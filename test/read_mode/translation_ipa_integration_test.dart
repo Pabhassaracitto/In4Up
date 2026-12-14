@@ -23,6 +23,7 @@ import 'package:in4up/services/ipa_styling.dart';
 import 'package:in4up/services/line_ipa_service.dart';
 
 import '../translation/support/translation_fakes.dart';
+import 'read_focus_playback_regression_suite.dart' as read_focus_playback;
 
 class _IpaDocument extends TranslationTestDocument implements TextProvider {
   _IpaDocument(this.mode);
@@ -169,4 +170,10 @@ void main() {
       });
     }
   }
+
+  // The Read translation CI lane explicitly runs this IPA integration file,
+  // so THƯ-13 has an oracle independent of Agent F's time-limited app job.
+  group('READ-FOCUS-FIX-001 playback regression', () {
+    read_focus_playback.registerReadFocusPlaybackRegressionTests();
+  });
 }

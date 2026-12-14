@@ -285,7 +285,7 @@ void main() {
                 of: find.byWidget(rich), matching: find.byType(ReadWordIpa),
               ).first);
               expect(ReadBackgroundPalette.contrast(color, ancestor.surface!),
-                  greaterThanOrEqualTo(4.49));
+                  greaterThanOrEqualTo(4.5));
             }
             span.children?.forEach(check);
           }
@@ -319,7 +319,7 @@ void main() {
         for (final span in root.children!.cast<TextSpan>()) {
           final color = span.style!.color!;
           expect(ReadBackgroundPalette.contrast(color, palette.surface),
-              greaterThanOrEqualTo(4.49));
+              greaterThanOrEqualTo(4.5));
         }
       }
     }

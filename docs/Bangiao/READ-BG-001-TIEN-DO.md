@@ -10,11 +10,11 @@
 
 ## Còn lại — chưa sẵn sàng nghiệm thu
 
-- Chưa xác nhận đủ tương phản sau hợp thành: Focus trên nhánh này còn opacity 0.35; THƯ-13 #358 head `a4c52d7` đã đề xuất opacity 1, cần tích hợp tuyến tính và chạy test kết hợp đúng head. IPA/chi tiết/Trộn đã có sửa thử, song test mới chưa chạy và chưa phủ mọi trạng thái chọn/phát, làm mờ bản dịch. Chưa có bằng chứng 4.5:1 cho toàn bộ đường render.
+- Đã đưa chọn lọc commit Focus `edebf5e` của HUB vào cây nhánh, giải xung đột tại `text_line_widget.dart` bằng cách giữ cả palette và chính sách Focus. Thêm test cây `ReadFocusView` thực với IPA/Trộn/dịch ở các nền; điều chỉnh màu chữ dịch trên nền sau lớp phủ và nhãn số dòng trên nền badge. Các test kết hợp **chưa kiểm CI**; chưa phủ toàn bộ trạng thái chọn/phát và làm mờ bản dịch, chưa chứng minh 4.5:1 mọi đường render.
 - Đã thêm chip có nhãn «Giao diện cũ», được chọn khi preference null và cho phép quay lại sau khi thử nền mới; có test picker và lưu/mở lại Hive, **chưa chạy CI cho thay đổi này**.
 - Chưa kiểm hồi quy đầy đủ cuộn, chọn từ, TTS và bố cục sheet. Test mới không thay thế test xuyên suốt màn Đọc.
 - Thay đổi nền dòng giao với highlight: `_lineOverlay` giữ nguyên thứ tự ưu tiên Focus → focus cue → đang nói → dòng hiện tại → audio; phần màu chữ mới đọc lớp nền đó. Chưa tái hiện hoặc kết luận nguyên nhân lỗi highlight lúc phát mà owner báo.
-- CI `c6e2a61`: App Analyze (`49070459930`) 8/8 và Read translation (`49070459952`) thành công; Design guard đỏ. Đây không phải CI của delta sau đó. Không sửa README của cổng.
+- CI `c3933fb`: Read translation `49207765037` thành công; Oracle `49207765044` thất bại test Trộn không tìm thấy dòng trộn; code cũ có thao tác sửa tập stopword bất biến, đã được THƯ-13 `edebf5e` sửa, cần CI xác nhận; Design guard đỏ bước README. Sửa và cây hợp Focus **chưa kiểm lại CI**. Không sửa README của cổng.
 - Không có Flutter/Dart SDK tại chỗ: **chưa chạy** analyze và test Flutter. Cần kiểm CI trên SHA cuối, không suy ra từ SHA trước. QA thiết bị thật **chưa kiểm**.
 
 PR vẫn là nháp; không sửa KANBAN, hộp thư hay README.

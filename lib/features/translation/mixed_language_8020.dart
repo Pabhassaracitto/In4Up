@@ -89,13 +89,15 @@ List<String> _selectKeywords(
   String insertText,
   Set<String> backgroundWordsLower,
 ) {
-  final stopwords = _englishStopwords..addAll(_vietnameseStopwords);
   final filtered = <String>[];
   for (final match in _word.allMatches(insertText)) {
     final word = match.group(0)!;
     if (word.length < 2) continue;
     final lower = word.toLowerCase();
-    if (stopwords.contains(lower)) continue;
+    if (_englishStopwords.contains(lower) ||
+        _vietnameseStopwords.contains(lower)) {
+      continue;
+    }
     if (backgroundWordsLower.contains(lower)) continue;
     filtered.add(word);
   }

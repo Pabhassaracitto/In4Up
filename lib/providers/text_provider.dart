@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 
@@ -71,7 +72,7 @@ enum TextSourceType {
 }
 
 class TextProvider extends ChangeNotifier with TranslationMixin {
-  final TtsService _ttsService = TtsService();
+  final TtsService _ttsService;
   final StorageService _storage = StorageService();
   Future<int> _startExclusiveTtsSession(
     TtsPlaybackOwner owner, {
@@ -104,20 +105,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     return _ttsSessionId == sessionId && _ttsOwner == owner;
   }
 
-  void _finishTtsSession(
-    int sessionId,
-    TtsPlaybackOwner owner, {
-    bool clearReadingCursor = false,
-  }) {
+  // Finishing speech ends the TTS state, not the user's reading position.
+  void _finishTtsSession(int sessionId, TtsPlaybackOwner owner) {
     if (!_isActiveSession(sessionId, owner)) return;
 
     _ttsOwner = TtsPlaybackOwner.none;
 
     if (owner == TtsPlaybackOwner.allLines) {
       _isSpeaking = false;
-      if (clearReadingCursor) {
-        _currentLineIndex = -1;
-      }
     }
     // Đọc 1 dòng / 1 từ xong ⇒ bỏ highlight dòng đang đọc.
     _ttsSpokenLineIndex = -1;
@@ -132,8 +127,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-  //take over broadcasting rights
-  Future<void> _stopAllTts({bool clearReadingCursor = true}) async {
+  // Invalidate speech-specific state while retaining `_currentLineIndex` as
+  // the reading anchor for the next action and focus-mode rendering.
+  Future<void> _stopAllTts() async {
     _ttsSessionId++; // invalidate mọi session cũ
 
     _ttsOwner = TtsPlaybackOwner.none;
@@ -142,10 +138,6 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     _currentPlayingSegment = null;
     _currentRepeatIndex = 0;
     _ttsSpokenLineIndex = -1;
-
-    if (clearReadingCursor) {
-      _currentLineIndex = -1;
-    }
 
     await _ttsService.stop();
     notifyListeners();
@@ -389,7 +381,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   Listenable? _vocabularyNotifier;
 
-  TextProvider() {
+  /// The TTS seam keeps playback lifecycle tests deterministic; production uses
+  /// the shared service so all reader surfaces still serialize speech globally.
+  TextProvider({@visibleForTesting TtsService? ttsService})
+      : _ttsService = ttsService ?? TtsService() {
     VocabularyBridge.addReadyListener(_attachVocabularySignals);
     _restoreFromStorage();
     unawaited(_restoreGrammarPresetLibrary());
@@ -1783,11 +1778,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.allLines)) break;
     }
 
-    _finishTtsSession(
-      sessionId,
-      TtsPlaybackOwner.allLines,
-      clearReadingCursor: true,
-    );
+    _finishTtsSession(sessionId, TtsPlaybackOwner.allLines);
   }
 
   Future<void> speakCurrentLine() async {
@@ -1822,7 +1813,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> stopSpeaking() async {
-    await _stopAllTts(clearReadingCursor: true);
+    // Stop the voice without clearing the reader's current line. The selected
+    // line remains the reading anchor (and focus-mode line) after stop.
+    await _stopAllTts();
   }
 
   Future<void> setTtsSpeed(double speed) async {
@@ -1889,7 +1882,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> stopSegmentPlayback() async {
-    await _stopAllTts(clearReadingCursor: false);
+    await _stopAllTts();
   }
 
   double _calculateNewMastery(TextSegment segment) {

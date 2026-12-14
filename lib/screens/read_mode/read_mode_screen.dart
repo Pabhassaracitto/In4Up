@@ -819,8 +819,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
   Widget _buildTextList(TextProvider textProvider, bool isFocusMode) {
     if (_controller.singleLineMode) {
       // READ-FOCUS-003 — «Một dòng» nay là chế độ TẬP TRUNG thật: dòng đang
-      // đọc 1.6× + nền/viền đậm, các dòng khác mờ 0.35, dòng chính luôn ở
-      // giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
+      // đọc 1.6× + nền/viền đậm; dòng phụ giữ tương phản (không phủ alpha);
+      // dòng chính luôn ở giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
       // chỉ dựng đúng một dòng kèm hai IconButton ở TRÊN — không khác gì
       // danh sách thường ngoài việc ngừng tự cuộn.
       return const ReadFocusView();

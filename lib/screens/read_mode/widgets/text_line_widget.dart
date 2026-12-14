@@ -47,8 +47,8 @@ class TextLineWidget extends StatelessWidget {
   /// không (1.6× cỡ chữ + nền/viền đậm hơn hẳn).
   final bool focusMode;
 
-  /// READ-FOCUS-003 — dòng khác trong chế độ tập trung: mờ 0.35 nhưng vẫn
-  /// hiện (giữ ngữ cảnh) và vẫn chạm được để nhảy tới.
+  /// READ-FOCUS-003 — dòng phụ không làm mờ (opacity 1.0) để palette bảo đảm
+  /// tương phản; cỡ thường giữ ngữ cảnh và dòng vẫn chạm được để nhảy tới.
   final bool dimmed;
 
   const TextLineWidget({
@@ -246,8 +246,11 @@ class TextLineWidget extends StatelessWidget {
     final lineSurface = palette == null
         ? null
         : Color.alphaBlend(_lineOverlay(data), palette.surface);
-    // READ-FOCUS-003: dòng KHÔNG phải dòng đang đọc trong chế độ tập trung bị
-    // mờ 0.35 — vẫn hiện để giữ ngữ cảnh, vẫn chạm được để nhảy tới.
+    final translationSurface = lineSurface == null
+        ? null
+        : Color.alphaBlend(Colors.white.withValues(alpha: 0.03), lineSurface);
+    // Dòng phụ giữ cỡ thường và nguyên opacity để palette nền không bị
+    // alpha toàn hàng làm mất tương phản; vẫn giữ ngữ cảnh và chạm được.
     return _applyDim(
       data,
       GestureDetector(
@@ -356,7 +359,7 @@ class TextLineWidget extends StatelessWidget {
                 translationStyle: TextStyle(
                   fontSize: _fontSizeOf(data) - 2,
                   color: palette != null
-                      ? palette.readable(Colors.grey[400]!, on: lineSurface)
+                      ? palette.readable(Colors.grey[400]!, on: translationSurface)
                       : data.ghostTranslation
                           ? Colors.grey[400]!.withValues(alpha: 0.55)
                           : Colors.grey[400],
@@ -371,8 +374,8 @@ class TextLineWidget extends StatelessWidget {
     );
   }
 
-  /// Bọc `Opacity` khi dòng phải mờ (chỉ chế độ tập trung, dòng phụ). Ngoài
-  /// chế độ tập trung trả nguyên `child` — không thêm layer thừa.
+  /// Chỉ bọc `Opacity` nếu policy yêu cầu alpha dưới 1.0; Focus hiện giữ chữ
+  /// nguyên opacity để màu AA không bị wash-out sau khi giải màu nền.
   Widget _applyDim(_LineData data, Widget child) {
     final spec = _focusSpecOf(data);
     if (spec.opacity >= 1) return child;
@@ -698,6 +701,12 @@ class _LineHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final numberBackground = data.isCurrentLine
+        ? TabPalette.read.color.withValues(alpha: 0.2)
+        : Colors.white.withValues(alpha: 0.05);
+    final numberSurface = surface == null
+        ? null
+        : Color.alphaBlend(numberBackground, surface!);
     return Row(
       mainAxisAlignment: data.textAlign == TextAlign.center
           ? MainAxisAlignment.center
@@ -707,9 +716,7 @@ class _LineHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: data.isCurrentLine
-                  ? TabPalette.read.color.withValues(alpha: 0.2)
-                  : Colors.white.withValues(alpha: 0.05),
+              color: numberBackground,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -717,7 +724,7 @@ class _LineHeader extends StatelessWidget {
               style: TextStyle(
                 color: palette?.readable(
                       data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]!,
-                      on: surface,
+                      on: numberSurface,
                     ) ??
                     (data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]),
                 fontSize: 11,
@@ -732,7 +739,9 @@ class _LineHeader extends StatelessWidget {
           Icon(
             Icons.access_time,
             size: 10,
-            color: data.isPlaying ? AppColors.success : Colors.grey[600],
+            color: palette?.readable(
+                  data.isPlaying ? AppColors.success : Colors.grey[600]!, on: surface) ??
+                (data.isPlaying ? AppColors.success : Colors.grey[600]),
           ),
           const SizedBox(width: 2),
           Text(
@@ -750,9 +759,15 @@ class _LineHeader extends StatelessWidget {
         ],
         const Spacer(),
         if (data.isSpeaking)
-          Icon(Icons.graphic_eq, color: TabPalette.read.color, size: 14),
+          Icon(Icons.graphic_eq,
+              color: palette?.readable(TabPalette.read.color, on: surface) ??
+                  TabPalette.read.color,
+              size: 14),
         if (data.isPlaying)
-          Icon(Icons.volume_up, color: AppColors.success, size: 14),
+          Icon(Icons.volume_up,
+              color: palette?.readable(AppColors.success, on: surface) ??
+                  AppColors.success,
+              size: 14),
       ],
     );
   }

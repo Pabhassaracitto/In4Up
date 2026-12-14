@@ -314,7 +314,52 @@ class TtsCache {
     await _deleteVoiceEntries(id);
   }
 
+  /// Chụp bộ sinh của [voiceId] **TRƯỚC khi tổng hợp bắt đầu**.
+  ///
+  /// Trả `null` khi lần ghi này không cần kiểm bộ sinh (giọng đã cấp bộ sinh =
+  /// 0, tức giọng chưa từng bị tạo lại — engine online, hoặc giọng clone cũ).
+  ///
+  /// Dùng cặp với [put] như sau:
+  /// ```dart
+  /// final capture = await cache.voiceCapture(voiceId);
+  /// final audio = await synthesize();            // có thể mất hàng giây
+  /// await cache.put(..., capturedGeneration: capture);
+  /// ```
+  /// Nhờ vậy audio sinh ra từ tham chiếu CŨ không bao giờ được đóng dấu bộ sinh
+  /// MỚI khi người dùng tạo lại giọng chen vào giữa lúc tổng hợp.
+  Future<int?> voiceCapture(String? voiceId) async {
+    final id = (voiceId ?? '').trim();
+    if (id.isEmpty) return null;
+    final current = await voiceGeneration(id);
+    // 0 = giọng chưa từng được tạo lại ⇒ không có gì để so, ghi như cũ.
+    return current == 0 ? null : current;
+  }
+
+  /// Bản chụp ở [capture] còn hợp lệ để GHI cache không (bộ sinh chưa đổi).
+  ///
+  /// Chỉ là gợi ý tối ưu: dù trả `true`, audio vẫn có thể lỗi thời ngay sau đó
+  /// — nên [put] PHẢI ghi bộ sinh đã chụp vào phụ chú để [get] kiểm lại. Hàm
+  /// này chỉ để tránh ghi một tệp chắc chắn vô dụng.
+  Future<bool> isVoiceCaptureCurrent(String? voiceId, int? capture) async {
+    if (capture == null) return true;
+    final id = (voiceId ?? '').trim();
+    if (id.isEmpty) return true;
+    return await voiceGeneration(id) == capture;
+  }
+
   /// Lưu audio vào cache
+  ///
+  /// [capturedGeneration] — **bộ sinh đọc TRƯỚC khi tổng hợp bắt đầu**. Đây là
+  /// tham số chống race quan trọng nhất của cache; xem [voiceCapture].
+  ///
+  /// Vì sao KHÔNG đọc bộ sinh ở đây: audio được tạo ra từ nội dung mẫu tham
+  /// chiếu tại thời điểm **bắt đầu** tổng hợp. Nếu đọc bộ sinh tại lúc ghi (sau
+  /// khi tổng hợp xong) thì một lần "tạo lại giọng" chen vào GIỮA hai mốc sẽ
+  /// khiến audio cũ được đóng dấu bộ sinh MỚI ⇒ nó sống sót qua `get` và người
+  /// dùng nghe lại đúng bản hỏng. Đó là race đã được nghiệm thu chỉ ra.
+  ///
+  /// Bỏ trống ⇒ đọc tại lúc ghi (tương thích ngược, nhưng đường tổng hợp thật
+  /// LUÔN phải truyền vào).
   Future<String> put({
     required String text,
     required String language,
@@ -324,6 +369,7 @@ class TtsCache {
     String? modelVariant,
     double speed = 1.0,
     double pitch = 1.0,
+    int? capturedGeneration,
   }) async {
     final key = makeKey(
       text,
@@ -342,11 +388,11 @@ class TtsCache {
     // Phụ chú danh tính bản ghi — KHÔNG nằm trong khoá (khoá chỉ là hash) nhưng
     // cần để invalidate theo giọng khi người dùng tạo lại giọng cùng tên.
     //
-    // `generation` là bộ sinh ĐỌC TRƯỚC khi ghi: nếu người dùng bấm tạo lại giọng
-    // trong lúc lượt tổng hợp này đang chạy thì bản ghi mang bộ sinh cũ và sẽ bị
-    // `get` loại bỏ. Lỗi ghi phụ chú không được làm hỏng việc phát.
-    int? generation;
-    if ((voiceId ?? '').trim().isNotEmpty) {
+    // `generation` = bộ sinh mà nội dung audio này THUỘC VỀ, không phải bộ sinh
+    // hiện tại lúc ghi. Ưu tiên giá trị người gọi đã chụp TRƯỚC khi tổng hợp.
+    // Lỗi ghi phụ chú không được làm hỏng việc phát.
+    int? generation = capturedGeneration;
+    if (generation == null && (voiceId ?? '').trim().isNotEmpty) {
       try {
         generation = await voiceGeneration(voiceId!);
       } catch (_) {}

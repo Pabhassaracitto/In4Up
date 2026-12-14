@@ -450,7 +450,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
 | `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **126** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **598** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `test/`, `tool/`, `scripts/` | **599** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

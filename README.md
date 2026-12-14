@@ -456,7 +456,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
 | `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **126** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **598** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `test/`, `tool/`, `scripts/` | **599** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 

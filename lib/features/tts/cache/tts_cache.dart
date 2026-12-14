@@ -73,6 +73,7 @@ class TtsCache {
   static const String keyVersionPrefsKey = 'tts_cache_key_version';
 
   String? _cacheDir;
+  bool _keyVersionChecked = false;
 
   /// Trỏ cache sang một thư mục cụ thể — dùng cho TEST HÀNH VI (không có
   /// `path_provider` trong môi trường test) và cho công cụ chẩn đoán.
@@ -82,6 +83,7 @@ class TtsCache {
   void debugUseDirectory(String path) {
     _cacheDir = path;
     _generations.clear();
+    _keyVersionChecked = false; // thư mục mới ⇒ phải kiểm lại (test dùng)
   }
 
   Future<String> get _cachePath async {

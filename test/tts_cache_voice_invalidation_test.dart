@@ -134,6 +134,12 @@ void main() {
     });
 
     test('phụ chú thiếu hoặc hỏng ⇒ KHÔNG dùng bản ghi (thiên an toàn)', () async {
+      // Giọng đã từng được tạo lại ⇒ bộ sinh > 0. Đây là trạng thái THẬT của
+      // mọi giọng clone (lần tạo đầu tiên cũng bump), và là điều kiện để phép
+      // kiểm bật. Với giọng chưa từng bump thì không có gì để đối chiếu — xem
+      // ca "engine ONLINE" bên dưới.
+      await cache.bumpVoiceGeneration('hai_dang');
+
       await write(text: 'Một', voiceId: 'hai_dang');
       final path = await read(text: 'Một', voiceId: 'hai_dang');
       expect(path, isNotNull);
@@ -182,6 +188,24 @@ void main() {
               'mọi bản ghi mới sẽ bị coi là cũ');
     });
 
+    test('giọng VieNeu chưa từng tạo lại (bộ sinh 0) thì bỏ qua kiểm bộ sinh',
+        () async {
+      // ĐÂY LÀ HÀNH VI CÓ CHỦ Ý, không phải lỗ hổng: nếu áp phép kiểm cho mọi
+      // bản ghi thì giọng chưa từng bump (engine online, và cả giọng clone cũ
+      // do 1.40.x tạo) sẽ bị coi là "hỏng" và XOÁ — đúng cái phải tránh.
+      // Chỉ khi giọng đã từng được tạo lại (bộ sinh > 0) mới có gì để so.
+      await write(
+        text: 'Chưa bump',
+        voiceId: 'vieneu_chua_bump',
+      );
+      expect(await cache.voiceGeneration('vieneu_chua_bump'), 0);
+      expect(
+        await read(text: 'Chưa bump', voiceId: 'vieneu_chua_bump'),
+        isNotNull,
+        reason: 'Bộ sinh 0 ⇒ không có mốc so ⇒ phải dùng được bản ghi',
+      );
+    });
+
     test('engine ONLINE không bao giờ bị vô hiệu hoá (voiceId không bump)', () async {
       // Rủi ro thật: nếu `get` đòi MỌI bản ghi phải có `generation` khớp thì mọi
       // bản ghi của Edge/Google (voiceId kiểu `vi-VN-NamMinhNeural`, không bao
@@ -221,6 +245,9 @@ void main() {
         'vi-VN',
         'edge_tts',
         voiceId: 'vi-VN-NamMinhNeural',
+        // Khớp ĐÚNG tham số mà helper `read()` truyền vào `get` — nếu lệch,
+        // test đỏ vì khoá khác chứ không phải vì logic cache sai.
+        modelVariant: 'q8_0',
         speed: kLocalTtsCacheSpeed,
         pitch: kLocalTtsCachePitch,
       );

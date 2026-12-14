@@ -116,7 +116,9 @@ void main() {
 
   test('sau khi tạo lại giọng, lần tổng hợp MỚI ghi cache và dùng lại được',
       () async {
-    const voice = 'hai_dang';
+    // Mỗi ca dùng một voiceId riêng: `TtsService` là singleton, `_localInFlight`
+    // khoá theo (voice, text) — dùng lại tên sẽ khiến các ca phụ thuộc nhau.
+    const voice = 'giong_ca_hai';
     const text = 'Câu thứ hai';
 
     await cache.bumpVoiceGeneration(voice); // ⇒ 1
@@ -152,7 +154,7 @@ void main() {
 
   test('race theo chiều ngược: audio MỚI ghi trước, bump sau ⇒ vẫn bị loại',
       () async {
-    const voice = 'minh_quan';
+    const voice = 'giong_ca_ba';
     const text = 'Câu thứ ba';
     await cache.bumpVoiceGeneration(voice); // ⇒ 1
 

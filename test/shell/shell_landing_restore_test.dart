@@ -338,8 +338,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
   }
 
-  Future<void> setStoredTab(Object? value) async {
-    await Hive.box<dynamic>('settings').put(_kLandingKey, value);
+  /// Ghi Hive là **IO đĩa thật**. Trong `testWidgets`, thân ca chạy trong vùng
+  /// fake-async ⇒ `await` một future IO thật mà không có gì bơm đồng hồ là
+  /// **deadlock** (đây là kết luận đo được, xem HQ-004 §probe: probe exit 79 =
+  /// tệp NẠP + BIÊN DỊCH ổn, và `--timeout` theo ca không bao giờ bắn vì timer
+  /// của gói test không trôi trong fake-async; bản CI chỉ chết ở `timeout` ngoài).
+  /// Vì vậy mọi lần ghi đi qua `tester.runAsync` — đúng cách repo đã dùng ở
+  /// `test/lrc_editor_timing_test.dart` và `test/ocr/ocr_study_ui_test.dart`.
+  Future<void> setStoredTab(WidgetTester tester, Object? value) async {
+    await tester.runAsync(
+      () => Hive.box<dynamic>('settings').put(_kLandingKey, value),
+    );
   }
 
   Object? storedTab() => Hive.box<dynamic>('settings').get(_kLandingKey);
@@ -412,7 +421,7 @@ void main() {
     });
 
     testWidgets('giá trị lạ ⇒ Home, không ném lỗi', (tester) async {
-      await setStoredTab('khong-phai-tab');
+      await setStoredTab(tester, 'khong-phai-tab');
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -420,7 +429,7 @@ void main() {
     });
 
     testWidgets('giá trị rỗng ⇒ Home', (tester) async {
-      await setStoredTab('');
+      await setStoredTab(tester, '');
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
       await closeApp(tester);
@@ -428,14 +437,14 @@ void main() {
 
     testWidgets('giá trị đúng tên nhưng SAI HOA/thường ⇒ Home (khớp chính xác)',
         (tester) async {
-      await setStoredTab('READ');
+      await setStoredTab(tester, 'READ');
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
     });
 
     test('sai kiểu (số) ⇒ `getSetting<String>` trả null ⇒ Home', () async {
-      await setStoredTab(7);
+      await setStoredTab(tester, 7);
       expect(StorageService().getSetting<String>(_kLandingKey), isNull);
       expect(_kLandingKey.endsWith('_v1'), isTrue);
       // Chỉ MỘT khóa mới, đúng hậu tố `_v1` theo THU-22.
@@ -444,7 +453,7 @@ void main() {
 
     testWidgets('sai kiểu (số) ⇒ shell dựng ra Home, không ném lỗi',
         (tester) async {
-      await setStoredTab(7);
+      await setStoredTab(tester, 7);
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -453,14 +462,14 @@ void main() {
 
     testWidgets('giá trị có khoảng trắng thừa ⇒ vẫn về đúng tab',
         (tester) async {
-      await setStoredTab('  read  ');
+      await setStoredTab(tester, '  read  ');
       await pumpShell(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
       await closeApp(tester);
     });
 
     testWidgets('khóa bị xoá giữa hai phiên ⇒ Home', (tester) async {
-      await setStoredTab('read');
+      await setStoredTab(tester, 'read');
       await pumpShell(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
       await closeApp(tester);
@@ -493,7 +502,7 @@ void main() {
 
     testWidgets('lưu `read` ⇒ shell dựng ra ở Đọc, không phải Home',
         (tester) async {
-      await setStoredTab('read');
+      await setStoredTab(tester, 'read');
       await pumpShell(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(find.byType(HomeScreen), findsNothing);
@@ -502,7 +511,7 @@ void main() {
 
     testWidgets('lưu `listen` ⇒ mở vào tab Nghe, 5 tab giữ nguyên',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       await pumpShell(tester);
 
       expect(find.byType(ListenModeScreen), findsOneWidget);
@@ -518,7 +527,7 @@ void main() {
     });
 
     testWidgets('lưu `understand` ⇒ mở tab Hiểu', (tester) async {
-      await setStoredTab('understand');
+      await setStoredTab(tester, 'understand');
       await pumpShell(tester);
       expect(find.byType(UnderstandWorkspaceScreen), findsOneWidget);
       expect(find.byType(HomeScreen), findsNothing);
@@ -527,7 +536,7 @@ void main() {
 
     testWidgets('lưu `remember` ⇒ mở tab Nhớ, không mở Home/Đọc/Hiểu',
         (tester) async {
-      await setStoredTab('remember');
+      await setStoredTab(tester, 'remember');
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsNothing);
       expect(find.byType(ReadModeScreen), findsNothing);
@@ -540,7 +549,7 @@ void main() {
     });
 
     testWidgets('chọn Home cũng được lưu (lần sau vẫn Home)', (tester) async {
-      await setStoredTab('read');
+      await setStoredTab(tester, 'read');
       await pumpShell(tester);
       final labels = shellLabels(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
@@ -552,7 +561,7 @@ void main() {
 
     testWidgets('cùng State dựng lại ⇒ giữ tab đang mở, không đọc lại prefs',
         (tester) async {
-      await setStoredTab('read');
+      await setStoredTab(tester, 'read');
       await pumpShell(tester);
       expect(find.byType(ReadModeScreen), findsOneWidget);
       final labels = shellLabels(tester);
@@ -572,7 +581,7 @@ void main() {
 
     testWidgets('mở nguội rồi đổi tab: giá trị cũ KHÔNG quay lại',
         (tester) async {
-      await setStoredTab('remember');
+      await setStoredTab(tester, 'remember');
       await pumpShell(tester);
       final labels = shellLabels(tester);
 
@@ -590,7 +599,7 @@ void main() {
     testWidgets(
         'cold start: lưu `listen` + share PDF ⇒ mở ĐÚNG file ở tab Đọc',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       // Thứ tự native: yêu cầu mở tệp đến TRƯỚC khi UI sẵn sàng.
       await shareFile('giao_trinh.pdf', _pdfBytes('cold start'),
           mimeType: 'application/pdf');
@@ -619,7 +628,7 @@ void main() {
     });
 
     testWidgets('share tệp văn bản ⇒ tab Đọc, tệp được nạp', (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       await shareFile('ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
           mimeType: 'text/plain');
       await pumpShell(tester);
@@ -645,7 +654,7 @@ void main() {
     });
 
     testWidgets('share âm thanh ⇒ tab Nghe dù đã lưu `read`', (tester) async {
-      await setStoredTab('read');
+      await setStoredTab(tester, 'read');
       await shareFile('bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
       await pumpShell(tester);
@@ -657,7 +666,7 @@ void main() {
 
     testWidgets('share định dạng KHÔNG hỗ trợ ⇒ giữ tab đã lưu + báo',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       IncomingUnsupportedReason? reported;
       await shareFile('cai_dat.apk', List<int>.filled(64, 0),
           mimeType: 'text/plain', // giả mạo text/plain: vẫn phải bị chặn
@@ -677,7 +686,7 @@ void main() {
 
     testWidgets('intent đến SAU khi shell dựng ⇒ thắng tab đang mở',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       await pumpShell(tester);
       expect(find.byType(ListenModeScreen), findsOneWidget);
 
@@ -697,7 +706,7 @@ void main() {
 
     testWidgets('điều hướng shell từ màn khác thắng tab đã lưu',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       await pumpShell(tester);
       expect(find.byType(ListenModeScreen), findsOneWidget);
 
@@ -712,7 +721,7 @@ void main() {
 
     testWidgets('cold start: `ShellNavigationRequest` đến TRƯỚC khi shell mount',
         (tester) async {
-      await setStoredTab('remember');
+      await setStoredTab(tester, 'remember');
       // Cầu Cabin/YouTube/Mascot phát yêu cầu khi shell chưa dựng.
       ShellNavigationRequest.openRead();
       expect(ShellNavigationRequest.pending.value,
@@ -727,7 +736,7 @@ void main() {
 
     testWidgets('widget `in4up://nav/studio?target=read` thắng tab đã lưu',
         (tester) async {
-      await setStoredTab('listen');
+      await setStoredTab(tester, 'listen');
       // Cold start từ Home Screen Widget: router nhận URI trước khi shell mount.
       expect(
         WidgetActionRouter.instance

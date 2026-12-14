@@ -222,6 +222,38 @@ probe, dòng `timeout -k 10s 4m` bị đẩy **ra ngoài** cửa sổ 900 ký t�
 (`\n      - name:`), không phụ thuộc độ dài. Đây đúng là việc của tầng gate: nó **bắt được
 drift thật** (một thay đổi đã đẩy khẳng định ra khỏi vùng kiểm) chứ không phải nhiễu.
 
+### Probe đã TRẢ LỜI: treo là **deadlock IO thật trong vùng fake-async**
+
+Run `49221982098` (bước 25, head `464088d5`), đọc **annotation** (kênh đọc được, khác artifact):
+
+```
+SHELL-LANDING-001: probe exit 79   [warning]
+SHELL-LANDING-001 widget suite exit 124 [warning]
+```
+
+Đọc đúng hai con số này:
+
+| Bằng chứng | Nghĩa |
+|---|---|
+| probe **exit 79** (không phải 124) | tệp **nạp + biên dịch ổn**; 79 = "không ca nào khớp tên". ⇒ **không** treo ở import/`main()`/binding. |
+| `--timeout=60s` theo ca **không bao giờ bắn** (chết 10m00s) | timer của gói `test` **không trôi** trong vùng fake-async ⇒ ca bị treo thật sự **bên trong thân ca**. |
+| suite exit **124** sau đúng 4m00s | chạm trần ngoài `timeout`; khớp "treo trong ca đầu tiên". |
+
+⇒ Nguyên nhân: **`await` một future IO THẬT ngay trong thân `testWidgets`**. Test gọi
+
+```dart
+await Hive.box<dynamic>('settings').put(_kLandingKey, value);   // IO đĩa thật
+```
+
+**22 lần** trong thân ca. Trong fake-async không có gì bơm đồng hồ cho future đó ⇒ deadlock.
+(`SharedPreferences.getInstance()` **không** phải thủ phạm: `test/linux_shell_regression_test.dart`
+— bước `Linux shell tests` 🟢 — dùng đúng mẫu đó.)
+
+**Đã sửa**: `setStoredTab(WidgetTester tester, Object? value)` ghi qua
+`tester.runAsync(...)`, và **cả 22** chỗ gọi đã đổi sang `await setStoredTab(tester, …)`
+(đúng cách repo đã dùng ở `test/lrc_editor_timing_test.dart`, `test/ocr/ocr_study_ui_test.dart`).
+Chưa chạy lại được ở máy soạn nhánh (không có SDK) — lượt CI kế tiếp sẽ nói.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

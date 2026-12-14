@@ -1805,6 +1805,9 @@ class TranslationLineDisplay extends StatelessWidget {
   /// Màu tô các từ khóa đã chèn trong chế độ Trộn 80/20 (mặc định jade).
   final Color? mixedKeywordColor;
 
+  /// Foreground of the surrounding reader surface; null keeps legacy white.
+  final Color? mixedBaseColor;
+
   const TranslationLineDisplay({
     super.key,
     required this.originalText,
@@ -1817,6 +1820,7 @@ class TranslationLineDisplay extends StatelessWidget {
     this.targetLanguage,
     this.mixed8020Inverse = false,
     this.mixedKeywordColor,
+    this.mixedBaseColor,
   });
 
   @override
@@ -1834,6 +1838,7 @@ class TranslationLineDisplay extends StatelessWidget {
         blurTranslation: blurTranslation,
         originalWidget: originalWidget,
         keywordColor: mixedKeywordColor ?? AppColors.jade,
+        baseColor: mixedBaseColor,
         translationStyle: translationStyle,
         textAlign: textAlign,
         targetLanguage: targetLanguage,
@@ -1992,6 +1997,7 @@ class _MixedTranslationText extends StatefulWidget {
   final bool blurTranslation;
   final Widget originalWidget;
   final Color keywordColor;
+  final Color? baseColor;
   final TextStyle? translationStyle;
   final TextAlign? textAlign;
   final AppLanguage targetLanguage;
@@ -2003,6 +2009,7 @@ class _MixedTranslationText extends StatefulWidget {
     required this.blurTranslation,
     required this.originalWidget,
     required this.keywordColor,
+    this.baseColor,
     this.translationStyle,
     this.textAlign,
     required this.targetLanguage,
@@ -2047,7 +2054,7 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
 
     final baseStyle = TextStyle(
       fontSize: 15,
-      color: Colors.white,
+      color: widget.baseColor ?? Colors.white,
       height: 1.5,
     );
     final keywordStyle = baseStyle.copyWith(

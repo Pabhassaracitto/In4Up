@@ -350,6 +350,7 @@ class TextLineWidget extends StatelessWidget {
                     context.watch<TextProvider>().mixed8020Inverse,
                 mixedKeywordColor: palette?.readable(TabPalette.read.color, on: lineSurface) ??
                     TabPalette.read.color,
+                mixedBaseColor: palette?.readable(palette.text, on: lineSurface),
                 // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
                 // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
                 translationStyle: TextStyle(
@@ -588,6 +589,8 @@ class TextLineWidget extends StatelessWidget {
       content: data.content,
       words: data.analyzedWords,
       wordIpa: wordIpa,
+      readingPalette: palette,
+      readingSurface: lineSurface,
       lineIndex: index,
       fontSize: _fontSizeOf(data),
       fontFamily: data.fontFamily,

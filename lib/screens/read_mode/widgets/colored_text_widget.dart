@@ -669,7 +669,8 @@ class _ColoredWord extends StatelessWidget {
                 height: lineHeight,
               ),
             ),
-            if (ipa != null) ReadWordIpa(span: ipa!),
+            if (ipa != null)
+              ReadWordIpa(span: ipa!, palette: readingPalette, surface: effectiveSurface),
             if (showModeDetails &&
                 colorMode != ColorMode.none &&
                 _colorModeDetailLabel(word, colorMode).isNotEmpty)
@@ -682,7 +683,9 @@ class _ColoredWord extends StatelessWidget {
                   style: TextStyle(
                     fontSize: (fontSize * 0.48).clamp(11.0, 24.0).toDouble(),
                     height: 1,
-                    color: baseForeground.withValues(alpha: 0.9),
+                    color: readingPalette?.readable(
+                          baseForeground.withValues(alpha: 0.9), on: effectiveSurface) ??
+                        baseForeground.withValues(alpha: 0.9),
                     fontWeight: FontWeight.w700,
                   ),
                 ),

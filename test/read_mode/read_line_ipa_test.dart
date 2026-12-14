@@ -11,6 +11,7 @@ import 'package:hive/hive.dart';
 import 'package:in4up/core/language/app_language.dart';
 import 'package:in4up/features/translation/glossary/glossary_store.dart';
 import 'package:in4up/features/translation/translation_display_mode.dart';
+import 'package:in4up/features/translation/translation_toolbar.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/word_lookup/services/word_insight_service.dart';
 import 'package:in4up/models/color_mode.dart';
@@ -257,6 +258,71 @@ void main() {
     WordInsightService.resetForTest();
     LineIpaService.wordIpaOverride = null;
     LineIpaService.clearCache();
+  });
+
+  for (final boxes in [false, true]) {
+    testWidgets('READ-BG-001 IPA meets contrast on actual surface, boxes=$boxes',
+        (tester) async {
+      final tp = _ReaderText(true, boxes, TranslationDisplayMode.hidden);
+      await _mount(tester, tp);
+      for (final mode in ReadBackground.values) {
+        tp.changeBackground(mode);
+        await tester.pumpAndSettle();
+        final words = tester.widgetList<ReadWordIpa>(find.byType(ReadWordIpa)).toList();
+        expect(words, isNotEmpty);
+        for (final word in words) {
+          expect(word.palette, isNotNull);
+          expect(word.surface, isNotNull);
+        }
+        for (final rich in tester.widgetList<RichText>(find.descendant(
+          of: find.byType(ReadWordIpa), matching: find.byType(RichText),
+        ))) {
+          void check(InlineSpan span) {
+            if (span is! TextSpan) return;
+            final color = span.style?.color;
+            if (color != null) {
+              final ancestor = tester.widget<ReadWordIpa>(find.ancestor(
+                of: find.byWidget(rich), matching: find.byType(ReadWordIpa),
+              ).first);
+              expect(ReadBackgroundPalette.contrast(color, ancestor.surface!),
+                  greaterThanOrEqualTo(4.49));
+            }
+            span.children?.forEach(check);
+          }
+          check(rich.text);
+        }
+      }
+    });
+  }
+
+  testWidgets('READ-BG-001 mixed 80/20 uses readable foreground in both directions',
+      (tester) async {
+    for (final mode in ReadBackground.values) {
+      final palette = ReadBackgroundPalette.resolve(mode,
+          systemBrightness: Brightness.light, seed: Colors.blue)!;
+      for (final inverse in [false, true]) {
+        await tester.pumpWidget(MaterialApp(home: Scaffold(
+          backgroundColor: palette.surface,
+          body: TranslationLineDisplay(
+            originalText: 'Sáng nay thằng bé vẫn bước ra khỏi chăn ấm.',
+            translatedText: 'The boy still steps out of the warm blanket.',
+            displayMode: TranslationDisplayMode.mixed8020,
+            originalWidget: const Text('original fallback'),
+            mixed8020Inverse: inverse,
+            mixedBaseColor: palette.readable(palette.text),
+            mixedKeywordColor: palette.readable(Colors.teal),
+          ),
+        )));
+        final text = tester.widget<Text>(find.textContaining(inverse ? 'blanket' : 'chăn'));
+        final root = text.textSpan! as TextSpan;
+        expect(root.children, isNotEmpty);
+        for (final span in root.children!.cast<TextSpan>()) {
+          final color = span.style!.color!;
+          expect(ReadBackgroundPalette.contrast(color, palette.surface),
+              greaterThanOrEqualTo(4.49));
+        }
+      }
+    }
   });
 
   testWidgets('READ-BG-001 recolours the live word line without replacing it',

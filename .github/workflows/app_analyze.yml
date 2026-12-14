@@ -225,6 +225,17 @@ jobs:
           fi
           exit $code
 
+      - name: "LHB-OCR-QUICK-002 — saved script regression"
+        run: |
+          set +e
+          flutter test test/ocr/ocr_script_preferences_test.dart -r expanded > ocr_preference_test.log 2>&1
+          code=$?
+          cat ocr_preference_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py ocr_preference_test.log "OCR script preference" 6
+          fi
+          exit $code
+
       - name: Upload analyze log
         if: always()
         uses: actions/upload-artifact@v4

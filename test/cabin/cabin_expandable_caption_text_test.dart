@@ -10,7 +10,7 @@ void main() {
     const translation =
         'Một câu dịch cũng dài và cần được thu gọn đồng thời để dành chỗ cho các đoạn hội thoại tiếp theo trên màn hình điện thoại.';
 
-    await tester.view.setPhysicalSize(const Size(390, 844));
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

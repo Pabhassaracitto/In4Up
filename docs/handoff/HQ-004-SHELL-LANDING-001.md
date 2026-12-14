@@ -205,6 +205,23 @@ gì** ⇒ `setUpAll` không chạy nhưng tệp vẫn phải nạp + biên dịc
 Kết quả bắn vào **annotation** (`::warning title=SHELL-LANDING-001…`) nên đọc được bằng API,
 không phụ thuộc artifact. Pin THUẦN giữ cả probe này (ai "dọn" nó đi là CI đỏ).
 
+### Bài học: pin đỏ vì **cửa sổ ký tự cố định**, không vì code sai
+
+Run `c696f695` (push) — bước gate THUẦN **đỏ đúng 1 ca**:
+
+```
+tầng widget là ADVISORY có chủ đích, không phải bị bỏ quên [E]
+  Expected: true  Actual: <false>
+  Phải chặn trần cái treo để không ăn hết ngân sách job.
+```
+
+Nguyên nhân: pin cắt bước workflow bằng `substring(i, i + 900)`. Khi thêm 3 dòng comment của
+probe, dòng `timeout -k 10s 4m` bị đẩy **ra ngoài** cửa sổ 900 ký tự ⇒ khẳng định sai.
+
+Đã sửa bằng `_stepBlock(workflow, id)` — cắt từ `id: <id>` tới **đầu bước kế tiếp**
+(`\n      - name:`), không phụ thuộc độ dài. Đây đúng là việc của tầng gate: nó **bắt được
+drift thật** (một thay đổi đã đẩy khẳng định ra khỏi vùng kiểm) chứ không phải nhiễu.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

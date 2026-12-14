@@ -128,9 +128,13 @@ void main() {
       // thì mỗi lượt treo lại là 10 phút câm. Giữ `tail` + `%0A` để 1 dòng thành
       // nhiều dòng trong annotation.
       final block = _stepBlock(workflow, 'shell-landing-widget-tests');
-      expect(block.contains('tail -n 14'), isTrue,
-          reason: 'Dòng cuối của reporter expanded = ca đang chạy khi bị cắt.');
-      expect(block.contains('::warning title=SHELL-LANDING-001 tail'), isTrue);
+      // `tail -n 14` đã bị thay: nó chỉ ra vết dọn dẹp của `flutter` khi bị SIGTERM,
+      // không có dòng tiến trình nào. Cần cả DÒNG TIẾN TRÌNH (`+N`) và ĐẦU log
+      // (chỗ `flutter` ghi lỗi khởi động trước khi có reporter).
+      expect(block.contains('SHELL-LANDING-001 progress'), isTrue,
+          reason: 'Phải bắt các dòng `+N` để biết suite có tới được ca nào.');
+      expect(block.contains('SHELL-LANDING-001 head of log'), isTrue,
+          reason: 'Đầu log là chỗ lỗi khởi động của flutter nằm.');
       expect(block.contains('%0A'), isTrue,
           reason: 'Annotation là MỘT dòng; xuống dòng phải là %0A.');
     });

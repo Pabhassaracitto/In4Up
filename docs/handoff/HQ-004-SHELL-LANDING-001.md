@@ -294,6 +294,26 @@ Trung thực mà nói: 22 × `setStoredTab` + 5 × `shareFile` đã bọc `runAs
 **annotation** `SHELL-LANDING-001 tail`, vì artifact bị chặn egress (lượt đầu chỉ đọc được
 926 byte). Pin THUẦN giữ cả mục này.
 
+### Đuôi log vào annotation: đã đọc được, và nó nói "chưa ca nào chạy"
+
+Annotation `SHELL-LANDING-001 tail (exit 124)` ở run `49227605257` chỉ chứa **một vết dọn
+dẹp của chính `flutter`** khi bị SIGTERM:
+
+```
+PathNotFoundException: Deletion failed, path = '/tmp/flutter_tools.*/flutter_test_listener.*'
+#6  FlutterPlatform._createListenerDart.<anonymous closure>
+#7  FlutterPlatform._startTest.finalize
+```
+
+**Không có một dòng tiến trình nào** của reporter (`00:00 +0: …`). Nghĩa là suite **chưa chạy
+tới ca đầu tiên**; cái treo nằm ở **khởi động suite**, không phải trong một ca cụ thể. Điều này
+khớp với probe (exit 79 = tệp nạp + biên dịch ổn) ⇒ treo **giữa** "tệp đã biên dịch" và "ca đầu
+tiên bắt đầu" = `setUpAll` hoặc lần dựng binding đầu tiên.
+
+Vì `tail -n 14` chỉ bắt được vết dọn dẹp, CI giờ bắt thêm hai thứ và bắn vào annotation:
+mọi dòng tiến trình `+N` (25 dòng cuối) và **30 dòng đầu** của log (chỗ `flutter` ghi lỗi khởi
+động trước khi có reporter).
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

@@ -2182,11 +2182,20 @@ jobs:
           cache: true
       - name: Resolve dependencies
         run: flutter pub get
-      - name: ML Kit language, OCR scripts and durable study regressions
+      - name: ML Kit language, OCR scripts (including saved preference) and durable study regressions
         run: |
           set +e
+          preference_test='test/ocr/ocr_script_preferences_test.dart'
+          if [ ! -f "$preference_test" ]; then
+            echo "::error::Missing OCR preference regression test: $preference_test"
+            exit 1
+          fi
+          mapfile -t ocr_tests < <(find test/ocr -type f -name '*_test.dart' \
+            ! -path "$preference_test" -print | sort)
+          ocr_tests+=("$preference_test")
+          printf 'Running OCR tests, including %s\n' "$preference_test"
           flutter test --timeout 60s -r expanded \
-            test/ocr \
+            "${ocr_tests[@]}" \
             test/tts/auto_language_identifier_test.dart \
             test/translation/auto_language_integration_test.dart \
             test/translation_source_language_test.dart \

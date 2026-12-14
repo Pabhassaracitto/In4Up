@@ -86,7 +86,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 |---|---|
 | Thẻ việc trên bảng | **317** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **40** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| Phiên bản trong `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
+| Phiên bản trong `pubspec.yaml` | `1.40.2+47` (`versionCode 47` ⇒ cài đè được lên 1.39.0+44 / 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Quyết định kiến trúc | **126** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **1150** file Dart · **479.448** dòng trong `lib/` · **590** file `*_test.dart` |

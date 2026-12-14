@@ -86,7 +86,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 |---|---|
 | Work cards on the board | **317** rows — ✅ **154** done · 🔨 **117** in flight · 📋 **40** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| App version in `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
+| App version in `pubspec.yaml` | `1.40.2+47` (`versionCode 47` ⇒ in-place update over 1.39.0+44 / 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Architecture decisions | **126** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1150** Dart files · **479,448** lines in `lib/` · **590** `*_test.dart` files |

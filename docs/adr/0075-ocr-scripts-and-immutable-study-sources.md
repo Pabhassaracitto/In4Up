@@ -23,11 +23,7 @@
    native model Chinese/Devanagari Android 16.0.1 và iOS ~9.0.0 theo README
    plugin `google_mlkit_text_recognition` 0.16.0 tại commit `f29f844e8`.
    Không nâng package, không tải model khi bootstrap; model bundled tăng
-   binary, cần đo trước release, không tắt size guard. Lựa chọn hợp lệ gần nhất
-   của người dùng được lưu cục bộ để **prefill** picker PDF/ảnh; giá trị đã
-   chọn vẫn được chụp rõ thành tham số của từng job (không có lựa chọn global
-   thay đổi job đang chạy). Giá trị thiếu/hỏng fallback Latin; không suy đoán
-   từ tên file hay nội dung OCR.
+   binary, cần đo trước release, không tắt size guard.
 2. Nguồn OCR mới là **snapshot immutable** nhiều trang. Mỗi trang lưu text
    đã sửa và nguồn: ảnh copy vào app documents, hoặc PDF path +
    `PdfFileIdentity` + page index. Không tạo rect giả khi chỉ biết cả trang.
@@ -76,3 +72,10 @@ Tests: map script/channel/lifecycle/timeout, default Latin, file/bitmap;
 round-trip/store atomic/ảnh gốc bị xóa/legacy/invalid manifest; page mapping;
 partial/cancel/đổi tài liệu; preview sửa trang, close và locale; hồi quy OCR/PDF.
 CI host không chứng minh chất lượng model hoặc native Android/iOS build.
+
+## Amendment — lưu lựa chọn picker (THƯ-21)
+
+Lựa chọn hợp lệ gần nhất của người dùng được lưu cục bộ để **prefill** picker
+PDF/ảnh; giá trị đã chọn vẫn được chụp rõ thành tham số của từng job (không có
+lựa chọn global thay đổi job đang chạy). Giá trị thiếu/hỏng fallback Latin;
+không suy đoán từ tên file hay nội dung OCR.

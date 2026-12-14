@@ -62,6 +62,11 @@ void main() {
       await tester.tap(key);
       await tester.pumpAndSettle();
       expect(reader.readBackground, option);
+      final expected = ReadBackgroundPalette.resolve(option,
+          systemBrightness: Brightness.light,
+          seed: ThemeData.light().colorScheme.primary)!;
+      expect(tester.widget<ColoredBox>(find.byKey(const Key('test-reading-surface'))).color,
+          expected.surface);
       expect(tester.widget<ChoiceChip>(key).selected, isTrue);
       expect(find.byType(ReadBackgroundPicker), findsOneWidget);
       expect(tester.takeException(), isNull);

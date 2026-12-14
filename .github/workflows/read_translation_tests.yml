@@ -71,6 +71,7 @@ jobs:
         run: |
           set +e
           flutter test test/translation/engine_priority_test.dart \
+            test/read_mode/read_background_preference_test.dart \
             test/read_mode/translation_result_visibility_test.dart \
             test/read_mode/translation_ipa_integration_test.dart \
             test/read_mode/translation_blur_test.dart \

@@ -6,7 +6,7 @@
 - Nối màu chữ ở dòng chưa phân tích, dòng chạm từ, ô chữ và bản dịch; giữ nguyên nhánh legacy nếu chưa có preference. Tính màu chữ trên nền dòng và lớp tô từ/chọn trước khi vẽ.
 - Thêm test widget bộ chọn 320 px/chữ 200% và test giữ element của dòng chạm từ khi đổi nền. Test picker được gọi từ bộ Read IPA vốn có trên CI.
 - Khảo sát `UnifiedReadImportService`: mở nguyên bản và OCR mở `PdfReaderScreen`, không đi qua palette Đọc; nhánh trích văn bản lưu TXT rồi gọi `TextProvider.loadTextFile`, nên văn bản trích hiển thị theo nền Đọc. Không tô lại trang PDF nguyên bản. Đây là kết luận từ mã nguồn; hồi quy PDF/OCR thực tế **chưa kiểm**.
-- Bổ sung xử lý màu IPA theo nền thực tế của từ (kể cả lớp tô/chọn ô chữ), màu nhãn chi tiết và chữ nền Trộn 80/20 thay vì trắng cố định; thêm test widget IPA và Trộn. Các test mới **chưa kiểm CI**.
+- Bổ sung xử lý màu IPA theo nền thực tế của từ (kể cả lớp tô/chọn ô chữ), màu nhãn chi tiết và chữ nền Trộn 80/20 thay vì trắng cố định; thêm test widget IPA và Trộn. Test picker kiểm nền sau từng lựa chọn; workflow dịch chạy thêm test Hive preference. Các test mới **chưa kiểm CI**.
 
 ## Còn lại — chưa sẵn sàng nghiệm thu
 

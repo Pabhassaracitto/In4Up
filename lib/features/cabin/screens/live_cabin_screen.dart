@@ -1686,14 +1686,14 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                         stageLabel,
                         style: TextStyle(
                           color: stageColor,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     Text(
                       context.uiText('#${index + 1} · ${_fmtTime(caption.timestamp)}'),
-                      style: const TextStyle(color: Colors.grey, fontSize: 10),
+                      style: const TextStyle(color: Colors.grey, fontSize: 11),
                     ),
                   ],
                 ),

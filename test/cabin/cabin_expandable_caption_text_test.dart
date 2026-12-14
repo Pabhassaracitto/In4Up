@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' as material;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/features/cabin/widgets/cabin_expandable_caption_text.dart';
@@ -32,16 +33,16 @@ void main() {
       ),
     );
 
-    var caption = tester.widget<Text>(find.text(text));
+    var caption = tester.widget<material.Text>(find.text(text));
     expect(caption.maxLines, 2);
-    expect(tester.widget<Text>(find.text(translation)).maxLines, 2);
+    expect(tester.widget<material.Text>(find.text(translation)).maxLines, 2);
     expect(find.byType(TextButton), findsOneWidget);
 
     await tester.tap(find.byType(TextButton));
     await tester.pumpAndSettle();
-    caption = tester.widget<Text>(find.text(text));
+    caption = tester.widget<material.Text>(find.text(text));
     expect(caption.maxLines, isNull);
-    expect(tester.widget<Text>(find.text(translation)).maxLines, isNull);
+    expect(tester.widget<material.Text>(find.text(translation)).maxLines, isNull);
     expect(find.byType(TextButton), findsOneWidget);
   });
 

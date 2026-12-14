@@ -360,21 +360,43 @@ jobs:
           # và hai router singleton — chạy song song là tự bắn vào chân.
           # Không đặt `-r` sau đường dẫn tệp: `flutter test` nhận vị trí nhưng
           # tường minh `--reporter=` để không phụ thuộc cách parse tham số.
+          #
+          # `--timeout=60s` là BẮT BUỘC, không phải cho đẹp: lượt đầu (run
+          # 49207277890) cả tệp TREO và chỉ chết ở `timeout` 10 phút ngoài ⇒
+          # không biết ca nào treo, log không có dòng nào. Đặt timeout theo TỪNG
+          # ca ⇒ ca treo bị đánh dấu đúng tên và các ca sau vẫn chạy tiếp.
           timeout -k 10s 10m flutter test --concurrency=1 --reporter=expanded \
+            --timeout=60s \
             test/shell/shell_landing_restore_test.dart > shell_landing_test.log 2>&1
           code=$?
           cat shell_landing_test.log
           if [ "$code" -ne 0 ]; then
             python3 scripts/ci/emit_failure_annotation.py shell_landing_test.log "SHELL-LANDING-001 tests" 8
           fi
-          exit $code
+          # Máy bắt THUẦN (không widget/Hive): pin bước CI này còn nối + hợp đồng
+          # khôi phục trong main_shell.dart. Chạy SAU bản widget để phán quyết của
+          # nó không bị một ca widget treo che mất (set +e ⇒ cả hai đều chạy).
+          wiring=0
+          if [ -f test/shell/shell_landing_wiring_test.dart ]; then
+            timeout -k 10s 3m flutter test --concurrency=1 --reporter=expanded \
+              test/shell/shell_landing_wiring_test.dart > shell_landing_wiring.log 2>&1
+            wiring=$?
+            cat shell_landing_wiring.log
+            if [ "$wiring" -ne 0 ]; then
+              python3 scripts/ci/emit_failure_annotation.py shell_landing_wiring.log "SHELL-LANDING-001 wiring pin" 6
+            fi
+          fi
+          if [ "$code" -ne 0 ]; then exit $code; fi
+          exit $wiring
 
       - name: Upload SHELL-LANDING-001 test log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app-shell-landing-test-log
-          path: shell_landing_test.log
+          path: |
+            shell_landing_test.log
+            shell_landing_wiring.log
           if-no-files-found: ignore
 
       - name: Wordlist playback and lazy tab regression tests

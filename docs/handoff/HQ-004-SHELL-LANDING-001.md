@@ -163,6 +163,20 @@ Nói cho đúng, không tô hồng: bước 24 hiện `success` **chỉ vì `con
 là: nó **không còn ăn hết ngân sách job**, cổng thật (bước 23) **có phán quyết thật trong 4
 giây**, và log của cả hai tầng **luôn được upload** (`if: always()`).
 
+### Lượt 4 — sau commit người, đo lại lần cuối (run 49213989249, head `6f4ce74c`)
+
+| Hạng mục | Kết quả |
+|---|---|
+| Run `App Analyze + Locale Test` | 🟢 **completed/success** |
+| Job `analyze-and-locale-test` | 🟢 **success — 120/120 bước, 0 bước đỏ** |
+| 24 `pin hợp đồng khôi phục tab (THUẦN, gate)` | 🟢 **success, 5 giây** (04:46:04 → 04:46:09) |
+| 25 `hành vi thật (widget, ADVISORY)` | 🟡 `success` nhờ `continue-on-error`, vẫn chạm trần 4m00s |
+| 26 Upload logs | 🟢 |
+| `Design guard` · `Docs stats guard` · `Nam châm` · `PR danh tính` · `Listen queue` · `Deploy web` | 🟢 **tất cả** |
+
+Đây là trạng thái **đo được** của nhánh, không phải suy đoán: cổng xanh thật, và cái còn
+thiếu (bản widget chạy xong 28 ca + QA máy thật) được ghi rõ chứ không che.
+
 ### Trạng thái cuối (2026-12-14)
 
 - Cổng đã **xanh** ở lượt 3 (`5ae1fa6a`): bước gate THUẦN 🟢 **4 giây**, cả 4 workflow 🟢.

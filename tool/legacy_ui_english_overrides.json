@@ -4627,5 +4627,9 @@
   "Xóa khỏi màn hình?": "Remove from screen?",
   "Thao tác này chỉ xóa transcript khỏi màn hình hiện tại. Phiên đã lưu và bản ghi âm không bị xóa.": "This only clears the transcript from the current screen. Saved sessions and audio recordings will not be deleted.",
   "Từ cuối": "Focus",
-  "Bản chép lời": "Transcript"
+  "Bản chép lời": "Transcript",
+  "Không lặp": "No repeat",
+  "Lặp một bài": "Repeat one",
+  "Lặp toàn danh sách": "Repeat entire queue",
+  "Cả hàng đợi": "Whole queue"
 }

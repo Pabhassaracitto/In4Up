@@ -1,0 +1,56 @@
+name: Beta Android update compatibility preflight
+
+on:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths: ['.github/workflows/beta_update_preflight.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-update-signing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare release signing (debug fallback forbidden)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/android_prepare_signing.sh
+          if [ ! -s android/key.properties ]; then
+            echo '::error::Release keystore unavailable: refusing to verify a debug-signed update.'
+            exit 1
+          fi
+      - name: Compare current key with prior published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/prior"
+          gh release download 1.40.2-Beta --pattern 'in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk' --dir "$RUNNER_TEMP/prior"
+          apk="$RUNNER_TEMP/prior/in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk"
+          echo '817a3c99b8d8f0e0ebb80183d291ebbcf28a6f509ae047ecd1147bbfd1e0aab4  '"$apk" | sha256sum -c -
+          sdkmanager 'build-tools;35.0.0' >/dev/null
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          badging=$("$tools/aapt" dump badging "$apk" | head -1)
+          echo "$badging"
+          [[ "$badging" == *"name='com.in4up'"* ]] || { echo '::error::Previous APK application ID is not com.in4up.'; exit 1; }
+          old_code=$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ -n "$old_code" ] && [ "$old_code" -lt 48 ] || { echo '::error::Proposed versionCode 48 is not above the published APK.'; exit 1; }
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/previous-cert.txt"
+          old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/previous-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          new_sha=$(keytool -list -v -keystore android/app/in4up-release.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [ -n "$old_sha" ] && [ -n "$new_sha" ] && [ "$old_sha" = "$new_sha" ] || { echo '::error::Previous APK and release keystore signer differ; cannot promise in-place update.'; exit 1; }
+          echo 'Verified: same application ID and signing certificate; proposed versionCode 48 is greater.'

@@ -12,6 +12,7 @@
 // đúng khoá cũ ⇒ nếu không vô hiệu hoá, audio sinh từ tham chiếu hỏng vẫn phát
 // lại mãi dù mã đã sửa.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -35,6 +36,8 @@ void main() {
   });
 
   tearDown(() async {
+    cache.debugAfterGenerationRead = null;
+    cache.debugBeforeGenerationPublish = null;
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
@@ -211,6 +214,65 @@ void main() {
       for (var i = 0; i < voices; i++) {
         expect(await cache.voiceGeneration('concurrent_$i'), rounds);
       }
+    });
+
+    test('đọc nguội đang chờ không ghi đè bump mới trong RAM', () async {
+      await cache.bumpVoiceGeneration('same');
+      cache.debugUseDirectory(temp.path); // đọc nguội từ đĩa
+      final readReached = Completer<void>();
+      final releaseRead = Completer<void>();
+      cache.debugAfterGenerationRead = (id) async {
+        if (id == 'same') {
+          readReached.complete();
+          await releaseRead.future;
+        }
+      };
+      final reading = cache.captureVoiceGeneration('same');
+      await readReached.future;
+      final bump = cache.bumpVoiceGeneration('same');
+      releaseRead.complete();
+      expect((await reading)!.generation, 1);
+      expect(await bump, 2);
+      cache.debugAfterGenerationRead = null;
+      expect(await cache.voiceGeneration('same'), 2);
+      cache.debugUseDirectory(temp.path);
+      expect(await cache.voiceGeneration('same'), 2);
+    });
+
+    test('capture giọng khác trong lúc publish đọc đúng generation sau reload',
+        () async {
+      await cache.bumpVoiceGeneration('reader');
+      await cache.bumpVoiceGeneration('writer');
+      cache.debugUseDirectory(temp.path);
+      final publishReached = Completer<void>();
+      final releasePublish = Completer<void>();
+      cache.debugBeforeGenerationPublish = () async {
+        publishReached.complete();
+        await releasePublish.future;
+      };
+      final bump = cache.bumpVoiceGeneration('writer');
+      await publishReached.future;
+      // File chính vẫn là JSON đầy đủ cho tới khi rename.
+      final file = File(p.join(temp.path, TtsCache.voiceGenerationFile));
+      final before = jsonDecode(await file.readAsString()) as Map;
+      expect(before['writer'], 1);
+      expect(before['reader'], 1);
+      final capture = cache.captureVoiceGeneration('reader');
+      releasePublish.complete();
+      expect(await bump, 2);
+      expect((await capture)!.generation, 1);
+      cache.debugBeforeGenerationPublish = null;
+      cache.debugUseDirectory(temp.path);
+      expect(await cache.voiceGeneration('reader'), 1);
+      expect(await cache.voiceGeneration('writer'), 2);
+    });
+
+    test('lỗi đọc không lưu 0 vào RAM, đọc lại được khi tệp phục hồi', () async {
+      final file = File(p.join(temp.path, TtsCache.voiceGenerationFile));
+      await file.writeAsString('{hỏng');
+      expect(await cache.voiceGeneration('reader'), 0);
+      await file.writeAsString(jsonEncode({'reader': 7}));
+      expect(await cache.voiceGeneration('reader'), 7);
     });
 
     test('xoá toàn bộ cache cũng quên bộ sinh trong bộ nhớ', () async {

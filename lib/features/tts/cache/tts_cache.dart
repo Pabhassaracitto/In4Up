@@ -95,6 +95,14 @@ class TtsCache {
   /// đè audio mới hơn.
   final Map<String, Future<void>> _keyLocks = <String, Future<void>>{};
 
+  // Test điều phối các điểm await thật bên trong giao dịch generation.
+  @visibleForTesting
+  Future<void> Function(String voiceId)? debugAfterGenerationRead;
+  @visibleForTesting
+  Future<void> Function()? debugBeforeGenerationPublish;
+
+  static const String _generationLock = '#voice-generations';
+
   /// Khoá SharedPreferences ghi phiên bản khoá đang dùng trên máy này.
   static const String keyVersionPrefsKey = 'tts_cache_key_version';
 
@@ -222,26 +230,34 @@ class TtsCache {
   }
 
   /// Đọc bộ sinh hiện tại của [voiceId] (0 nếu chưa từng cấp).
-  ///
-  /// Thứ tự: bộ nhớ → đĩa. Ghi bộ nhớ ngay sau khi đọc để `put` (đường nóng)
-  /// không phải chạm đĩa.
+  /// Đọc nguội và bump cùng dùng một khoá; giá trị đọc trước bump không thể
+  /// ghi đè RAM sau bump. Helper bên dưới chỉ gọi khi đã giữ khoá.
   Future<int> voiceGeneration(String voiceId) async {
     final id = voiceId.trim();
     if (id.isEmpty) return 0;
+    return _withKeyLock(_generationLock, () => _voiceGenerationLocked(id));
+  }
+
+  Future<int> _voiceGenerationLocked(String id) async {
     final cached = _generations[id];
     if (cached != null) return cached;
-    var value = 0;
     try {
       final file = File('${await _cachePath}/$voiceGenerationFile');
+      var value = 0;
       if (await file.exists()) {
         final raw = jsonDecode(await file.readAsString());
-        if (raw is Map && raw[id] is num) value = (raw[id] as num).toInt();
+        if (raw is! Map) throw const FormatException('Invalid generations');
+        if (raw[id] is num) value = (raw[id] as num).toInt();
       }
-    } catch (_) {
-      value = 0; // tệp hỏng ⇒ coi như 0, KHÔNG ném vào đường phát
+      final hook = debugAfterGenerationRead;
+      if (hook != null) await hook(id);
+      _generations[id] = value;
+      return value;
+    } catch (e) {
+      // Không ghi 0 vào RAM khi đọc lỗi: lần sau phải thử đọc lại.
+      debugPrint('⚠️ TTS Cache: không đọc được bộ sinh "$id": $e');
+      return 0;
     }
-    _generations[id] = value;
-    return value;
   }
 
   /// Hai lớp bảo vệ (cần CẢ HAI, không lớp nào thay được lớp kia):
@@ -268,15 +284,19 @@ class TtsCache {
     // Mọi giọng dùng chung một tệp: khoá theo từng giọng không bảo vệ
     // chu kỳ đọc–sửa–ghi của tệp trước một giọng khác. Khoá chung cũng
     // tuần tự các lần bump cùng giọng, không làm mất bản cập nhật trên đĩa.
-    return _withKeyLock('#voice-generations', () async {
-      final next = (await voiceGeneration(id)) + 1;
+    return _withKeyLock(_generationLock, () async {
+      final next = (await _voiceGenerationLocked(id)) + 1;
       _generations[id] = next; // ĐỒNG BỘ: đóng khe hở với tác vụ đang chạy
       try {
         final dir = Directory(await _cachePath);
         final totals = await _readGenerationsFile(dir);
         totals[id] = next;
-        await File('${dir.path}/$voiceGenerationFile')
-            .writeAsString(jsonEncode(totals), flush: true);
+        final target = File('${dir.path}/$voiceGenerationFile');
+        final temporary = File('${target.path}.tmp');
+        await temporary.writeAsString(jsonEncode(totals), flush: true);
+        final hook = debugBeforeGenerationPublish;
+        if (hook != null) await hook();
+        await temporary.rename(target.path);
       } catch (e) {
         debugPrint('⚠️ TTS Cache: không ghi được bộ sinh giọng "$id": $e');
       }
@@ -287,21 +307,18 @@ class TtsCache {
 
   Future<Map<String, int>> _readGenerationsFile(Directory dir) async {
     final out = <String, int>{};
-    try {
-      final file = File('${dir.path}/$voiceGenerationFile');
-      if (await file.exists()) {
-        final raw = jsonDecode(await file.readAsString());
-        if (raw is Map) {
-          for (final entry in raw.entries) {
-            final v = entry.value;
-            if (v is num) out['${entry.key}'] = v.toInt();
-          }
-        }
+    final file = File('${dir.path}/$voiceGenerationFile');
+    if (await file.exists()) {
+      final raw = jsonDecode(await file.readAsString());
+      if (raw is! Map) throw const FormatException('Invalid generations');
+      for (final entry in raw.entries) {
+        final value = entry.value;
+        if (value is num) out['${entry.key}'] = value.toInt();
       }
-    } catch (_) {}
-    // Giữ cả các bộ sinh đã biết trong bộ nhớ (tệp có thể đang thiếu).
+    }
     for (final entry in _generations.entries) {
-      out.putIfAbsent(entry.key, () => entry.value);
+      final disk = out[entry.key];
+      if (disk == null || entry.value > disk) out[entry.key] = entry.value;
     }
     return out;
   }
@@ -363,8 +380,7 @@ class TtsCache {
 
   /// Chụp bộ sinh của [voiceId] **TRƯỚC khi tổng hợp bắt đầu**.
   ///
-  /// Trả `null` khi lần ghi này không cần kiểm bộ sinh (giọng đã cấp bộ sinh =
-  /// 0, tức giọng chưa từng bị tạo lại — engine online, hoặc giọng clone cũ).
+  /// Trả `null` chỉ khi voiceId trống; giọng chưa từng cấp vẫn chụp số 0.
   ///
   /// Dùng cặp với [put] như sau:
   /// ```dart

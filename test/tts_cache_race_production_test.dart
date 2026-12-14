@@ -51,6 +51,8 @@ void main() {
   TtsService service() => TtsService();
 
   tearDown(() async {
+    cache.debugAfterGenerationRead = null;
+    cache.debugBeforeGenerationPublish = null;
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
@@ -63,6 +65,46 @@ void main() {
         speed: kLocalTtsCacheSpeed,
         pitch: kLocalTtsCachePitch,
       );
+
+  test('đọc nguội xen bump qua đường phát không hồi sinh bộ sinh cũ',
+      () async {
+    const voice = 'race_doc_nguoi';
+    const text = 'Câu kiểm đọc nguội';
+    await cache.bumpVoiceGeneration(voice); // 1 trên đĩa
+    cache.debugUseDirectory(temp.path);
+    final reached = Completer<void>();
+    final release = Completer<void>();
+    late Future<int> bump;
+    cache.debugAfterGenerationRead = (id) async {
+      if (id == voice) {
+        reached.complete();
+        await release.future;
+      }
+    };
+    final request = service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      betweenQueueAndSynth: () async {
+        await bump;
+      },
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(), engine: 'vieneu_tts'),
+    );
+    await reached.future;
+    bump = cache.bumpVoiceGeneration(voice);
+    release.complete();
+    await request;
+    expect(await bump, 2);
+    cache.debugAfterGenerationRead = null;
+    expect(await cache.voiceGeneration(voice), 2);
+    expect(await read(text, voice), isNull);
+    cache.debugUseDirectory(temp.path);
+    expect(await cache.voiceGeneration(voice), 2);
+    expect(await read(text, voice), isNull);
+  });
 
   test(
       'RACE: tạo lại giọng TRONG LÚC tổng hợp ⇒ audio cũ không được đóng dấu '

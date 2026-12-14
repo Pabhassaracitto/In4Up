@@ -125,6 +125,27 @@ Log KHÔNG đọc được: artifact `app-shell-landing-test-log` chỉ **926 by
    đạt, 1 khóa, thứ tự `initState` đúng) trước khi viết — nhưng bản thân pin **chưa chạy
    bằng `flutter test`** ở máy soạn nhánh.
 
+### Lượt thứ hai — `--timeout=60s` VÔ HIỆU, nên treo nằm NGOÀI thân ca
+
+Run **49209430800** (head `bed0b121`): bước `SHELL-LANDING-001` lại chết sau **10m04s**
+(`04:06:28Z → 04:16:32Z`) dù đã có `--timeout=60s **theo từng ca**`. Kết luận rút ra, không
+phải suy đoán nữa:
+
+> Treo **không phải** "một ca chạy chậm". Nó ở ngoài thân `testWidgets` — thứ không bị
+> `--timeout` của gói `test` kiểm soát: `setUpAll` (`Hive.openBox` ghi đĩa), hoặc tiến trình
+> **không thoát** vì Timer/isolate còn sống sau khi suite đã in xong kết quả.
+
+Vì thế tách thành **hai tầng** (mỗi tầng một bước riêng, đọc được riêng):
+
+| Bước | Bản chất | Vai trò |
+|---|---|---|
+| `shell-landing-tests` — `shell_landing_wiring_test.dart` | THUẦN, vài giây | **GATE**. Đỏ là chặn PR. Pin bước CI còn nối + hợp đồng khôi phục trong `main_shell.dart`. |
+| `shell-landing-widget-tests` — `shell_landing_restore_test.dart` | widget + Hive thật, 28 ca | **ADVISORY** (`continue-on-error`, trần 4 phút). Báo động, không chặn — cho tới khi hết treo. |
+
+Ghi chú để người sau không "sửa" sai: bỏ `continue-on-error` khi **chưa** sửa chỗ treo = cổng
+đỏ vĩnh viễn; xoá bước advisory = tính năng mất phòng vệ âm thầm. Pin THUẦN giữ **cả hai
+chiều** đó (test "tầng widget là ADVISORY có chủ đích, không phải bị bỏ quên").
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

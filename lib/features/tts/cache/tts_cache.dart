@@ -265,9 +265,10 @@ class TtsCache {
   Future<int> bumpVoiceGeneration(String voiceId) async {
     final id = voiceId.trim();
     if (id.isEmpty) return 0;
-    // Tuần tự theo giọng: hai lần tạo lại cùng lúc không được cùng đọc một số
-    // nền rồi cùng ghi `n+1` (bộ sinh phải tăng đơn điệu).
-    return _withKeyLock('#gen:$id', () async {
+    // Mọi giọng dùng chung một tệp: khoá theo từng giọng không bảo vệ
+    // chu kỳ đọc–sửa–ghi của tệp trước một giọng khác. Khoá chung cũng
+    // tuần tự các lần bump cùng giọng, không làm mất bản cập nhật trên đĩa.
+    return _withKeyLock('#voice-generations', () async {
       final next = (await voiceGeneration(id)) + 1;
       _generations[id] = next; // ĐỒNG BỘ: đóng khe hở với tác vụ đang chạy
       try {

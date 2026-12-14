@@ -186,6 +186,33 @@ void main() {
           reason: 'Tạo lại "a" không được đổi bộ sinh của "b"');
     });
 
+    test('bump đồng thời nhiều giọng được lưu đủ và đọc lại sau khởi động',
+        () async {
+      const voices = 24;
+      const rounds = 3;
+      // Các tác vụ cùng ghi một tệp generation; phải giữ cả bản cập nhật của
+      // giọng khác, kể cả khi những giọng đã có giá trị trên đĩa.
+      for (var round = 0; round < rounds; round++) {
+        final values = await Future.wait(List.generate(
+          voices,
+          (i) => cache.bumpVoiceGeneration('concurrent_$i'),
+        ));
+        expect(values, everyElement(round + 1));
+      }
+      final file = File(p.join(temp.path, TtsCache.voiceGenerationFile));
+      final persisted = jsonDecode(await file.readAsString()) as Map;
+      for (var i = 0; i < voices; i++) {
+        expect(persisted['concurrent_$i'], rounds,
+            reason: 'Không được mất cập nhật của giọng $i trên đĩa');
+      }
+
+      // Singleton: xoá map trong RAM mà không xoá tệp, mô phỏng lần chạy mới.
+      cache.debugUseDirectory(temp.path);
+      for (var i = 0; i < voices; i++) {
+        expect(await cache.voiceGeneration('concurrent_$i'), rounds);
+      }
+    });
+
     test('xoá toàn bộ cache cũng quên bộ sinh trong bộ nhớ', () async {
       await cache.bumpVoiceGeneration('hai_dang');
       await cache.clear();

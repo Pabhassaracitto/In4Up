@@ -89,6 +89,63 @@ xảy ra với vài cổng khác trong repo. Bước riêng ⇒ đỏ là biết
 merge sẽ là lần đầu tiên `test/shell/shell_landing_restore_test.dart` thực thi. Cho tới lúc
 đó: **chưa có exit code, chưa có case count** — đừng ghi khác.
 
+## 2b. KẾT QUẢ LƯỢT CI ĐẦU TIÊN — cổng đã xanh, nhưng bản widget TREO
+
+Đo trên run **49207277890** (head `1181db00`, base `256fb6f`):
+
+| Bước | Kết quả |
+|---|---|
+| 11 `KHỚP LỆNH — kiểm mã việc` | 🟢 **success** — vùng `SHELL` đã hợp lệ |
+| 13 `subosito/flutter-action` → 14 `Resolve dependencies` | 🟢 lần đầu tiên chạy được |
+| 15 `Analyze full app (chỉ ERROR là fatal)` | 🟢 **`main_shell.dart` + file test biên dịch sạch** |
+| 22 `Linux shell tests` | 🟢 |
+| **23 `SHELL-LANDING-001`** | 🔴 **failure sau đúng 10m00s** (`03:46:39Z → 03:56:39Z`) = chạm `timeout` ngoài |
+
+Nghĩa là: **cổng mã việc và biên dịch đã hết đỏ**, nhưng tệp test widget **treo**, không
+phải "fail một ca". Đây đúng loại lỗi repo đã ghi lại hai lần
+(`workspace_shell_integration_test.dart`, `dict-word-insight`): `testWidgets` + Hive/plugin
+thật trên CI **treo tới hết ngân sách** và không cho tín hiệu dùng được.
+
+Log KHÔNG đọc được: artifact `app-shell-landing-test-log` chỉ **926 byte** (đoạn đầu bị
+`cat` ra trước khi bị giết) và blob storage bị chặn egress — nên **chưa biết ca nào treo**.
+
+### Đã làm để lượt sau tự trả lời được, không phải đoán
+
+1. **`--timeout=60s`** (timeout theo TỪNG ca) + `--concurrency=1`: ca treo bị đánh dấu đúng
+   tên, các ca sau vẫn chạy, và lượt sau không mất thêm 10 phút câm.
+2. **Máy bắt THUẦN mới** `test/shell/shell_landing_wiring_test.dart` (không widget, không
+   Hive, không plugin — vài giây): pin **(a)** bước CI này còn nối (đường dẫn, `id`, `-f`,
+   `timeout`, `--concurrency=1`) và **(b)** hợp đồng khôi phục trong `main_shell.dart`:
+   đúng **1** khóa `shell_landing_tab_v1`, restore trong `initState` sau
+   `_loadShellUiSettings`, guard `_landingRestoreDone`/`_tabIntentDeclared`, giá trị lạ ⇒
+   Home, ghi prefs có `_landingWriteSeq`/`_landingWriteChain`/bỏ-lần-cũ/bắt lỗi/không
+   `setState`, và **12/12 đường ý định khai `_declareTabIntent()` TRƯỚC `await` đầu tiên**.
+   Chạy **sau** bản widget trong cùng bước ⇒ một ca widget treo không che được phán quyết này.
+3. Toàn bộ logic của pin đã được **mô phỏng bằng Python trên mã nguồn hiện tại** (12/12 luồng
+   đạt, 1 khóa, thứ tự `initState` đúng) trước khi viết — nhưng bản thân pin **chưa chạy
+   bằng `flutter test`** ở máy soạn nhánh.
+
+### Việc còn lại (cần người có Flutter SDK)
+
+Chạy ở máy dev:
+
+```
+flutter test test/shell/shell_landing_restore_test.dart --concurrency=1 --timeout=60s -r expanded
+```
+
+Ca đầu tiên treo sẽ hiện tên. Nghi phạm theo thứ tự (đọc mã, chưa đo):
+
+- nhóm `shareFile(...)` — `IncomingFileRouter` đọc byte thật + `Hive` + `path_provider` giả
+  trong vùng fake-async;
+- ca `cold start share PDF` (chờ `persistImportedFile` → `RecentFilesService` → `Hive`);
+- `pumpShell` chờ `SharedPreferences.getInstance()` (plugin thật) trong fake-async;
+- các `Timer` của shell (mode-switch auto-hide, mascot tour, hint) không được `cancel` khi
+  `pumpWidget(SizedBox)` ⇒ `pending timers` — loại này **fail** chứ không treo.
+
+Cách sửa chuẩn của repo (đã dùng ở `test/lrc_editor_timing_test.dart`,
+`test/ocr/ocr_study_ui_test.dart`): bọc phần chạm IO thật trong `await tester.runAsync(...)`
+rồi `pump()` để widget thấy kết quả.
+
 ## 3. Hai việc còn lại (không phải nam châm) đã xong
 
 - `docs/project/AGENT-SYNC.md`: dòng `SHELL-LANDING-001` đã cập nhật (nhánh, commit, CI, chặn bởi).

@@ -376,13 +376,35 @@ jobs:
       - name: "SHELL-LANDING-001 — hành vi thật (widget, ADVISORY: treo trên CI)"
         id: shell-landing-widget-tests
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: |
           set +e
           if [ ! -f test/shell/shell_landing_restore_test.dart ]; then
             echo "Không có test/shell/shell_landing_restore_test.dart trên nhánh này — bỏ qua."
             exit 0
           fi
+          # PHÉP THỬ PHÂN BIỆT (rất rẻ, 1 bit): chạy đúng tệp đó với tên ca KHÔNG
+          # khớp gì. `setUpAll` sẽ KHÔNG chạy, nhưng tệp vẫn được nạp + `main()` vẫn
+          # chạy + vẫn phải biên dịch. Vì vậy:
+          #   • probe exit 0 nhanh  ⇒ nạp/biên dịch ỔN ⇒ treo nằm ở `setUpAll` hoặc
+          #     trong thân các ca;
+          #   • probe exit 124      ⇒ treo ngay khi NẠP tệp/khởi tạo binding.
+          # Kết quả bắn vào annotation (`::warning`) — đọc được bằng API, khác với
+          # artifact (blob storage bị chặn egress nên lượt trước không đọc được log).
+          timeout -k 5s 100s flutter test --concurrency=1 --reporter=expanded \
+            --plain-name "____shell_landing_probe_khong_khop____" \
+            test/shell/shell_landing_restore_test.dart > shell_landing_probe.log 2>&1
+          probe=$?
+          echo "probe exit=$probe"
+          cat shell_landing_probe.log
+          if [ "$probe" = "124" ]; then
+            echo "::warning title=SHELL-LANDING-001: treo khi NAP tep::probe cham 100s => treo o buoc nap/main(), KHONG phai o than cac ca. Doc: shell_landing_probe.log."
+          elif [ "$probe" = "0" ]; then
+            echo "::warning title=SHELL-LANDING-001: nap tep OK::probe exit 0 => nao bien dich on; treo nam o setUpAll (Hive.openBox) hoac than cac ca."
+          else
+            echo "::warning title=SHELL-LANDING-001: probe exit $probe::Xem shell_landing_probe.log (file nap duoc nhung bao loi som)."
+          fi
+
           # 4 phút: chặn trần cái treo, không để nó ăn hết ngân sách job (25 phút).
           # `--timeout=30s`: nếu chỉ MỘT ca treo (không phải cả tệp) thì ca đó lộ tên.
           timeout -k 10s 4m flutter test --concurrency=1 --reporter=expanded \
@@ -400,6 +422,7 @@ jobs:
           name: app-shell-landing-test-log
           path: |
             shell_landing_wiring.log
+            shell_landing_probe.log
             shell_landing_test.log
           if-no-files-found: ignore
 

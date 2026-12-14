@@ -102,6 +102,18 @@ void main() {
           reason: 'Phải chặn trần cái treo để không ăn hết ngân sách job.');
     });
 
+    test('có phép thử phân biệt "treo khi nạp" và "treo trong ca"', () {
+      // 1 bit, rất rẻ: chạy đúng tệp widget với --plain-name không khớp gì ⇒
+      // setUpAll KHÔNG chạy nhưng tệp vẫn được nạp/biên dịch. exit 124 = treo khi
+      // NẠP; exit 0 = nạp OK ⇒ treo ở setUpAll hoặc thân ca. Kết quả bắn vào
+      // annotation (đọc được bằng API), vì artifact bị chặn egress.
+      expect(workflow.contains('--plain-name'), isTrue,
+          reason: 'Giữ phép thử phân biệt: nó biến "treo 10 phút câm" thành một '
+              'kết luận đọc được.');
+      expect(workflow.contains('::warning title=SHELL-LANDING-001'), isTrue,
+          reason: 'Kết quả probe phải đi vào annotation, không chỉ vào log file.');
+    });
+
     test('chạy tuần tự: các ca dùng chung Hive box + router singleton', () {
       final idx = workflow.indexOf('id: shell-landing-tests');
       expect(workflow.substring(idx).contains('--concurrency=1'), isTrue,

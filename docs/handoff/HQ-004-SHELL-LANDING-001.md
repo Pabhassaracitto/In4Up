@@ -174,6 +174,10 @@ giây**, và log của cả hai tầng **luôn được upload** (`if: always()`
 | 26 Upload logs | 🟢 |
 | `Design guard` · `Docs stats guard` · `Nam châm` · `PR danh tính` · `Listen queue` · `Deploy web` | 🟢 **tất cả** |
 
+Lặp lại được ở head kế tiếp `e1209eed` (run **49216416368**): run 🟢, job 🟢 **120/120 bước,
+0 bước đỏ**, gate THUẦN 🟢 **4 giây** (05:05:52 → 05:05:56), advisory chạm trần 4m00s như cũ.
+Hai head liên tiếp cùng cấu hình đều xanh ⇒ không phải may mắn một lần.
+
 Đây là trạng thái **đo được** của nhánh, không phải suy đoán: cổng xanh thật, và cái còn
 thiếu (bản widget chạy xong 28 ca + QA máy thật) được ghi rõ chứ không che.
 

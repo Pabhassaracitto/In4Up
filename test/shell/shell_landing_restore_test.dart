@@ -30,10 +30,17 @@
 // xả ở post-frame đầu tiên, tức SAU khi khôi phục xong ⇒ ý định thắng tab lưu.
 // Test gọi đúng thứ tự native (`enqueue` trước, `pumpWidget` sau).
 //
-// Chạy trong CI: CHƯA — bước "Linux shell tests" của `app_analyze.yml` mới chỉ
-// liệt kê `linux_shell_regression_test.dart`, `shell_side_rail_layout_test.dart`
-// và các file khác; nối file này vào danh sách đó là việc của cổng (workflow là
-// file nam châm, agent không sửa). Xem thân PR #366.
+// Chạy trong CI: bước riêng `SHELL-LANDING-001 — khôi phục tab cấp 1 + intent
+// thắng tab lưu` trong `.github/workflows/app_analyze.yml` (job
+// `analyze-and-locale-test`), `flutter test --concurrency=1 --reporter=expanded
+// test/shell/shell_landing_restore_test.dart`. Tách bước riêng để một tệp đỏ ở
+// đây không bị đọc thành "shell flaky" của bước `Linux shell tests` (bước đó chạy
+// 9 tệp khác).
+//
+// TRẠNG THÁI THẬT: **CHƯA chạy lần nào** — chưa có exit code, chưa có case count.
+// Sandbox soạn nhánh không có Flutter/Dart SDK và không có đường tới pub.dev.
+// Khi CI chạy lần đầu, đọc annotation `SHELL-LANDING-001 tests` (nếu đỏ) thay vì
+// đoán. Đừng ghi "đã chạy" cho tới khi có số thật.
 
 import 'dart:async';
 import 'dart:io';

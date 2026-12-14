@@ -673,7 +673,9 @@ void registerReadFocusPlaybackRegressionTests() {
         expectNoDimOpacity(tester, ipaRichText);
         final ipaWidget = tester.widget<ReadWordIpa>(find.byType(ReadWordIpa).first);
         final rowSurface = ipaWidget.surface!;
-        for (final color in textRunColors(tester.widget<RichText>(mixedLine).text)) {
+        // After reveal the translation also contains «lector»; the first
+        // matching RichText is the mixed paragraph above that translation.
+        for (final color in textRunColors(tester.widget<RichText>(mixedLine.first).text)) {
           expect(ReadBackgroundPalette.contrast(
               Color.alphaBlend(color, rowSurface), rowSurface),
               greaterThanOrEqualTo(4.5), reason: '${background.name}: mixed');

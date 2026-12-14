@@ -173,6 +173,38 @@ void main() {
     expect((await store.readAll())['pack_vi'], 2);
   });
 
+  test('separate packs retain two meanings for the same target language', () async {
+    expect((await service.importPack(_pack('one', 'vi', 'bình an'))).status,
+        PackImportStatus.imported);
+    expect((await service.importPack(_pack('two', 'vi', 'an lạc'))).status,
+        PackImportStatus.imported);
+    await vocabulary.loadData();
+    final meanings = vocabulary.findByWord('peace')!.libraryMeanings;
+    expect(meanings.map((m) => m.text).toSet(), {'bình an', 'an lạc'});
+    expect(meanings.map((m) => m.packId).toSet(), {'one', 'two'});
+  });
+
+  test('failed update record leaves old version until successful retry', () async {
+    expect((await service.importPack(_pack('update', 'vi', 'bình an'))).status,
+        PackImportStatus.imported);
+    final failingStore = _FailOnceInstalledStore();
+    service = PackImportService(
+      vocabSink: GlVocabPackSink(vocabulary: vocabulary),
+      audioSink: _Audio(), imageSink: _Image(), installedStore: failingStore,
+    );
+    final update = _pack('update', 'vi', 'an lạc', version: 2);
+    expect((await service.importPack(update)).status, PackImportStatus.failed);
+    expect(await failingStore.readAll(), {'update': 1});
+    await vocabulary.loadData();
+    expect(vocabulary.findByWord('peace')!.libraryMeanings.map((m) => m.text).toSet(),
+        {'bình an', 'an lạc'});
+    final retry = await service.importPack(update);
+    expect(retry.status, PackImportStatus.updated);
+    expect(retry.skipped, 1);
+    expect(await failingStore.readAll(), {'update': 2});
+    expect(vocabulary.findByWord('peace')!.libraryMeanings, hasLength(2));
+  });
+
   test('failure between Hive writes leaves version unset and retry preserves edits', () async {
     vocabulary.dispose();
     final failing = _FailOnceVocabulary();

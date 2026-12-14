@@ -433,6 +433,7 @@ jobs:
         with:
           artifacts: "build/app/outputs/flutter-apk/in4up-Android-*.apk"
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          commit: ${{ github.sha }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
           # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để

@@ -47,6 +47,17 @@ String _stripComments(String source) {
       .join('\n');
 }
 
+/// Cắt ĐÚNG một bước workflow: từ `id: <id>` tới đầu bước kế tiếp.
+/// Dùng cửa sổ ký tự cố định là bẫy — chính pin này đã đỏ vì thêm 3 dòng comment
+/// đẩy dòng `timeout` ra ngoài cửa sổ 900 ký tự (run `c696f695`).
+String _stepBlock(String workflow, String id) {
+  final start = workflow.indexOf('id: $id');
+  if (start < 0) return '';
+  final rest = workflow.substring(start + id.length);
+  final m = RegExp(r'\n      - name:').firstMatch(rest);
+  return m == null ? rest : rest.substring(0, m.start);
+}
+
 void main() {
   final workflow = _read('.github/workflows/app_analyze.yml');
   final shell = _stripComments(_read('lib/screens/main_shell.dart'));
@@ -78,9 +89,8 @@ void main() {
     test('có timeout riêng cho test dựng shell thật', () {
       // Test widget này dựng MainShell + Hive + router thật: chậm hơn test thuần.
       // Không có timeout là nó ăn hết ngân sách job (đúng lỗi của run 49207277890).
-      final idx = workflow.indexOf('id: shell-landing-tests');
-      expect(idx, greaterThanOrEqualTo(0));
-      final block = workflow.substring(idx);
+      final block = _stepBlock(workflow, 'shell-landing-tests');
+      expect(block, isNotEmpty, reason: 'Không thấy bước `shell-landing-tests`.');
       expect(RegExp(r'timeout -k \d+s \d+m').hasMatch(block), isTrue,
           reason: 'Bước phải tự bọc `timeout` để không treo tới hết job.');
     });
@@ -90,11 +100,10 @@ void main() {
       // Nếu ai đó bỏ `continue-on-error` mà chưa sửa được chỗ treo thì cổng sẽ
       // đỏ vĩnh viễn; nếu ai đó XOÁ bước này thì tính năng mất phòng vệ âm thầm.
       // Pin cả hai chiều.
-      final i = workflow.indexOf('id: shell-landing-widget-tests');
-      expect(i, greaterThanOrEqualTo(0),
+      final block = _stepBlock(workflow, 'shell-landing-widget-tests');
+      expect(block, isNotEmpty,
           reason: 'Phải còn bước chạy bản widget (dù advisory) — xoá là mất '
               'phòng vệ mà không ai thấy.');
-      final block = workflow.substring(i, i + 900);
       expect(block.contains('continue-on-error: true'), isTrue,
           reason: 'Bản widget treo trên CI ⇒ phải advisory cho tới khi sửa xong. '
               'Bỏ cờ này mà chưa sửa chỗ treo = cổng đỏ vĩnh viễn.');
@@ -115,8 +124,8 @@ void main() {
     });
 
     test('chạy tuần tự: các ca dùng chung Hive box + router singleton', () {
-      final idx = workflow.indexOf('id: shell-landing-tests');
-      expect(workflow.substring(idx).contains('--concurrency=1'), isTrue,
+      expect(_stepBlock(workflow, 'shell-landing-tests').contains('--concurrency=1'),
+          isTrue,
           reason: 'Mỗi ca dùng chung Hive box `settings` và hai router '
               'singleton — chạy song song là tự bắn vào chân.');
     });

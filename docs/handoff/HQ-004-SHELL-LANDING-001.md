@@ -163,6 +163,15 @@ Nói cho đúng, không tô hồng: bước 24 hiện `success` **chỉ vì `con
 là: nó **không còn ăn hết ngân sách job**, cổng thật (bước 23) **có phán quyết thật trong 4
 giây**, và log của cả hai tầng **luôn được upload** (`if: always()`).
 
+### Trạng thái cuối (2026-12-14)
+
+- Cổng đã **xanh** ở lượt 3 (`5ae1fa6a`): bước gate THUẦN 🟢 **4 giây**, cả 4 workflow 🟢.
+- Sau đó cổng `Số liệu README` tự ghi (`f3b39c63`) vì nhánh thêm **2** file test ⇒ README
+  `598 → 600`. Commit **của bot** làm các workflow `pull_request` dừng ở `action_required`
+  (GitHub giữ lượt chạy) — **không** phải xanh. Cần một commit **người** để chạy lại
+  (đúng như lần trước, đó là lý do có commit ghi chú này).
+- **Đừng đọc `action_required` là đạt.** Đọc bảng ở lượt 3 + lần chạy lại sau commit người.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

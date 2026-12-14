@@ -259,6 +259,16 @@ void registerReadFocusPlaybackRegressionTests() {
     expect(tts.spoken.length, greaterThanOrEqualTo(count));
   }
 
+  Future<void> pumpFocusAnimations(WidgetTester tester) async {
+    // Focus centering is a 220 ms Scrollable.ensureVisible animation and the
+    // selected-row transition is 200 ms. Advance those finite animations
+    // directly instead of pumpAndSettle, which can wait on a repeating ticker
+    // in nested IPA/translation widgets until the outer CI job times out.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+
   Finder _lineContent(String content) =>
       find.text(content, findRichText: true);
 
@@ -371,7 +381,7 @@ void registerReadFocusPlaybackRegressionTests() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         final semantics = tester.ensureSemantics();
         addTearDown(semantics.dispose);
 
@@ -391,7 +401,7 @@ void registerReadFocusPlaybackRegressionTests() {
 
         final firstSpeech = text.speakCurrentLine();
         await waitForSpeechCount(tester, tts, 1);
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(text.isLineBeingSpoken(1), isTrue);
         expect(_lineContent(_lines[1]), findsOneWidget);
         final speakingDecoration = lineDecoration(tester, 1);
@@ -407,7 +417,7 @@ void registerReadFocusPlaybackRegressionTests() {
         // line zero and dimmed the line the user had selected.
         await text.stopSpeaking();
         await firstSpeech;
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 1);
         expect(text.isLineBeingSpoken(1), isFalse);
         expect(_lineContent(_lines[1]), findsOneWidget);
@@ -418,7 +428,7 @@ void registerReadFocusPlaybackRegressionTests() {
 
         final secondSpeech = text.speakCurrentLine();
         await waitForSpeechCount(tester, tts, 2);
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(text.isLineBeingSpoken(1), isTrue);
         expect(_lineContent(_lines[1]), findsOneWidget);
         expectReadableLine(tester, 1, _lines[1]);
@@ -447,7 +457,7 @@ void registerReadFocusPlaybackRegressionTests() {
         playback.startAt(2);
         final thirdSpeech = text.speakCurrentLine();
         await waitForSpeechCount(tester, tts, 3);
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         await secondSpeech;
         expect(text.currentLineIndex, 2);
         expect(text.isLineBeingSpoken(2), isTrue);
@@ -457,7 +467,7 @@ void registerReadFocusPlaybackRegressionTests() {
 
         tts.completeSpeech(2);
         await thirdSpeech;
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 2);
         expect(text.isLineBeingSpoken(2), isFalse);
         expect(_lineContent(_lines[2]), findsOneWidget);
@@ -475,7 +485,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 25),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(playback.isRunning, isTrue);
         expect(player.isPlaying, isTrue);
         expect(_lineContent(_lines[2]), findsOneWidget);
@@ -485,7 +495,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.paused,
           position: const Duration(seconds: 25),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(playback.isRunning, isTrue);
         expect(player.isPlaying, isFalse);
         expect(_lineContent(_lines[2]), findsOneWidget);
@@ -496,7 +506,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 25),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(player.isPlaying, isTrue);
         expectReadableLine(tester, 2, _lines[2]);
         if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
@@ -507,7 +517,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.playing,
           position: const Duration(seconds: 15),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(text.currentLineIndex, 1);
         expect(_lineContent(_lines[1]), findsOneWidget);
         expectReadableLine(tester, 1, _lines[1]);
@@ -518,7 +528,7 @@ void registerReadFocusPlaybackRegressionTests() {
           PlaybackStatus.completed,
           position: const Duration(seconds: 20),
         );
-        await tester.pumpAndSettle();
+        await pumpFocusAnimations(tester);
         expect(playback.isRunning, isFalse);
         expect(text.currentLineIndex, 1);
         expect(_lineContent(_lines[1]), findsOneWidget);
@@ -573,7 +583,7 @@ void registerReadFocusPlaybackRegressionTests() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpFocusAnimations(tester);
 
       final mixedLine = find.byWidgetPredicate(
         (widget) =>
@@ -594,7 +604,7 @@ void registerReadFocusPlaybackRegressionTests() {
       // the IPA WidgetSpan and translated sentence are present in the same
       // Focus row as the mixed line.
       await tester.tap(mixedLine);
-      await tester.pumpAndSettle();
+      await pumpFocusAnimations(tester);
       final ipaRichText = find.descendant(
         of: find.byType(ReadWordIpa),
         matching: find.byType(RichText),

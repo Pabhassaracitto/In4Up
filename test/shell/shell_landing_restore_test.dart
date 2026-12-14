@@ -30,17 +30,22 @@
 // xả ở post-frame đầu tiên, tức SAU khi khôi phục xong ⇒ ý định thắng tab lưu.
 // Test gọi đúng thứ tự native (`enqueue` trước, `pumpWidget` sau).
 //
-// Chạy trong CI: bước riêng `SHELL-LANDING-001 — khôi phục tab cấp 1 + intent
-// thắng tab lưu` trong `.github/workflows/app_analyze.yml` (job
+// Chạy trong CI: bước riêng `SHELL-LANDING-001 — hành vi thật (widget,
+// ADVISORY)` trong `.github/workflows/app_analyze.yml` (job
 // `analyze-and-locale-test`), `flutter test --concurrency=1 --reporter=expanded
-// test/shell/shell_landing_restore_test.dart`. Tách bước riêng để một tệp đỏ ở
-// đây không bị đọc thành "shell flaky" của bước `Linux shell tests` (bước đó chạy
-// 9 tệp khác).
+// --timeout=30s test/shell/shell_landing_restore_test.dart`. Tách bước riêng để
+// một tệp đỏ ở đây không bị đọc thành "shell flaky" của bước `Linux shell tests`
+// (bước đó chạy 9 tệp khác).
 //
-// TRẠNG THÁI THẬT: **CHƯA chạy lần nào** — chưa có exit code, chưa có case count.
-// Sandbox soạn nhánh không có Flutter/Dart SDK và không có đường tới pub.dev.
-// Khi CI chạy lần đầu, đọc annotation `SHELL-LANDING-001 tests` (nếu đỏ) thay vì
-// đoán. Đừng ghi "đã chạy" cho tới khi có số thật.
+// TRẠNG THÁI THẬT (đo, không đoán) — **tệp này TREO trên CI, chưa ca nào chạy**:
+//   • run 49207277890: chết đúng 10m00s (chạm `timeout` ngoài).
+//   • run 49209430800: chết 10m04s **dù đã có `--timeout=60s` theo từng ca**.
+// ⇒ Treo nằm NGOÀI thân `testWidgets` (thứ `--timeout` không kiểm soát):
+//   `setUpAll` (`Hive.openBox` ghi đĩa) hoặc tiến trình không thoát vì Timer/
+//   isolate còn sống. Vì vậy bước CI này để `continue-on-error: true` (báo động,
+//   không chặn) và cổng thật là `test/shell/shell_landing_wiring_test.dart`.
+//   Sửa xong trên máy có Flutter SDK thì bỏ `continue-on-error`, đừng xoá pin
+//   THUẦN. Nghiệm thu THU-22 phải làm trên MÁY THẬT.
 
 import 'dart:async';
 import 'dart:io';

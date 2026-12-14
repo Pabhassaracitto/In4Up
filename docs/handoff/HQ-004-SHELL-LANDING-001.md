@@ -190,6 +190,21 @@ thiếu (bản widget chạy xong 28 ca + QA máy thật) được ghi rõ chứ
   (đúng như lần trước, đó là lý do có commit ghi chú này).
 - **Đừng đọc `action_required` là đạt.** Đọc bảng ở lượt 3 + lần chạy lại sau commit người.
 
+### Phép thử phân biệt "treo khi NẠP" hay "treo TRONG ca"
+
+Vì log artifact bị chặn egress (chỉ đọc được 926 byte) và `--timeout` theo ca vô hiệu, CI
+giờ tự chạy một **probe 1 bit** trước bản widget: đúng tệp đó, `--plain-name` **không khớp
+gì** ⇒ `setUpAll` không chạy nhưng tệp vẫn phải nạp + biên dịch.
+
+| probe | Kết luận |
+|---|---|
+| exit **124** (chạm 100s) | treo ở **nạp tệp/khởi tạo binding**, không phải thân ca |
+| exit **0** nhanh | nạp/biên dịch ổn ⇒ treo ở **`setUpAll`** (`Hive.openBox`) hoặc thân ca |
+| exit khác | nạp được nhưng lỗi sớm — xem `shell_landing_probe.log` |
+
+Kết quả bắn vào **annotation** (`::warning title=SHELL-LANDING-001…`) nên đọc được bằng API,
+không phụ thuộc artifact. Pin THUẦN giữ cả probe này (ai "dọn" nó đi là CI đỏ).
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

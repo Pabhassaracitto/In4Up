@@ -57,6 +57,11 @@ VALID_AREAS = {
     "WIN", "CI", "TPI", "TIPI", "LHB", "MAIN", "ISSUE", "AUDIT", "CABIN",
     "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE",
+    # SHELL-LANDING-001 (THƯ-22): repo đã dùng mã vùng SHELL từ trước
+    # (SHELL-001, SHELL-GEAR-001, SHELL-MINI-002 trong lib/ + test/) nên thiếu
+    # vùng này là danh sách cũ, không phải mã rác. Thiếu nó ⇒ THƯ-22 không nhánh
+    # nào xanh được (phép 5 ĐỎ ⇒ job App Analyze dừng trước khi cài Flutter).
+    "SHELL",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

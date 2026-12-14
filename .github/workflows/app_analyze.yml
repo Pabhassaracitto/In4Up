@@ -335,6 +335,48 @@ jobs:
           fi
           exit $code
 
+      # SHELL-LANDING-001 (THƯ-22) — máy bắt "mở app nguội đáp về tab cấp 1 cuối
+      # phiên trước; mọi ý định tường minh (share tệp, widget, ShellNavigationRequest,
+      # chạm tab) thắng tab đã lưu".
+      #
+      # Vì sao tách bước riêng thay vì nhét vào "Linux shell tests": bước kia chạy 9
+      # tệp và một tệp đỏ ở đó trông giống "shell flaky" — đúng thứ đã làm người ta
+      # rerun cho qua. Bước riêng + annotation riêng ⇒ đỏ là biết ngay THU-22 gãy.
+      #
+      # Vì sao cần `if [ -f ]`: workflow này dùng chung cho mọi nhánh; nhánh cũ
+      # không có tệp này thì bỏ qua, không đỏ oan.
+      - name: "SHELL-LANDING-001 — khôi phục tab cấp 1 + intent thắng tab lưu"
+        id: shell-landing-tests
+        timeout-minutes: 12
+        run: |
+          set +e
+          if [ ! -f test/shell/shell_landing_restore_test.dart ]; then
+            echo "Không có test/shell/shell_landing_restore_test.dart trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          # Test dựng `MainShell` THẬT (Hive ghi đĩa, router tệp chia sẻ, router
+          # widget, PDF thật trong thư mục tạm) nên chậm hơn test thuần: 28 ca
+          # testWidgets. `--concurrency=1` vì mỗi ca dùng chung Hive box `settings`
+          # và hai router singleton — chạy song song là tự bắn vào chân.
+          # Không đặt `-r` sau đường dẫn tệp: `flutter test` nhận vị trí nhưng
+          # tường minh `--reporter=` để không phụ thuộc cách parse tham số.
+          timeout -k 10s 10m flutter test --concurrency=1 --reporter=expanded \
+            test/shell/shell_landing_restore_test.dart > shell_landing_test.log 2>&1
+          code=$?
+          cat shell_landing_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py shell_landing_test.log "SHELL-LANDING-001 tests" 8
+          fi
+          exit $code
+
+      - name: Upload SHELL-LANDING-001 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-shell-landing-test-log
+          path: shell_landing_test.log
+          if-no-files-found: ignore
+
       - name: Wordlist playback and lazy tab regression tests
         run: flutter test test/wordlist_read_sequence_test.dart test/wordlist_playback_service_test.dart test/lazy_indexed_stack_test.dart
 

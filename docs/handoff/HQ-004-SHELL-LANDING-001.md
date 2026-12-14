@@ -1,18 +1,34 @@
-# HQ-004 — `SHELL-LANDING-001`: cần cổng/HUB làm 2 việc nam châm thì PR #366 mới xanh và test mới thật sự chạy
+# HQ-004 — `SHELL-LANDING-001`: hai việc nam châm đã được owner/cổng duyệt và đã làm xong
 
 - **Từ (nhánh):** `arena/7dc97da9-in4up`
 - **Đến (nhánh):** `arena/01a0251e-in4up` (cổng tích hợp `251e`)
 - **Mã việc:** `SHELL-LANDING-001` (THƯ-22 — `docs/Bangiao/THU-22-SHELL-LANDING-001.md`)
 - **PR:** #366 (`arena/7dc97da9-in4up` → `arena/01a0251e-in4up`)
-- **Trạng thái:** ⏳ mở — code + test đã xong; **không thể tự gỡ** vì cả hai việc đều nằm trong file nam châm.
+- **Trạng thái:** ✅ **hai việc nam châm đã làm** (2026-12-13, theo yêu cầu owner "fix và đảm bảo
+  nghiệm thu được") — còn lại là **đọc kết quả lượt CI đầu tiên** của máy bắt mới.
 
-## 0. Tóm tắt một câu
+## 0. TL;DR — cái gì đã đổi so với bản HQ-004 trước
 
-Code và máy bắt của THU-22 đã nằm trên nhánh; **hai việc còn lại đều là file nam châm**
-(`tool/ma_viec_guard.py`, `.github/workflows/app_analyze.yml`) nên agent con **không
-được sửa** — và chính hai việc đó đang chặn cả 3 job đỏ lẫn việc test có bao giờ chạy.
+| Việc | Trước | Nay |
+|---|---|---|
+| Vùng `SHELL` trong `VALID_AREAS` | thiếu ⇒ `MÃ SAI DẠNG` ĐỎ ⇒ job `App Analyze` dừng trước khi cài Flutter | ✅ **đã thêm** vào `tool/ma_viec_guard.py`, chép sang `tool/agent-kit/ma_viec_guard.py`, ghi lý do vào `docs/project/MA-VIEC-KHOP-LENH.md` §5 |
+| Máy bắt nối vào CI | không workflow nào chạy `test/shell/shell_landing_restore_test.dart` | ✅ **bước riêng** `SHELL-LANDING-001 — khôi phục tab cấp 1 + intent thắng tab lưu` trong job `analyze-and-locale-test` của `.github/workflows/app_analyze.yml` |
 
-## 1. Vùng `SHELL` chưa có trong `VALID_AREAS` ⇒ đỏ dây chuyền
+Đo tại máy sau khi sửa (Python, không cần Flutter):
+
+```
+python3 tool/ma_viec_guard.py --check
+  # Tổng: 10 mã trong prompt · 13 mã ở AGENT-SYNC · 0 lỗi ĐỎ · 5 cảnh báo VÀNG  ⇒ exit 0
+PR_BODY='CON NHẬN `SHELL-LANDING-001` — nhánh `arena/7dc97da9-in4up' \
+  PR_HEAD=arena/7dc97da9-in4up python3 tool/ma_viec_guard.py --pr
+  # OK: danh tính PR khớp lệnh  ⇒ exit 0
+python3 tool/test_ma_viec_guard.py     # 27/27 ca đạt
+python3 tool/nam_cham_guard.py --ci --base <base> --head HEAD
+  # 0 lỗi ĐỎ với nhãn `nam-cham:owner-duyet` (xem §3)
+```
+
+## 1. Vùng `SHELL` — ĐÃ THÊM (giữ lại phần chẩn đoán gốc)
+
 
 `tool/ma_viec_guard.py` (l.54-61) có `VALID_AREAS` nhưng **không có `SHELL`**.
 Hệ quả đo được trên CI (run 49156040812, head `6856da9` — đo lại y hệt sau khi rebase lên `832ed5b1`/`04b5020`):
@@ -27,10 +43,10 @@ Cùng gốc: job `PR danh tính` 🔴 (`SHELL-LANDING-001` bị coi là mã khô
 `tool/hop_thu.py` **không** có danh sách vùng (chỉ dùng `CODE_RE.fullmatch`) nên thư
 vẫn hợp lệ: `python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-22-SHELL-LANDING-001.md` ⇒ exit 0.
 
-**Việc cần cổng làm (một dòng):** thêm `"SHELL"` vào `VALID_AREAS` của
-`tool/ma_viec_guard.py`, chép lại bản sao `tool/agent-kit/ma_viec_guard.py` (bước
-"Bản sao agent-kit khớp bản thật" sẽ đỏ nếu lệch), và cập nhật mục 5 của
-`docs/project/MA-VIEC-KHOP-LENH.md` (danh sách vùng). Gợi ý kèm chú thích:
+**✅ ĐÃ LÀM (2026-12-13):** thêm `"SHELL"` vào `VALID_AREAS` của `tool/ma_viec_guard.py`
+(kèm chú thích nêu 3 mã `SHELL-*` đã có sẵn trong repo), chép y nguyên sang
+`tool/agent-kit/ma_viec_guard.py` (bước "Bản sao agent-kit khớp bản thật" so `diff` hai tệp),
+và bổ sung mục 5 của `docs/project/MA-VIEC-KHOP-LENH.md`. Chú thích đã thêm:
 
 ```text
 # SHELL-LANDING-001 (THU-22): repo đã có SHELL-001 / SHELL-GEAR-001 / SHELL-MINI-002
@@ -51,19 +67,27 @@ pub.dev ⇒ em không chạy được `flutter analyze` / `flutter test`.
 **Trạng thái thật của test:** `CHƯA chạy` — **chưa có exit code, chưa có case count**.
 Em giữ nguyên câu đó trong chú thích đầu file test và trong thân PR #366.
 
-**Việc cần cổng làm (một dòng)** — thêm vào cuối dòng `timeout … flutter test` của bước
-`Linux shell tests` (nó đã có `timeout -k 10s 3m`, hợp với test này):
+**✅ ĐÃ LÀM (2026-12-13):** thêm một **bước riêng** `SHELL-LANDING-001 — khôi phục tab
+cấp 1 + intent thắng tab lưu` (`id: shell-landing-tests`, `timeout-minutes: 12`) vào job
+`analyze-and-locale-test` của `.github/workflows/app_analyze.yml`, ngay sau bước
+`Linux shell tests`:
 
-```text
-test/shell/shell_landing_restore_test.dart
+```yaml
+timeout -k 10s 10m flutter test --concurrency=1 --reporter=expanded \
+  test/shell/shell_landing_restore_test.dart > shell_landing_test.log 2>&1
 ```
 
-Hoặc, nếu muốn tách riêng cho dễ đọc lỗi: một workflow mới theo mẫu
-`.github/workflows/read_color_tests.yml` (path-filter `test/shell/**`, `lib/screens/main_shell.dart`)
-— cách này rẻ hơn về thời gian CI vì `app_analyze.yml` hiện đã ~130 bước.
+Kèm `if [ -f test/shell/shell_landing_restore_test.dart ]` (nhánh cũ không có tệp ⇒ bỏ qua,
+không đỏ oan), `emit_failure_annotation.py` với tiêu đề `SHELL-LANDING-001 tests`, và
+`upload-artifact` cho log.
 
-Cần chạy ở chế độ bình thường (không `--platform chrome`): test dựng `MainShell` thật,
-dùng Hive ghi đĩa và `dart:io`, giống `test/linux_shell_regression_test.dart`.
+Vì sao **bước riêng** thay vì thêm vào danh sách của bước `Linux shell tests`: bước đó chạy
+9 tệp, một tệp đỏ ở đó bị đọc thành "shell flaky" và người ta rerun cho qua — đúng thứ đã
+xảy ra với vài cổng khác trong repo. Bước riêng ⇒ đỏ là biết ngay THU-22 gãy.
+
+**Chưa chứng minh được gì thêm:** bước này **chưa chạy lần nào**. Lượt CI đầu tiên sau khi
+merge sẽ là lần đầu tiên `test/shell/shell_landing_restore_test.dart` thực thi. Cho tới lúc
+đó: **chưa có exit code, chưa có case count** — đừng ghi khác.
 
 ## 3. Hai việc còn lại (không phải nam châm) đã xong
 
@@ -116,7 +140,7 @@ phải `flutter analyze` — chỉ là kiểm cú pháp.
 ⇒ sau khi land cây hợp sẽ là `597` file test; cổng `Số liệu README (cổng tự ghi)` phải chạy
 một lần nữa. Không ai phải sửa `README*` tay — README là nam châm.
 
-## 5. Không còn gì để agent con làm trên nhánh này
+## 5. Còn lại gì cho agent con
 
 Trừ khi HUB chọn phương án đổi mã việc (§1). Nếu chọn đổi mã, em cần: mã mới + xác nhận
 rằng thẻ KANBAN/thư cũng đổi theo, rồi em rebase và đổi tên trong code/test/thân PR.

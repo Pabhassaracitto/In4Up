@@ -62,7 +62,7 @@ void main() {
       ),
     );
 
-    expect(tester.widget<Text>(find.text(text)).maxLines, isNull);
+    expect(tester.widget<material.Text>(find.text(text)).maxLines, isNull);
     expect(find.byType(TextButton), findsNothing);
   });
 }

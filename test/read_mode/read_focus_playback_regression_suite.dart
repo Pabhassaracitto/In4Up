@@ -386,161 +386,163 @@ void registerReadFocusPlaybackRegressionTests() {
         );
         await pumpFocusAnimations(tester);
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
+        try {
+          expect(text.lines[1].content, _lines[1]);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expect(find.bySemanticsLabel(_lines[1]), findsWidgets,
+              reason: 'the sentence must remain exposed to assistive technology');
+          final selectedDecoration = lineDecoration(tester, 1);
+          expect(selectedDecoration.color, isNot(Colors.transparent));
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) {
+            expect(focusOpacity(tester, _lines[1]), 1);
+            expect(_lineContent(_lines[0]), findsOneWidget);
+            expect(focusOpacity(tester, _lines[0]), 1);
+            expectReadableLine(tester, 0, _lines[0]);
+          }
 
-        expect(text.lines[1].content, _lines[1]);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expect(find.bySemanticsLabel(_lines[1]), findsWidgets,
-            reason: 'the sentence must remain exposed to assistive technology');
-        final selectedDecoration = lineDecoration(tester, 1);
-        expect(selectedDecoration.color, isNot(Colors.transparent));
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) {
-          expect(focusOpacity(tester, _lines[1]), 1);
-          expect(_lineContent(_lines[0]), findsOneWidget);
-          expect(focusOpacity(tester, _lines[0]), 1);
-          expectReadableLine(tester, 0, _lines[0]);
+          final firstSpeech = text.speakCurrentLine();
+          await waitForSpeechCount(tester, tts, 1);
+          await pumpFocusAnimations(tester);
+          expect(text.isLineBeingSpoken(1), isTrue);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          final speakingDecoration = lineDecoration(tester, 1);
+          expect(speakingDecoration.color, isNot(Colors.transparent));
+          if (!focusMode) {
+            expect(speakingDecoration.color, isNot(selectedDecoration.color));
+          }
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          // Stop active speech without discarding the reader's current line.
+          // Before the fix this set the cursor to -1; focus mode then clamped to
+          // line zero and dimmed the line the user had selected.
+          await text.stopSpeaking();
+          await firstSpeech;
+          await pumpFocusAnimations(tester);
+          expect(text.currentLineIndex, 1);
+          expect(text.isLineBeingSpoken(1), isFalse);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expect(find.bySemanticsLabel(_lines[1]), findsWidgets);
+          expect(lineDecoration(tester, 1).color, selectedDecoration.color);
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          final secondSpeech = text.speakCurrentLine();
+          await waitForSpeechCount(tester, tts, 2);
+          await pumpFocusAnimations(tester);
+          expect(text.isLineBeingSpoken(1), isTrue);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          await tts.pause();
+          await tester.pump();
+          expect(tts.isPaused, isTrue);
+          expect(text.currentLineIndex, 1);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expect(lineDecoration(tester, 1).color, speakingDecoration.color);
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          await tts.resume();
+          await tester.pump();
+          expect(tts.isPaused, isFalse);
+          expect(text.isLineBeingSpoken(1), isTrue);
+          expect(lineDecoration(tester, 1).color, speakingDecoration.color);
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          // Switch line during speech. Starting the next preview stops the prior
+          // TTS request; its stale completion must not clear the new cursor.
+          text.setCurrentLine(2);
+          playback.startAt(2);
+          final thirdSpeech = text.speakCurrentLine();
+          await waitForSpeechCount(tester, tts, 3);
+          await pumpFocusAnimations(tester);
+          await secondSpeech;
+          expect(text.currentLineIndex, 2);
+          expect(text.isLineBeingSpoken(2), isTrue);
+          expect(_lineContent(_lines[2]), findsOneWidget);
+          expectReadableLine(tester, 2, _lines[2]);
+          if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
+
+          tts.completeSpeech(2);
+          await thirdSpeech;
+          await pumpFocusAnimations(tester);
+          expect(text.currentLineIndex, 2);
+          expect(text.isLineBeingSpoken(2), isFalse);
+          expect(_lineContent(_lines[2]), findsOneWidget);
+          expect(find.bySemanticsLabel(_lines[2]), findsWidgets);
+          expect(lineDecoration(tester, 2).color, isNot(Colors.transparent));
+          expectReadableLine(tester, 2, _lines[2]);
+          if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
+
+          // Exercise the separate audio-player path: the run and active line stay
+          // live through pause/resume, then the last selected line remains the
+          // fallback after the playback notifier clears on completion.
+          text.setCurrentLine(2);
+          playback.startAt(2);
+          player.setState(
+            PlaybackStatus.playing,
+            position: const Duration(seconds: 25),
+          );
+          await pumpFocusAnimations(tester);
+          expect(playback.isRunning, isTrue);
+          expect(player.isPlaying, isTrue);
+          expect(_lineContent(_lines[2]), findsOneWidget);
+          if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
+
+          player.setState(
+            PlaybackStatus.paused,
+            position: const Duration(seconds: 25),
+          );
+          await pumpFocusAnimations(tester);
+          expect(playback.isRunning, isTrue);
+          expect(player.isPlaying, isFalse);
+          expect(_lineContent(_lines[2]), findsOneWidget);
+          expectReadableLine(tester, 2, _lines[2]);
+          if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
+
+          player.setState(
+            PlaybackStatus.playing,
+            position: const Duration(seconds: 25),
+          );
+          await pumpFocusAnimations(tester);
+          expect(player.isPlaying, isTrue);
+          expectReadableLine(tester, 2, _lines[2]);
+          if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
+
+          text.setCurrentLine(1);
+          playback.startAt(1);
+          player.setState(
+            PlaybackStatus.playing,
+            position: const Duration(seconds: 15),
+          );
+          await pumpFocusAnimations(tester);
+          expect(text.currentLineIndex, 1);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+
+          playback.complete();
+          player.setState(
+            PlaybackStatus.completed,
+            position: const Duration(seconds: 20),
+          );
+          await pumpFocusAnimations(tester);
+          expect(playback.isRunning, isFalse);
+          expect(text.currentLineIndex, 1);
+          expect(_lineContent(_lines[1]), findsOneWidget);
+          expect(find.bySemanticsLabel(_lines[1]), findsWidgets);
+          expect(lineDecoration(tester, 1).color, isNot(Colors.transparent));
+          expectReadableLine(tester, 1, _lines[1]);
+          if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+        } finally {
+          semantics.dispose();
         }
-
-        final firstSpeech = text.speakCurrentLine();
-        await waitForSpeechCount(tester, tts, 1);
-        await pumpFocusAnimations(tester);
-        expect(text.isLineBeingSpoken(1), isTrue);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        final speakingDecoration = lineDecoration(tester, 1);
-        expect(speakingDecoration.color, isNot(Colors.transparent));
-        if (!focusMode) {
-          expect(speakingDecoration.color, isNot(selectedDecoration.color));
-        }
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        // Stop active speech without discarding the reader's current line.
-        // Before the fix this set the cursor to -1; focus mode then clamped to
-        // line zero and dimmed the line the user had selected.
-        await text.stopSpeaking();
-        await firstSpeech;
-        await pumpFocusAnimations(tester);
-        expect(text.currentLineIndex, 1);
-        expect(text.isLineBeingSpoken(1), isFalse);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expect(find.bySemanticsLabel(_lines[1]), findsWidgets);
-        expect(lineDecoration(tester, 1).color, selectedDecoration.color);
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        final secondSpeech = text.speakCurrentLine();
-        await waitForSpeechCount(tester, tts, 2);
-        await pumpFocusAnimations(tester);
-        expect(text.isLineBeingSpoken(1), isTrue);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        await tts.pause();
-        await tester.pump();
-        expect(tts.isPaused, isTrue);
-        expect(text.currentLineIndex, 1);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expect(lineDecoration(tester, 1).color, speakingDecoration.color);
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        await tts.resume();
-        await tester.pump();
-        expect(tts.isPaused, isFalse);
-        expect(text.isLineBeingSpoken(1), isTrue);
-        expect(lineDecoration(tester, 1).color, speakingDecoration.color);
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        // Switch line during speech. Starting the next preview stops the prior
-        // TTS request; its stale completion must not clear the new cursor.
-        text.setCurrentLine(2);
-        playback.startAt(2);
-        final thirdSpeech = text.speakCurrentLine();
-        await waitForSpeechCount(tester, tts, 3);
-        await pumpFocusAnimations(tester);
-        await secondSpeech;
-        expect(text.currentLineIndex, 2);
-        expect(text.isLineBeingSpoken(2), isTrue);
-        expect(_lineContent(_lines[2]), findsOneWidget);
-        expectReadableLine(tester, 2, _lines[2]);
-        if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
-
-        tts.completeSpeech(2);
-        await thirdSpeech;
-        await pumpFocusAnimations(tester);
-        expect(text.currentLineIndex, 2);
-        expect(text.isLineBeingSpoken(2), isFalse);
-        expect(_lineContent(_lines[2]), findsOneWidget);
-        expect(find.bySemanticsLabel(_lines[2]), findsWidgets);
-        expect(lineDecoration(tester, 2).color, isNot(Colors.transparent));
-        expectReadableLine(tester, 2, _lines[2]);
-        if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
-
-        // Exercise the separate audio-player path: the run and active line stay
-        // live through pause/resume, then the last selected line remains the
-        // fallback after the playback notifier clears on completion.
-        text.setCurrentLine(2);
-        playback.startAt(2);
-        player.setState(
-          PlaybackStatus.playing,
-          position: const Duration(seconds: 25),
-        );
-        await pumpFocusAnimations(tester);
-        expect(playback.isRunning, isTrue);
-        expect(player.isPlaying, isTrue);
-        expect(_lineContent(_lines[2]), findsOneWidget);
-        if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
-
-        player.setState(
-          PlaybackStatus.paused,
-          position: const Duration(seconds: 25),
-        );
-        await pumpFocusAnimations(tester);
-        expect(playback.isRunning, isTrue);
-        expect(player.isPlaying, isFalse);
-        expect(_lineContent(_lines[2]), findsOneWidget);
-        expectReadableLine(tester, 2, _lines[2]);
-        if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
-
-        player.setState(
-          PlaybackStatus.playing,
-          position: const Duration(seconds: 25),
-        );
-        await pumpFocusAnimations(tester);
-        expect(player.isPlaying, isTrue);
-        expectReadableLine(tester, 2, _lines[2]);
-        if (focusMode) expect(focusOpacity(tester, _lines[2]), 1);
-
-        text.setCurrentLine(1);
-        playback.startAt(1);
-        player.setState(
-          PlaybackStatus.playing,
-          position: const Duration(seconds: 15),
-        );
-        await pumpFocusAnimations(tester);
-        expect(text.currentLineIndex, 1);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-
-        playback.complete();
-        player.setState(
-          PlaybackStatus.completed,
-          position: const Duration(seconds: 20),
-        );
-        await pumpFocusAnimations(tester);
-        expect(playback.isRunning, isFalse);
-        expect(text.currentLineIndex, 1);
-        expect(_lineContent(_lines[1]), findsOneWidget);
-        expect(find.bySemanticsLabel(_lines[1]), findsWidgets);
-        expect(lineDecoration(tester, 1).color, isNot(Colors.transparent));
-        expectReadableLine(tester, 1, _lines[1]);
-        if (focusMode) expect(focusOpacity(tester, _lines[1]), 1);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
       },
       timeout: const Timeout(Duration(seconds: 20)),
     );

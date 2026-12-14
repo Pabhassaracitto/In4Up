@@ -405,7 +405,11 @@ class PlayerProvider extends ChangeNotifier
         // Lặp một bài (RepeatMode.one) — kể cả ở bài cuối của hàng đợi.
         unawaited(_repeatOrAdvance(currentSongPath));
       } else if (_queue.canGoNext) {
-        unawaited(_advanceAfterCompletion());
+        // LISTEN-REPEAT-001: lặp toàn danh sách ⇒ quét vòng cả khi còn bài
+        // phía sau — [A tốt, B xong, C lỗi nạp] phải quay về A, không chết ở
+        // cuối. Không lặp ⇒ giữ hợp đồng cũ (chỉ quét tới cuối).
+        unawaited(_advanceAfterCompletion(
+            wrap: repeatMode == RepeatMode.all));
       } else if (repeatMode == RepeatMode.all) {
         // Lặp toàn danh sách: hết bài cuối ⇒ quay về đầu hàng đợi.
         unawaited(_advanceAfterCompletion(wrap: true));
@@ -449,13 +453,13 @@ class PlayerProvider extends ChangeNotifier
 
   Future<void> _advanceAfterPlaybackError() async {
     final intent = _intentGeneration;
-    // LISTEN-REPEAT-001: lỗi ở bài cuối + lặp toàn danh sách ⇒ quay vòng về
-    // đầu (bài trước theo vòng tròn) thay vì chết vòng. Ngân sách = MỘT vòng
-    // không phát được bài nào; reset khi hết bài tự nhiên hoặc người dùng bấm
-    // phát — hết ngân sách ⇒ dừng như hợp đồng cũ, không quay vô tận.
-    final atTail = _queue.activeIndex >= _queue.length - 1;
+    // LISTEN-REPEAT-001: lỗi khi lặp toàn danh sách ⇒ quét VÒNG (một lượt,
+    // mỗi bài tối đa một lần) từ vị trí lỗi — bài tốt PHÍA TRƯỚC (ví dụ
+    // [A tốt, B lỗi, C lỗi nạp] ⇒ quay A) được tìm thấy thay vì chết ở cuối.
+    // Ngân sách = MỘT vòng không phát được bài nào; reset khi hết bài tự
+    // nhiên hoặc người dùng bấm phát — hết ngân sách ⇒ dừng như hợp đồng cũ,
+    // không quay vô tận. Không lặp toàn danh sách ⇒ giữ hợp đồng cũ.
     final wrap = repeatMode == RepeatMode.all &&
-        atTail &&
         _errorWrapLap < _queue.length;
     final advanced = await _queue.advanceAfterPlaybackError(wrap: wrap);
     if (wrap && advanced) _errorWrapLap++;

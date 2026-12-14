@@ -97,17 +97,21 @@ class PlaybackQueueController {
 
   /// Natural completion skips unavailable items at most once.
   ///
-  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — finishing the last item
-  /// restarts at the head instead of stopping. One wrap attempt is bounded by
-  /// one completion event per track (skipFailures scans the queue at most
-  /// once), so an empty/all-failing queue returns false and never spins.
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — finishing an item laps the
+  /// queue from the next position: a good track BEFORE the failure (e.g.
+  /// `[A, B done, C load-broken]` → A) is found instead of stopping at the
+  /// end. The lap visits each item at most once, so an all-failing queue
+  /// returns false and never spins.
   Future<bool> advanceAfterCompletion({bool wrap = false}) {
     if (_loading || _activeIndex < 0) {
       return Future<bool>.value(false);
     }
+    if (wrap) {
+      return _schedule((_activeIndex + 1) % _items.length,
+          resumePosition: false, skipFailures: true, wrap: true);
+    }
     if (_activeIndex >= _items.length - 1) {
-      if (!wrap) return Future<bool>.value(false);
-      return _schedule(0, resumePosition: false, skipFailures: true);
+      return Future<bool>.value(false);
     }
     return _schedule(_activeIndex + 1,
         resumePosition: false, skipFailures: true);
@@ -116,19 +120,21 @@ class PlaybackQueueController {
   /// A decoder can fail after loading succeeded. Mark that occurrence and try
   /// the remaining items only once, just as for an unavailable file.
   ///
-  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — a failure on the LAST item
-  /// restarts at the head (the circular "previous") instead of ending the
-  /// queue. The wrap scans at most once, so an all-failing queue returns false
-  /// and never spins.
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — the scan laps the queue
+  /// from the failed position, so a good track BEFORE the failure is found
+  /// (the circular "previous") instead of ending the queue. The lap visits
+  /// each item at most once, so an all-failing queue returns false and never
+  /// spins.
   Future<bool> advanceAfterPlaybackError({bool wrap = false}) {
     if (_loading || _activeIndex < 0) return Future<bool>.value(false);
     final failed = _activeIndex;
     _failedIndices.add(failed);
     _notify();
-    if (failed >= _items.length - 1) {
-      if (!wrap) return Future<bool>.value(false);
-      return _schedule(0, resumePosition: false, skipFailures: true);
+    if (wrap) {
+      return _schedule((failed + 1) % _items.length,
+          resumePosition: false, skipFailures: true, wrap: true);
     }
+    if (failed >= _items.length - 1) return Future<bool>.value(false);
     return _schedule(failed + 1, resumePosition: false, skipFailures: true);
   }
 
@@ -137,6 +143,7 @@ class PlaybackQueueController {
     required bool resumePosition,
     Duration? initialPosition,
     bool skipFailures = false,
+    bool wrap = false,
   }) {
     if (_disposed) return Future<bool>.value(false);
     final generation = ++_generation;
@@ -156,7 +163,13 @@ class PlaybackQueueController {
         // again. This avoids overlapping setAudioSource calls in just_audio.
         await previous;
         if (!isCurrent()) return false;
-        for (var candidate = index; candidate < _items.length; candidate++) {
+        // LISTEN-REPEAT-001: with [wrap] the skipFailures scan laps the queue
+        // once from `index` (each item at most once) so a good track before
+        // the failure is found; without it the scan still ends at the tail.
+        final lap = wrap && skipFailures && _items.isNotEmpty;
+        final tries = lap ? _items.length : _items.length - index;
+        for (var k = 0; k < tries; k++) {
+          final candidate = lap ? (index + k) % _items.length : index + k;
           if (!isCurrent()) return false;
           _cursor = candidate;
           _notify();

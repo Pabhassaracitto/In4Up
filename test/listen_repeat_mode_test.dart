@@ -506,6 +506,46 @@ void registerListenRepeatModeTests() {
       expect(player.wantsPlayback, isFalse);
       expect(player.queueIndex, 0);
     });
+
+    test('repeat-all: C lỗi nạp sau completion tại B ⇒ quay về A (ca HUB)',
+        () async {
+      final a = track('a');
+      final b = track('b');
+      final c = track('c');
+      audio.failures.add(c.source); // c lỗi nạp
+      await player.startQueue([a, b, c]);
+      player.setRepeatMode(RepeatMode.all);
+      await player.nextTrack(); // đang ở b
+      await flushEvents();
+
+      audio.complete(); // b hết bài → quét vòng: c lỗi nạp → quay a
+      await settleQueue();
+      expect(player.queueIndex, 0);
+      expect(player.currentSongPath, a.source);
+      expect(player.wantsPlayback, isTrue);
+      expect(audio.plays, [a.source, b.source, a.source]);
+      expect(player.queueFailedIndices, contains(2));
+    });
+
+    test('repeat-all: lỗi playback giữa hàng khi phần sau lỗi nạp ⇒ quay A',
+        () async {
+      final a = track('a');
+      final b = track('b');
+      final c = track('c');
+      audio.failures.add(c.source); // c lỗi nạp
+      await player.startQueue([a, b, c]);
+      player.setRepeatMode(RepeatMode.all);
+      await player.nextTrack(); // đang ở b
+      await flushEvents();
+
+      audio.playbackError(); // lỗi decoder tại b
+      await settleQueue();
+      expect(player.queueIndex, 0);
+      expect(player.currentSongPath, a.source);
+      expect(player.wantsPlayback, isTrue);
+      expect(audio.plays, [a.source, b.source, a.source]);
+      expect(player.queueFailedIndices, containsAll([1, 2]));
+    });
   });
   });
 }

@@ -198,6 +198,96 @@ void main() {
       expect(loads.length, 6); // 3 lần đầu + 3 lần quét — không thêm
     });
 
+    test('repeat-all completion laps back to a good track before the failure',
+        () async {
+      queue.dispose();
+      queue = PlaybackQueueController(
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          return item.source != 'c'; // c lỗi nạp vĩnh viễn
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      await queue.advanceAfterCompletion(); // → b
+      expect(queue.activeIndex, 1);
+
+      // Ca HUB: [A tốt, B xong, C lỗi nạp] — quét vòng phải tìm A,
+      // không chết ở cuối hàng.
+      expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
+      expect(queue.activeIndex, 0);
+      expect(queue.failedIndices, contains(2));
+      expect(loads, ['a', 'b', 'c', 'a']);
+      expect(queue.isLoading, isFalse);
+    });
+
+    test('repeat-all playback error mid-queue laps to the good track before',
+        () async {
+      queue.dispose();
+      queue = PlaybackQueueController(
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          return item.source != 'c';
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      await queue.advanceAfterCompletion(); // → b
+      expect(queue.activeIndex, 1);
+
+      expect(await queue.advanceAfterPlaybackError(wrap: true), isTrue);
+      expect(queue.activeIndex, 0);
+      expect(queue.failedIndices, containsAll([1, 2]));
+      expect(loads, ['a', 'b', 'c', 'a']);
+      expect(queue.isLoading, isFalse);
+    });
+
+    test('without wrap a mid-queue failure still ends at the tail (no lap)',
+        () async {
+      queue.dispose();
+      queue = PlaybackQueueController(
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          return item.source != 'c';
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      await queue.advanceAfterCompletion(); // → b
+
+      expect(await queue.advanceAfterCompletion(), isFalse);
+      expect(queue.activeIndex, -1);
+      expect(loads, ['a', 'b', 'c']); // không quay lại a
+      expect(queue.isLoading, isFalse);
+    });
+
+    test('a lap is cancelled when the intent changes mid-scan', () async {
+      queue.dispose();
+      final gate = Completer<void>();
+      queue = PlaybackQueueController(
+        loadTrack: (item, resume, initial, isCurrent) async {
+          loads.add(item.source);
+          if (item.source == 'c') await gate.future;
+          return item.source != 'c';
+        },
+        onLoaded: (item) => starts.add(item.source),
+        onChanged: () {},
+      );
+      expect(await queue.replace([track('a'), track('b'), track('c')]), isTrue);
+      await queue.advanceAfterCompletion(); // → b
+
+      final pending = queue.advanceAfterCompletion(wrap: true);
+      await pumpEventQueue(); // vòng quét đã tới c và bị kẹp ở gate
+      queue.cancelPending(); // đổi/hủy intent giữa chừng
+      gate.complete();
+      expect(await pending, isFalse);
+      expect(loads, ['a', 'b', 'c']); // không tải thêm sau khi hủy
+      expect(queue.isLoading, isFalse);
+    });
+
     test('all remaining files failing terminates and leaves errors visible',
         () async {
       queue.dispose();

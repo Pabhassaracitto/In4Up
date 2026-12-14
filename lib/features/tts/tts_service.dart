@@ -1957,7 +1957,20 @@ class TtsService extends ChangeNotifier {
       speed: kLocalTtsCacheSpeed,
       pitch: kLocalTtsCachePitch,
     );
-    final pending = _localInFlight[key];
+
+    // RACE-NGHIỆM-THU (0→1): chụp bộ sinh giọng **trước khi tổng hợp bắt đầu**
+    // và GIỮ LUÔN GIÁ TRỊ 0. `VoiceGeneration` khác `null`: `null` = không áp
+    // dụng kiểm (không có giọng), còn `generation == 0` = đã chụp thật một giọng
+    // chưa từng tạo lại — phải ghi thẳng 0, KHÔNG đọc lại bộ sinh lúc ghi (nếu
+    // người dùng tạo lại giọng trong lúc tổng hợp, 0 sẽ bị đánh tráo thành 1).
+    final capture = await _cache.captureVoiceGeneration(voiceId);
+    // Chỉ là điểm chèn của TEST (mặc định null ⇒ không tốn gì trên đường thật).
+    if (hookBetweenQueueAndSynth != null) await hookBetweenQueueAndSynth();
+
+    // Khoá in-flight phải gồm cả BỘ SINH: một lượt đọc MỚI sau khi tạo lại giọng
+    // không được chờ và nhận audio của lượt cũ đang chạy (bộ sinh khác).
+    final flightKey = '$key#${capture?.generation ?? 'x'}';
+    final pending = _localInFlight[flightKey];
     if (pending != null) {
       final path = await pending;
       if (path != null) return (path: path, fromCache: false);
@@ -1966,17 +1979,9 @@ class TtsService extends ChangeNotifier {
     }
 
     final completer = Completer<String?>();
-    _localInFlight[key] = completer.future;
+    _localInFlight[flightKey] = completer.future;
     String? path;
     var fromCache = false;
-    // RACE-NGHIỆM-THU: chụp bộ sinh giọng **trước** khi tổng hợp bắt đầu (kể cả
-    // thời gian xếp hàng chờ engine). Audio sinh ra sau mốc này thuộc về bộ sinh
-    // đã chụp; nếu người dùng tạo lại giọng trong lúc tổng hợp/chờ, bản ghi vẫn
-    // mang bộ sinh CŨ và `get` loại bỏ. Đọc bộ sinh ở `put` (sau khi tổng hợp
-    // xong) sẽ đóng dấu bộ sinh MỚI cho audio cũ ⇒ đúng race được báo.
-    final capture = await _cache.voiceCapture(voiceId);
-    // Chỉ là điểm chèn của TEST (mặc định null ⇒ không tốn gì trên đường thật).
-    if (hookBetweenQueueAndSynth != null) await hookBetweenQueueAndSynth();
     try {
       await _localSynthGate.acquire(foreground: foreground);
       try {
@@ -1998,7 +2003,7 @@ class TtsService extends ChangeNotifier {
               modelVariant: modelVariant,
               speed: kLocalTtsCacheSpeed,
               pitch: kLocalTtsCachePitch,
-              capturedGeneration: capture,
+              capture: capture,
             );
           }
         }
@@ -2007,8 +2012,8 @@ class TtsService extends ChangeNotifier {
       }
     } finally {
       completer.complete(path);
-      if (identical(_localInFlight[key], completer.future)) {
-        _localInFlight.remove(key);
+      if (identical(_localInFlight[flightKey], completer.future)) {
+        _localInFlight.remove(flightKey);
       }
     }
     return path == null ? null : (path: path, fromCache: fromCache);

@@ -60,17 +60,23 @@ void main() {
     String engine = 'vieneu_tts',
     String lang = 'vi-VN',
     int fill = 7,
-  }) =>
-      cache.put(
-        text: text,
-        language: lang,
-        engineId: engine,
-        audioData: _audio(fill),
-        voiceId: voiceId,
-        modelVariant: 'q8_0',
-        speed: kLocalTtsCacheSpeed,
-        pitch: kLocalTtsCachePitch,
-      );
+  }) async {
+    // Đường thật LUÔN chụp bộ sinh trước khi tổng hợp rồi truyền vào `put`;
+    // helper mô phỏng đúng thế (ở đây không có bước tổng hợp nên chụp ngay
+    // trước put là tương đương).
+    final capture = await cache.captureVoiceGeneration(voiceId);
+    return cache.put(
+      text: text,
+      language: lang,
+      engineId: engine,
+      audioData: _audio(fill),
+      voiceId: voiceId,
+      modelVariant: 'q8_0',
+      speed: kLocalTtsCacheSpeed,
+      pitch: kLocalTtsCachePitch,
+      capture: capture,
+    );
+  }
 
   group('TtsCache — vô hiệu hoá theo bộ sinh giọng', () {
     test('ghi cache → tạo lại CÙNG giọng ⇒ cache giọng đó MẤT, giọng khác CÒN',

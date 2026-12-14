@@ -19,6 +19,7 @@
 // Nếu bước 3 đọc bộ sinh tại lúc ghi, nó thấy 2 ⇒ audio CŨ được đóng dấu 2 ⇒
 // `get` thấy khớp ⇒ phát lại bản hỏng. Bản sửa: ghi bộ sinh đã chụp ở bước 1.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -176,8 +177,11 @@ void main() {
 
   test('giọng CHƯA từng tạo lại (bộ sinh 0) không bị ảnh hưởng bởi race',
       () async {
-    // Engine online / giọng clone cũ: `voiceCapture` trả null, không kiểm.
-    expect(await cache.voiceCapture('vi-VN-NamMinhNeural'), isNull);
+    // KHÁC HẲN `null`: giọng không có voiceId mới là null. Giọng chưa từng tạo
+    // lại chụp được giá trị 0 — phải giữ nguyên 0 này.
+    final capture = await cache.captureVoiceGeneration('vi-VN-NamMinhNeural');
+    expect(capture, isNotNull);
+    expect(capture!.generation, 0);
 
     await service().debugLocalChunkAudio(
       engineId: 'vieneu_tts',
@@ -185,7 +189,8 @@ void main() {
       lang: 'vi-VN',
       voiceId: 'giong_moi',
       modelVariant: 'q8_0',
-      synthesize: () async => TtsResult.successBytes(data: _audio(), engine: 'vieneu_tts'),
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(), engine: 'vieneu_tts'),
     );
 
     // bump MỘT giọng khác không được làm mất bản ghi này.
@@ -193,17 +198,170 @@ void main() {
     expect(await read('Câu của giọng mới', 'giong_moi'), isNotNull);
   });
 
-  test('bộ sinh được chụp TRƯỚC khi xếp hàng, không phải sau khi tổng hợp',
+  test('bản chụp là hằng số tại thời điểm chụp, không phải getter sống',
       () async {
     const voice = 'thu_ba';
     await cache.bumpVoiceGeneration(voice); // ⇒ 1
 
-    final captureBefore = await cache.voiceCapture(voice);
-    expect(captureBefore, 1);
-    // Bản chụp phải là hằng số tại thời điểm chụp, không phải getter sống.
+    final captureBefore = await cache.captureVoiceGeneration(voice);
+    expect(captureBefore, isNotNull);
+    expect(captureBefore!.generation, 1);
+
     await cache.bumpVoiceGeneration(voice); // ⇒ 2
-    expect(captureBefore, 1);
-    expect(await cache.isVoiceCaptureCurrent(voice, captureBefore), isFalse,
+    expect(captureBefore.generation, 1,
+        reason: 'Bản chụp đã lấy thì không đổi theo bộ sinh hiện hành');
+    expect(await cache.isVoiceGenerationCurrent(captureBefore), isFalse,
         reason: 'Bản chụp cũ phải được nhận ra là đã lỗi thời');
+  });
+
+  test('RACE 0→1: giọng chưa từng bump, tạo lại TRONG LÚC tổng hợp ⇒ audio cũ '
+      'không được đóng dấu bộ sinh 1', () async {
+    // Đây là khe HUB chỉ đúng: `voiceCapture` cũ trả `null` khi generation=0.
+    // Nếu giá trị 0 bị biến thành "không truyền", `put` sẽ đọc bộ sinh hiện hành
+    // (=1) lúc ghi và đóng dấu 1 cho audio sinh từ tham chiếu CŨ.
+    const voice = 'giong_0_1';
+    const text = 'Câu của giọng 0 tới 1';
+    expect(await cache.voiceGeneration(voice), 0, reason: 'bắt đầu từ 0');
+
+    var bumped = false;
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      betweenQueueAndSynth: () async {
+        if (bumped) return;
+        bumped = true;
+        await cache.bumpVoiceGeneration(voice); // 0 → 1
+      },
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(), engine: 'vieneu_tts'),
+    );
+    expect(bumped, isTrue);
+
+    expect(await read(text, voice), isNull,
+        reason: 'Audio sinh từ tham chiếu khi bộ sinh=0 KHÔNG được mang bộ sinh 1 '
+            '— nếu không, người dùng nghe lại bản hỏng sau khi tạo lại giọng');
+    // Không được để lại audio trong vùng cache (nháp nằm ở _stale/, ngoài LRU).
+    final cached = Directory(temp.path)
+        .listSync()
+        .whereType<File>()
+        .where((f) => !f.path.endsWith('.json'))
+        .toList();
+    expect(cached, isEmpty,
+        reason: 'Không được publish bản ghi của bộ sinh cũ vào cache');
+  });
+
+  test('hai caller cùng đoạn, tạo lại giọng ở giữa ⇒ caller MỚI không nhận '
+      'audio cũ của caller cũ', () async {
+    // HUB chỉ: `_localInFlight` theo key không gồm generation nên lượt đọc mới
+    // sau bump có thể chờ và nhận path của lượt cũ đang chạy.
+    const voice = 'giong_hai_caller';
+    const text = 'Câu hai caller';
+
+    // Caller A (bộ sinh 0) bắt đầu; synth của A bị hoãn bằng gate.
+    final gate = Completer<void>();
+    final startedA = Completer<void>();
+    final futureA = service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async {
+        startedA.complete();
+        await gate.future;
+        // Audio của A sinh từ tham chiếu CŨ (bộ sinh 0).
+        return TtsResult.successBytes(data: _audio(1), engine: 'vieneu_tts');
+      },
+    );
+    await startedA.future;
+
+    // Tạo lại giọng ⇒ 0 → 1. Caller B cho CÙNG đoạn, bộ sinh 1.
+    await cache.bumpVoiceGeneration(voice);
+    final futureB = service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(2), engine: 'vieneu_tts'),
+    );
+
+    // Cho A xong; B phải dùng audio của B (bộ sinh 1), không phải của A.
+    gate.complete();
+    final resultA = await futureA;
+    final resultB = await futureB;
+
+    // Bản của bộ sinh hiện hành (1) phải là bản B đã tạo và dùng được.
+    final hit = await read(text, voice);
+    expect(hit, isNotNull, reason: 'Bản của bộ sinh 1 phải có trong cache');
+    expect(resultB, isNotNull);
+    expect(File(hit!).readAsBytesSync(), _audio(2),
+        reason: 'Cache phải giữ audio của caller MỚI (bộ sinh 1), không phải A');
+    // A dùng audio của chính A (để phát nốt lượt đang chờ) nhưng KHÔNG nằm
+    // trong vùng cache.
+    expect(resultA, isNotNull);
+    expect(File(resultA!.path).readAsBytesSync(), _audio(1));
+    expect(resultA.path.startsWith('${temp.path}/_stale/'), isTrue,
+        reason: 'Audio cũ chỉ được thành tệp nháp, ngoài vùng cache');
+    expect(resultB!.path, isNot(resultA.path));
+  });
+
+  test('audio cũ xong MUỘN không ghi đè audio mới cùng key', () async {
+    const voice = 'giong_ghi_de';
+    const text = 'Câu ghi đè';
+    await cache.bumpVoiceGeneration(voice); // 1
+
+    // Bản MỚI (bộ sinh 1) đã vào cache trước.
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(9), engine: 'vieneu_tts'),
+    );
+    final hitBefore = await read(text, voice);
+    expect(hitBefore, isNotNull);
+
+    // Tạo lại giọng ⇒ 2. Lượt cũ đang chạy (chụp 1) ghi muộn qua put(capture:1).
+    await cache.bumpVoiceGeneration(voice); // 2
+    // Mô phỏng audio bộ sinh 1 ghi muộn SAU bản bộ sinh 2 đã có:
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts',
+      chunk: text,
+      lang: 'vi-VN',
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(5), engine: 'vieneu_tts'),
+    );
+    // Cache giờ giữ bản bộ sinh 2 (fill 5).
+    final hit = await read(text, voice);
+    expect(hit, isNotNull);
+    expect(File(hit!).readAsBytesSync(), _audio(5));
+
+    // Giờ một lượt bộ sinh CŨ (1) ghi đè trực tiếp qua put: phải bị từ chối.
+    final stalePath = await cache.put(
+      text: text,
+      language: 'vi-VN',
+      engineId: 'vieneu_tts',
+      audioData: _audio(1),
+      voiceId: voice,
+      modelVariant: 'q8_0',
+      speed: kLocalTtsCacheSpeed,
+      pitch: kLocalTtsCachePitch,
+      capture: VoiceGeneration(voice, 1),
+    );
+    expect(stalePath.startsWith('${temp.path}/_stale/'), isTrue,
+        reason: 'Bộ sinh cũ không được ghi vào vị trí cache');
+    final hitAfter = await read(text, voice);
+    expect(hitAfter, isNotNull);
+    expect(File(hitAfter!).readAsBytesSync(), _audio(5),
+        reason: 'Audio MỚI cùng key phải còn nguyên, không bị ghi đè');
   });
 }

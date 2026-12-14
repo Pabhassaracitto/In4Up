@@ -146,6 +146,23 @@ Ghi chú để người sau không "sửa" sai: bỏ `continue-on-error` khi **c
 đỏ vĩnh viễn; xoá bước advisory = tính năng mất phòng vệ âm thầm. Pin THUẦN giữ **cả hai
 chiều** đó (test "tầng widget là ADVISORY có chủ đích, không phải bị bỏ quên").
 
+### Lượt thứ ba — CỔNG XANH TOÀN BỘ (run 49211244457, head `5ae1fa6a`)
+
+| Bước / workflow | Kết quả | Thời gian |
+|---|---|---|
+| 21 `Read IPA layout and gesture widget tests` | 🟢 | |
+| 22 `Linux shell tests` (9 tệp) | 🟢 | |
+| **23 `pin hợp đồng khôi phục tab (THUẦN, gate)`** | 🟢 **success — `flutter test` THẬT SỰ đã chạy** | **4 giây** (04:22:17 → 04:22:21) |
+| 24 `hành vi thật (widget, ADVISORY)` | 🟡 `success` qua `continue-on-error` — nhưng **chết đúng 4m00s** = chạm trần | 04:22:21 → 04:26:21 |
+| 25 Upload logs · 26 Wordlist | 🟢 / 🟢 | |
+| **Job `analyze-and-locale-test`** | 🟢 **success, 0 bước đỏ** | |
+| Toàn run + `Design guard` + `Số liệu README` + `Deploy Flutter web` | 🟢 cả bốn | |
+
+Nói cho đúng, không tô hồng: bước 24 hiện `success` **chỉ vì `continue-on-error`**; nó
+**không chạy xong 28 ca** — nó bị cắt ở trần 4 phút đúng như hai lượt trước. Cái đã thay đổi
+là: nó **không còn ăn hết ngân sách job**, cổng thật (bước 23) **có phán quyết thật trong 4
+giây**, và log của cả hai tầng **luôn được upload** (`if: always()`).
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

@@ -2045,7 +2045,9 @@ class TtsService extends ChangeNotifier {
       foreground: foreground,
       onFailure: (_) {},
       hookBetweenQueueAndSynth: betweenQueueAndSynth,
-      synthesize: synthesize ?? () async => TtsResult.failure('test'),
+      synthesize: synthesize ??
+          () async =>
+              TtsResult.failure(error: 'test', engine: 'test'),
     );
   }
 

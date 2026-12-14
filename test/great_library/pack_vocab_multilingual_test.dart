@@ -41,11 +41,30 @@ PackContents _pack(String id, String target, String text, {int version = 1}) =>
       mediaFiles: const {},
     );
 
+// Exercise actual ZIP creation, manifest validation, both hashes, and the same
+// unpacked contents that go to the production sink. Fixtures are synthetic;
+// this does not validate or grant rights to the Owner's source material.
+PackContents _verifiedArchive(PackContents contents) {
+  final archive = PackFile.build(
+    manifest: contents.manifest.copyWith(
+      author: const PackAuthor(uid: 'test', displayName: 'Test fixture'),
+      entryCount: 1,
+    ),
+    dataFiles: contents.dataFiles,
+    mediaFiles: contents.mediaFiles,
+  );
+  expect(PackFile.verify(archive.bytes, expectedFileSha256: archive.fileSha256),
+      isEmpty);
+  expect(PackFile.verify(archive.bytes, expectedFileSha256: '0' * 64),
+      contains('file-sha256-mismatch'));
+  return PackFile.extract(archive.bytes);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   late VocabularyProvider vocabulary;
-  late MemoryInstalledPackStore store;
+  late PrefsInstalledPackStore store;
   late PackImportService service;
 
   setUpAll(() async {
@@ -58,7 +77,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     vocabulary = VocabularyProvider();
-    store = MemoryInstalledPackStore();
+    store = PrefsInstalledPackStore();
     service = PackImportService(
       vocabSink: GlVocabPackSink(vocabulary: vocabulary),
       audioSink: _Audio(), imageSink: _Image(), installedStore: store,
@@ -76,8 +95,8 @@ void main() {
 
   for (final reverse in [false, true]) {
     test('both target meanings survive import and reload (reverse=$reverse)', () async {
-      final vi = _pack('pack_vi', 'vi', 'bình an');
-      final zh = _pack('pack_zh', 'zh-TW', '平安');
+      final vi = _verifiedArchive(_pack('pack_vi', 'vi', 'bình an'));
+      final zh = _verifiedArchive(_pack('pack_zh', 'zh-TW', '平安'));
       final first = reverse ? zh : vi;
       final second = reverse ? vi : zh;
       expect((await service.importPack(first)).status, PackImportStatus.imported);
@@ -106,6 +125,9 @@ void main() {
       expect(loaded.libraryMeanings.map((m) => m.text).toSet(), {'bình an', '平安'});
       expect(loaded.understand, .7);
       expect(await store.readAll(), {'pack_vi': 1, 'pack_zh': 1});
+      // A fresh store instance reads the installed versions from preferences.
+      expect(await PrefsInstalledPackStore().readAll(),
+          {'pack_vi': 1, 'pack_zh': 1});
     });
   }
 

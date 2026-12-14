@@ -12,6 +12,7 @@ import 'package:in4up/features/great_library/services/pack_file.dart';
 import 'package:in4up/features/great_library/services/pack_import_service.dart';
 import 'package:in4up/features/great_library/services/pack_import_sinks_io.dart';
 import 'package:in4up/features/translation/glossary/glossary_store.dart';
+import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/widgets/vocab_entry_meta.dart';
@@ -242,6 +243,8 @@ void main() {
           LibraryMeaning(packId: 'z1', targetLanguage: 'zh', text: '平安'),
         ]);
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: SingleChildScrollView(
         child: VocabEntryMetaInfo(entry: entry),
       )),

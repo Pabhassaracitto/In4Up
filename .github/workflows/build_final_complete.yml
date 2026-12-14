@@ -379,6 +379,40 @@ jobs:
         shell: bash
         run: bash scripts/ci/android_verify_apk_signed.sh build/app/outputs/flutter-apk/in4up-Android-*.apk
 
+      # Do not publish a beta as an in-place update based on version alone.
+      # Compare the *actual output APK* against the last published beta.
+      - name: Verify Android beta can update prior beta
+        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -s android/key.properties ] || { echo '::error::Release keystore absent; debug-signed beta cannot be published as an update.'; exit 1; }
+          mkdir -p "$RUNNER_TEMP/previous-beta"
+          gh release download 1.40.2-Beta --pattern 'in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk' --dir "$RUNNER_TEMP/previous-beta"
+          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk"
+          echo '817a3c99b8d8f0e0ebb80183d291ebbcf28a6f509ae047ecd1147bbfd1e0aab4  '"$old" | sha256sum -c -
+          shopt -s nullglob
+          apks=(build/app/outputs/flutter-apk/in4up-Android-*.apk)
+          [ "${#apks[@]}" -eq 1 ] || { echo '::error::Expected exactly one Android beta APK.'; exit 1; }
+          new="${apks[0]}"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          old_badge=$("$tools/aapt" dump badging "$old" | head -1)
+          new_badge=$("$tools/aapt" dump badging "$new" | head -1)
+          echo "Previous: $old_badge"
+          echo "New: $new_badge"
+          [[ "$old_badge" == *"name='com.in4up'"* && "$new_badge" == *"name='com.in4up'"* ]] || { echo '::error::Android application ID mismatch.'; exit 1; }
+          old_code=$(printf '%s\n' "$old_badge" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          new_code=$(printf '%s\n' "$new_badge" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ -n "$old_code" ] && [ -n "$new_code" ] && [ "$new_code" -gt "$old_code" ] || { echo '::error::Android versionCode does not increase.'; exit 1; }
+          "$tools/apksigner" verify --print-certs "$old" > "$RUNNER_TEMP/old-cert.txt"
+          "$tools/apksigner" verify --print-certs "$new" > "$RUNNER_TEMP/new-cert.txt"
+          old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/old-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          new_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/new-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [ -n "$old_sha" ] && [ "$old_sha" = "$new_sha" ] || { echo '::error::Android APK signer differs from the previously published beta.'; exit 1; }
+          echo 'Verified: same application ID and signer, increased versionCode.'
+
       # LƯỚI AN TOÀN PSRC-G2P-LOAD (beta 1.34.0): người dùng import đủ model +
       # sea_g2p.bin + giọng mà engine vẫn chết ở "could not load the sea-g2p
       # library" — workflow phát hành trước đây KHÔNG kiểm .so nào trong APK.

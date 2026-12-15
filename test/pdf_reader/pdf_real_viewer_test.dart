@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:hive/hive.dart';
 import 'package:pdfium_flutter/pdfium_flutter.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -78,7 +80,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(ChangeNotifierProvider<VocabularyProvider>.value(
+    const imageKey = Key('reader-image');
+    await tester.pumpWidget(RepaintBoundary(key: imageKey, child: ChangeNotifierProvider<VocabularyProvider>.value(
       value: vocab,
       child: MaterialApp(
         theme: AppTheme.dark(), locale: const Locale('vi'),
@@ -86,7 +89,7 @@ void main() {
         localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
         home: PdfReaderScreen(pdfPath: '${hiveDir.path}/fixture.pdf'),
       ),
-    ));
+    )));
     await tester.pump(const Duration(milliseconds: 300));
     final controller = tester.widget<PdfToolbar>(find.byType(PdfToolbar)).controller;
     // PDFium loads asynchronously on a native isolate: give it real time as
@@ -100,6 +103,29 @@ void main() {
     expect(controller.isDocumentLoaded, isTrue, reason: 'real PDF must load');
     expect(controller.totalPages, greaterThan(0));
     expect(find.byType(PdfViewer), findsOneWidget);
+    Future<int> brightPixels() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(imageKey));
+      final count = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        final bytes = pixels!.buffer.asUint8List();
+        var bright = 0;
+        for (var i = 0; i < bytes.length; i += 4) {
+          if (bytes[i] > 220 && bytes[i + 1] > 220 && bytes[i + 2] > 220) bright++;
+        }
+        return bright;
+      });
+      return count!;
+    }
+    // Wait for native page rasterization, not just the presence of a widget.
+    var before = 0;
+    for (var i = 0; i < 50 && before < 1000; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+      before = await brightPixels();
+    }
+    expect(before, greaterThan(1000), reason: 'rendered white PDF page must be visible');
     // The toolbar can scroll on a narrow phone; reach the real translate button.
     await tester.ensureVisible(find.byIcon(Icons.translate));
     await tester.pump(const Duration(milliseconds: 300));
@@ -109,6 +135,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(PdfPageTranslatePanel), findsOneWidget);
     expect(find.byType(PdfViewer), findsOneWidget);
+    expect(await brightPixels(), greaterThan(1000), reason: 'translation must not cover the PDF with a dark layer');
     expect(find.byType(PdfToolbar), findsOneWidget);
     controller.hidePageTranslatePanel();
     await tester.pump(const Duration(milliseconds: 300));
@@ -138,6 +165,7 @@ void main() {
     expect(find.byType(PdfToolbar), findsOneWidget);
     expect(find.textContaining('Hello real PDF selection'), findsWidgets);
     expect(find.byType(PdfViewer), findsOneWidget);
+    expect(await brightPixels(), greaterThan(1000), reason: 'selection must not cover the PDF with a dark layer');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

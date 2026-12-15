@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
 import 'package:pdfium_flutter/pdfium_flutter.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -32,7 +33,15 @@ void main() {
       Hive.init(hiveDir.path);
       await Hive.openBox<String>('pdf_annotations');
     });
-    addTearDown(() async { await Hive.close(); await hiveDir.delete(recursive: true); });
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, (call) async => hiveDir.path);
+    addTearDown(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, null);
+      await Hive.close();
+      await hiveDir.delete(recursive: true);
+    });
     MascotBubbleVisibility.instance.debugReset(visible: true);
     final service = translationTestService(google: RecordingTranslationEngine('google_free'));
     TranslationService.debugSetInstance(service);

@@ -40,9 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/prior"
-          gh release download 1.40.2-Beta --pattern 'in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk' --dir "$RUNNER_TEMP/prior"
-          apk="$RUNNER_TEMP/prior/in4up-Android-arm64-v8a-1.40.2-Beta-ab0cf.apk"
-          echo '817a3c99b8d8f0e0ebb80183d291ebbcf28a6f509ae047ecd1147bbfd1e0aab4  '"$apk" | sha256sum -c -
+          gh release download 1.40.1-Beta --pattern 'in4up-Android-arm64-v8a-1.40.1-Beta-a31f7.apk' --dir "$RUNNER_TEMP/prior"
+          apk="$RUNNER_TEMP/prior/in4up-Android-arm64-v8a-1.40.1-Beta-a31f7.apk"
+          echo '7fbc740cbf379ae47677b634c76112e40e50e45dd86cd664e23689f81967a5e3  '"$apk" | sha256sum -c -
           sdkmanager 'build-tools;35.0.0' >/dev/null
           command -v gh >/dev/null
           echo 'Downloaded previous APK and located Android SDK tools.'
@@ -51,9 +51,9 @@ jobs:
           echo "$badging"
           [[ "$badging" == *"name='com.in4up'"* ]] || { echo '::error::Previous APK application ID is not com.in4up.'; exit 1; }
           old_code=$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          [ -n "$old_code" ] && [ "$old_code" -lt 48 ] || { echo '::error::Proposed versionCode 48 is not above the published APK.'; exit 1; }
+          [ -n "$old_code" ] && [ "$old_code" -lt 51 ] || { echo '::error::Proposed versionCode 51 is not above the published APK.'; exit 1; }
           "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/previous-cert.txt"
           old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/previous-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           new_sha=$(keytool -list -v -keystore android/app/in4up-release.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')
           [ -n "$old_sha" ] && [ -n "$new_sha" ] && [ "$old_sha" = "$new_sha" ] || { echo '::error::Previous APK and release keystore signer differ; cannot promise in-place update.'; exit 1; }
-          echo 'Verified: same application ID and signing certificate; proposed versionCode 48 is greater.'
+          echo 'Verified: same application ID and signing certificate; proposed versionCode 51 is greater.'

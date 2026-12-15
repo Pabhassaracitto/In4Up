@@ -54,7 +54,7 @@ void main() {
     final controller = tester.widget<PdfToolbar>(find.byType(PdfToolbar)).controller;
     // The toolbar can scroll on a narrow phone; reach the real translate button.
     await tester.ensureVisible(find.byIcon(Icons.translate));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.translate));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

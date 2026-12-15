@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/core/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/features/pdf_reader/models/pdf_word_info.dart';
@@ -43,7 +46,12 @@ void main() {
       await AppGlassSettings.setEnabled(glass);
       await tester.pumpWidget(ChangeNotifierProvider<VocabularyProvider>.value(
         value: vocab,
-        child: MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+        child: MaterialApp(
+        theme: AppTheme.dark(glass: glass),
+        locale: const Locale('vi'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+        home: Scaffold(body: Builder(builder: (context) =>
           TextButton(onPressed: () => PdfWordTapSheet.show(context,
             const PdfWordInfo(text: 'Hello', bounds: Rect.zero, pageIndex: 0), controller),
             child: const Text('open'))))),

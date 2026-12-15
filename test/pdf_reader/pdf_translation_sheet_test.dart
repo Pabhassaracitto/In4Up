@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/core/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_language.dart';
 import 'package:in4up/core/theme/app_glass.dart';
@@ -15,7 +18,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await AppGlassSettings.setEnabled(glass);
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark(glass: glass),
+        locale: const Locale('vi'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+        home: Scaffold(body: Builder(builder: (context) =>
         TextButton(onPressed: () => showTranslationLanguagePicker(
           context, sourceLanguage: AppLanguageCatalog.english,
           currentTarget: AppLanguageCatalog.vietnamese,

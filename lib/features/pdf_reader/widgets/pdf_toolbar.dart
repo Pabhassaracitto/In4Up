@@ -99,6 +99,12 @@ class PdfToolbar extends StatelessWidget {
                 ),
               ),
               Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+              SizedBox(
+                width: 100,
                 child: Text(
                   title,
                   style: const TextStyle(
@@ -194,6 +200,10 @@ class PdfToolbar extends StatelessWidget {
                 readerThemeState: readerThemeState,
                 onBatchSavePage: onBatchSavePage,
                 onOpenOcrSheet: onOpenOcrSheet,
+              ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

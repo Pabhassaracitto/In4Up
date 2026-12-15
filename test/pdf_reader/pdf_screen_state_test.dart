@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/theme/app_theme.dart';
@@ -18,6 +21,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('real reader rebuilds for translation and selection', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    final hiveDir = await Directory.systemTemp.createTemp('pdf-screen-test-');
+    Hive.init(hiveDir.path);
+    addTearDown(() async { await Hive.close(); await hiveDir.delete(recursive: true); });
     MascotBubbleVisibility.instance.debugReset(visible: true);
     final service = translationTestService(google: RecordingTranslationEngine('google_free'));
     TranslationService.debugSetInstance(service);

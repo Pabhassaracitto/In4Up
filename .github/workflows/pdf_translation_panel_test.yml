@@ -20,4 +20,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter test test/pdf_reader/pdf_page_translate_panel_test.dart --concurrency=1 -r expanded
+      - name: Test panel and annotate errors
+        run: |
+          set +e
+          flutter test test/pdf_reader/pdf_page_translate_panel_test.dart --concurrency=1 -r expanded > panel.log 2>&1
+          code=$?
+          cat panel.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py panel.log "PDF translation panel" 8
+            tail -60 panel.log | sed 's/%/%25/g;s//%0D/g;s/$/%0A/' | tr -d '\n' | xargs -0 -I{} echo "::error title=PDF test output::{}"
+          fi
+          exit "$code"

@@ -118,7 +118,7 @@ class WidgetSnapshotBuilder {
       tapToFlipHint: tr('Chạm thẻ để xem nghĩa'),
       dueUnitLabel: tr('từ đến hạn'),
       allDoneBadge: tr('Đã hoàn thành hôm nay'),
-      spotlightHeader: tr('TỪ ĐẬP VÀO MẮT'),
+      spotlightHeader: tr('TỪ VỰNG NỔI BẬT'),
       spotlightEmptyHint:
           tr('Lưu từ mới khi Đọc hoặc Tra từ để từ xuất hiện tại đây'),
       spotlightReasonLapse: tr('Hay quên'),

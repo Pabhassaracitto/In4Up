@@ -34816,6 +34816,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'คำ',
     'ja': '単語',
   },
+  'TỪ VỰNG NỔI BẬT': {
+    'en': 'WORD SPOTLIGHT',
+    'zh': '醒目生词',
+    'zh_TW': '醒目生詞',
+    'hi': 'शब्द स्पॉटलाइट',
+    'si': 'වචන ඉස්මතු කිරීම',
+    'my': 'စကားလုံး မီးမောင်းထိုး',
+    'th': 'คำศัพท์เด่นติดตา',
+    'ja': '単語スポットライト',
+  },
   'TỪ ĐẬP VÀO MẮT': {
     'en': 'WORD SPOTLIGHT',
     'zh': '醒目生词',
@@ -35235,6 +35245,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'ဤစာသားရှိ စကားလုံးများ',
     'th': 'คำศัพท์ในข้อความนี้',
     'ja': 'この文章の語彙',
+  },
+  'Từ vựng nổi bật': {
+    'en': 'Word Spotlight',
+    'zh': '醒目生词',
+    'zh_TW': '醒目生詞',
+    'hi': 'शब्द स्पॉटलाइट',
+    'si': 'වචන ඉස්මතු කිරීම',
+    'my': 'စကားလုံး မီးမောင်းထိုး',
+    'th': 'คำศัพท์เด่นติดตา',
+    'ja': '単語スポットライト',
   },
   'Từ Đập Vào Mắt': {
     'en': 'Word Spotlight',

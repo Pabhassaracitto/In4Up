@@ -5,6 +5,9 @@ import 'package:in4up/features/pdf_reader/pdf_reader_controller.dart';
 import 'package:in4up/features/pdf_reader/widgets/pdf_page_translate_panel.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:in4up/features/translation/translation_service.dart';
+
+import '../translation/support/translation_fakes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _PanelController extends ChangeNotifier implements PdfReaderController {
@@ -39,7 +42,16 @@ class _PanelController extends ChangeNotifier implements PdfReaderController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  late TranslationService service;
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    service = translationTestService(google: RecordingTranslationEngine('google_free'));
+    TranslationService.debugSetInstance(service);
+  });
+  tearDown(() {
+    TranslationService.debugSetInstance(null);
+    service.dispose();
+  });
 
   testWidgets('PDF translation panel leaves page visible while opening and closing', (tester) async {
     tester.view.physicalSize = const Size(360, 640);

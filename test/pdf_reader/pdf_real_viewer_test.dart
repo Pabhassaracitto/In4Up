@@ -116,13 +116,22 @@ void main() {
     // simulation. This exercises selection extraction and its async sync path.
     final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
     expect(viewer.controller!.isReady, isTrue);
-    await tester.runAsync(() => viewer.controller!.textSelectionDelegate.selectAllText());
+    Object? selectionError;
+    var selectionFinished = false;
+    viewer.controller!.textSelectionDelegate.selectAllText().then((_) {
+      selectionFinished = true;
+    }, onError: (Object error) {
+      selectionError = error;
+      selectionFinished = true;
+    });
     for (var i = 0; i < 100 && !controller.hasSelection; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 100));
       final error = tester.takeException();
       if (error != null) throw error;
     }
+    expect(selectionFinished, isTrue, reason: 'selection operation completed');
+    expect(selectionError, isNull);
     expect(controller.hasSelection, isTrue, reason: 'pdfrx selection reached the reader');
     expect(controller.selectedText, contains('Hello real PDF selection'));
     expect(tester.takeException(), isNull);

@@ -67,6 +67,39 @@ void main() {
     expect(find.byKey(const Key('reader-mascot-target')), findsOneWidget);
   });
 
+  testWidgets('hidden dock cannot collapse a loosely constrained reader stack',
+      (tester) async {
+    Widget reader({bool obscured = false}) => MaterialApp(
+      home: Scaffold(body: Align(
+        alignment: Alignment.topLeft,
+        child: Stack(children: [
+          const Positioned.fill(child: ColoredBox(key: Key('reader-page'), color: Colors.white)),
+          ReaderMascotDock(obscured: obscured),
+        ]),
+      )),
+    );
+    Future<void> expectFullPage() async {
+      await tester.pump();
+      final size = tester.getSize(find.byKey(const Key('reader-page')));
+      expect(size.width, greaterThan(300));
+      expect(size.height, greaterThan(400));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(reader());
+    await expectFullPage();
+    // Both translation and selection set obscured=true.
+    await tester.pumpWidget(reader(obscured: true));
+    await expectFullPage();
+    await tester.pumpWidget(reader());
+    await MascotBubbleVisibility.instance.setVisible(false);
+    await expectFullPage();
+    await MascotBubbleVisibility.instance.setVisible(true);
+    MascotLipSyncSettings.instance.debugReset(
+      reading: true, chat: true, practice: true, focusMode: true,
+    );
+    await expectFullPage();
+  });
+
   testWidgets('global hide and focus mode are honored reactively',
       (tester) async {
     await tester.pumpWidget(host());

@@ -120,12 +120,12 @@ void main() {
     }
     // Wait for native page rasterization, not just the presence of a widget.
     var before = 0;
-    for (var i = 0; i < 50 && before < 1000; i++) {
+    for (var i = 0; i < 100 && before < 20000; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 100));
       before = await brightPixels();
     }
-    expect(before, greaterThan(1000), reason: 'rendered white PDF page must be visible');
+    expect(before, greaterThan(20000), reason: 'rendered white PDF page must be visible; measured $before bright pixels');
     // The toolbar can scroll on a narrow phone; reach the real translate button.
     await tester.ensureVisible(find.byIcon(Icons.translate));
     await tester.pump(const Duration(milliseconds: 300));
@@ -135,7 +135,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(PdfPageTranslatePanel), findsOneWidget);
     expect(find.byType(PdfViewer), findsOneWidget);
-    expect(await brightPixels(), greaterThan(1000), reason: 'translation must not cover the PDF with a dark layer');
+    var translatedPixels = 0;
+    for (var i = 0; i < 50 && translatedPixels < 20000; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+      translatedPixels = await brightPixels();
+    }
+    expect(translatedPixels, greaterThan(20000), reason: 'PDF bright pixels before=$before after translation=$translatedPixels');
     expect(find.byType(PdfToolbar), findsOneWidget);
     controller.hidePageTranslatePanel();
     await tester.pump(const Duration(milliseconds: 300));
@@ -165,7 +171,13 @@ void main() {
     expect(find.byType(PdfToolbar), findsOneWidget);
     expect(find.textContaining('Hello real PDF selection'), findsWidgets);
     expect(find.byType(PdfViewer), findsOneWidget);
-    expect(await brightPixels(), greaterThan(1000), reason: 'selection must not cover the PDF with a dark layer');
+    var selectedPixels = 0;
+    for (var i = 0; i < 50 && selectedPixels < 20000; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+      selectedPixels = await brightPixels();
+    }
+    expect(selectedPixels, greaterThan(20000), reason: 'PDF bright pixels before=$before after selection=$selectedPixels');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -36,7 +36,13 @@ class ReaderMascotDock extends StatelessWidget {
             !MascotBubbleVisibility.instance.visible ||
             MascotLipSyncSettings.instance.isFocusMode ||
             MediaQuery.viewInsetsOf(context).bottom > 0) {
-          return const SizedBox.shrink();
+          // This widget lives directly in the reader's Stack. Returning an
+          // unpositioned zero-size child makes a loosely constrained Stack
+          // size itself to zero when all other children are Positioned — the
+          // PDF disappears as soon as translation or selection hides Sara.
+          // Keep the hidden branch positioned too, so it never determines
+          // the size of the reader (also applies to the web reader).
+          return const Positioned(left: 0, top: 0, child: SizedBox.shrink());
         }
         final label = context.uiText(
             onTap != null ? 'Hỏi Sara' : 'Khung cận cảnh khẩu hình Sara');

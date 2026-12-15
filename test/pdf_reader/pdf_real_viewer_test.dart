@@ -141,17 +141,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       translatedPixels = await brightPixels();
     }
-    final largeColors = <String>[];
-    for (final element in find.byType(ColoredBox).evaluate()) {
-      final box = element.renderObject;
-      if (box is RenderBox && box.hasSize && box.size.width > 300 && box.size.height > 400) {
-        final widget = element.widget as ColoredBox;
-        largeColors.add('${widget.color} ${box.size}');
-      }
-    }
     final panelRect = tester.getRect(find.byType(PdfPageTranslatePanel));
     final viewerRect = tester.getRect(find.byType(PdfViewer));
-    expect(translatedPixels, greaterThan(20000), reason: 'before=$before after=$translatedPixels panel=$panelRect viewer=$viewerRect big boxes=$largeColors');
+    expect(translatedPixels, greaterThan(20000), reason: 'PDF must stay visible: before=$before after=$translatedPixels panel=$panelRect viewer=$viewerRect');
     expect(find.byType(PdfToolbar), findsOneWidget);
     controller.hidePageTranslatePanel();
     await tester.pump(const Duration(milliseconds: 300));
@@ -181,6 +173,8 @@ void main() {
     expect(find.byType(PdfToolbar), findsOneWidget);
     expect(find.textContaining('Hello real PDF selection'), findsWidgets);
     expect(find.byType(PdfViewer), findsOneWidget);
+    expect(tester.getSize(find.byType(PdfViewer)).width, greaterThan(300));
+    expect(tester.getSize(find.byType(PdfViewer)).height, greaterThan(400));
     var selectedPixels = 0;
     for (var i = 0; i < 50 && selectedPixels < 20000; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

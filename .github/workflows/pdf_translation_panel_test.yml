@@ -28,6 +28,5 @@ jobs:
           cat panel.log
           if [ "$code" -ne 0 ]; then
             python3 scripts/ci/emit_failure_annotation.py panel.log "PDF translation panel" 8
-            tail -60 panel.log | sed 's/%/%25/g;s//%0D/g;s/$/%0A/' | tr -d '\n' | xargs -0 -I{} echo "::error title=PDF test output::{}"
           fi
           exit "$code"

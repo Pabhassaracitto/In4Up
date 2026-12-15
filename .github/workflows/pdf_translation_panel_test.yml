@@ -12,6 +12,9 @@ on:
       - 'test/pdf_reader/pdf_word_sheet_test.dart'
       - 'test/pdf_reader/pdf_screen_state_test.dart'
       - 'lib/features/pdf_reader/pdf_reader_screen.dart'
+      - 'lib/features/pdf_reader/widgets/pdf_toolbar.dart'
+      - 'lib/features/mascot/widgets/reader_mascot_dock.dart'
+      - 'lib/utils/system_bars.dart'
       - '.github/workflows/pdf_translation_panel_test.yml'
 permissions:
   contents: read

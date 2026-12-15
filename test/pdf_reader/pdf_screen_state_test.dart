@@ -52,7 +52,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
     final controller = tester.widget<PdfToolbar>(find.byType(PdfToolbar)).controller;
-    controller.showPageTranslatePanel();
+    // The toolbar can scroll on a narrow phone; reach the real translate button.
+    await tester.ensureVisible(find.byIcon(Icons.translate));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.translate));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);

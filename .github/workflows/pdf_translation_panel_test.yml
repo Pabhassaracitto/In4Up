@@ -1,0 +1,23 @@
+name: PDF translation panel regression
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lib/features/pdf_reader/widgets/pdf_page_translate_panel.dart'
+      - 'test/pdf_reader/pdf_page_translate_panel_test.dart'
+      - '.github/workflows/pdf_translation_panel_test.yml'
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/pdf_reader/pdf_page_translate_panel_test.dart --concurrency=1 -r expanded

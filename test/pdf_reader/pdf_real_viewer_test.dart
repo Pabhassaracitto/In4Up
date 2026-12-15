@@ -141,7 +141,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       translatedPixels = await brightPixels();
     }
-    expect(translatedPixels, greaterThan(20000), reason: 'PDF bright pixels before=$before after translation=$translatedPixels');
+    final largeColors = <String>[];
+    for (final element in find.byType(ColoredBox).evaluate()) {
+      final box = element.renderObject;
+      if (box is RenderBox && box.hasSize && box.size.width > 300 && box.size.height > 400) {
+        final widget = element.widget as ColoredBox;
+        largeColors.add('${widget.color} ${box.size}');
+      }
+    }
+    final panelRect = tester.getRect(find.byType(PdfPageTranslatePanel));
+    final viewerRect = tester.getRect(find.byType(PdfViewer));
+    expect(translatedPixels, greaterThan(20000), reason: 'before=$before after=$translatedPixels panel=$panelRect viewer=$viewerRect big boxes=$largeColors');
     expect(find.byType(PdfToolbar), findsOneWidget);
     controller.hidePageTranslatePanel();
     await tester.pump(const Duration(milliseconds: 300));

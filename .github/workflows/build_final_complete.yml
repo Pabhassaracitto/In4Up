@@ -347,7 +347,8 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
-            "--dart-define=FLAVOR=stable" 2>&1 | tee /tmp/apk_build.log
+            "--dart-define=FLAVOR=stable" \
+            "--dart-define=PDF_DIAGNOSTICS=${{ contains(inputs.version_name, 'diagnostic') || contains(github.ref_name, 'diagnostic') }}" 2>&1 | tee /tmp/apk_build.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then
             echo "### flutter build apk — exit $code" >> "$GITHUB_STEP_SUMMARY"
@@ -390,9 +391,9 @@ jobs:
           set -euo pipefail
           [ -s android/key.properties ] || { echo '::error::Release keystore absent; debug-signed beta cannot be published as an update.'; exit 1; }
           mkdir -p "$RUNNER_TEMP/previous-beta"
-          gh release download 1.40.3-beta --pattern 'in4up-Android-arm64-v8a-1.40.3-beta-3262d.apk' --dir "$RUNNER_TEMP/previous-beta"
-          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.3-beta-3262d.apk"
-          echo '5e2dfa88f94fbde92936cf31bb9845b7726c2f588ce78543ee6bae5cb2510f3f  '"$old" | sha256sum -c -
+          gh release download 1.40.4-beta --pattern 'in4up-Android-arm64-v8a-1.40.4-beta-4b99c.apk' --dir "$RUNNER_TEMP/previous-beta"
+          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.4-beta-4b99c.apk"
+          echo '93564ba515c21e613fee0e40c2dff9f003758a4ebac15e9a425d945dbe89929f  '"$old" | sha256sum -c -
           shopt -s nullglob
           apks=(build/app/outputs/flutter-apk/in4up-Android-*.apk)
           [ "${#apks[@]}" -eq 1 ] || { echo '::error::Expected exactly one Android beta APK.'; exit 1; }
@@ -436,7 +437,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/beta-checks.json"
-          for workflow in 'App Analyze + Locale Test (wide oracle)' 'Design guard'; do
+          for workflow in 'App Analyze + Locale Test (wide oracle)' 'Design guard' 'PDF translation panel regression'; do
             if ! jq -e --arg workflow "$workflow" '[.workflow_runs[] | select(.name == $workflow and .status == "completed" and .conclusion == "success")] | length > 0' "$RUNNER_TEMP/beta-checks.json" >/dev/null; then
               echo "::error::No successful completed $workflow run for exact beta SHA $GITHUB_SHA; release blocked."
               exit 1

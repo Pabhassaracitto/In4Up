@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - 'lib/features/pdf_reader/widgets/pdf_page_translate_panel.dart'
+      - 'lib/features/pdf_reader/widgets/pdf_word_tap_sheet.dart'
+      - 'lib/features/translation/translation_language_picker.dart'
+      - 'lib/core/theme/glass_modal.dart'
       - 'test/pdf_reader/pdf_page_translate_panel_test.dart'
       - 'test/pdf_reader/pdf_translation_sheet_test.dart'
       - 'test/pdf_reader/pdf_word_sheet_test.dart'

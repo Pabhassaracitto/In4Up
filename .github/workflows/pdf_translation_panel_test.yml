@@ -5,6 +5,7 @@ on:
     paths:
       - 'lib/features/pdf_reader/widgets/pdf_page_translate_panel.dart'
       - 'test/pdf_reader/pdf_page_translate_panel_test.dart'
+      - 'test/pdf_reader/pdf_translation_sheet_test.dart'
       - '.github/workflows/pdf_translation_panel_test.yml'
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
       - name: Test panel and annotate errors
         run: |
           set +e
-          flutter test test/pdf_reader/pdf_page_translate_panel_test.dart --concurrency=1 -r expanded > panel.log 2>&1
+          flutter test test/pdf_reader/pdf_page_translate_panel_test.dart test/pdf_reader/pdf_translation_sheet_test.dart --concurrency=1 -r expanded > panel.log 2>&1
           code=$?
           cat panel.log
           if [ "$code" -ne 0 ]; then

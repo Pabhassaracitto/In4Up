@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Controller extends ChangeNotifier implements PdfReaderController {
   @override
+  String get fileName => "fixture.pdf";
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

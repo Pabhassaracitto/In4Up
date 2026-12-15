@@ -690,6 +690,7 @@ class PdfReaderController extends ChangeNotifier {
   /// with page-change/color-mode extraction. Tap handling uses this to avoid
   /// treating a word as empty while its overlay data is still being prepared.
   Future<List<PdfWordInfo>> ensureWordsForPage(int pageIndex) async {
+    if (_isDisposed) return const <PdfWordInfo>[];
     final cached = _pageWords[pageIndex];
     if (cached != null) return cached;
     final pending = _wordLoads[pageIndex];
@@ -714,7 +715,7 @@ class PdfReaderController extends ChangeNotifier {
           mode,
           needsAnalysis: needsAnalysis,
         );
-        if (identical(_document, doc) &&
+        if (!_isDisposed && identical(_document, doc) &&
             (_wordLoadGenerations[pageIndex] ?? 0) == generation) {
           _pageWords[pageIndex] = words;
         }
@@ -726,7 +727,7 @@ class PdfReaderController extends ChangeNotifier {
         if (identical(_wordLoads[pageIndex], load)) {
           _wordLoads.remove(pageIndex);
           _loadingWordPages.remove(pageIndex);
-          notifyListeners();
+          if (!_isDisposed) notifyListeners();
         }
       }
     }();

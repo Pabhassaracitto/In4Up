@@ -13,6 +13,7 @@ on:
       - 'test/pdf_reader/pdf_screen_state_test.dart'
       - 'test/pdf_reader/pdf_real_viewer_test.dart'
       - 'lib/features/pdf_reader/pdf_reader_screen.dart'
+      - 'lib/features/pdf_reader/pdf_reader_controller.dart'
       - 'lib/features/pdf_reader/widgets/pdf_toolbar.dart'
       - 'lib/features/mascot/widgets/reader_mascot_dock.dart'
       - 'lib/utils/system_bars.dart'

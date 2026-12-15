@@ -21,8 +21,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('real reader rebuilds for translation and selection', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final hiveDir = await Directory.systemTemp.createTemp('pdf-screen-test-');
-    Hive.init(hiveDir.path);
+    late Directory hiveDir;
+    await tester.runAsync(() async {
+      hiveDir = await Directory.systemTemp.createTemp('pdf-screen-test-');
+      Hive.init(hiveDir.path);
+      await Hive.openBox<String>('pdf_annotations');
+    });
     addTearDown(() async { await Hive.close(); await hiveDir.delete(recursive: true); });
     MascotBubbleVisibility.instance.debugReset(visible: true);
     final service = translationTestService(google: RecordingTranslationEngine('google_free'));

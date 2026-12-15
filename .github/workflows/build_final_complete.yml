@@ -391,9 +391,9 @@ jobs:
           set -euo pipefail
           [ -s android/key.properties ] || { echo '::error::Release keystore absent; debug-signed beta cannot be published as an update.'; exit 1; }
           mkdir -p "$RUNNER_TEMP/previous-beta"
-          gh release download 1.40.4-beta --pattern 'in4up-Android-arm64-v8a-1.40.4-beta-4b99c.apk' --dir "$RUNNER_TEMP/previous-beta"
-          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.4-beta-4b99c.apk"
-          echo '93564ba515c21e613fee0e40c2dff9f003758a4ebac15e9a425d945dbe89929f  '"$old" | sha256sum -c -
+          gh release download 1.40.5-beta-diagnostic --pattern 'in4up-Android-arm64-v8a-1.40.5-beta-diagnostic-d46cb.apk' --dir "$RUNNER_TEMP/previous-beta"
+          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.5-beta-diagnostic-d46cb.apk"
+          echo 'f2fa1756e0af648e5276996ac5ecd811e178d9766e5c8474abef7e934684cf14  '"$old" | sha256sum -c -
           shopt -s nullglob
           apks=(build/app/outputs/flutter-apk/in4up-Android-*.apk)
           [ "${#apks[@]}" -eq 1 ] || { echo '::error::Expected exactly one Android beta APK.'; exit 1; }

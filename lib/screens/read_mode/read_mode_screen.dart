@@ -29,6 +29,7 @@ import 'models/recent_file.dart';
 import 'services/read_line_hint_service.dart';
 import 'services/playback_controller.dart';
 import 'services/read_auto_scroll_policy.dart';
+import 'services/read_background_resolver.dart';
 import 'services/recent_files_service.dart';
 import 'services/word_range_selection.dart';
 import 'widgets/read_line_hint.dart';
@@ -867,7 +868,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         return false;
       },
       child: Container(
-        color: AppSurfaceTone.base,
+        color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.all(16),

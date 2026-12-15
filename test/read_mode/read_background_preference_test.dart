@@ -58,6 +58,11 @@ void main() {
         expect(ReadBackground.fromStorage(storage.getReadBackground()), background);
         expect(tipitakaSettings.getString('tipitaka.reader.reading_theme'), 'dark');
       }
+      await storage.saveReadBackground(null);
+      await settings.close();
+      settings = await Hive.openBox('settings');
+      expect(storage.getReadBackground(), isNull);
+      expect(tipitakaSettings.getString('tipitaka.reader.reading_theme'), 'dark');
       await settings.put(StorageService.readBackgroundKey, 17);
       expect(storage.getReadBackground(), isNull);
     } finally {

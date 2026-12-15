@@ -71,6 +71,7 @@ jobs:
         run: |
           set +e
           flutter test test/translation/engine_priority_test.dart \
+            test/read_mode/read_background_preference_test.dart \
             test/read_mode/translation_result_visibility_test.dart \
             test/read_mode/translation_ipa_integration_test.dart \
             test/read_mode/translation_blur_test.dart \
@@ -99,3 +100,18 @@ jobs:
           name: read-translation-test-log
           path: read_translation_test.log
           if-no-files-found: ignore
+
+  read-focus-playback:
+    name: Read Focus playback regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Run Focus playback on this exact tree
+        run: flutter test test/read_mode/read_focus_playback_regression_suite.dart --plain-name "READ-FOCUS-FIX-001 playback regression" --concurrency=1 -r expanded

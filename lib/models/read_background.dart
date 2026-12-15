@@ -58,7 +58,7 @@ class ReadBackgroundPalette {
 
   /// Preserve hue when possible while moving toward the palette's foreground
   /// until the requested minimum contrast is reached on the actual surface.
-  Color readable(Color foreground, {Color? on, double minimum = 4.5}) {
+  Color readable(Color foreground, {Color? on, double minimum = 4.52}) {
     final background = on ?? surface;
     final opaque = Color.alphaBlend(foreground, background);
     if (contrast(opaque, background) >= minimum) return opaque;

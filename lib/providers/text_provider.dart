@@ -2081,10 +2081,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   /// Stores the reader's choice separately from the Tipiṭaka reader.
-  void setReadBackground(ReadBackground background) {
+  void setReadBackground(ReadBackground? background) {
     if (_readBackground == background) return;
     _readBackground = background;
-    unawaited(_storage.saveReadBackground(background.name));
+    unawaited(_storage.saveReadBackground(background?.name));
     notifyListeners();
   }
 

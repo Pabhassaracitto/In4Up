@@ -97,6 +97,15 @@ class _ControlledTts implements TtsService {
 class _IpaOverlayTextProvider extends TextProvider {
   _IpaOverlayTextProvider(_ControlledTts tts) : super(ttsService: tts);
 
+  ReadBackground? testBackground;
+  @override
+  ReadBackground? get readBackground => testBackground;
+
+  void changeTestBackground(ReadBackground background) {
+    testBackground = background;
+    notifyListeners();
+  }
+
   @override
   IpaDisplayMode get ipaDisplayMode => IpaDisplayMode.all;
 
@@ -654,6 +663,36 @@ void registerReadFocusPlaybackRegressionTests() {
         greaterThanOrEqualTo(4.5),
         reason: 'actual translated text stays AA on the current Focus surface',
       );
+      // Measure the actual Focus render tree after changing each reader
+      // palette, not just the palette helper. The Mixed row is still revealed.
+      final reader = text as _IpaOverlayTextProvider;
+      for (final background in ReadBackground.values) {
+        reader.changeTestBackground(background);
+        await pumpFocusAnimations(tester);
+        expectNoDimOpacity(tester, mixedLine);
+        expectNoDimOpacity(tester, ipaRichText);
+        final ipaWidget = tester.widget<ReadWordIpa>(find.byType(ReadWordIpa).first);
+        final rowSurface = ipaWidget.surface!;
+        // After reveal the translation also contains «lector»; the first
+        // matching RichText is the mixed paragraph above that translation.
+        for (final color in textRunColors(tester.widget<RichText>(mixedLine.first).text)) {
+          expect(ReadBackgroundPalette.contrast(
+              Color.alphaBlend(color, rowSurface), rowSurface),
+              greaterThanOrEqualTo(4.5), reason: '${background.name}: mixed');
+        }
+        for (final color in textRunColors(tester.widget<RichText>(ipaRichText).text)) {
+          expect(ReadBackgroundPalette.contrast(
+              Color.alphaBlend(color, rowSurface), rowSurface),
+              greaterThanOrEqualTo(4.5), reason: '${background.name}: IPA');
+        }
+        final actualTranslation = tester.widget<Text>(find.text(translation));
+        final actualSurface = Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.03), rowSurface);
+        expect(ReadBackgroundPalette.contrast(
+            Color.alphaBlend(actualTranslation.style!.color!, actualSurface),
+            actualSurface), greaterThanOrEqualTo(4.5),
+            reason: '${background.name}: translation');
+      }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -688,4 +727,10 @@ void registerReadFocusPlaybackRegressionTests() {
     expect(text.currentLineIndex, 2);
     expect(text.isLineBeingSpoken(2), isFalse);
   }, timeout: const Timeout(Duration(seconds: 20)));
+}
+
+void main() {
+  group('READ-FOCUS-FIX-001 playback regression', () {
+    registerReadFocusPlaybackRegressionTests();
+  });
 }

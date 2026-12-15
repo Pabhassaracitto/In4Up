@@ -48,6 +48,7 @@ import '../sheets/read_voice_settings_page.dart';
 import '../sheets/read_word_stats_sheet.dart';
 import '../sheets/segments_list_sheet.dart';
 import 'read_display_controls.dart';
+import 'read_background_picker.dart';
 import 'read_line_hint.dart';
 import 'read_text_action_hooks.dart';
 import 'read_top_bar.dart';
@@ -1239,6 +1240,8 @@ class _DisplayPanel extends StatelessWidget {
         // READ-FONT-001 — chọn font vùng đọc. Chỉ 2 lựa chọn vì app chỉ đóng
         // gói 2 font; một lựa chọn "chết" trong menu còn tệ hơn không có menu.
         const _ReadFontFamilyPicker(),
+        const SizedBox(height: 8),
+        const ReadBackgroundPicker(),
         const SizedBox(height: 8),
         _ReadLayoutQuickChips(controller: controller),
         const SizedBox(height: 8),

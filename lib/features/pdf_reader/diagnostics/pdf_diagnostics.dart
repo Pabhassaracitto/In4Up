@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 /// Opt-in diagnostic builds only. No document content, paths, network or disk.
 /// Captures Flutter framework errors, not native crashes or graphics failures.
 class PdfDiagnostics {
@@ -69,15 +71,15 @@ class PdfDiagnosticOverlay extends StatelessWidget {
             left: 12,
             right: 12,
             child: Material(
-              color: const Color(0xFFFCE8D5),
+              color: AppColors.ivory,
               borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Text('Chẩn đoán PDF — hãy chụp ảnh bảng này',
-                      style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                      style: TextStyle(color: AppColors.bgBase, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  SelectableText(text, style: const TextStyle(color: Colors.black, fontSize: 12)),
+                  SelectableText(text, style: const TextStyle(color: AppColors.bgBase, fontSize: 12)),
                   TextButton(
                     onPressed: () => PdfDiagnostics.message.value = null,
                     child: const Text('Đóng thông báo'),

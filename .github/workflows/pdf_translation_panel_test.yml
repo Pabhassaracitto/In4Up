@@ -11,6 +11,7 @@ on:
       - 'test/pdf_reader/pdf_translation_sheet_test.dart'
       - 'test/pdf_reader/pdf_word_sheet_test.dart'
       - 'test/pdf_reader/pdf_screen_state_test.dart'
+      - 'test/pdf_reader/pdf_real_viewer_test.dart'
       - 'lib/features/pdf_reader/pdf_reader_screen.dart'
       - 'lib/features/pdf_reader/widgets/pdf_toolbar.dart'
       - 'lib/features/mascot/widgets/reader_mascot_dock.dart'
@@ -30,10 +31,21 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Same PDFium build as the project's Linux plugin; flutter test does not
+      # invoke the plugin's CMake download/bundling step by itself.
+      - name: Prepare native PDFium for real-viewer test
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdfium"
+          curl -fsSL 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F7520/pdfium-linux-x64.tgz' | tar -xz -C "$RUNNER_TEMP/pdfium"
+          echo "PDFIUM_TEST_LIBRARY=$RUNNER_TEMP/pdfium/lib/libpdfium.so" >> "$GITHUB_ENV"
+          runner="$(find "$(dirname "$(dirname "$(command -v flutter)")")/bin/cache/artifacts/engine" -name flutter_tester -type f -print -quit)"
+          test -n "$runner"
+          mkdir -p "$(dirname "$runner")/lib"
+          cp "$RUNNER_TEMP/pdfium/lib/libpdfium.so" "$(dirname "$runner")/lib/libpdfium.so"
       - name: Test panel and annotate errors
         run: |
           set +e
-          flutter test test/pdf_reader/pdf_page_translate_panel_test.dart test/pdf_reader/pdf_translation_sheet_test.dart test/pdf_reader/pdf_word_sheet_test.dart test/pdf_reader/pdf_screen_state_test.dart --concurrency=1 -r expanded > panel.log 2>&1
+          flutter test test/pdf_reader/pdf_page_translate_panel_test.dart test/pdf_reader/pdf_translation_sheet_test.dart test/pdf_reader/pdf_word_sheet_test.dart test/pdf_reader/pdf_screen_state_test.dart test/pdf_reader/pdf_real_viewer_test.dart --concurrency=1 -r expanded > panel.log 2>&1
           code=$?
           cat panel.log
           if [ "$code" -ne 0 ]; then

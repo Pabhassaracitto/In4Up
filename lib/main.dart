@@ -28,6 +28,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/surface_tone.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
+import 'features/pdf_reader/diagnostics/pdf_diagnostics.dart';
 import 'features/mascot/mascot_proactive_service.dart';
 import 'features/shadowing/providers/shadowing_provider.dart';
 import 'firebase_options.dart';
@@ -139,6 +140,7 @@ final Map<WhisperModelLevel, List<String>> _acceptedModelNames = {
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  PdfDiagnostics.install();
 
   // P1-1 (OPT-001) — khởi động chia phase (lazy-init):
   //  * Phase 0 (blocking, trước runApp): binding, media backend, Firebase,
@@ -689,7 +691,7 @@ class _GlassFlagNotifier extends ChangeNotifier {
 
 Widget _appBuilder(BuildContext context, Widget? child) {
   applySystemBarsStyle();
-  return _clampedMediaQuery(context, child!);
+  return PdfDiagnosticOverlay(child: _clampedMediaQuery(context, child!));
 }
 
 Widget _clampedMediaQuery(BuildContext context, Widget? child) {

@@ -1,3 +1,4 @@
+import 'diagnostics/pdf_diagnostics.dart';
 // lid/features/pdf_reader/pdf_reader_screen.dart
 // Màn hình đọc PDF:
 //  - Render PDF gốc (pdfrx) + selection của viewer nối thẳng vào hành động học
@@ -140,6 +141,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   void initState() {
     super.initState();
+    PdfDiagnostics.enterReader();
     final check = inspectPdfForOpen(widget.pdfPath);
     _preflightIssue = check.canOpen ? null : check.issue;
     _controller = PdfReaderController(pdfPath: widget.pdfPath);
@@ -369,6 +371,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   void dispose() {
+    PdfDiagnostics.leaveReader();
     _chromeListenable.dispose();
     _saraHost?.dispose();
     _searcher?.dispose();

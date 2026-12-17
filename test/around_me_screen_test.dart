@@ -483,6 +483,55 @@ void main() {
     }
   });
 
+  testWidgets('portrait crop follows a mostly vertical finger drag', (tester) async {
+    Uint8List? stored;
+    final portrait = Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 200)));
+    final collector = AroundMeCollector(
+      lookup: (_, language) => null,
+      storePhoto: (bytes) async { stored = Uint8List.fromList(bytes); return 'local.jpg'; },
+      commit: (_, path, old) => true,
+    );
+    await open(tester, collector, photoBytes: portrait, surfaceSize: const Size(360, 720));
+    await fill(tester);
+    final cropButton = find.byKey(const ValueKey('around-crop'));
+    await ensureFormControlVisible(tester, cropButton);
+    await tester.tap(cropButton);
+    await tester.pumpAndSettle();
+    final viewportFinder = find.byKey(const ValueKey('around-crop-viewport'));
+    final viewportSize = tester.getSize(viewportFinder);
+    final origin = tester.getTopLeft(viewportFinder);
+    final viewport = AroundMeCropViewport(
+      imageWidth: 100, imageHeight: 200,
+      viewportWidth: viewportSize.width, viewportHeight: viewportSize.height,
+    );
+    final start = Offset(viewport.imageLeft + viewport.displayedWidth * .2,
+        viewport.imageTop + viewport.displayedHeight * .1);
+    final end = Offset(viewport.imageLeft + viewport.displayedWidth * .7,
+        viewport.imageTop + viewport.displayedHeight * .9);
+    final expected = viewport.mapSelection(start.dx, start.dy, end.dx, end.dy)!;
+    final drag = await tester.startGesture(origin + start);
+    await tester.pump();
+    for (var i = 1; i <= 10; i++) {
+      await drag.moveTo(origin + Offset.lerp(start, end, i / 10)!,
+          timeStamp: Duration(milliseconds: i * 30));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const ValueKey('around-crop-apply'));
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull,
+        reason: 'a full drag on the portrait must select the subject, not scroll or dismiss the sheet');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await completeCrop(tester);
+    await save(tester);
+    expect(stored, isNotNull);
+    final result = img.decodeJpg(stored!)!;
+    expect((result.width - expected.width).abs(), lessThanOrEqualTo(1));
+    expect((result.height - expected.height).abs(), lessThanOrEqualTo(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dragging a landscape image crops the actual selected pixels', (
     tester,
   ) async {

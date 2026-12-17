@@ -1,0 +1,33 @@
+name: Around Me crop regression
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lib/features/vocab_image/**'
+      - 'test/around_me_screen_test.dart'
+      - 'test/around_me_cutout_test.dart'
+      - '.github/workflows/around_me_crop_test.yml'
+permissions:
+  contents: read
+jobs:
+  crop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Test Around Me crop and selection
+        run: |
+          set +e
+          flutter test test/around_me_screen_test.dart --concurrency=1 -r expanded > crop.log 2>&1
+          code=$?
+          cat crop.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py crop.log "Around Me crop" 8
+          fi
+          exit "$code"

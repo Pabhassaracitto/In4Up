@@ -180,6 +180,9 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
       final selection = await showAppGlassModalSheet<AroundMePixelCrop>(
         context: context,
         isScrollControlled: true,
+        // Vertical drags belong to the image selection, not the sheet route.
+        // The explicit Cancel button and Android Back still dismiss it.
+        enableDrag: false,
         builder: (_) => _AroundMeCropOverlay(bytes: photo),
       );
       if (!_isCurrent(epoch) || selection == null) return;
@@ -798,6 +801,7 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
       readAroundMeImageSize(widget.bytes);
   Offset? _dragStart;
   Offset? _dragEnd;
+  bool _selectingImage = false;
 
   Rect? _selectionRect(AroundMeCropViewport viewport) {
     final start = _dragStart;
@@ -831,6 +835,9 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: SingleChildScrollView(
+      // Keep scrolling on small screens, but never steal a vertical gesture
+      // that started inside the photo. Outside the photo scroll remains active.
+      physics: _selectingImage ? const NeverScrollableScrollPhysics() : null,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final imageSize = _imageSize;
@@ -942,7 +949,11 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
                             ),
                           ),
                         Positioned.fill(
-                          child: GestureDetector(
+                          child: Listener(
+                            onPointerDown: (_) => setState(() => _selectingImage = true),
+                            onPointerUp: (_) => setState(() => _selectingImage = false),
+                            onPointerCancel: (_) => setState(() => _selectingImage = false),
+                            child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             dragStartBehavior: DragStartBehavior.down,
                             onPanStart: viewport == null
@@ -960,6 +971,7 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
                               _dragStart = null;
                               _dragEnd = null;
                             }),
+                            ),
                           ),
                         ),
                         if (imageRect == null)

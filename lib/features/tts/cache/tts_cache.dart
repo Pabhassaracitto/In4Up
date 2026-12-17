@@ -498,6 +498,7 @@ class TtsCache {
             jsonEncode(<String, Object?>{
               'voiceId': voiceId,
               'generation': captured?.generation,
+              'audioSha256': sha256.convert(audioData).toString(),
               'engineId': engineId,
               'language': language,
               'variant': modelVariant,
@@ -658,6 +659,23 @@ class TtsCache {
       final path = '${await _cachePath}/$key.mp3';
       final file = File(path);
       if (!await file.exists() || await file.length() <= 100) return null;
+
+      // Audio và phụ chú là hai rename độc lập. Không tin cặp VieNeu nếu
+      // thiếu hash hoặc hash không khớp (kể cả generation 0); crash hay lỗi
+      // ghi sidecar có thể để audio mới đi kèm sidecar cũ. Chỉ bỏ qua cache,
+      // không xoá file để tránh động đến dữ liệu khác.
+      if (engineId == 'vieneu_tts') {
+        try {
+          final metadata = jsonDecode(await File('$path.json').readAsString());
+          if (metadata is! Map || metadata['audioSha256'] is! String) {
+            return null;
+          }
+          final actualHash = sha256.convert(await file.readAsBytes()).toString();
+          if (actualHash != metadata['audioSha256']) return null;
+        } catch (_) {
+          return null;
+        }
+      }
 
       final owner = (voiceId ?? '').trim();
       final expected = owner.isEmpty ? 0 : await voiceGeneration(owner);

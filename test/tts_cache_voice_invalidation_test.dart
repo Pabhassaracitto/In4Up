@@ -138,8 +138,8 @@ void main() {
         isNull,
         reason: 'Bản ghi mang bộ sinh cũ phải bị coi là không có',
       );
-      // Và nó phải bị DỌN khỏi đĩa, không chỉ bị bỏ qua.
-      expect(File(path).existsSync(), isFalse);
+      // Không cần xoá file không chứng minh được tính toàn vẹn.
+      expect(File(path).existsSync(), isTrue);
     });
 
     test('phụ chú thiếu hoặc hỏng ⇒ KHÔNG dùng bản ghi (thiên an toàn)', () async {

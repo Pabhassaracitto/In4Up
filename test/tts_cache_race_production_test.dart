@@ -66,6 +66,38 @@ void main() {
         pitch: kLocalTtsCachePitch,
       );
 
+  test('audio và phụ chú lệch sau restart không được đường phát dùng lại',
+      () async {
+    for (final generation in [0, 1]) {
+      final voice = 'sidecar_restart_$generation';
+      final text = 'Nội dung kiểm phụ chú $generation';
+      if (generation == 1) await cache.bumpVoiceGeneration(voice);
+      final original = await service().debugLocalChunkAudio(
+        engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+        modelVariant: 'q8_0',
+        synthesize: () async =>
+            TtsResult.successBytes(data: _audio(1), engine: 'vieneu_tts'),
+      );
+      expect(original, isNotNull);
+      // Giả lập audio đã rename nhưng phụ chú vẫn là của bản cũ.
+      await File(original!.path).writeAsBytes(_audio(2));
+      cache.debugUseDirectory(temp.path);
+      var syntheses = 0;
+      final recovered = await service().debugLocalChunkAudio(
+        engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+        modelVariant: 'q8_0',
+        synthesize: () async {
+          syntheses++;
+          return TtsResult.successBytes(data: _audio(3), engine: 'vieneu_tts');
+        },
+      );
+      expect(syntheses, 1, reason: 'Không phát cặp audio/phụ chú không khớp');
+      expect(await File(recovered!.path).readAsBytes(), _audio(3));
+      cache.debugUseDirectory(temp.path);
+      expect(await read(text, voice), isNotNull);
+    }
+  });
+
   test('đọc nguội xen bump qua đường phát không hồi sinh bộ sinh cũ',
       () async {
     const voice = 'race_doc_nguoi';

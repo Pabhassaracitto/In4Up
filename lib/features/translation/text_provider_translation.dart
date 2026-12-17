@@ -57,6 +57,33 @@ mixin TranslationMixin on ChangeNotifier {
     }
   }
 
+  /// I4U-20-80 — chế độ trộn: chèn (false) hay thay thế (true).
+  /// false: từ mới được chèn vào cạnh từ nền (nền giữ nguyên).
+  /// true: từ mới ghi đè lên từ nền tại vị trí tương ứng (mỗi vị trí chỉ
+  /// còn một từ — không còn cụm lặp nghĩa song song).
+  bool _mixed8020Replace = false;
+  bool get mixed8020Replace => _mixed8020Replace;
+
+  void setMixed8020Replace(bool value) {
+    if (_mixed8020Replace == value) return;
+    _mixed8020Replace = value;
+    final storage = StorageService();
+    if (storage.isInitialized) {
+      unawaited(storage.saveSetting('read_mixed_8020_replace', value));
+    }
+    notifyListeners();
+  }
+
+  void restoreMixed8020Replace() {
+    final storage = StorageService();
+    if (storage.isInitialized) {
+      _mixed8020Replace = storage.getSetting<bool>(
+              'read_mixed_8020_replace',
+              defaultValue: false) ??
+          false;
+    }
+  }
+
   void setBlurTranslations(bool value) {
     if (_blurTranslations == value) return;
     _blurTranslations = value;

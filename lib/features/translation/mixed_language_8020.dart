@@ -110,15 +110,25 @@ List<String> _selectKeywords(
 /// (20%). Tỷ lệ chèn theo công thức: số từ chèn = nền × ratio / (1 − ratio),
 /// với [ratio] mặc định 0.2 ⇒ 20% tổng số từ là từ mới.
 ///
+/// Hai chế độ:
+///   * [replace] = false (mặc định) — CHÈN: từ mới được chèn vào cạnh từ
+///     nền, nền giữ nguyên (macaronic blending).
+///   * [replace] = true — THAY THẾ: từ mới ghi đè lên từ nền tại vị trí
+///     tương ứng (từ Việt thay cho từ Anh / từ Anh thay cho Việt). Mỗi
+///     vị trí chỉ còn một từ — không còn cụm lặp nghĩa song song
+///     («câu seven hỏi», «ba three bức ảnh»). Dấu câu, khoảng trắng và
+///     viết hoa đầu câu được giữ nguyên.
+///
 /// Quy tắc an toàn:
 ///   * nền rỗng hoặc không có từ ⇒ trả nguyên nền (không chèn bậy);
 ///   * không từ khóa nào đáng chèn ⇒ trả nguyên nền;
-///   * các từ khóa được chèn đều nhau trên nền, tránh chèn đè lên nhau.
+///   * các từ khóa được chèn/thay thế đều nhau trên nền, không đè lên nhau.
 MixedLanguage8020Result buildMixed8020(
   String backgroundText,
   String insertText, {
   double ratio = 0.2,
   int maxKeywords = 12,
+  bool replace = false,
 }) {
   final background = backgroundText.trim();
   final inserted = insertText.trim();
@@ -151,6 +161,69 @@ MixedLanguage8020Result buildMixed8020(
           (1 - ratioClamped))
       .round()
       .clamp(1, keywords.length.clamp(1, maxKeywords));
+
+  // Chế độ THAY THẾ: từ mới ghi đè lên từ nền tại vị trí tương ứng.
+  if (replace) {
+    final wordMatches = <Match>[];
+    for (final match in _word.allMatches(background)) {
+      wordMatches.add(match);
+    }
+    if (wordMatches.isEmpty) {
+      return MixedLanguage8020Result(text: background, keywords: const []);
+    }
+
+    // Điểm thay thế: đầu mỗi từ của nền (tránh thay từ đầu câu khi thay
+    // nhiều — ngữ cảnh quen phải đi trước cái xa lạ).
+    final starts = <int>[];
+    for (final match in wordMatches) {
+      starts.add(match.start);
+    }
+    if (targetCount >= 2 && starts.length > 1) {
+      starts.removeAt(0);
+    }
+    final count = targetCount.clamp(1, starts.length);
+
+    // Chọn các điểm thay thế đều nhau trên nền (floor ⇒ các chỉ số tăng
+    // nghiêm ngặt vì starts.length ≥ count, không đè lên nhau).
+    final chosen = <int>[];
+    for (var i = 0; i < count; i++) {
+      final idx = (((i + 0.5) * starts.length / count)).toInt();
+      chosen.add(starts[idx.clamp(0, starts.length - 1)]);
+    }
+
+    // Ghi đè từ nền bằng từ khóa. Dấu câu / khoảng trắng nằm ngoài từ
+    // nên được giữ nguyên; viết hoa đầu câu của nền được truyền sang
+    // từ khóa thay thế.
+    final buffer = StringBuffer();
+    final spans = <MixedKeywordSpan>[];
+    var base = 0;
+    for (var i = 0; i < chosen.length; i++) {
+      final start = chosen[i];
+      final wordMatch = wordMatches.firstWhere((m) => m.start == start);
+      final keywordRaw = keywords[i % keywords.length];
+      // Giữ viết hoa: từ nền bị thay thế là chữ hoa đầu câu ⇒ từ khóa
+      // cũng lên hoa đầu (ví dụ «Now» đầu câu thay thế «Bây»).
+      final firstChar = wordMatch.group(0)![0];
+      final keyword = firstChar.toUpperCase() == firstChar
+          ? keywordRaw[0].toUpperCase() + keywordRaw.substring(1)
+          : keywordRaw;
+      buffer.write(background.substring(base, wordMatch.start));
+      final spanStart = buffer.length;
+      buffer.write(keyword);
+      spans.add(MixedKeywordSpan(
+        start: spanStart,
+        end: spanStart + keyword.length,
+        word: keyword,
+      ));
+      base = wordMatch.end;
+    }
+    buffer.write(background.substring(base));
+
+    return MixedLanguage8020Result(
+      text: buffer.toString().trim(),
+      keywords: spans,
+    );
+  }
 
   // Điểm chèn: cuối mỗi từ của nền (tránh vị trí đầu tiên khi chèn nhiều —
   // ngữ cảnh quen phải đi trước cái xa lạ).

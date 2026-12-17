@@ -98,6 +98,33 @@ void main() {
     }
   });
 
+  test('generation hỏng không trả cache cũ qua đường phát sau reload', () async {
+    const voice = 'invalid_generation';
+    const text = 'Kiểm tra tệp generation hỏng';
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(1), engine: 'vieneu_tts'),
+    );
+    final generationFile = File('${temp.path}/${TtsCache.voiceGenerationFile}');
+    await generationFile.writeAsString('{invalid');
+    cache.debugUseDirectory(temp.path);
+    var count = 0;
+    final result = await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async {
+        count++;
+        return TtsResult.successBytes(data: _audio(2), engine: 'vieneu_tts');
+      },
+    );
+    expect(count, 1);
+    expect(await File(result!.path).readAsBytes(), _audio(2));
+    expect(await read(text, voice), isNull);
+    await expectLater(cache.bumpVoiceGeneration(voice), throwsStateError);
+  });
+
   test('đọc nguội xen bump qua đường phát không hồi sinh bộ sinh cũ',
       () async {
     const voice = 'race_doc_nguoi';

@@ -247,7 +247,13 @@ class TtsCache {
       if (await file.exists()) {
         final raw = jsonDecode(await file.readAsString());
         if (raw is! Map) throw const FormatException('Invalid generations');
-        if (raw[id] is num) value = (raw[id] as num).toInt();
+        if (raw.containsKey(id)) {
+          final generation = raw[id];
+          if (generation is! int || generation < 0) {
+            throw const FormatException('Invalid voice generation');
+          }
+          value = generation;
+        }
       }
       final hook = debugAfterGenerationRead;
       if (hook != null) await hook(id);
@@ -256,7 +262,7 @@ class TtsCache {
     } catch (e) {
       // Không ghi 0 vào RAM khi đọc lỗi: lần sau phải thử đọc lại.
       debugPrint('⚠️ TTS Cache: không đọc được bộ sinh "$id": $e');
-      return 0;
+      return -1; // không xác định, khác hẳn thế hệ 0 hợp lệ
     }
   }
 
@@ -285,7 +291,11 @@ class TtsCache {
     // chu kỳ đọc–sửa–ghi của tệp trước một giọng khác. Khoá chung cũng
     // tuần tự các lần bump cùng giọng, không làm mất bản cập nhật trên đĩa.
     return _withKeyLock(_generationLock, () async {
-      final next = (await _voiceGenerationLocked(id)) + 1;
+      final current = await _voiceGenerationLocked(id);
+      if (current < 0) {
+        throw StateError('Không đọc được generation; không được giả định là 0');
+      }
+      final next = current + 1;
       _generations[id] = next; // ĐỒNG BỘ: đóng khe hở với tác vụ đang chạy
       try {
         final dir = Directory(await _cachePath);
@@ -404,7 +414,8 @@ class TtsCache {
   /// này chỉ để tránh ghi một tệp chắc chắn vô dụng.
   Future<bool> isVoiceGenerationCurrent(VoiceGeneration? capture) async {
     if (capture == null) return true;
-    return await voiceGeneration(capture.voiceId) == capture.generation;
+    return capture.generation >= 0 &&
+        await voiceGeneration(capture.voiceId) == capture.generation;
   }
 
   /// Lưu audio vào cache — **kiểm bộ sinh TRƯỚC khi publish**.
@@ -462,7 +473,8 @@ class TtsCache {
       // KHÔNG được ghi vào vị trí cache (sẽ đóng dấu mới hoặc đè audio mới);
       // cũng không xoá bản mới hơn. Chỉ trả một tệp nháp cho lượt phát.
       if (captured != null &&
-          await voiceGeneration(captured.voiceId) != captured.generation) {
+          (captured.generation < 0 ||
+              await voiceGeneration(captured.voiceId) != captured.generation)) {
         debugPrint(
             '🧹 TTS Cache: bỏ audio tổng hợp từ bộ sinh ${captured.generation} '
             '(hiện tại đã đổi) — không đưa vào cache');
@@ -678,7 +690,9 @@ class TtsCache {
       }
 
       final owner = (voiceId ?? '').trim();
-      final expected = owner.isEmpty ? 0 : await voiceGeneration(owner);
+      final expected = owner.isEmpty || engineId != 'vieneu_tts'
+          ? 0 : await voiceGeneration(owner);
+      if (expected < 0) return null;
       if (expected > 0) {
         final actual = await _readGeneration('$path.json');
         if (actual != expected) {

@@ -270,7 +270,7 @@ void main() {
     test('lỗi đọc không lưu 0 vào RAM, đọc lại được khi tệp phục hồi', () async {
       final file = File(p.join(temp.path, TtsCache.voiceGenerationFile));
       await file.writeAsString('{hỏng');
-      expect(await cache.voiceGeneration('reader'), 0);
+      expect(await cache.voiceGeneration('reader'), -1);
       await file.writeAsString(jsonEncode({'reader': 7}));
       expect(await cache.voiceGeneration('reader'), 7);
     });

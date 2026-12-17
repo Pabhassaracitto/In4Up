@@ -44,3 +44,18 @@ Ngoài ra `_writeStaleDraft` ghi và quét đồng bộ trên isolate gọi; có
 ## Cổng hoàn tất
 
 Chỉ đề nghị nghiệm thu code sau khi đóng các lỗi trên, test tái lập/production pass kèm log cache + DSP/F0 + native Android trên SHA cuối **và** cây hợp, không phá giọng khác/online. Chất lượng âm thanh chỉ nghiệm thu sau nghe A/B trên thiết bị và owner xác nhận tiêu chí. Không tự nhập PR.
+
+## Rà soát giả thuyết MQ / Nobita (sau rebase 251e)
+
+Chưa có file ghi âm, log hay chuỗi thao tác trong workspace; mô tả Gemini là giả thuyết, không chứng minh trộn buffer hay root cause của trường hợp cụ thể. Không phát hoặc xoá dữ liệu người dùng để thử.
+
+- UI `voice_clone_section.dart`: mẫu thu/import dùng `_temp_samples`; `_prepareSamplesForVoice` gom các WAV hiện còn, ghi chuẩn hoá vào `cloned_voices/<voiceId>/samples`. Sau clone thành công mới dọn mẫu tạm; nếu thất bại giữ lại có chủ ý. Vì vậy khi thử hai giọng cần kiểm danh sách mẫu trước lần tạo thứ hai, đặc biệt sau thất bại. Nghe file mẫu trực tiếp (`_togglePlaySample`) khác nút nghe thử TTS (`previewVieneuVoice`).
+- `VieneuTtsCore.cloneVoice` đặt `ref_codes.txt` cạnh thư mục samples của giọng, không dùng chung một đường dẫn cố định giữa ID khác nhau. Không chứng minh được nội dung thực tế của MQ/Nobita nếu không có log/thử trên máy.
+- Rủi ro tên: `sanitizeVieneuVoiceId` gộp ký tự cấm và cắt ở 64 ký tự; hai tên khác nhau có thể thành một ID, và clone đơn hiện có thể ghi vào cùng thư mục. Tạo lại cùng ID là hành vi đang được hỗ trợ, nên không thể âm thầm đổi tên hay cấm mà không thiết kế xác nhận phù hợp. Scanner theo lô trước đây có vòng lặp vô hạn nếu hai tên 64 ký tự đầu trùng nhau; bản sửa dành chỗ cho hậu tố và thêm test hành vi scanner. Chưa chứng minh đây là lỗi MQ/Nobita.
+- `VieneuTtsEngine.getAvailableVoices` quét built-in và preset trước clone, bỏ ID trùng. Nếu preset và clone trùng ID, engine có thể chọn preset dù UI danh sách clone hiển thị thư mục clone. Đây là rủi ro mapping cụ thể, cần test và quyết định chính sách phân biệt nguồn; không có bằng chứng MQ/Nobita trùng preset.
+- UI clone gọi `_ttsCore.selectVoice` trực tiếp; engine giữ `_workerVoiceId` riêng trong khi cùng dùng singleton core. Các lời gọi select/synthesize đồng thời cần test điều phối với worker giả và native thật; chưa có chứng minh việc chen lệnh xảy ra cho ca này. Không khẳng định đã sửa cross-voice.
+- WAV dài được chuẩn hoá về tối đa 8 giây hữu ích; audio nghe thử mẫu nguyên bản và audio tổng hợp TTS là hai sản phẩm khác nhau, không thể suy đoán nhầm embedding chỉ từ độ dài.
+
+### Dữ liệu cần ghi khi kiểm máy
+
+Lưu cục bộ/ẩn danh và chỉ chia sẻ sau khi người dùng đồng ý: chuỗi thao tác chính xác (nút nghe file hay TTS, thứ tự tạo/chọn/đọc, sau app restart, sau thất bại hay không); ID sau chuẩn hoá, nguồn preset/clone, tên file **basename** và số mẫu/thời lượng trước–sau, hash SHA-256 ref codes và mẫu chuẩn hoá (không nội dung hay đường dẫn riêng tư), ID giọng yêu cầu và ID worker tại lúc synth. Kiểm tra A→B→A với cache lạnh/ấm và tạo lại cùng ID; đối chiếu hash/file trước và sau. Chưa bổ sung log embedding/audio tự động vì chúng là dữ liệu nhạy cảm; phải có cơ chế opt-in/ẩn danh và giới hạn truy cập.

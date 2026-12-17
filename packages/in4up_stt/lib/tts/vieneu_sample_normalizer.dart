@@ -1660,7 +1660,20 @@ Future<List<VieneuFolderVoiceCandidate>> scanVieneuVoiceSampleFolder(
     if (usedIds.add(base)) return base;
     var suffix = 2;
     while (true) {
-      final next = sanitizeVieneuVoiceId('${base}_$suffix');
+      // Chừa chỗ cho hậu tố TRƯỚC khi ghép: sanitize cắt ở 64 ký tự,
+      // nếu không thì tên dài 64 ký tự bị cắt mất hậu tố mãi mãi.
+      final tail = '_$suffix';
+      final limit = 64 - tail.length;
+      if (limit <= 0) throw StateError('Too many duplicate voice names');
+      var stem = base.length > limit ? base.substring(0, limit) : base;
+      // Không cắt đôi UTF-16 surrogate pair.
+      if (stem.isNotEmpty) {
+        final last = stem.codeUnitAt(stem.length - 1);
+        if (last >= 0xD800 && last <= 0xDBFF) {
+          stem = stem.substring(0, stem.length - 1);
+        }
+      }
+      final next = '$stem$tail';
       if (usedIds.add(next)) return next;
       suffix++;
     }

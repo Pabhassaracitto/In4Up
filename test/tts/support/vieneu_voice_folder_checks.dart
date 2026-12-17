@@ -462,6 +462,33 @@ void registerVieneuVoiceFolderChecks() {
   });
 
   group('TTS-001-VOICE-FOLDER — Error 2: 1 VOICE = 1 FOLDER batch scanner', () {
+
+    test('long normalized duplicate names get distinct bounded ids', () async {
+      final temp = await Directory.systemTemp.createTemp('vieneu_name_collision_');
+      try {
+        final prefix = List.filled(64, 'x').join();
+        for (final suffix in ['a', 'b']) {
+          final dir = Directory(p.join(temp.path, '$prefix$suffix'));
+          await dir.create();
+          await File(p.join(dir.path, 'sample.wav')).writeAsBytes(
+            encodeWav16MonoFloat(
+              _synthVoicedSpeech(sampleRate: 16000, f0Hz: 130, durationSec: 1),
+              16000,
+            ),
+          );
+        }
+        final voices = await scanVieneuVoiceSampleFolder(temp)
+            .timeout(const Duration(seconds: 10));
+        expect(voices.length, 2);
+        expect(voices.map((v) => v.voiceId).toSet().length, 2);
+        expect(voices.every((v) => v.voiceId.length <= 64), isTrue);
+        expect(voices[1].voiceId, endsWith('_2'));
+        expect(voices[0].wavPaths.single, isNot(voices[1].wavPaths.single));
+      } finally {
+        await temp.delete(recursive: true);
+      }
+    });
+
     test('scans each subfolder with WAV as 1 distinct voice and root WAVs as root voice', () async {
       final temp = await Directory.systemTemp.createTemp('vieneu_folder_batch_');
       try {

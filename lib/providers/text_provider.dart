@@ -423,6 +423,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       );
       restoreBlurTranslations();
       restoreMixed8020Inverse();
+      restoreMixed8020Replace();
 
       // Đảm bảo tốc độ mặc định là 1.0 nếu chưa có cấu hình hoặc cấu hình cũ là 1.75
       final savedSpeed = _storage.getTtsSpeed();

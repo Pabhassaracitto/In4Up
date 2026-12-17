@@ -143,4 +143,99 @@ void main() {
       expect(result.text.startsWith('alpha'), isFalse);
     });
   });
+
+  group('buildMixed8020 — replace: thay thế từ nền (không chèn lặp)', () {
+    test('thay thế từ nền bằng từ mới — không còn từ gốc song song', () {
+      // Nền Việt: từ Anh thay thế từ Việt tại vị trí tương ứng.
+      final result = buildMixed8020(
+        'câu hỏi này cần được trả lời đúng',
+        'question this must be answered correctly',
+        replace: true,
+      );
+      expect(result.hasKeywords, isTrue);
+      // Từ bị thay thế không còn đứng cạnh từ mới (không «question hỏi»).
+      expect(result.text.contains('question hỏi'), isFalse);
+      expect(result.text.contains('hỏi question'), isFalse);
+      for (final span in result.keywords) {
+        expect(result.text.substring(span.start, span.end), span.word);
+      }
+    });
+
+    test('thay thế ngược: nền Anh nhận từ Việt', () {
+      final result = buildMixed8020(
+        'seven questions must be answered correctly',
+        'bảy câu hỏi phải được trả lời đúng',
+        replace: true,
+      );
+      expect(result.hasKeywords, isTrue);
+      // Từ Anh bị thay thế không còn đứng cạnh từ Việt mới.
+      expect(result.text.contains('seven bảy'), isFalse);
+      expect(result.text.contains('bảy seven'), isFalse);
+      expect(result.text.contains('questions câu'), isFalse);
+      expect(result.text.contains('câu questions'), isFalse);
+    });
+
+    test('tỷ lệ 20%: nền 20 từ ⇒ 5 từ được thay thế (tổng vẫn 20 từ)', () {
+      final background = List.generate(20, (i) => 'w$i').join(' ');
+      final insert = List.generate(10, (i) => 't$i').join(' ');
+      final result = buildMixed8020(background, insert, replace: true);
+      expect(result.keywords, hasLength(5));
+      expect(result.text.split(' ').length, 20);
+    });
+
+    test('giữ đúng dấu câu và khoảng trắng khi thay thế', () {
+      final result = buildMixed8020(
+        'I like cats, and I love dogs.',
+        'thích mèo và yêu chó',
+        replace: true,
+      );
+      // Dấu câu và khoảng trắng không bị dính/lệch.
+      expect(result.text.contains(', '), isTrue);
+      expect(result.text.endsWith('.'), isTrue);
+      expect(result.text.contains('  '), isFalse);
+    });
+
+    test('giữ viết hoa đầu câu: từ mới lên hoa khi thay thế từ đầu câu', () {
+      // Nền chỉ 1 từ (đầu câu, hoa) ⇒ từ mới thay thế và lên hoa đầu.
+      final result = buildMixed8020(
+        'Please.',
+        'đừng',
+        replace: true,
+      );
+      expect(result.text, 'Đừng.');
+      expect(result.keywords.single.word, 'Đừng');
+    });
+
+    test('nền rỗng ⇒ trả nguyên ngôn ngữ mới, không thay thế', () {
+      final result = buildMixed8020('', 'reluctant', replace: true);
+      expect(result.text, 'reluctant');
+      expect(result.hasKeywords, isFalse);
+    });
+
+    test('không từ khóa nào đáng thay ⇒ trả nguyên nền', () {
+      final background = 'This is a simple test sentence.';
+      final result = buildMixed8020(
+        background,
+        'the and of to in',
+        replace: true,
+      );
+      expect(result.text, background);
+      expect(result.hasKeywords, isFalse);
+    });
+
+    test('các span nằm trong giới hạn và không chồng lấn', () {
+      final result = buildMixed8020(
+        'Đây là một câu nền dài đủ để thay thế nhiều từ trong câu này.',
+        'reluctant eager willing ready',
+        replace: true,
+      );
+      var cursor = 0;
+      for (final span in result.keywords) {
+        expect(span.start, greaterThanOrEqualTo(cursor));
+        expect(span.end, lessThanOrEqualTo(result.text.length));
+        expect(span.end, greaterThan(span.start));
+        cursor = span.end;
+      }
+    });
+  });
 }

@@ -11,6 +11,7 @@ void main() {
     String original = 'Sáng nay thằng bé vẫn bước ra khỏi chăn ấm.',
     String? translation,
     bool inverse = false,
+    bool replace = false,
     bool blur = false,
   }) {
     return MaterialApp(
@@ -22,6 +23,7 @@ void main() {
           blurTranslation: blur,
           targetLanguage: AppLanguageCatalog.vietnamese,
           mixed8020Inverse: inverse,
+          mixed8020Replace: replace,
           originalWidget: const Text('ORIGINAL'),
         ),
       ),
@@ -136,9 +138,26 @@ void main() {
       }
     });
 
+    testWidgets('replace: từ mới thay thế từ nền — không từ nào song song',
+        (tester) async {
+      await tester.pumpWidget(buildDisplay(
+        mode: TranslationDisplayMode.mixed8020,
+        original: 'Sáng nay thằng bé vẫn bước ra khỏi chăn ấm.',
+        translation: 'The boy still steps out of the warm blanket.',
+        replace: true,
+      ));
+
+      // Dòng trộn render: từ Anh thay thế từ Việt tại vị trí tương ứng.
+      expect(find.textContaining('boy'), findsOneWidget);
+      expect(find.textContaining('chăn'), findsOneWidget);
+      // Từ bị thay thế không còn đứng cạnh từ mới (không «boy thằng»).
+      final text = tester.widget<Text>(find.textContaining('boy')).data ?? '';
+      expect(text.contains('boy thằng'), isFalse);
+      expect(text.contains('thằng boy'), isFalse);
+    });
+
     testWidgets('ANDROID-1.37.0-TRỘN-TRẮNG: data adversarial không throw '
-        '(chỉ punctuation / newline / CJK / rất dài)', (tester) async {
-      final cases = <({String original, String translation})>[
+        '(chỉ punctuation / newline / CJK / rất dài)', (tester) async {      final cases = <({String original, String translation})>[
         (original: '... !!! ??? ——', translation: 'Hello world test.'),
         (
             original: 'Dòng 1\nDòng 2\nDòng 3.',

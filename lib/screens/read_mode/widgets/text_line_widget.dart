@@ -348,9 +348,12 @@ class TextLineWidget extends StatelessWidget {
                 blurTranslation: context.watch<TextProvider>().blurTranslations,
                 originalWidget: _buildTextContent(context, data, index),
                 textAlign: data.textAlign,
-                // I4U-20-80: chiều nền của Trộn 80/20 + màu từ chèn.
+                // I4U-20-80: chiều nền của Trộn 80/20 + chế độ trộn
+                // (chèn/thay thế) + màu từ chèn.
                 mixed8020Inverse:
                     context.watch<TextProvider>().mixed8020Inverse,
+                mixed8020Replace:
+                    context.watch<TextProvider>().mixed8020Replace,
                 mixedKeywordColor: palette?.readable(TabPalette.read.color, on: lineSurface) ??
                     TabPalette.read.color,
                 mixedBaseColor: palette?.readable(palette.text, on: lineSurface),

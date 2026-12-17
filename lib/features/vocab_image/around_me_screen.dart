@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -802,6 +801,7 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
   Offset? _dragStart;
   Offset? _dragEnd;
   bool _selectingImage = false;
+  int? _cropPointer;
 
   Rect? _selectionRect(AroundMeCropViewport viewport) {
     final start = _dragStart;
@@ -949,29 +949,41 @@ class _AroundMeCropOverlayState extends State<_AroundMeCropOverlay> {
                             ),
                           ),
                         Positioned.fill(
+                          // Raw pointer events keep the entire selection even
+                          // when a vertical drag would lose the gesture arena
+                          // to an enclosing scrollable. Follow one finger only.
                           child: Listener(
-                            onPointerDown: (_) => setState(() => _selectingImage = true),
-                            onPointerUp: (_) => setState(() => _selectingImage = false),
-                            onPointerCancel: (_) => setState(() => _selectingImage = false),
-                            child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            dragStartBehavior: DragStartBehavior.down,
-                            onPanStart: viewport == null
-                                ? null
-                                : (details) => setState(() {
-                                    _dragStart = details.localPosition;
-                                    _dragEnd = details.localPosition;
-                                  }),
-                            onPanUpdate: viewport == null
-                                ? null
-                                : (details) => setState(
-                                    () => _dragEnd = details.localPosition,
-                                  ),
-                            onPanCancel: () => setState(() {
-                              _dragStart = null;
-                              _dragEnd = null;
-                            }),
-                            ),
+                            onPointerDown: viewport == null ? null : (event) {
+                              if (_cropPointer != null) return;
+                              setState(() {
+                                _cropPointer = event.pointer;
+                                _selectingImage = true;
+                                _dragStart = event.localPosition;
+                                _dragEnd = event.localPosition;
+                              });
+                            },
+                            onPointerMove: (event) {
+                              if (event.pointer != _cropPointer) return;
+                              setState(() => _dragEnd = event.localPosition);
+                            },
+                            onPointerUp: (event) {
+                              if (event.pointer != _cropPointer) return;
+                              setState(() {
+                                _dragEnd = event.localPosition;
+                                _cropPointer = null;
+                                _selectingImage = false;
+                              });
+                            },
+                            onPointerCancel: (event) {
+                              if (event.pointer != _cropPointer) return;
+                              setState(() {
+                                _cropPointer = null;
+                                _selectingImage = false;
+                                _dragStart = null;
+                                _dragEnd = null;
+                              });
+                            },
                           ),
                         ),
                         if (imageRect == null)

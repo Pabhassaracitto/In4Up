@@ -527,8 +527,10 @@ void main() {
     await save(tester);
     expect(stored, isNotNull);
     final result = img.decodeJpg(stored!)!;
-    expect((result.width - expected.width).abs(), lessThanOrEqualTo(1));
-    expect((result.height - expected.height).abs(), lessThanOrEqualTo(1));
+    expect((result.width - expected.width).abs(), lessThanOrEqualTo(1),
+        reason: 'expected ${expected.width}x${expected.height}, saved ${result.width}x${result.height}; viewport=$viewportSize start=$start end=$end');
+    expect((result.height - expected.height).abs(), lessThanOrEqualTo(1),
+        reason: 'expected ${expected.width}x${expected.height}, saved ${result.width}x${result.height}');
     expect(tester.takeException(), isNull);
   });
 

@@ -138,22 +138,21 @@ void main() {
       }
     });
 
-    testWidgets('replace: từ mới thay thế từ nền — không từ nào song song',
+    testWidgets('replace: chỉ thay cặp tương ứng đáng tin cậy — giữ nguyên phần còn lại',
         (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
-        original: 'Sáng nay thằng bé vẫn bước ra khỏi chăn ấm.',
-        translation: 'The boy still steps out of the warm blanket.',
+        original: 'câu hỏi này cần được trả lời đúng',
+        translation: 'question this must be answered correctly',
         replace: true,
       ));
 
-      // Dòng trộn render: từ Anh thay thế từ Việt tại vị trí tương ứng.
-      expect(find.textContaining('boy'), findsOneWidget);
-      expect(find.textContaining('chăn'), findsOneWidget);
-      // Từ bị thay thế không còn đứng cạnh từ mới (không «boy thằng»).
-      final text = tester.widget<Text>(find.textContaining('boy')).data ?? '';
-      expect(text.contains('boy thằng'), isFalse);
-      expect(text.contains('thằng boy'), isFalse);
+      // Dòng trộn thay theo nghĩa: «must» thay «cần», «correctly» thay
+      // «đúng»; các từ không có tương đương đáng tin cậy giữ nguyên.
+      expect(find.text('câu hỏi này must được trả lời correctly'),
+          findsOneWidget);
+      // Không thay theo vị trí (không «question» chèn vào giữa câu).
+      expect(find.textContaining('question'), findsNothing);
     });
 
     testWidgets('ANDROID-1.37.0-TRỘN-TRẮNG: data adversarial không throw '

@@ -183,7 +183,7 @@ void main() {
           find.byType(InkWell).evaluate().length +
               find.text('ORIGINAL').evaluate().length,
           greaterThan(0),
-          reason: 'case "${c.original.substring(0, 20)}" không render '
+          reason: 'case "${c.original.length > 20 ? c.original.substring(0, 20) : c.original}" không render '
               'đúng một trong hai nhánh',
         );
       }

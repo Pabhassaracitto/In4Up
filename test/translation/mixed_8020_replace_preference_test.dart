@@ -34,6 +34,12 @@ void main() {
       await StorageService().initialize();
       expect(StorageService().isInitialized, isTrue);
 
+      // Pre-open các box mà chuỗi ctor TextProvider (TranslationService →
+      // GlossaryStore) cần — tránh mở box async sau đó trong vùng
+      // temporary có thể race với cleanup của test file khác trong cùng
+      // process (flutter test chạy nhiều file chung process).
+      await Hive.openBox('translation_glossary');
+
       // Provider đầu: bật chế độ thay thế ⇒ được lưu.
       final first = TextProvider();
       first.setMixed8020Replace(true);

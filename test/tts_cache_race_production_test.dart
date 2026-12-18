@@ -66,6 +66,63 @@ void main() {
         pitch: kLocalTtsCachePitch,
       );
 
+  test('marker survives restart, fails closed, and retry finishes', () async {
+    const voice = 'clone_transaction';
+    const text = 'A sentence to synthesize';
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async =>
+          TtsResult.successBytes(data: _audio(1), engine: 'vieneu_tts'),
+    );
+    expect(await read(text, voice), isNotNull);
+    await cache.beginVoiceChange(voice);
+    cache.debugUseDirectory(temp.path); // process restart
+    expect(await read(text, voice), isNull);
+    var calls = 0;
+    await service().debugLocalChunkAudio(
+      engineId: 'vieneu_tts', chunk: text, lang: 'vi-VN', voiceId: voice,
+      modelVariant: 'q8_0',
+      synthesize: () async {
+        calls++;
+        return TtsResult.successBytes(data: _audio(2), engine: 'vieneu_tts');
+      },
+    );
+    expect(calls, 1);
+    expect(await read(text, voice), isNull);
+    await cache.bumpVoiceGeneration('other'); // must preserve marker
+    cache.debugUseDirectory(temp.path);
+    expect(await read(text, voice), isNull);
+    await cache.beginVoiceChange(voice); // retry interrupted operation
+    await cache.finishVoiceChange(voice);
+    cache.debugUseDirectory(temp.path);
+    expect(await cache.voiceGeneration(voice), 1);
+    expect(await read(text, voice), isNull);
+  });
+
+  test('generation publish failure never permits mutation to begin', () async {
+    const voice = 'failed_begin';
+    cache.debugBeforeGenerationPublish = () async => throw StateError('disk');
+    await expectLater(cache.beginVoiceChange(voice), throwsStateError);
+    cache.debugBeforeGenerationPublish = null;
+    cache.debugUseDirectory(temp.path);
+    expect(await cache.voiceGeneration(voice), 0);
+  });
+
+  test('finish publish failure keeps marker after restart', () async {
+    const voice = 'failed_finish';
+    await cache.beginVoiceChange(voice);
+    cache.debugBeforeGenerationPublish = () async => throw StateError('disk');
+    await expectLater(cache.finishVoiceChange(voice), throwsStateError);
+    cache.debugBeforeGenerationPublish = null;
+    cache.debugUseDirectory(temp.path);
+    expect(await cache.voiceGeneration(voice), -1);
+    await cache.beginVoiceChange(voice);
+    await cache.finishVoiceChange(voice);
+    cache.debugUseDirectory(temp.path);
+    expect(await cache.voiceGeneration(voice), 1);
+  });
+
   test('audio và phụ chú lệch sau restart không được đường phát dùng lại',
       () async {
     for (final generation in [0, 1]) {

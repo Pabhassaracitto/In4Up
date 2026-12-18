@@ -249,9 +249,11 @@ class TtsCache {
         if (raw is! Map) throw const FormatException('Invalid generations');
         if (raw.containsKey(id)) {
           final generation = raw[id];
-          if (generation is! int || generation < 0) {
+          if (generation is! int) {
             throw const FormatException('Invalid voice generation');
           }
+          // Giá trị âm là giao dịch tạo giọng chưa hoàn tất, không phải 0.
+          if (generation < 0) return -1;
           value = generation;
         }
       }
@@ -296,7 +298,6 @@ class TtsCache {
         throw StateError('Không đọc được generation; không được giả định là 0');
       }
       final next = current + 1;
-      _generations[id] = next; // ĐỒNG BỘ: đóng khe hở với tác vụ đang chạy
       try {
         final dir = Directory(await _cachePath);
         final totals = await _readGenerationsFile(dir);
@@ -308,8 +309,11 @@ class TtsCache {
         if (hook != null) await hook();
         await temporary.rename(target.path);
       } catch (e) {
-        debugPrint('⚠️ TTS Cache: không ghi được bộ sinh giọng "$id": $e');
+        // Không báo thành công và không để RAM khác đĩa.
+        _generations.remove(id);
+        rethrow;
       }
+      _generations[id] = next;
       await _deleteVoiceEntries(id, keepGeneration: next);
       return next;
     });
@@ -323,14 +327,64 @@ class TtsCache {
       if (raw is! Map) throw const FormatException('Invalid generations');
       for (final entry in raw.entries) {
         final value = entry.value;
-        if (value is num) out['${entry.key}'] = value.toInt();
+        if (entry.key is! String || value is! int) {
+          throw const FormatException('Invalid voice generations');
+        }
+        out[entry.key as String] = value;
       }
     }
     for (final entry in _generations.entries) {
       final disk = out[entry.key];
-      if (disk == null || entry.value > disk) out[entry.key] = entry.value;
+      if (disk == null || (disk >= 0 && entry.value > disk)) {
+        out[entry.key] = entry.value;
+      }
     }
     return out;
+  }
+
+  /// Mark a clone transaction durable *before* touching its samples or codes.
+  /// A negative on-disk value disables cache across a crash/restart. Retrying
+  /// an interrupted clone preserves the intended next generation.
+  Future<void> beginVoiceChange(String voiceId) async {
+    final id = voiceId.trim();
+    if (id.isEmpty) throw ArgumentError('Empty voice ID');
+    await _withKeyLock(_generationLock, () async {
+      final dir = Directory(await _cachePath);
+      final totals = await _readGenerationsFile(dir);
+      final current = totals[id] ?? 0;
+      if (current >= 0) totals[id] = -(current + 2);
+      await _publishVoiceGenerations(dir, totals);
+      _generations.remove(id);
+    });
+  }
+
+  /// Publish only after clone succeeds. On failure the durable marker remains,
+  /// so old cache remains unavailable until a successful retry.
+  Future<void> finishVoiceChange(String voiceId) async {
+    final id = voiceId.trim();
+    if (id.isEmpty) throw ArgumentError('Empty voice ID');
+    await _withKeyLock(_generationLock, () async {
+      final dir = Directory(await _cachePath);
+      final totals = await _readGenerationsFile(dir);
+      final marker = totals[id];
+      if (marker == null || marker >= -1) {
+        throw StateError('Voice change was not started');
+      }
+      final next = -marker - 1;
+      totals[id] = next;
+      await _publishVoiceGenerations(dir, totals);
+      _generations[id] = next;
+    });
+  }
+
+  Future<void> _publishVoiceGenerations(
+      Directory dir, Map<String, int> totals) async {
+    final target = File('${dir.path}/$voiceGenerationFile');
+    final temporary = File('${target.path}.tmp');
+    await temporary.writeAsString(jsonEncode(totals), flush: true);
+    final hook = debugBeforeGenerationPublish;
+    if (hook != null) await hook();
+    await temporary.rename(target.path);
   }
 
   /// Xoá các bản ghi của [voiceId] mang bộ sinh KHÁC [keepGeneration].
@@ -693,7 +747,7 @@ class TtsCache {
       final expected = owner.isEmpty || engineId != 'vieneu_tts'
           ? 0 : await voiceGeneration(owner);
       if (expected < 0) return null;
-      if (expected > 0) {
+      if (engineId == 'vieneu_tts' && owner.isNotEmpty) {
         final actual = await _readGeneration('$path.json');
         if (actual != expected) {
           // Bản ghi thuộc bộ sinh cũ (hoặc không rõ chủ) ⇒ dọn luôn cho gọn.
@@ -719,14 +773,18 @@ class TtsCache {
 
   /// Xóa cache
   Future<void> clear() async {
-    final dir = Directory(await _cachePath);
-    if (await dir.exists()) {
-      await dir.delete(recursive: true);
-      await dir.create();
-    }
-    // Bộ sinh trong bộ nhớ phải quên đi cùng: nếu không, lần `put` kế tiếp ghi
-    // phụ chú mang bộ sinh cao hơn tệp (đã bị xoá) và `get` coi mọi bản ghi là cũ.
-    _generations.clear();
+    // The generation file also contains interrupted clone transactions; it
+    // must survive cache eviction. Serialize with changes to that file.
+    await _withKeyLock(_generationLock, () async {
+      final dir = Directory(await _cachePath);
+      if (await dir.exists()) {
+        await for (final entity in dir.list()) {
+          if (entity.path == '${dir.path}/$voiceGenerationFile') continue;
+          await entity.delete(recursive: true);
+        }
+      }
+      _generations.clear();
+    });
     debugPrint('🗑️ TTS Cache cleared');
   }
 

@@ -247,14 +247,10 @@ void registerVieneuCloneArtifactChecks() {
       // gọi, (b) dùng bộ sinh chứ không phải "xoá tệp rồi thôi".
       final section =
           _codeOnly(_read('lib/features/tts/widgets/voice_clone_section.dart'));
-      final bumpCalls = RegExp(r'bumpVoiceGeneration\(').allMatches(section).length;
-      expect(bumpCalls, greaterThanOrEqualTo(2),
-          reason: 'Phải có ở cả đường đơn lẻ và đường theo lô '
-              '(tạo lại theo thư mục cũng cùng voiceId ⇒ cùng khoá cache)');
-      expect(section.contains('bumpVoiceGeneration(candidate.voiceId)'), isTrue,
-          reason: 'Thiếu ở đường tạo hàng loạt');
-      expect(section.contains('bumpVoiceGeneration(voiceId)'), isTrue,
-          reason: 'Thiếu ở đường tạo đơn lẻ');
+      for (final id in ['candidate.voiceId', 'voiceId']) {
+        expect(section.contains('beginVoiceChange($id)'), isTrue);
+        expect(section.contains('finishVoiceChange($id)'), isTrue);
+      }
     });
 
     test('H. phân tích giọng chạy ở tốc độ PHÂN TÍCH, không phải 48 kHz', () {

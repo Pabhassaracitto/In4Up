@@ -943,6 +943,8 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       });
 
       try {
+        // Disable persistent cache before changing any voice files.
+        await TtsCache().beginVoiceChange(candidate.voiceId);
         final voiceSamplesDir = Directory(
           p.join(_clonedVoicesDir, candidate.voiceId, 'samples'),
         );
@@ -955,15 +957,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
           voiceId: candidate.voiceId,
           samplesDir: voiceSamplesDir.path,
         );
-        // Tạo lại THEO LÔ cũng phải vô hiệu hoá cache của chính giọng đó: cùng
-        // voiceId ⇒ cùng khoá cache, nên bản ghi cũ vẫn được phát lại nếu bỏ
-        // bước này. Dùng bộ sinh như đường tạo đơn lẻ.
-        try {
-          await TtsCache().bumpVoiceGeneration(candidate.voiceId);
-        } catch (e) {
-          debugPrint('Batch clone: không vô hiệu hoá được cache của '
-              '"${candidate.voiceId}": $e');
-        }
+        await TtsCache().finishVoiceChange(candidate.voiceId);
         createdCount++;
         lastCreatedId = candidate.voiceId;
         lastRefCodesPath = refCodesPath;
@@ -1126,6 +1120,8 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
 
     try {
       await _stopSamplePreview();
+      // The marker must reach disk before existing samples can be changed.
+      await TtsCache().beginVoiceChange(voiceId);
       await _prepareSamplesForVoice(voiceId);
       final samplesDir = p.join(_clonedVoicesDir, voiceId, 'samples');
 
@@ -1135,22 +1131,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
         samplesDir: samplesDir,
       );
 
-      // ⚠️ 2026-12-13 — VÔ HIỆU HOÁ CACHE AUDIO CỦA GIỌNG NÀY.
-      //
-      // Khoá cache là `md5(engine_lang_voice_variant_speed_pitch_text)` — KHÔNG
-      // chứa nội dung mẫu hay lúc tạo. Người dùng tạo lại giọng cùng tên thì
-      // voiceId không đổi ⇒ mọi bản ghi do tham chiếu HỎNG cũ vẫn được phát lại,
-      // và lỗi "ngắt quãng" tái hiện y như chưa sửa.
-      //
-      // Dùng `bumpVoiceGeneration` (không chỉ xoá tệp): nó tăng bộ sinh của
-      // giọng, nên một lượt tổng hợp đang chạy ghi cache SAU lệnh này cũng mang
-      // bộ sinh cũ và sẽ bị `TtsCache.get` loại bỏ. Muốn "xoá mà không để lại
-      // đường sống".
-      try {
-        await TtsCache().bumpVoiceGeneration(voiceId);
-      } catch (e) {
-        debugPrint('Voice clone: không vô hiệu hoá được cache cũ của giọng: $e');
-      }
+      await TtsCache().finishVoiceChange(voiceId);
 
       // Chỉ dọn vùng tạm SAU KHI đã có ref codes; thất bại ở trên giữ nguyên
       // mẫu để người dùng bấm lại mà không phải thu âm lại.

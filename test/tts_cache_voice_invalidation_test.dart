@@ -275,12 +275,15 @@ void main() {
       expect(await cache.voiceGeneration('reader'), 7);
     });
 
-    test('xoá toàn bộ cache cũng quên bộ sinh trong bộ nhớ', () async {
+    test('xoá cache giữ bộ sinh và giao dịch tạo giọng đang dở', () async {
       await cache.bumpVoiceGeneration('hai_dang');
+      await cache.beginVoiceChange('other');
       await cache.clear();
-      expect(await cache.voiceGeneration('hai_dang'), 0,
-          reason: 'Sau clear(), bộ sinh phải bằng tệp (đã xoá) — nếu không, '
-              'mọi bản ghi mới sẽ bị coi là cũ');
+      cache.debugUseDirectory(temp.path);
+      expect(await cache.voiceGeneration('hai_dang'), 1);
+      expect(await cache.voiceGeneration('other'), -1);
+      await cache.finishVoiceChange('other');
+      expect(await cache.voiceGeneration('other'), 1);
     });
 
     test('giọng VieNeu chưa từng tạo lại (bộ sinh 0) thì bỏ qua kiểm bộ sinh',

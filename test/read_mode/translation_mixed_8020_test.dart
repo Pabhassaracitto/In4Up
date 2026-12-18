@@ -147,9 +147,10 @@ void main() {
         replace: true,
       ));
 
-      // Dòng trộn thay theo nghĩa: «must» thay «cần», «correctly» thay
-      // «đúng»; các từ không có tương đương đáng tin cậy giữ nguyên.
-      expect(find.text('câu hỏi này must được trả lời correctly'),
+      // Dòng trộn thay theo nghĩa theo alignment vị trí (monotonic):
+      // «này»→«this», «trả lời»→«answered» (tỷ lệ 20%, chọn đều);
+      // các từ không có tương đương đáng tin cậy giữ nguyên.
+      expect(find.text('câu hỏi this cần được answered đúng'),
           findsOneWidget);
       // Không thay theo vị trí (không «question» chèn vào giữa câu).
       expect(find.textContaining('question'), findsNothing);

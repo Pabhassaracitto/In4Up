@@ -1,6 +1,9 @@
 name: Verify published 1.40.7 Android beta
 on:
   workflow_dispatch:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths: ['.github/workflows/verify_1407_beta.yml']
 permissions:
   contents: read
 jobs:

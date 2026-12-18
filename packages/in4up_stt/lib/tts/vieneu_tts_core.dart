@@ -473,9 +473,9 @@ class VieneuTtsCore {
   /// TTS-CLONE-001 / PSRC-171 — Tạo giọng đọc từ các file mẫu WAV.
   ///
   /// [voiceId] — mã giọng mới (tên thư mục trong `cloned_voices/`).
-  /// [samplesDir] — thư mục chứa các file WAV mẫu (app ghi 16 kHz mono; mẫu
-  /// import có thể là 44,1/48 kHz — native tự trộn kênh và audio.cpp tự
-  /// resample).
+  /// [samplesDir] — thư mục chứa các file WAV mẫu (app ghi 48 kHz mono — đúng
+  /// tốc độ codec tham chiếu; mẫu import có thể là 44,1/32/22,05 kHz — native
+  /// tự trộn kênh và audio.cpp tự resample bằng sinc).
   ///
   /// Trả về đường dẫn **`ref_codes.txt`** đã tạo, hoặc ném exception nếu thất
   /// bại. PSRC-171: trước 1.29 native ghi `speaker.emb.txt` gồm 256 số 0

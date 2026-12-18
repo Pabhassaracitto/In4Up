@@ -113,7 +113,7 @@ void main() {
     expect(find.text('Clone a VieNeu-TTS voice'), findsOneWidget);
     expect(find.text('Enter a voice name.'), findsOneWidget);
     expect(
-      find.textContaining('Ideal sample: 1 WAV file · 16 kHz · mono'),
+      find.textContaining('Ideal sample: 1 WAV file · 48 kHz · mono'),
       findsOneWidget,
     );
     // Live sanitize preview when typing special folder characters (`/` or `:`).

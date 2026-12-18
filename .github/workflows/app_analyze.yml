@@ -1325,10 +1325,18 @@ jobs:
           # PSRC-221 (L8): + worker "in4up làm giọng đọc hệ thống Android"
           # (WAV→PCM, danh mục giọng, chia đoạn, huỷ) và hợp đồng với phần
           # native (manifest + chuỗi giao thức Kotlin, đọc từ file nguồn).
+          #
+          # TTS-001-CLONE-ARTIFACT: HAI file cache dưới đây KHÔNG được để ngoài
+          # làn — chính vì trước đó test cache chỉ quét chuỗi mã nguồn nên race
+          # "audio cũ bị gắn bộ sinh mới" lọt qua CI xanh. `voice_invalidation`
+          # kiểm trạng thái cache thật; `race_production` chạy qua đúng
+          # `_localChunkAudio` của production.
           for f in test/edge_tts_engine_test.dart \
                    test/edge_voice_prefs_test.dart \
                    test/tts_candidate_router_test.dart \
                    test/tts_cache_key_test.dart \
+                   test/tts_cache_voice_invalidation_test.dart \
+                   test/tts_cache_race_production_test.dart \
                    test/tts/language_voice_routing_test.dart \
                    test/tts_api_wp4_test.dart \
                    test/tts_settings_edge_and_api_test.dart \

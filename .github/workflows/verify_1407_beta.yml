@@ -1,0 +1,37 @@
+name: Verify published 1.40.7 Android beta
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: android-actions/setup-android@v4
+      - name: Compare published APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir old new
+          gh release download 1.40.6-beta --pattern 'in4up-Android-arm64-v8a-1.40.6-beta-0229e.apk' --dir old
+          gh release download 1.40.7-beta --pattern 'in4up-Android-arm64-v8a-1.40.7-beta-c9076.apk' --dir new
+          old=old/in4up-Android-arm64-v8a-1.40.6-beta-0229e.apk
+          new=new/in4up-Android-arm64-v8a-1.40.7-beta-c9076.apk
+          echo 'f82ee6419e3c75444991d09553369a987a2502951007e69af428322be7c0c37d  '"$old" | sha256sum -c -
+          sdkmanager 'build-tools;35.0.0' >/dev/null
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          ob=$("$tools/aapt" dump badging "$old" | head -1)
+          nb=$("$tools/aapt" dump badging "$new" | head -1)
+          [[ "$ob" == *"name='com.in4up'"* && "$nb" == *"name='com.in4up'"* ]]
+          [[ "$ob" == *"versionCode='51'"* && "$nb" == *"versionCode='52'"* && "$nb" == *"versionName='1.40.7'"* ]]
+          "$tools/apksigner" verify --print-certs "$old" > old-cert.txt
+          "$tools/apksigner" verify --print-certs "$new" > new-cert.txt
+          old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' old-cert.txt)
+          new_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' new-cert.txt)
+          [ -n "$old_sha" ] && [ "$old_sha" = "$new_sha" ]
+          hash=$(sha256sum "$new" | cut -d' ' -f1)
+          echo "::notice title=Published beta verified::SHA256 $hash; com.in4up; versionCode 52 > 51; signer matches 1.40.6"

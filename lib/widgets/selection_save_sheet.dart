@@ -9,8 +9,11 @@ import 'package:provider/provider.dart';
 
 import '../models/vocab_context.dart';
 import '../models/vocabulary_type.dart';
+import '../models/word_entry.dart';
 import '../providers/vocabulary_bridge.dart';
 import '../providers/vocabulary_provider.dart';
+import '../services/vocabulary/vocab_context_link.dart';
+import 'vocab_related_word_picker.dart';
 import '../services/vocab_batch/vocab_batch_extractor.dart';
 import '../services/vocab_batch/vocab_batch_models.dart';
 import 'difficulty_level_chips.dart';
@@ -98,7 +101,39 @@ class SelectionSaveSheetView extends StatefulWidget {
 class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   bool _batchMode = false;
   bool _didCommit = false;
+
+  /// Đang chờ ghi Hive thật (`flushPendingWordSaves`) — chống double-tap
+  /// ghi hai lần trong khoảng chờ bất đồng bộ (VOCAB-SAVE-AUDIT-001 +
+  /// phản hồi HUB 251e: snackbar thành công chỉ hiện sau khi ghi bền).
+  bool _saving = false;
   bool get _canCommit => !_didCommit && (widget.canCommit?.call() ?? true);
+
+  // VOCAB-SAVE-AUDIT-001 (THƯ-29): các handler tách bạch `_didCommit`
+  // (đã lưu rồi — im lặng khi bấm thừa) khỏi phiên nguồn hết hạn
+  // (`!_canCommit` khi chưa commit: vd PDF đổi trang/tài liệu khi sheet
+  // đang mở) để trường hợp sau báo lỗi rõ ràng thay vì rơi vào
+  // `if (!_canCommit) return;` im lặng như "bấm lưu không thấy phản ứng".
+
+  /// Phản hồi thất bại dùng chuỗi đã có trong catalog dịch
+  /// ('Chưa lưu được vào WordList') — sheet giữ nguyên để thử lại.
+  void _showSaveFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Chưa lưu được vào WordList')),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  /// Chủ đề đang gõ trong ô "Tạo chủ đề mới…" mà chưa Enter vẫn được tính
+  /// khi bấm Lưu (trước đây chỉ onSubmitted mới chọn — gõ xong bấm Lưu là
+  /// mất chủ đề im lặng). Trả về chủ đề hiệu lực và ghi vào [_selectedTopic].
+  String? _adoptTypedTopic() {
+    final typed = _newTopicCtrl.text.trim();
+    if (typed.isNotEmpty) _selectedTopic = typed;
+    return _selectedTopic;
+  }
   bool _isEnriching = false;
   double _enrichProgress = 0;
   List<WebExtractionCandidate> _candidates = const [];
@@ -111,6 +146,11 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   final TextEditingController _newLangCtrl = TextEditingController();
   bool _showNewLangInput = false;
   String? _langError;
+
+  /// VOCAB-CONTEXT-LINK-001: gợi ý từ trong câu. Không chọn sẵn.
+  List<VocabRelatedSpan> _relatedSpans = const [];
+  final Set<String> _selectedRelated = <String>{};
+  bool _relatedTruncated = false;
 
   @override
   void dispose() {
@@ -125,6 +165,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     final existing = VocabularyBridge.resolveSurfaceForm(widget.text);
     _selectedType = existing?.vocabType ??
         suggestVocabularyType(widget.text).type;
+    _refreshRelatedSpans();
     // Chế độ lưu hàng loạt: mở ngay chế độ thông minh và chọn toàn bộ mục
     // mà không cần bấm nút thứ hai.
     if (widget.batchMode) {
@@ -147,7 +188,51 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       _langError = null;
       _showNewLangInput = false;
       _newLangCtrl.clear();
+      _refreshRelatedSpans();
     });
+  }
+
+  void _refreshRelatedSpans() {
+    final all = VocabContextLink.suggest(
+      widget.text,
+      language: _selectedLanguage,
+    );
+    _relatedTruncated = all.length > VocabContextLink.maxSuggestions;
+    _relatedSpans = _relatedTruncated
+        ? all.take(VocabContextLink.maxSuggestions).toList(growable: false)
+        : all;
+    final keys = _relatedSpans.map(VocabContextLink.selectionKey).toSet();
+    _selectedRelated.removeWhere((key) => !keys.contains(key));
+  }
+
+  void _toggleRelated(VocabRelatedSpan span) {
+    setState(() {
+      final key = VocabContextLink.selectionKey(span);
+      if (!_selectedRelated.add(key)) _selectedRelated.remove(key);
+    });
+  }
+
+  List<VocabRelatedSpan> get _chosenRelated => _relatedSpans
+      .where((span) =>
+          _selectedRelated.contains(VocabContextLink.selectionKey(span)))
+      .toList();
+
+  void _linkChosen(
+    VocabularyProvider provider,
+    WordEntry saved,
+    String text,
+    VocabContext? parentContext,
+  ) {
+    final selected = _chosenRelated;
+    if (selected.isEmpty) return;
+    provider.linkSelectedRelatedWords(
+      parentId: saved.id,
+      sentence: text,
+      selected: selected,
+      parentContext: parentContext,
+      language: _selectedLanguage,
+      topic: _selectedTopic,
+    );
   }
 
   void _enterBatchMode({bool selectAll = false}) {
@@ -250,16 +335,25 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (changed && mounted) setState(() {});
   }
 
-  void _saveWholeSelection() {
-    if (!_canCommit) return;
+  Future<void> _saveWholeSelection() async {
+    if (_didCommit || _saving) return;
+    if (!_canCommit) {
+      _showSaveFailed();
+      return;
+    }
     final text = widget.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      _showSaveFailed();
+      return;
+    }
+    _adoptTypedTopic();
     final type = _selectedType;
 
     final isNew = !VocabularyBridge.hasWord(text.toLowerCase());
     // IMG-WEB-001: KHÔNG gắn action "Thêm hình" ở đây — sheet bị pop ngay
     // sau khi lưu nên BuildContext đã chết; người dùng gán hình từ chính
     // trạng thái "đã lưu" của sheet tap PDF / Wordlist (context còn sống).
+    final parentContext = widget.contextBuilder?.call(widget.text);
     final saved = VocabularyBridge.addContextual(
       text: text,
       meaning: '',
@@ -269,14 +363,43 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       forceIndependent: type != VocabularyType.word,
       topic: _selectedTopic,
       language: _selectedLanguage,
-      context: widget.contextBuilder?.call(widget.text),
+      context: parentContext,
     );
-    if (saved == null) return;
+    if (saved == null) {
+      // Bridge chưa sẵn sàng / đoạn quá ngắn: báo rõ thay vì im lặng như
+      // chưa từng bấm nút (VOCAB-SAVE-AUDIT-001).
+      _showSaveFailed();
+      return;
+    }
     if (_imageUrl != null && _imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(saved.id, _imageUrl);
     }
+    final linkedCount = _chosenRelated.length;
+    try {
+      _linkChosen(
+        context.read<VocabularyProvider>(),
+        saved,
+        text,
+        parentContext,
+      );
+    } catch (_) {
+      _showSaveFailed();
+      return;
+    }
+    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e: `addContextual` trả đồng bộ
+    // chỉ chứng minh entry đã vào bộ nhớ. Chỉ báo thành công sau khi các
+    // lượt ghi Hive hoàn tất THẬT; ghi lỗi thì giữ sheet mở + báo lỗi
+    // (entry vẫn còn trong bộ nhớ phiên này, ghi lại khi có dịp).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
+    }
     _didCommit = true;
-    widget.onSaved?.call(1);
+    widget.onSaved?.call(1 + linkedCount);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
@@ -285,7 +408,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           context.uiText('${isNew ? '✅ Đã lưu' : '✅ Đã bổ sung ngữ cảnh + tag'} '
           '"${text.length > 40 ? '${text.substring(0, 40)}…' : text}" '
           '${_selectedTopic != null ? '· #$_selectedTopic ' : ''}'
-          '· ${labelForLanguage(_selectedLanguage)}'),
+          '· ${labelForLanguage(_selectedLanguage)}'
+          '${linkedCount > 0 ? ' · $linkedCount từ liên quan đã chọn' : ''}'),
         ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF1E5F3A),
@@ -296,7 +420,10 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
 
   Future<void> _saveWholeSelectionWithDetails() async {
     final text = widget.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      _showSaveFailed();
+      return;
+    }
     final existing = VocabularyBridge.findByWord(text.toLowerCase());
     final details = await VocabQuickSaveSheet.show(
       context,
@@ -310,10 +437,17 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       language: _selectedLanguage,
       initialType: _selectedType,
     );
-    if (details == null || !mounted || !_canCommit) return;
+    if (details == null || !mounted) return;
+    if (_didCommit) return;
+    if (!_canCommit) {
+      _showSaveFailed();
+      return;
+    }
+    _adoptTypedTopic();
 
     final isNew = VocabularyBridge.findExactForm(
         details.canonicalText ?? text, language: _selectedLanguage) == null;
+    final parentContext = widget.contextBuilder?.call(widget.text);
     final entry = VocabularyBridge.addContextual(
       text: text,
       canonicalText: details.canonicalText,
@@ -325,15 +459,39 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       example: details.example,
       topic: _selectedTopic,
       language: _selectedLanguage,
-      context: widget.contextBuilder?.call(widget.text),
+      context: parentContext,
     );
-    if (entry == null) return;
+    if (entry == null) {
+      _showSaveFailed();
+      return;
+    }
     if (details.imageUrl != null && details.imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(entry.id, details.imageUrl);
     }
+    final linkedCount = _chosenRelated.length;
+    try {
+      _linkChosen(
+        context.read<VocabularyProvider>(),
+        entry,
+        text,
+        parentContext,
+      );
+    } catch (_) {
+      _showSaveFailed();
+      return;
+    }
 
+    // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
+    }
     _didCommit = true;
-    widget.onSaved?.call(1);
+    widget.onSaved?.call(1 + linkedCount);
     final message = context.uiText(isNew
         ? 'Đã lưu mục kèm IPA / ví dụ'
         : 'Đã bổ sung thông tin và ngữ cảnh');
@@ -349,12 +507,17 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     );
   }
 
-  void _importSelected() {
-    if (!_canCommit) return;
+  Future<void> _importSelected() async {
+    if (_didCommit || _saving) return;
+    if (!_canCommit) {
+      _showSaveFailed();
+      return;
+    }
+    final topic = _adoptTypedTopic();
     // Áp topic + language đã chọn cho toàn bộ mục đã tick
     for (final c in _candidates) {
       if (!c.selected) continue;
-      if (_selectedTopic != null) c.topic = _selectedTopic;
+      if (topic != null) c.topic = topic;
       c.language = _selectedLanguage;
     }
     final result = VocabBatchImporter.import(
@@ -367,6 +530,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
             surroundingText: sample,
           ),
     );
+    // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
+    }
     _didCommit = true;
     widget.onSaved?.call(result.addedCount + result.updatedCount);
     final messenger = ScaffoldMessenger.of(context);
@@ -622,6 +794,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                             _selectedLanguage = lang;
                             _showNewLangInput = false;
                             _langError = null;
+                            _refreshRelatedSpans();
                           });
                         },
                       ),
@@ -785,7 +958,18 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                         Expanded(child: _buildBatchList()),
                       ],
                     )
-                  : const SizedBox.shrink(),
+                  : ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        VocabRelatedWordPicker(
+                          spans: _relatedSpans,
+                          selectedKeys: _selectedRelated,
+                          truncated: _relatedTruncated,
+                          alreadySaved: VocabularyBridge.hasWord,
+                          onToggle: _toggleRelated,
+                        ),
+                      ],
+                    ),
             ),
 
             // ── Nút hành động ───────────────────────────────

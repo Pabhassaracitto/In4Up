@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../features/ocr/ocr_flow.dart';
 import '../features/ocr/ocr_service.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
+import '../features/pdf_reader/services/pdf_open_preflight.dart';
+import '../services/vocabulary/vocab_context_link.dart';
 import '../features/web_reader/web_reader_screen.dart';
 import '../models/vocab_context.dart';
 import '../features/cabin/widgets/cabin_source_button.dart';
@@ -735,6 +737,15 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
     }
 
     if (type == 'pdfPath') {
+      final check = inspectPdfForOpen(ref);
+      if (!check.canOpen) {
+        messenger.showSnackBar(SnackBar(
+          content: Text(context.uiText(
+              VocabContextLink.unavailableSourceMessage('pdfPath'))),
+          behavior: SnackBarBehavior.floating,
+        ));
+        return;
+      }
       final pageHint = contextEntry.pageIndexHint ??
           (contextEntry.numericPositionHint == null
               ? null
@@ -769,7 +780,16 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
 
     if (type == 'localText') {
       final tp = context.read<TextProvider>();
-      await tp.loadTextFile(ref, title: contextEntry.sourceName);
+      final loaded = await tp.loadTextFile(ref, title: contextEntry.sourceName);
+      if (!mounted) return;
+      if (!loaded) {
+        messenger.showSnackBar(SnackBar(
+          content: Text(context.uiText(
+              VocabContextLink.unavailableSourceMessage('localText'))),
+          behavior: SnackBarBehavior.floating,
+        ));
+        return;
+      }
       final lineHint = contextEntry.lineIndexHint ??
           (contextEntry.numericPositionHint == null
               ? null
@@ -881,7 +901,15 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(context.uiText(
+          VocabContextLink.unavailableSourceMessage(type))),
+      behavior: SnackBarBehavior.floating,
+    ));
   }
 
   String _formatEncounterAt(DateTime time) {

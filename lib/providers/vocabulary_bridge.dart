@@ -158,6 +158,16 @@ class VocabularyBridge {
     return entry;
   }
 
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): chờ các lượt ghi
+  /// Hive của provider hoàn tất THẬT. `addContextual` trả về đồng bộ chỉ
+  /// chứng minh entry đã vào bộ nhớ — caller cần báo "đã lưu" bền vững
+  /// phải await hàm này (false = chưa/không ghi được xuống đĩa).
+  static Future<bool> flushPendingWordSaves() async {
+    final inst = _instance;
+    if (inst == null) return false;
+    return inst.flushPendingWordSaves();
+  }
+
   static WordEntry? upsertDifficulty({
     required String text,
     required DifficultyLevel difficulty,

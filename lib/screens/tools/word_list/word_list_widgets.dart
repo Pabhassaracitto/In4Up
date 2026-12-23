@@ -7,6 +7,7 @@
 //
 // Chỉ di chuyển UI; hành vi không đổi.
 
+import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart'; // HapticFeedback
 
 import 'package:provider/provider.dart';
@@ -1039,39 +1040,50 @@ class DecomposeChip extends StatelessWidget {
       required this.color,
       this.onTap});
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final active = selected;
+    final canTap = onTap != null;
+    return Semantics(
+      button: canTap,
+      selected: selected,
+      label: exists
+          ? '$word, ${context.uiText('Đã lưu sẵn')}'
+          : word,
+      child: GestureDetector(
         onTap: onTap,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-                color: exists
-                    ? Colors.grey.withValues(alpha: 0.1)
-                    : selected
-                        ? color.withValues(alpha: 0.2)
-                        : Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: exists
-                        ? Colors.grey.withValues(alpha: 0.2)
-                        : selected
-                            ? color
-                            : Colors.white.withValues(alpha: 0.1))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (exists)
-                const Icon(Icons.check, size: 12, color: Colors.grey)
-              else if (selected)
-                Icon(Icons.check_circle, size: 12, color: color),
-              if (exists || selected) const SizedBox(width: 4),
-              Text(word,
-                  style: TextStyle(
-                      color: exists
-                          ? Colors.grey
-                          : selected
-                              ? Colors.white
-                              : Colors.grey[300],
-                      fontSize: 13)),
-            ])),
-      );
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                  color: active
+                      ? color.withValues(alpha: 0.2)
+                      : exists
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: active
+                          ? color
+                          : exists
+                              ? const Color(0xFFFFB74D)
+                              : Colors.white.withValues(alpha: 0.24))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (active)
+                  Icon(Icons.check_circle, size: 14, color: color)
+                else if (exists)
+                  const Icon(Icons.link, size: 14, color: Color(0xFFFFB74D)),
+                if (active || exists) const SizedBox(width: 4),
+                material.Text(word,
+                    style: TextStyle(
+                        color: active ? Colors.white : Colors.white70,
+                        fontSize: 14)),
+              ])),
+        ),
+      ),
+    );
+  }
 }
 
 class FilterSegmentChip extends StatelessWidget {

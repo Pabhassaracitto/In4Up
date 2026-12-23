@@ -21,6 +21,7 @@ import '../../../features/tipitaka/widgets/tipitaka_source_link.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/vocab_classifier.dart';
+import '../../../services/vocabulary/vocab_context_link.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../../../widgets/vocabulary_review_screen.dart';
 import '../../../widgets/vocab_entry_meta.dart';
@@ -1638,10 +1639,15 @@ class _WordListScreenState extends State<WordListScreen> {
       );
 
   void _showDecomposeDialog(WordEntry parent, VocabularyProvider p) {
-    final result = p.autoDecompose(parent.word, parent.vocabType);
-    if (result.isEmpty) return;
-    final selWords = <String>{};
-    final selPhrases = <String>{};
+    final spans = VocabContextLink.suggest(
+      parent.word,
+      language: parent.language,
+    );
+    if (spans.isEmpty) return;
+    final words = spans.where((span) => span.type == VocabularyType.word).toList();
+    final phrases =
+        spans.where((span) => span.type != VocabularyType.word).take(8).toList();
+    final selected = <String>{};
 
     showAppGlassModalSheet(
       context: context,
@@ -1670,8 +1676,14 @@ class _WordListScreenState extends State<WordListScreen> {
                 const SizedBox(height: 6),
                 Text(context.uiText('Chọn từ/cụm muốn lưu riêng từ "${parent.word}"'),
                     style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                const SizedBox(height: 6),
+                Text(
+                    context.uiText(
+                        'Từ đã có vẫn chọn được — chỉ gắn câu này, không ghi đè nghĩa hay lịch sử ôn.'),
+                    style: TextStyle(
+                        color: Colors.grey[500], fontSize: 12, height: 1.35)),
                 const SizedBox(height: 16),
-                if (result.words.isNotEmpty) ...[
+                if (words.isNotEmpty) ...[
                   Text('Từ đơn:',
                       style: TextStyle(
                           color: VocabularyType.word.color,
@@ -1681,25 +1693,21 @@ class _WordListScreenState extends State<WordListScreen> {
                   Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: result.words.map((w) {
-                        final sel = selWords.contains(w);
-                        final exists = p.hasWord(w);
+                      children: words.map((span) {
+                        final key = VocabContextLink.selectionKey(span);
+                        final sel = selected.contains(key);
                         return DecomposeChip(
-                            word: w,
+                            word: span.text,
                             selected: sel,
-                            exists: exists,
+                            exists: p.hasWord(span.text),
                             color: VocabularyType.word.color,
-                            onTap: exists
-                                ? null
-                                : () => setS(() {
-                                      sel
-                                          ? selWords.remove(w)
-                                          : selWords.add(w);
-                                    }));
+                            onTap: () => setS(() {
+                                  sel ? selected.remove(key) : selected.add(key);
+                                }));
                       }).toList()),
                   const SizedBox(height: 12),
                 ],
-                if (result.phrases.isNotEmpty) ...[
+                if (phrases.isNotEmpty) ...[
                   Text('Cụm từ:',
                       style: TextStyle(
                           color: VocabularyType.phrase.color,
@@ -1709,21 +1717,17 @@ class _WordListScreenState extends State<WordListScreen> {
                   Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: result.phrases.take(8).map((ph) {
-                        final sel = selPhrases.contains(ph);
-                        final exists = p.hasWord(ph);
+                      children: phrases.map((span) {
+                        final key = VocabContextLink.selectionKey(span);
+                        final sel = selected.contains(key);
                         return DecomposeChip(
-                            word: ph,
+                            word: span.text,
                             selected: sel,
-                            exists: exists,
+                            exists: p.hasWord(span.text),
                             color: VocabularyType.phrase.color,
-                            onTap: exists
-                                ? null
-                                : () => setS(() {
-                                      sel
-                                          ? selPhrases.remove(ph)
-                                          : selPhrases.add(ph);
-                                    }));
+                            onTap: () => setS(() {
+                                  sel ? selected.remove(key) : selected.add(key);
+                                }));
                       }).toList()),
                   const SizedBox(height: 16),
                 ],
@@ -1733,25 +1737,42 @@ class _WordListScreenState extends State<WordListScreen> {
                       child: Text('Bỏ qua',
                           style: TextStyle(color: Colors.grey[500]))),
                   const Spacer(),
-                  if (selWords.isNotEmpty || selPhrases.isNotEmpty)
+                  if (selected.isNotEmpty)
                     ElevatedButton(
-                      onPressed: () {
-                        p.saveDecomposeResults(
-                            parentId: parent.id,
-                            selectedWords: selWords.toList(),
-                            selectedPhrases: selPhrases.toList(),
-                            meanings: {});
+                      onPressed: () async {
+                        final chosen = spans
+                            .where((span) => selected
+                                .contains(VocabContextLink.selectionKey(span)))
+                            .toList();
+                        p.linkSelectedRelatedWords(
+                          parentId: parent.id,
+                          sentence: parent.word,
+                          selected: chosen,
+                          parentContext: parent.latestContext,
+                          language: parent.language,
+                          topic: parent.topic,
+                        );
+                        final ok = await p.flushPendingWordSaves();
+                        if (!ctx.mounted) return;
+                        if (!ok) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                            content: Text(context.uiText('Chưa lưu được vào WordList')),
+                            behavior: SnackBarBehavior.floating,
+                          ));
+                          return;
+                        }
                         Navigator.pop(ctx);
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(
-                                context.uiText('✅ Đã tạo ${selWords.length + selPhrases.length} entry con')),
+                            content: Text(context.uiText(
+                                '✅ Đã gắn ${chosen.length} từ liên quan')),
                             backgroundColor: AppColors.success,
                             behavior: SnackBarBehavior.floating));
                       },
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: TabPalette.read.color),
-                      child: Text(
-                          context.uiText('Lưu ${selWords.length + selPhrases.length} mục')),
+                          backgroundColor: TabPalette.read.color,
+                          minimumSize: const Size(44, 44)),
+                      child: Text(context.uiText('Lưu ${selected.length} mục')),
                     ),
                 ]),
               ]),

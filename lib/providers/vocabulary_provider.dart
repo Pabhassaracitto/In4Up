@@ -21,6 +21,7 @@ import '../services/storage_service.dart';
 import '../services/vocab_classifier.dart';
 import '../services/vocabulary/vocabulary_form_index.dart';
 import '../services/vocabulary/vocabulary_reconciliation.dart';
+import '../services/vocabulary/vocab_context_link.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
 import 'vocabulary_bridge.dart';
@@ -37,6 +38,19 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _customTopicsKey = 'custom_topics';
 
   final List<WordEntry> _words = [];
+
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): các lượt ghi Hive
+  /// đang bay của `_saveWord`. Trước đây `_box.put(...)` bị bỏ qua Future
+  /// trong try/catch đồng bộ — lỗi ghi bất đồng bộ (đầy đĩa, box đóng)
+  /// thành lỗi async không ai bắt, caller đồng bộ (`addWithAutoClassify`)
+  /// luôn tưởng đã lưu bền. Nay mọi lượt ghi được theo dõi ở đây và
+  /// [flushPendingWordSaves] chờ chúng hoàn tất thật.
+  final Set<Future<bool>> _pendingWordSaves = <Future<bool>>{};
+
+  /// Lỗi ghi gần nhất của `_persistWord` (null = chưa lỗi / đã ghi lại được).
+  Object? _lastWordSaveError;
+  Object? get lastWordSaveError => _lastWordSaveError;
+
   VocabularyFormIndex? _formIndex;
   VocabularyFormIndex get formIndex => _formIndex ??= VocabularyFormIndex(_words);
 
@@ -780,17 +794,49 @@ class VocabularyProvider extends ChangeNotifier {
   /// (tổng đã lưu cục bộ) khi người dùng thấy danh sách "ít hơn mong đợi".
   int get displayedCount => displayedWords.length;
 
-  Future<void> _saveWord(WordEntry w) async {
+  /// Ghi một entry xuống Hive, theo dõi trong [_pendingWordSaves] để
+  /// [flushPendingWordSaves] chờ được. Trả future KHÔNG BAO GIỜ lỗi (lỗi
+  /// được gói thành `false` + [lastWordSaveError]) nên mọi caller cũ bỏ
+  /// qua kết quả vẫn an toàn — caller mới cần bằng chứng ghi bền thì
+  /// `await flushPendingWordSaves()`.
+  Future<bool> _saveWord(WordEntry w) {
+    final future = _persistWord(w);
+    _pendingWordSaves.add(future);
+    unawaited(future.whenComplete(() => _pendingWordSaves.remove(future)));
+    return future;
+  }
+
+  Future<bool> _persistWord(WordEntry w) async {
     try {
-      _box.put(w.id, jsonEncode(w.toJson()));
+      // TRƯỚC ĐÂY: `_box.put(...)` không await — Future lỗi (đầy đĩa/box
+      // đóng) thoát khỏi try/catch đồng bộ thành lỗi async bị nuốt.
+      await _box.put(w.id, jsonEncode(w.toJson()));
       if (_isSyncEnabled) _sync.markDirty(w.id);
       // Đồng bộ MỘT CHIỀU → glossary dịch: WordEntry Pali/Phật học +
       // meaning có giá trị → entry domain=user (không ghi đè entry có sẵn).
       // Best-effort: không bao giờ làm hỏng việc lưu từ vựng.
       unawaited(_syncGlossary(w));
+      _lastWordSaveError = null;
+      return true;
     } catch (e) {
+      _lastWordSaveError = e;
       debugPrint('VocabularyProvider._saveWord error: $e');
+      return false;
     }
+  }
+
+  /// Chờ mọi lượt ghi Hive đang bay hoàn tất (kể cả lượt phát sinh trong
+  /// lúc chờ). Trả `true` CHỈ khi tất cả ghi thật thành công — đây là
+  /// bằng chứng ghi bền mà snackbar thành công cần, thay cho việc suy từ
+  /// "addWithAutoClassify không ném lỗi" (nó chỉ chứng minh đã thêm vào
+  /// bộ nhớ). Lỗi chi tiết ở [lastWordSaveError].
+  Future<bool> flushPendingWordSaves() async {
+    var ok = true;
+    while (_pendingWordSaves.isNotEmpty) {
+      final results = await Future.wait(_pendingWordSaves.toList());
+      if (results.contains(false)) ok = false;
+    }
+    return ok;
   }
 
   Future<void> _syncGlossary(WordEntry w) async {
@@ -1302,15 +1348,27 @@ class VocabularyProvider extends ChangeNotifier {
     required List<String> selectedPhrases,
     required Map<String, String> meanings,
     VocabContext? sharedContext,
+    String language = 'en',
+    String? topic,
+    Map<String, VocabContext>? contextByText,
   }) {
     final created = <WordEntry>[];
+
+    VocabContext? contextFor(String text) {
+      if (contextByText == null) return sharedContext;
+      return contextByText[text] ??
+          contextByText[text.toLowerCase()] ??
+          sharedContext;
+    }
 
     for (final word in selectedWords) {
       final entry = addWithAutoClassify(
         text: word,
-        meaning: meanings[word] ?? '',
+        meaning: meanings[word] ?? meanings[word.toLowerCase()] ?? '',
         forceType: VocabularyType.word,
-        context: sharedContext,
+        context: contextFor(word),
+        language: language,
+        topic: topic,
       );
       _linkParentChild(parentId, entry.id);
       created.add(entry);
@@ -1319,9 +1377,11 @@ class VocabularyProvider extends ChangeNotifier {
     for (final phrase in selectedPhrases) {
       final entry = addWithAutoClassify(
         text: phrase,
-        meaning: meanings[phrase] ?? '',
+        meaning: meanings[phrase] ?? meanings[phrase.toLowerCase()] ?? '',
         forceType: VocabularyType.phrase,
-        context: sharedContext,
+        context: contextFor(phrase),
+        language: language,
+        topic: topic,
       );
       _linkParentChild(parentId, entry.id);
       created.add(entry);
@@ -1329,6 +1389,49 @@ class VocabularyProvider extends ChangeNotifier {
 
     notifyListeners();
     return created;
+  }
+
+  /// VOCAB-CONTEXT-LINK-001: gắn các span người dùng đã chọn vào câu/cụm
+  /// vừa lưu. Không bịa nghĩa. Entry cũ giữ nghĩa và lịch sử ôn; chỉ thêm
+  /// ngữ cảnh, chủ đề và ngôn ngữ đã chọn.
+  List<WordEntry> linkSelectedRelatedWords({
+    required String parentId,
+    required String sentence,
+    required List<VocabRelatedSpan> selected,
+    VocabContext? parentContext,
+    String language = 'en',
+    String? topic,
+  }) {
+    final words = <String>[];
+    final phrases = <String>[];
+    final contexts = <String, VocabContext>{};
+    final sentenceKey = sentence.trim().toLowerCase();
+    for (final span in selected) {
+      final text = span.text.trim();
+      if (text.length < 2 || text.toLowerCase() == sentenceKey) continue;
+      if (span.type == VocabularyType.word) {
+        words.add(text);
+      } else {
+        phrases.add(text);
+      }
+      final ctx = VocabContextLink.contextForRelated(
+        sentence: sentence,
+        span: span,
+        parent: parentContext,
+      );
+      contexts[text] = ctx;
+      contexts[text.toLowerCase()] = ctx;
+    }
+    if (words.isEmpty && phrases.isEmpty) return const [];
+    return saveDecomposeResults(
+      parentId: parentId,
+      selectedWords: words,
+      selectedPhrases: phrases,
+      meanings: const {},
+      language: language,
+      topic: topic,
+      contextByText: contexts,
+    );
   }
 
   void _linkParentChild(String parentId, String childId) {

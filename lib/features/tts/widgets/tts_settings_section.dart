@@ -2236,7 +2236,11 @@ class _ImportStatus {
     final values = <String>[...args];
     if (blockerKey != null) values.add(context.uiText(blockerKey!));
     final text = fill(key, values);
-    return suffixKey == null ? text : text + fill(suffixKey!, suffixArgs);
+    // THƯ-32: suffix nối cách 1 khoảng (trước đây không có người dùng ⇒
+    // đổi chỗ này an toàn) — «…cài lại bản chính thức Lỗi: thiếu file …».
+    return suffixKey == null
+        ? text
+        : '$text ${fill(suffixKey!, suffixArgs)}';
   }
 }
 
@@ -2765,9 +2769,15 @@ class _VieneuModelImportSectionState
       setState(() {
         _engineReady = false;
         // `args` rỗng ⇒ mảnh còn thiếu (blockerKey) chính là {value0}.
+        // THƯ-32: kèm chi tiết lỗi nạp thư viện đã phân loại (thiếu file /
+        // phụ thuộc / kiến trúc / export) sau câu dịch — kênh "Lỗi:" đã
+        // có sẵn trong catalog 8 locale, không cần khóa i18n mới.
+        final detail = probe.nativeIssueDetail;
         _status = _ImportStatus(
           'Chưa khởi tạo được engine: {value0}',
           blockerKey: probe.message,
+          suffixKey: detail == null ? null : 'Lỗi: {value0}',
+          suffixArgs: detail == null ? const <String>[] : <String>[detail],
         );
         _statusIsError = true;
       });

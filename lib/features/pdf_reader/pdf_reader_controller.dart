@@ -1646,6 +1646,26 @@ class PdfReaderController extends ChangeNotifier {
       example: memoryContext,
     );
 
+    // THU-30 (MEMORY-REVIEW-AUDIT-001, quan sát 1): trước đây từ lưu bằng
+    // nút «Lưu vào Vườn Nhớ» KHÔNG có `VocabContext` ở WordEntry và
+    // `MemoryItem.sourceFile` chỉ là basename → lúc ôn SRS,
+    // `resolveMemorySourceDescriptor` không dựng được descriptor PDF
+    // (basename không qua `_looksLikeFilePathOrUrl`) nên không thể mở lại
+    // đúng trang/từ. Gắn context PDF đầy đủ (pdfPath + trang + anchor) vào
+    // WordEntry để luồng descriptor chính (entry.contexts) hoạt động.
+    // `addContext` đã khử trùng lặp (isLikelyDuplicateOf + merge).
+    try {
+      final entry = VocabularyBridge.findByWord(word);
+      if (entry != null) {
+        VocabularyBridge.provider?.addContextToWord(
+          entry.id,
+          buildWordContext(wordInfo, surroundingText: memoryContext),
+        );
+      }
+    } catch (error) {
+      debugPrint('saveWordToMemory: attach PDF context failed ($error)');
+    }
+
     refreshVocabularySignals(invalidate: [wordInfo.pageIndex]);
   }
 

@@ -69,6 +69,12 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-36 | `VOCAB-CONTEXT-LINK-001` | [Lưu từ và cụm câu kèm ngữ cảnh](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-35 | `VOCAB-LEARN-FIRST-001` | [Học thẻ trước khi kiểm tra](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-34 | `VOCAB-TOPIC-REVIEW-001` | [Ôn wordlist theo chủ đề](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-33 | `BACKUP-LOCAL-SAFE-001` | [Sao lưu và khôi phục cục bộ an toàn](../Bangiao/THU-33-BACKUP-LOCAL-SAFE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-32 | `VIENEU-DESKTOP-AUDIT-001` | [VieNeu Windows/Linux báo thiếu engine](../Bangiao/THU-32-VIENEU-DESKTOP-AUDIT-001.md) | 📬 CHỜ NHẬN · kiểm phiên bản desktop thực tế |
 | THU-31 | `XLAT-CACHE-AUDIT-001` | [Dịch: bản đệm tải theo từng 30 câu](../Bangiao/THU-31-XLAT-CACHE-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
 | THU-30 | `MEMORY-REVIEW-AUDIT-001` | [Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF](../Bangiao/THU-30-MEMORY-REVIEW-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |

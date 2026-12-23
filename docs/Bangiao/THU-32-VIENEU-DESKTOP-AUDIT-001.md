@@ -13,3 +13,10 @@ Test loader và thông báo phân biệt thiếu file/phụ thuộc/sai kiến t
 
 ## Quy tắc chung
 Fetch nhánh HUB, kiểm thẻ/AGENT-SYNC, PR mở và lịch sử chống trùng; nhận theo `docs/project/MAILBOX.md`, dùng nhánh session được cấp. Không sao chép backup Mindwtr, dữ liệu hoặc file cá nhân. Sửa lỗi trong phạm vi, nộp PR + kịch bản, bằng chứng, SHA và CI; phân biệt kiểm giả/CI với QA thiết bị. Không sửa cổng/README/KANBAN, không force-push, không tạo release. Báo rõ lỗi và phần còn mở nếu không tái hiện được.
+
+## HUB đối chiếu bổ sung — không khẳng định lỗi hiện hành
+
+- Owner không chắc báo cáo này mới hay cũ. Beta `1.40.7-beta` chỉ phát hành Android, không có bản desktop 1.40.7. Bản Windows gần nhất được liệt kê trong release là `1.40.0-Beta`; Linux gần nhất là `1.40.2-Beta`. Chưa biết Owner dùng bản nào.
+- Pipeline Windows tại tag `1.40.0-Beta`, run `48730449497`, job Windows đã qua bước build và verify DLL VieNeu; đây là bằng chứng trên thư mục build, không phải đã chạy thành công trên máy Owner. Vì vậy không mặc định lỗi thiếu DLL Windows vẫn còn, cần đúng bản cài và tái hiện.
+- Mã tại tag Linux `1.40.2-Beta` và nhánh hiện tại ghi Linux chưa đóng gói engine; workflow Linux không có bước build VieNeu riêng. Vì vậy cần phân biệt bổ sung hỗ trợ Linux (tính năng mới) với lỗi hồi quy. Chỉ khảo sát, báo phương án cho HUB/Owner quyết; **chưa tự triển khai hỗ trợ Linux mới** trong đợt ưu tiên sửa lỗi này.
+- Kiểm cấu trúc hai gói desktop đã phát hành: run `51417915885` hiện đã được khởi chạy; xem kết luận thật trước khi dẫn là bằng chứng. Kết quả kiểm tên file không chứng minh engine nạp/đọc thành công.

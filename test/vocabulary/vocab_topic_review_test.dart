@@ -334,8 +334,20 @@ void main() {
     expect(travel.toJson().toString(), travelBefore);
     expect(controller.isReviewing, isFalse);
 
-    // Nút ôn nhanh ở thanh trên giữ nguyên thói quen: ôn tất cả thẻ đến hạn.
-    controller.startReview();
+    // Nút ôn nhanh ở thanh trên cũng theo phạm vi: «train» còn đến hạn nhưng
+    // ngoài chủ đề nên SRS báo rỗng; Ôn nhanh chỉ lấy thẻ của Food.
+    await _tap(tester, find.byIcon(Icons.water_drop));
+    expect(controller.isReviewing, isFalse);
+    expect(find.text('No words are due in the selected topics.'),
+        findsOneWidget);
+    await _tap(tester, find.byIcon(Icons.local_fire_department));
+    expect(controller.reviewQueue.map((i) => i.word), ['rice']);
+
+    // Trở về tất cả: SRS lại lấy thẻ đến hạn ngoài Food.
+    controller.exitReview();
+    provider.setReviewTopicScope(const ReviewTopicScope.all());
+    await _settle(tester);
+    await _tap(tester, find.byIcon(Icons.water_drop));
     expect(controller.reviewQueue.map((i) => i.word), ['train']);
 
     await tester.pumpWidget(const SizedBox.shrink());

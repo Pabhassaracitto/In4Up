@@ -68,6 +68,14 @@ void registerListenMultiFileWidgetTests() {
       await tester.pumpAndSettle();
     }
 
+    String snackBarText(WidgetTester tester) => tester
+        .widgetList<RichText>(find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byType(RichText),
+        ))
+        .map((r) => r.text.toPlainText())
+        .join(' ');
+
     Future<bool?> pick(WidgetTester tester, BuildContext context) =>
         tester.runAsync(() => service.pickAndPlayAudio(context));
 
@@ -130,6 +138,7 @@ void registerListenMultiFileWidgetTests() {
 
       final ok = await pick(tester, context);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(ok, isFalse);
       expect(player.queueItems.map((e) => e.title), ['a']);
@@ -160,6 +169,7 @@ void registerListenMultiFileWidgetTests() {
 
       final ok = await pick(tester, context);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(ok, isTrue);
       expect(player.queueItems.map((e) => e.title), ['a', 'three', 'one', 'two']);
@@ -174,7 +184,7 @@ void registerListenMultiFileWidgetTests() {
             .every((e) => e.source.startsWith(p.join(docsDir.path, 'audio_imports'))),
         isTrue,
       );
-      expect(find.text('Đã thêm 3 bài vào danh sách phát'), findsOneWidget);
+      expect(snackBarText(tester), contains('Đã thêm 3 bài vào danh sách phát'));
 
       // Chuyển bài lần lượt theo đúng thứ tự đã chọn.
       audio.complete();
@@ -203,6 +213,7 @@ void registerListenMultiFileWidgetTests() {
 
       expect(await pick(tester, context), isTrue);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(player.queueItems.map((e) => e.title), ['a', 'same', 'same']);
       expect(player.queueItems[1].source, player.queueItems[2].source);
@@ -212,7 +223,7 @@ void registerListenMultiFileWidgetTests() {
         1,
         reason: 'cùng nội dung → reuse, không nhân bản trên đĩa',
       );
-      expect(find.text('Đã thêm 2 bài vào danh sách phát'), findsOneWidget);
+      expect(snackBarText(tester), contains('Đã thêm 2 bài vào danh sách phát'));
     });
 
     testWidgets('một tệp hỏng/mất quyền: bỏ qua tệp đó, báo rõ, giữ hàng cũ',
@@ -232,11 +243,12 @@ void registerListenMultiFileWidgetTests() {
 
       expect(await pick(tester, context), isTrue);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(player.queueItems.map((e) => e.title), ['a', 'good']);
       expect(player.queueIndex, 0);
-      expect(find.text('Đã thêm 1 bài vào danh sách phát'), findsOneWidget);
-      expect(find.text('Bỏ qua 1 tệp không đọc được'), findsOneWidget);
+      expect(snackBarText(tester), contains('Đã thêm 1 bài vào danh sách phát'));
+      expect(snackBarText(tester), contains('Bỏ qua 1 tệp không đọc được'));
     });
 
     testWidgets('mọi tệp đều lỗi: hiện thông báo lỗi, không đổi hàng đợi',
@@ -252,11 +264,12 @@ void registerListenMultiFileWidgetTests() {
 
       expect(await pick(tester, context), isFalse);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(player.queueItems.map((e) => e.title), ['a']);
       expect(
-        find.text('Không lưu được file audio vào thư viện — vui lòng thử lại.'),
-        findsOneWidget,
+        snackBarText(tester),
+        contains('Không lưu được file audio vào thư viện — vui lòng thử lại.'),
       );
     });
 
@@ -278,7 +291,7 @@ void registerListenMultiFileWidgetTests() {
       expect(player.queueItems.map((e) => e.title), ['first', 'second']);
       expect(player.currentSongPath, player.queueItems.first.source);
       expect(audio.plays.last, player.queueItems.first.source);
-      expect(find.text('Đã thêm 2 bài vào danh sách phát'), findsOneWidget);
+      expect(snackBarText(tester), contains('Đã thêm 2 bài vào danh sách phát'));
     });
 
     testWidgets('widget thông báo dịch đủ ngôn ngữ (i18n)', (tester) async {

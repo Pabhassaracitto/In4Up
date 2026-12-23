@@ -95,3 +95,4 @@ Quá **2 lượt** không có trả lời ⇒ bên gửi **tự chọn phương 
 `⚠️ tự quyết vì quá hạn` trong file rồi làm tiếp. Không dừng cả dây chuyền vì
 một câu hỏi treo.
 | `VOCAB-CUTOUT-001` | `arena/b6e60f65-in4up` | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem VOCAB-CUTOUT-001` — **Từ vựng ảnh / Around Me**: crop vật chính thủ công trước khi tách nền + tách nền trắng `#FFFFFF` (tái dụng service `background_removal` có sẵn), preview trước/sau (trắng và alpha), giữ ảnh gốc, hoàn tác, fallback giữ ảnh gốc khi segmentation thất bại | 🟡 **mới nhận — đang làm** | — | — | — |
+| `VOCAB-CONTEXT-LINK-001` | `arena/375326e0-in4up` | Lưu câu/cụm: người dùng chọn từ liên quan (mặc định không chọn); giữ câu gốc, nguồn và vị trí khi thực sự có; không bịa nghĩa, không ghi đè lịch sử. File lưu chung dựa trên PR #380 chưa nhập — không ghi đè sửa Hive-wait | 🟡 mới nhận — đang làm | — | — | — |

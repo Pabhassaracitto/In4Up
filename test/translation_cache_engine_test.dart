@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:in4up/features/pdf_reader/services/pdf_page_translate.dart';
 import 'package:in4up/features/translation/cache/translation_cache.dart';
 import 'package:in4up/features/translation/engines/llm_mt_engine.dart';
@@ -11,6 +13,7 @@ import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/auto_language_identifier.dart';
 import 'package:in4up/features/web_reader/services/web_page_translation.dart';
 import 'package:in4up/models/text_item.dart';
+import 'package:in4up/providers/text_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'translation/support/translation_fakes.dart';
@@ -455,6 +458,56 @@ void main() {
       expect(engine.calls, 1, reason: 'lượt cũ không dịch tiếp tài liệu mới');
       expect(reader.isTranslating, isFalse);
       reader.dispose();
+    });
+
+    test('TextProvider thật: mở .srt khi đang dịch .lrc, kết quả về muộn không '
+        'ghi vào phụ đề mới', () async {
+      final dir = await Directory.systemTemp.createTemp('xlat-read-');
+      Hive.init(dir.path);
+      await Hive.openBox<dynamic>('settings');
+      final reader = TextProvider()..translationServiceForTest = service;
+      addTearDown(() async {
+        reader.dispose();
+        await Hive.close();
+        await dir.delete(recursive: true);
+      });
+      final lyrics = await File('${dir.path}/a.lrc').writeAsString([
+        for (var i = 0; i < 3; i++) '[00:0$i.00]${_sentence(i)}',
+      ].join('\n'));
+      final subtitles = await File('${dir.path}/b.srt').writeAsString([
+        for (var i = 1; i < 4; i++)
+          '$i\n00:00:0$i,000 --> 00:00:0$i,900\n${_sentence(100 + i)}',
+      ].join('\n\n'));
+
+      expect(await reader.loadTextFile(lyrics.path), isTrue);
+      expect(reader.lines, hasLength(3));
+      reader.restoreTranslationTargetLanguage('VI');
+      await reader.setTranslationSourceLanguage('EN',
+          retranslateExisting: false);
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      engine
+        ..waitFor = gate.future
+        ..onCall = () {
+          if (!entered.isCompleted) entered.complete();
+        };
+      final oldRun = reader.translateAll();
+      await entered.future;
+
+      expect(await reader.loadTextFile(subtitles.path), isTrue);
+      gate.complete();
+      await oldRun;
+      expect(reader.lines.map((line) => line.content),
+          [_sentence(101), _sentence(102), _sentence(103)]);
+      expect(_painted(reader), 0);
+      expect(engine.calls, 1);
+      expect(reader.isTranslating, isFalse);
+
+      await reader.setTranslationSourceLanguage('EN',
+          retranslateExisting: false);
+      await reader.translateAll();
+      _expectTranslated(reader, 'VI');
+      expect(engine.calls, 4);
     });
 
     test('mở phụ đề khác khi đang dịch: lượt cũ bị bỏ, tài liệu mới dịch được '

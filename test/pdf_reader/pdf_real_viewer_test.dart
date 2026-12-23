@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -12,9 +13,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/theme/app_theme.dart';
 import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
+import 'package:in4up/features/pdf_reader/pdf_reader_controller.dart';
 import 'package:in4up/features/pdf_reader/pdf_reader_screen.dart';
 import 'package:in4up/features/pdf_reader/widgets/pdf_page_translate_panel.dart';
 import 'package:in4up/features/pdf_reader/widgets/pdf_toolbar.dart';
+import 'package:in4up/features/translation/cache/translation_cache.dart';
+import 'package:in4up/features/translation/engines/translation_engine.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
@@ -22,16 +26,27 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../translation/support/translation_fakes.dart';
 
-// One-page, text-bearing PDF built in test code; no user document or network.
-List<int> fixturePdf() {
-  final content = 'BT /F1 22 Tf 70 700 Td (Hello real PDF selection) Tj ET';
+// Text-bearing PDF built in test code (one list of lines per page); no user
+// document or network.
+List<int> fixturePdf([
+  List<List<String>> pages = const [
+    ['Hello real PDF selection'],
+  ],
+]) {
+  final kids = [for (var i = 0; i < pages.length; i++) '${4 + i * 2} 0 R'];
   final objects = <String>[
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Length ${content.length} >>\nstream\n$content\nendstream',
   ];
+  for (var i = 0; i < pages.length; i++) {
+    final content =
+        'BT /F1 22 Tf 70 700 Td (${pages[i].join(') Tj 0 -40 Td (')}) Tj ET';
+    objects
+      ..add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+          '/Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>')
+      ..add('<< /Length ${content.length} >>\nstream\n$content\nendstream');
+  }
   var pdf = '%PDF-1.4\n';
   final offsets = <int>[];
   for (var i = 0; i < objects.length; i++) {
@@ -47,8 +62,208 @@ List<int> fixturePdf() {
   return latin1.encode(pdf);
 }
 
+String _sentence(int number) => 'Hello world, this is sentence number $number.';
+
+String _translated(int number, String target) => target == 'JA'
+    ? '翻訳された文、番号$number。'
+    : 'Xin chào, đây là bản dịch của câu số $number.';
+
+/// Trả bản dịch riêng cho từng câu và từng ngôn ngữ để bắt được trang lẫn
+/// ngôn ngữ cũ (engine giả dùng chung trả một câu cho tất cả).
+class _PageEngine extends RecordingTranslationEngine {
+  _PageEngine() : super('google_free');
+
+  @override
+  Future<TranslationResult> translate({
+    required String text,
+    required String targetLang,
+    String sourceLang = 'auto',
+  }) async {
+    await super.translate(
+        text: text, targetLang: targetLang, sourceLang: sourceLang);
+    final number = int.parse(RegExp(r'number (\d+)').firstMatch(text)![1]!);
+    return TranslationResult.success(
+      original: text,
+      translated: _translated(number, targetLang),
+      engine: name,
+      detectedLang: sourceLang,
+      targetLang: targetLang,
+    );
+  }
+}
+
+Future<void> _until(bool Function() ready, String what) async {
+  for (var i = 0; i < 500 && !ready(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+  expect(ready(), isTrue, reason: what);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Chạy `PdfReaderController` thật trên lớp chữ do PDFium đọc; chỉ engine dịch
+  // là giả. Đứng trước test giao diện để PDFium khởi động ngoài đồng hồ giả.
+  group('XLAT-CACHE-AUDIT-001 — dịch trang PDF, đổi ngôn ngữ, kết quả muộn', () {
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory dir;
+    late _PageEngine engine;
+    late TranslationService service;
+    late PdfDocument document;
+    late PdfReaderController reader;
+
+    setUpAll(() {
+      final nativeLibrary = Platform.environment['PDFIUM_TEST_LIBRARY'];
+      expect(nativeLibrary, isNotNull, reason: 'CI must provide PDFium');
+      loadPdfium(modulePath: nativeLibrary!);
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await TranslationCache().clear();
+      dir = await Directory.systemTemp.createTemp('pdf-translate-test-');
+      Hive.init(dir.path);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, (call) async => dir.path);
+      await pdfrxFlutterInitialize(dismissPdfiumWasmWarnings: true);
+      final file = File('${dir.path}/two-pages.pdf');
+      await file.writeAsBytes(fixturePdf([
+        [_sentence(1), _sentence(2)],
+        [_sentence(3), _sentence(4)],
+      ]));
+      engine = _PageEngine();
+      service = translationTestService(google: engine)
+        ..configure(sourceLang: 'EN', targetLang: 'VI');
+      TranslationService.debugSetInstance(service);
+      document = await PdfDocument.openFile(file.path);
+      reader = PdfReaderController(pdfPath: file.path);
+      await reader.onDocumentLoaded(document);
+      await _until(
+          () => reader.hasTextLayer && !reader.isLoadingWords, 'mở PDF');
+      expect(reader.totalPages, 2);
+    });
+
+    tearDown(() async {
+      if (!reader.isDisposed) reader.dispose();
+      await document.dispose();
+      TranslationService.debugSetInstance(null);
+      service.dispose();
+      await Hive.close();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, null);
+      await dir.delete(recursive: true);
+    });
+
+    void expectPage(int page, String target) {
+      expect(reader.currentPage, page);
+      expect(reader.pageTranslations.map((line) => line.translation), [
+        _translated(page * 2 + 1, target),
+        _translated(page * 2 + 2, target),
+      ]);
+    }
+
+    Future<void> idle() =>
+        _until(() => !reader.isTranslatingPage, 'dịch xong trang');
+
+    /// Mở panel dịch và dừng ở câu đầu, khi engine chưa trả lời.
+    Future<Completer<void>> openPanelWithSlowEngine() async {
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      engine
+        ..waitFor = gate.future
+        ..onCall = () {
+          if (!entered.isCompleted) entered.complete();
+        };
+      reader.showPageTranslatePanel();
+      await entered.future;
+      engine.waitFor = null; // chỉ câu đầu bị giữ lại
+      return gate;
+    }
+
+    test('đổi ngôn ngữ rồi lật trang: không trang nào còn bản dịch cũ, đổi lại '
+        'không gọi engine', () async {
+      reader.showPageTranslatePanel();
+      await idle();
+      expectPage(0, 'VI');
+      reader.onPageChanged(1);
+      await idle();
+      expectPage(1, 'VI');
+
+      // Đúng hai lệnh của nút chọn ngôn ngữ trên thanh công cụ PDF.
+      service.configure(targetLang: 'JA');
+      await reader.retranslateCurrentPage();
+      expectPage(1, 'JA');
+      reader.onPageChanged(0);
+      await idle();
+      expectPage(0, 'JA');
+
+      final calls = engine.calls;
+      service.configure(targetLang: 'VI');
+      await reader.retranslateCurrentPage();
+      expectPage(0, 'VI');
+      reader.onPageChanged(1);
+      await idle();
+      expectPage(1, 'VI');
+      expect(engine.calls, calls, reason: 'mọi câu tiếng Việt đã có bản đệm');
+    });
+
+    test('đổi ngôn ngữ khi engine chưa trả lời: kết quả muộn không đè trang mới',
+        () async {
+      final gate = await openPanelWithSlowEngine();
+      service.configure(targetLang: 'JA');
+      await reader.retranslateCurrentPage();
+      expectPage(0, 'JA');
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expectPage(0, 'JA');
+      expect(engine.log, [
+        'EN>VI:${_sentence(1)}',
+        'EN>JA:${_sentence(1)}',
+        'EN>JA:${_sentence(2)}',
+      ]);
+    });
+
+    test('lật trang rồi đóng panel khi engine chưa trả lời: kết quả muộn của '
+        'trang cũ bị bỏ', () async {
+      final gate = await openPanelWithSlowEngine();
+      reader.onPageChanged(1);
+      await idle();
+      expectPage(1, 'VI');
+      reader.hidePageTranslatePanel();
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expectPage(1, 'VI');
+      expect(reader.isTranslatingPage, isFalse);
+      expect(engine.log, [
+        'EN>VI:${_sentence(1)}',
+        'EN>VI:${_sentence(3)}',
+        'EN>VI:${_sentence(4)}',
+      ]);
+      reader.onPageChanged(0);
+      expect(reader.pageTranslations, isEmpty);
+    });
+
+    test('nơi khác đổi ngôn ngữ giữa chừng: trang không lẫn hai thứ tiếng',
+        () async {
+      final gate = await openPanelWithSlowEngine();
+      service.configure(targetLang: 'JA');
+      gate.complete();
+      await idle();
+      expectPage(0, 'JA');
+    });
+
+    test('đóng PDF khi engine chưa trả lời: kết quả muộn bị bỏ, không dịch tiếp',
+        () async {
+      final gate = await openPanelWithSlowEngine();
+      reader.dispose();
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(engine.log, ['EN>VI:${_sentence(1)}']);
+    });
+  });
+
   testWidgets('real PDF viewer remains visible when translating and selecting', (tester) async {
     final nativeLibrary = Platform.environment['PDFIUM_TEST_LIBRARY'];
     expect(nativeLibrary, isNotNull, reason: 'CI must provide PDFium');

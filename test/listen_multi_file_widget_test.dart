@@ -260,8 +260,12 @@ void registerListenMultiFileWidgetTests() {
     });
 
     testWidgets('widget thông báo dịch đủ ngôn ngữ (i18n)', (tester) async {
-      for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja']) {
-        await pumpApp(tester, locale: Locale(locale));
+      const locales = [
+        Locale('en'), Locale('hi'), Locale('zh'), Locale('zh', 'TW'),
+        Locale('si'), Locale('my'), Locale('th'), Locale('ja'),
+      ];
+      for (final locale in locales) {
+        await pumpApp(tester, locale: locale);
         final context = tester.element(find.byType(Scaffold));
         ScaffoldMessenger.of(context).clearSnackBars();
         showAudioQueueAddedSnack(context, added: 2, skipped: 1);
@@ -271,7 +275,7 @@ void registerListenMultiFileWidgetTests() {
             .widget<RichText>(find.descendant(
               of: find.byType(SnackBar),
               matching: find.byType(RichText),
-            ))
+            ).first)
             .text
             .toPlainText();
         expect(snackText, contains('2'));

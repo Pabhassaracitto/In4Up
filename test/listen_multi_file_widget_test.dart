@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/screens/listen_mode/services/recent_audio_service.dart';
@@ -62,6 +63,8 @@ void registerListenMultiFileWidgetTests() {
           value: player,
           child: MaterialApp(
             locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: const Scaffold(body: SizedBox.shrink()),
           ),
         ),

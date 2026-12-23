@@ -9,6 +9,28 @@ import '../../../services/syntax_highlighter_service.dart';
 import '../models/pdf_sentence_cue.dart';
 import '../models/pdf_word_info.dart';
 
+/// Nạp chữ một trang cho TTS THẤT BẠI (quá hạn `loadText` hoặc `loadText`
+/// ném lỗi) — phân biệt hẳn với trang rỗng thật / trang scan không lớp chữ.
+///
+/// Trước đây `extractSentences` bắt TimeoutException rồi trả `[]` và CACHE
+/// `[]` đó luôn: một trang chỉ chậm quá 12 giây bị coi là không có chữ, bị
+/// bỏ đọc âm thầm cho tới khi cache bị xoá (phản hồi HUB trên PR #377,
+/// PDF-SPEECH-AUDIT-001). Nay lỗi được ném ra (`isTimeout` tách bạch hai
+/// nguyên nhân) và KHÔNG ghi cache, để vòng đọc hiện lỗi + cho thử lại.
+class PdfSentenceLoadException implements Exception {
+  PdfSentenceLoadException(this.pageIndex, this.cause, {required this.isTimeout});
+
+  final int pageIndex;
+  final Object cause;
+
+  /// `true` = quá hạn chờ `loadText`; `false` = `loadText` ném lỗi khác.
+  final bool isTimeout;
+
+  @override
+  String toString() =>
+      'PdfSentenceLoadException(page $pageIndex, timeout: $isTimeout): $cause';
+}
+
 /// Trích chữ + toạ độ từ một trang PDF.
 ///
 /// Hai luồng dùng chung dữ liệu này:
@@ -147,34 +169,69 @@ class PdfTextExtractor {
   ///  - rect tô sáng khớp hình dạng câu (không phải một khối chữ nhật khổng lồ
   ///    phủ cả khoảng trắng cuối dòng),
   ///  - offset vẫn neo trên text thô → reopened đúng `VocabContext`.
+  /// Tách câu của một trang. Ném [PdfSentenceLoadException] khi nạp chữ
+  /// thất bại — KHÔNG trả `[]` và KHÔNG cache thất bại (xem
+  /// [extractSentencesFromLoader]). Trang rỗng thật / không lớp chữ vẫn
+  /// trả `[]` bình thường (và có cache).
   Future<List<PdfSentenceCue>> extractSentences(
     PdfPage page,
     int pageIndex,
-  ) async {
+  ) {
+    return extractSentencesFromLoader(pageIndex, () async {
+      final textPage = await page.loadText();
+      if (textPage == null) return null;
+      return (fullText: textPage.fullText, charRects: textPage.charRects);
+    });
+  }
+
+  /// Seam nạp chữ có tiêm [loader] — lõi của [extractSentences], tách ra để
+  /// test được hành vi timeout/lỗi/cache mà không cần pdfrx (test giả lập
+  /// loader treo, loader ném lỗi, loader trả kết quả về muộn sau timeout).
+  ///
+  /// Hợp đồng (PDF-SPEECH-AUDIT-001, phản hồi HUB):
+  ///  - loader quá hạn ([timeout], mặc định 12s — `page.loadText()` có thể
+  ///    treo với PDF hỏng/lớn) hoặc ném lỗi → ném [PdfSentenceLoadException],
+  ///    KHÔNG ghi `_sentenceCache`: lần gọi sau nạp lại từ đầu, không mất
+  ///    trang âm thầm. Kết quả của loader về muộn sau timeout bị bỏ qua
+  ///    (không ghi cache) vì `await` đã ném lỗi trước khi tới dòng cache.
+  ///  - loader trả `null` (trang không có lớp chữ) hoặc chữ rỗng → cache
+  ///    `[]` như cũ: đó là đáp án xác định "trang này không có chữ để đọc".
+  ///  - loader thành công → cache theo [pageIndex] như cũ.
+  ///
+  /// Lưu ý giới hạn: `.timeout()` không huỷ được future nền tảng. Nếu người
+  /// dùng bấm Stop trong lúc đang chờ, loader nền vẫn chạy tới khi xong
+  /// (tối đa [timeout] ở phía caller này) nhưng vòng đọc tự bỏ kết quả qua
+  /// session guard; cache chỉ được ghi khi loader về đích đúng hạn.
+  Future<List<PdfSentenceCue>> extractSentencesFromLoader(
+    int pageIndex,
+    Future<({String fullText, List<PdfRect> charRects})?> Function() loader, {
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
     final cached = _sentenceCache[pageIndex];
     if (cached != null) return cached;
 
-    final cues = <PdfSentenceCue>[];
+    final ({String fullText, List<PdfRect> charRects})? textPage;
     try {
-      // PDF-SPEECH-AUDIT-001 (P0): `page.loadText()` có thể treo với vài tệp
-      // PDF bị hỏng/lớn → thanh đọc kẹt ở loading vô hạn ("nút đọc to câu cứ
-      // loading"). Giới hạn thời gian: quá hạn thì coi trang không có chữ và
-      // trả [] (vòng đọc sẽ bỏ qua/nhảy trang), MÁY luôn về idle.
-      final textPage =
-          await page.loadText().timeout(const Duration(seconds: 12));
-      if (textPage != null) {
-        cues.addAll(buildSentencesFromText(
-          textPage.fullText,
-          textPage.charRects,
-          pageIndex,
-        ));
-      }
-    } on TimeoutException {
+      textPage = await loader().timeout(timeout);
+    } on TimeoutException catch (e) {
       debugPrint(
-          'PdfTextExtractor: loadText quá hạn trang $pageIndex — bỏ qua trang');
+          'PdfTextExtractor: loadText quá hạn trang $pageIndex — không cache, báo lỗi để thử lại');
+      throw PdfSentenceLoadException(pageIndex, e, isTimeout: true);
     } catch (e) {
-      debugPrint('PdfTextExtractor: sentence error page $pageIndex: $e');
+      debugPrint(
+          'PdfTextExtractor: loadText lỗi trang $pageIndex: $e — không cache, báo lỗi để thử lại');
+      throw PdfSentenceLoadException(pageIndex, e, isTimeout: false);
     }
+
+    if (textPage == null) {
+      _sentenceCache[pageIndex] = const [];
+      return const [];
+    }
+    final cues = buildSentencesFromText(
+      textPage.fullText,
+      textPage.charRects,
+      pageIndex,
+    );
     _sentenceCache[pageIndex] = cues;
     return cues;
   }

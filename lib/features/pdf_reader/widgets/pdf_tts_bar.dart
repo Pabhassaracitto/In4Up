@@ -400,6 +400,12 @@ class PdfTtsBar extends StatelessWidget {
       ];
       return parts.where((p) => p.isNotEmpty).join(' · ');
     }
+    if (controller.ttsLoadFailed) {
+      // Nạp chữ của trang thất bại (quá hạn/lỗi loadText) — khác trang rỗng.
+      // Nút Phát bấm lại sẽ thử nạp lại vì trang không bị cache rỗng
+      // (PDF-SPEECH-AUDIT-001). Chuỗi đã có trong catalog, không bịa chuỗi mới.
+      return context.uiText('Có lỗi khi xử lý. Vui lòng thử lại.');
+    }
     if (controller.pageHasNoTextLayer || controller.isScannedDocument) {
       return context.uiText('Trang này là ảnh, không có chữ để đọc');
     }

@@ -14,8 +14,11 @@
 // nhiều câu trên CÙNG một dòng vật lý vẫn là một cue (phần chunking theo độ
 // dài do TTS lo sau đó). Các test dưới đây vì vậy đặt mỗi câu trên dòng riêng,
 // đúng dạng `fullText` mà pdfrx trả về.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/pdf_reader/services/pdf_text_extractor.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfRect;
 
 void main() {
   final extractor = PdfTextExtractor();
@@ -105,6 +108,161 @@ void main() {
 
     test('trang rỗng → không có cue (vòng đọc sẽ bỏ qua/nhảy trang)', () {
       expect(extractor.buildSentencesFromText('   \n\n  \n'), isEmpty);
+    });
+  });
+
+  // ── Phản hồi HUB trên PR #377: timeout/lỗi loadText KHÔNG được bị cache
+  // thành trang rỗng. Fail-trước/pass-sau: bản cũ bắt TimeoutException rồi
+  // cache [] (cả 3 test đầu đều đỏ trên bản cũ: không ném, calls kẹt ở 1,
+  // trang mất chữ tới khi xoá cache). Bản mới phân biệt hẳn ba trường hợp:
+  // thất bại (ném, không cache, thử lại được) / rỗng thật (cache []) /
+  // thành công (cache theo trang). Loader giả lập qua seam production
+  // `extractSentencesFromLoader` mà `extractSentences` thật đang dùng.
+  group('PDF-SPEECH-AUDIT-001 — nạp chữ thất bại không bị cache rỗng', () {
+    ({String fullText, List<PdfRect> charRects}) pageOf(String text) =>
+        (fullText: text, charRects: const []);
+
+    test(
+        'timeout: ném PdfSentenceLoadException(isTimeout=true), không cache, '
+        'kết quả về muộn bị bỏ qua, thử lại thành công', () async {
+      final ex = PdfTextExtractor();
+      var calls = 0;
+      final hang = Completer<({String fullText, List<PdfRect> charRects})?>();
+
+      Object? error;
+      try {
+        await ex.extractSentencesFromLoader(
+          7,
+          () {
+            calls++;
+            return hang.future;
+          },
+          timeout: const Duration(milliseconds: 30),
+        );
+      } catch (e) {
+        error = e;
+      }
+      expect(error, isA<PdfSentenceLoadException>());
+      final failure = error! as PdfSentenceLoadException;
+      expect(failure.isTimeout, isTrue);
+      expect(failure.pageIndex, 7);
+      expect(calls, 1);
+
+      // loadText về muộn SAU timeout (người dùng đã Stop/thử lại): kết quả
+      // này không được ghi cache — lần gọi sau vẫn phải nạp lại thật.
+      hang.complete(pageOf('Late arrival text.'));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final cues = await ex.extractSentencesFromLoader(
+        7,
+        () async {
+          calls++;
+          return pageOf('Recovered text.');
+        },
+        timeout: const Duration(seconds: 1),
+      );
+      expect(calls, 2, reason: 'thất bại không cache → phải gọi loader lại');
+      expect(cues.single.speakText, 'Recovered text.');
+    });
+
+    test(
+        'loader ném lỗi: bọc thành PdfSentenceLoadException(isTimeout=false), '
+        'không cache, thử lại thành công', () async {
+      final ex = PdfTextExtractor();
+      var calls = 0;
+
+      await expectLater(
+        ex.extractSentencesFromLoader(
+          3,
+          () async {
+            calls++;
+            throw StateError('pdfium died');
+          },
+          timeout: const Duration(seconds: 1),
+        ),
+        throwsA(
+          isA<PdfSentenceLoadException>().having(
+            (e) => e.isTimeout,
+            'isTimeout',
+            isFalse,
+          ),
+        ),
+      );
+
+      final cues = await ex.extractSentencesFromLoader(
+        3,
+        () async {
+          calls++;
+          return pageOf('Back again.');
+        },
+        timeout: const Duration(seconds: 1),
+      );
+      expect(calls, 2);
+      expect(cues.single.speakText, 'Back again.');
+    });
+
+    test('trang rỗng THẬT (nạp thành công): cache [], lần sau không nạp lại',
+        () async {
+      final ex = PdfTextExtractor();
+      var calls = 0;
+      Future<({String fullText, List<PdfRect> charRects})?> loader() async {
+        calls++;
+        return pageOf('   \n \n  ');
+      }
+
+      expect(await ex.extractSentencesFromLoader(9, loader), isEmpty);
+      expect(await ex.extractSentencesFromLoader(9, loader), isEmpty);
+      expect(calls, 1,
+          reason: 'rỗng thật được cache — phân biệt với thất bại ở trên');
+    });
+
+    test('loader trả null (trang không lớp chữ): [] có cache, không ném',
+        () async {
+      final ex = PdfTextExtractor();
+      var calls = 0;
+      Future<({String fullText, List<PdfRect> charRects})?> loader() async {
+        calls++;
+        return null;
+      }
+
+      expect(await ex.extractSentencesFromLoader(4, loader), isEmpty);
+      expect(await ex.extractSentencesFromLoader(4, loader), isEmpty);
+      expect(calls, 1);
+    });
+
+    test('thành công: cache theo từng trang, trang khác độc lập', () async {
+      final ex = PdfTextExtractor();
+      var callsPage1 = 0;
+      var callsPage2 = 0;
+
+      final first = await ex.extractSentencesFromLoader(
+        1,
+        () async {
+          callsPage1++;
+          return pageOf('Page one text.');
+        },
+      );
+      final again = await ex.extractSentencesFromLoader(
+        1,
+        () async {
+          callsPage1++;
+          return pageOf('Page one text.');
+        },
+      );
+      final page2 = await ex.extractSentencesFromLoader(
+        2,
+        () async {
+          callsPage2++;
+          return pageOf('Page two text.');
+        },
+      );
+
+      expect(first.single.speakText, 'Page one text.');
+      expect(again.single.speakText, 'Page one text.');
+      expect(callsPage1, 1, reason: 'trang 1 đã cache sau lần nạp đầu');
+      expect(callsPage2, 1, reason: 'trang 2 nạp độc lập với trang 1');
+      expect(page2.single.speakText, 'Page two text.');
+      expect(page2.single.pageIndex, 2);
     });
   });
 }

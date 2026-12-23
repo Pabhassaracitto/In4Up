@@ -209,6 +209,14 @@ class PdfReaderController extends ChangeNotifier {
   int _readingPageIndex = 0;
   bool _ttsAutoAdvance = true;
 
+  /// Phiên đọc gần nhất chết vì nạp chữ thất bại (quá hạn/lỗi `loadText`,
+  /// xem `PdfSentenceLoadException`) — KHÁC trang rỗng thật. Thanh đọc hiện
+  /// lỗi này thay vì im lặng bỏ trang (PDF-SPEECH-AUDIT-001); trang lỗi
+  /// không bị cache rỗng nên bấm Phát lần nữa là nạp lại thật. Xoá khi mở
+  /// phiên mới, khi dừng hẳn, và khi nạp được câu đầu của một phiên.
+  bool _ttsLoadFailed = false;
+  bool get ttsLoadFailed => _ttsLoadFailed;
+
   /// `true` khi lần đọc gần nhất dừng vì trang không có lớp chữ (PDF scan).
   bool get pageHasNoTextLayer => _pageHasNoTextLayer;
   bool _pageHasNoTextLayer = false;
@@ -868,6 +876,7 @@ class PdfReaderController extends ChangeNotifier {
       _readingCues = const [];
       _readingCueIndex = -1;
       _currentSpeakingWord = null;
+      _ttsLoadFailed = false;
       notifyListeners();
     } finally {
       // Cửa sổ "bận" chỉ bao phần dựng phiên; vòng đọc sau đó chạy dài và
@@ -910,6 +919,8 @@ class PdfReaderController extends ChangeNotifier {
           continue;
         }
 
+        // Nạp được chữ rồi: lỗi nạp của lần trước (nếu có) không còn đúng.
+        _ttsLoadFailed = false;
         _ttsMachine.markPlaying(session);
         notifyListeners();
 
@@ -953,6 +964,15 @@ class PdfReaderController extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('PdfReaderController: TTS error: $e');
+      // Nạp chữ thất bại (quá hạn/lỗi loadText) ≠ trang rỗng: đánh dấu để
+      // thanh đọc hiện lỗi và người dùng bấm Phát thử lại (PDF-SPEECH-AUDIT-001).
+      // Chỉ khi phiên này còn là phiên hiện tại — lỗi của phiên đã bị Stop/
+      // thay thế (kể cả loadText về muộn rồi ném lỗi sau khi người dùng đã
+      // dừng) phải im lặng, không được hiện lên đè phiên mới. Khối finally
+      // ngay dưới sẽ hạ phiên hiện tại về idle như trước.
+      if (e is PdfSentenceLoadException && _ttsMachine.isCurrent(session)) {
+        _ttsLoadFailed = true;
+      }
     } finally {
       // CHỈ phiên hiện tại mới được hạ trạng thái. Trước đây khối này của
       // phiên cũ chạy sau khi phiên mới đã bắt đầu và tắt luôn phiên mới.
@@ -1002,6 +1022,7 @@ class PdfReaderController extends ChangeNotifier {
     _ttsMachine.markStopped();
     _currentSpeakingWord = null;
     _readingCueIndex = -1;
+    _ttsLoadFailed = false;
     notifyListeners();
     await _tts.stop();
     notifyListeners();
@@ -1072,7 +1093,18 @@ class PdfReaderController extends ChangeNotifier {
       page = resolved.pageIndex;
       offset = resolved.startOffset ?? 0;
     }
-    final cues = await _extractor.extractSentences(doc.pages[page], page);
+    // Nạp chữ thất bại: báo lỗi trên thanh đọc + dừng ở đây (trang không bị
+    // cache rỗng nên lần bấm sau nạp lại). Trước đây lỗi bị nuốt thành []
+    // rồi phiên đọc mở ra trên trang rỗng — người dùng không biết vì sao.
+    final List<PdfSentenceCue> cues;
+    try {
+      cues = await _extractor.extractSentences(doc.pages[page], page);
+    } on PdfSentenceLoadException catch (e) {
+      debugPrint('PdfReaderController: speakSelectedText load error: $e');
+      _ttsLoadFailed = true;
+      notifyListeners();
+      return;
+    }
     final index = cues.indexWhere((cue) => cue.endOffset > offset);
     await stopReading();
     await startReading(fromPage: page, fromCue: index < 0 ? 0 : index);

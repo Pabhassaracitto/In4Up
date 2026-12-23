@@ -57,6 +57,10 @@ VALID_AREAS = {
     "WIN", "CI", "TPI", "TIPI", "LHB", "MAIN", "ISSUE", "AUDIT", "CABIN",
     "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB",
+    # PDF: Hub cấp mã PDF-SPEECH-AUDIT-001 ở THƯ-26 (PR #377) — vùng có trong
+    # prompt/file việc thật nhưng cổng chưa có nên KHỚP LỆNH đỏ trước cả
+    # flutter analyze. Thêm vùng phải sửa chính cổng (đúng như cổng hướng dẫn).
+    "PDF",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

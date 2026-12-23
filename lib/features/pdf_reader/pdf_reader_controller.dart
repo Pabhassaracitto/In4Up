@@ -1330,7 +1330,13 @@ class PdfReaderController extends ChangeNotifier {
         shouldStop: () =>
             runId != _pageTranslateRunId || service.targetLang != target,
       );
-      if (runId != _pageTranslateRunId || service.targetLang != target) return;
+      if (runId != _pageTranslateRunId) return;
+      if (service.targetLang != target) {
+        // Đích đổi từ nơi khác (Tab Đọc, YouTube) nên không ai gọi
+        // retranslateCurrentPage(): tự dịch lại thay vì để panel trống.
+        await translateCurrentPage(force: true);
+        return;
+      }
 
       _dropPageTranslationsOfOtherTarget();
       _pageTranslations[pageIndex] = report.translations;
@@ -1340,7 +1346,9 @@ class PdfReaderController extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('PdfReaderController: translateCurrentPage error: $e');
-      _pageTranslateError = 'translate_failed';
+      if (runId == _pageTranslateRunId) {
+        _pageTranslateError = 'translate_failed';
+      }
     } finally {
       if (runId == _pageTranslateRunId) {
         _isTranslatingPage = false;
@@ -1841,6 +1849,8 @@ class PdfReaderController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    // Bản dịch trang về muộn cũng vậy, và câu còn lại không gọi engine nữa.
+    _pageTranslateRunId++;
     // Đổi phiên trước khi tháo: callback TTS đến muộn không được đụng vào
     // controller đã dispose (notifyListeners sau dispose = crash).
     _speedRestart?.cancel();

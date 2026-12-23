@@ -23,7 +23,7 @@ class ChatContextPolicy {
     this.maxHistoryChars = 1500,
     this.maxMessageChars = 600,
     this.maxQuestionChars = 1500,
-    this.maxRemotePromptChars = 6000,
+    this.maxRemotePromptChars = 7600,
     this.contextTokens = 2048,
     this.reservedTokens = 96,
     this.charsPerToken = 3,

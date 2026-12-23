@@ -73,6 +73,17 @@ void main() {
       expect(_saraOneShot().length, greaterThan(policy.maxQuestionChars));
     });
 
+    test('prompt Sara thật vẫn chừa đủ chỗ cho ngữ cảnh app', () {
+      expect(
+        buildMascotDefaultSystemPrompt().length +
+            kMascotContextMaxChars +
+            700, // khối gia sư
+        lessThan(kMascotOneShotMaxChars),
+        reason: 'registry phình ra thì ngữ cảnh lại bị rụng âm thầm',
+      );
+      expect(_saraOneShot(), contains('Demo.pdf'));
+    });
+
     test('native: giữ câu hỏi + đầu/đuôi ngữ cảnh, không vượt ngân sách', () {
       final prompt = policy.composePrompt(question, _saraOneShot());
       expect(prompt, endsWith('Câu hỏi: $question'));

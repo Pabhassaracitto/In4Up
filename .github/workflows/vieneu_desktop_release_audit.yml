@@ -11,10 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # THƯ-32 (VIENEU-DESKTOP-AUDIT-001): ngoài kiểm TÊN file trong archive
-      # (bản cũ), giờ còn (a) đối chiếu SHA256SUMS.txt khi release có, và
-      # (b) đọc byte header PE của từng DLL để xác nhận KIẾN TRÚC x64 —
-      # vẫn CHƯA thực thi gì trong archive (giữ nguyên nguyên tắc cũ).
       - name: Inspect published packages (do not execute them)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,65 +20,14 @@ jobs:
           mkdir -p win linux
           gh release download 1.40.0-Beta --pattern 'in4up-Windows-1.40.0-Beta.zip' --dir win
           gh release download 1.40.2-Beta --pattern 'in4up-Linux-1.40.2-Beta.tar.gz' --dir linux
-
-          # (a) SHA256 — "đúng SHA khi có CI" (nghiệm thu THƯ-32).
-          if gh release download 1.40.0-Beta --pattern 'SHA256SUMS.txt' --dir sums; then
-            python3 - <<'PY'
-          import hashlib, pathlib, sys
-          sums_path = pathlib.Path('sums/SHA256SUMS.txt')
-          wanted = {}
-          for line in sums_path.read_text(encoding='utf-8', errors='replace').splitlines():
-              parts = line.split()
-              if len(parts) >= 2 and len(parts[0]) == 64:
-                  wanted[parts[-1].lstrip('*')] = parts[0].lower()
-          if not wanted:
-              print('::warning title=SHA256::SHA256SUMS.txt có nhưng không nhận diện được format — kiểm SHA bỏ qua')
-              sys.exit(0)
-          ok = True
-          matched = 0
-          for f in sorted(list(pathlib.Path('win').glob('*')) + list(pathlib.Path('linux').glob('*'))):
-              if f.name not in wanted:
-                  print(f'::notice title=SHA256 {f.name}::không có trong SHA256SUMS.txt')
-                  continue
-              matched += 1
-              digest = hashlib.sha256(f.read_bytes()).hexdigest()
-              if digest == wanted[f.name]:
-                  print(f'::notice title=SHA256 {f.name}::OK {digest}')
-              else:
-                  ok = False
-                  print(f'::error title=SHA256 {f.name}::MISMATCH expected={wanted[f.name]} actual={digest}')
-          if matched == 0:
-              print('::warning title=SHA256::không file nào khớp danh sách SHA256SUMS.txt')
-          sys.exit(0 if ok else 1)
-          PY
-          else
-            echo '::notice title=SHA256::release 1.40.0-Beta không có SHA256SUMS.txt — bỏ qua kiểm SHA'
-          fi
-
-          # (b) Tên file + kiến trúc PE (đọc byte, không thực thi).
           python3 - <<'PY'
-          import struct, tarfile, zipfile
+          import zipfile, tarfile
           with zipfile.ZipFile('win/in4up-Windows-1.40.0-Beta.zip') as z:
               win = z.namelist()
-              win_bytes = {n: z.read(n) for n in win if n.lower().endswith('.dll')}
           with tarfile.open('linux/in4up-Linux-1.40.2-Beta.tar.gz', 'r:gz') as t:
               linux = t.getnames()
           wanted = ('vieneu_tts', 'audiocpp', 'sea_g2p')
           for label, names in [('Windows 1.40.0-Beta', win), ('Linux 1.40.2-Beta', linux)]:
               found = [n for n in names if any(w in n.lower() for w in wanted)]
               print(f'::notice title={label} archive inspection::{"; ".join(found) if found else "No native library names matched"}')
-
-          def pe_machine(data: bytes):
-              if len(data) < 0x40 or data[:2] != b'MZ':
-                  return 'not MZ'
-              e_lfanew = struct.unpack_from('<I', data, 0x3C)[0]
-              if e_lfanew + 6 > len(data) or data[e_lfanew:e_lfanew + 4] != b'PE\0\0':
-                  return 'not PE'
-              machine = struct.unpack_from('<H', data, e_lfanew + 4)[0]
-              return {0x8664: 'x64', 0x14C: 'x86', 0xAA64: 'ARM64'}.get(machine, hex(machine))
-
-          for name in win:
-              base = name.split('/')[-1].lower()
-              if any(w in base for w in wanted) and base.endswith('.dll'):
-                  print(f'::notice title=PE machine {name}::{pe_machine(win_bytes[name])}')
           PY

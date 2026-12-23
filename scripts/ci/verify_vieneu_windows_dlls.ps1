@@ -28,6 +28,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 $fail = $false
+# Breadcrumb THƯ-32: mốc đầu tiên trong annotation — nếu không thấy dòng
+# này thì script chết trước khi chạy (lỗi parse) và cần xem log từng bước.
+Write-Host "::notice title=VieNeu verify::script bắt đầu (Directory=$Directory)"
 function Report([string]$message) {
     Write-Host "::error title=VieNeu Windows DLLs::$message"
     $script:fail = $true
@@ -133,76 +136,103 @@ $required = @{
     )
 }
 
-foreach ($dll in $required.Keys) {
-    $path = Join-Path $Directory $dll
-    if (-not (Test-Path $path)) {
-        Report "thiếu $dll trong $Directory"
-        continue
-    }
-    $exports = Get-Exports $path
-    foreach ($symbol in $required[$dll]) {
-        if ($exports -notcontains $symbol) {
-            Report "$dll thiếu export $symbol"
-        }
-    }
-
-    # [THƯ-32.4] Kiến trúc phải x64 — bản arm64/x86 trúng Windows x64 sẽ
-    # lỗi 193 lúc nạp (cùng lớp "sai kiến trúc" với lỗi người dùng báo).
-    $machine = Get-Machine $path
-    if ($machine -ne $null -and $machine -ne 'x64') {
-        Report "$dll sai kiến trúc: machine=$machine (cần x64)"
-    }
-
-    # [THƯ-32.5] Bảng import: phụ thuộc phải nằm trong gói / hệ thống /
-    # VC++ Redist — thiếu thật ⇒ LoadLibrary lỗi 126 trên máy người dùng
-    # dù file DLL vẫn nằm trong ZIP (nguyên nhân 'thiếu engine' thật).
-    foreach ($dep in (Get-Dependents $path)) {
-        $depPath = Join-Path $Directory $dep
-        if (Test-Path $depPath) { continue }
-        if (Test-IsInbox $dep) { continue }
-        if (Test-IsRedist $dep) {
-            Notice "$dll phụ thuộc $dep (VC++ Redistributable — máy đích phải có VC++ Redist)"
+try {
+    foreach ($dll in $required.Keys) {
+        $path = Join-Path $Directory $dll
+        if (-not (Test-Path $path)) {
+            Report "thiếu $dll trong $Directory"
             continue
         }
-        Report "$dll phụ thuộc $dep: KHÔNG có trong $Directory và không phải DLL hệ thống/VC++ đã biết"
-    }
+        $exports = Get-Exports $path
+        foreach ($symbol in $required[$dll]) {
+            if ($exports -notcontains $symbol) {
+                Report "$dll thiếu export $symbol"
+            }
+        }
 
-    $size = [math]::Round((Get-Item $path).Length / 1MB, 2)
-    Write-Host "✓ $dll ($size MB, $($exports.Count) export, machine=$machine)"
+        # [THƯ-32.4] Kiến trúc phải x64 — bản arm64/x86 trúng Windows x64 sẽ
+        # lỗi 193 lúc nạp (cùng lớp "sai kiến trúc" với lỗi người dùng báo).
+        $machine = Get-Machine $path
+        if ($machine -ne $null -and $machine -ne 'x64') {
+            Report "$dll sai kiến trúc: machine=$machine (cần x64)"
+        }
+
+        # [THƯ-32.5] Bảng import: phụ thuộc phải nằm trong gói / hệ thống /
+        # VC++ Redist — thiếu thật ⇒ LoadLibrary lỗi 126 trên máy người dùng
+        # dù file DLL vẫn nằm trong ZIP (nguyên nhân 'thiếu engine' thật).
+        foreach ($dep in (Get-Dependents $path)) {
+            $depPath = Join-Path $Directory $dep
+            if (Test-Path $depPath) { continue }
+            if (Test-IsInbox $dep) { continue }
+            if (Test-IsRedist $dep) {
+                Notice "$dll phụ thuộc $dep (VC++ Redistributable — máy đích phải có VC++ Redist)"
+                continue
+            }
+            Report "$dll phụ thuộc ${dep}: KHÔNG có trong $Directory và không phải DLL hệ thống/VC++ đã biết"
+        }
+
+        $size = [math]::Round((Get-Item $path).Length / 1MB, 2)
+        Write-Host "✓ $dll ($size MB, $($exports.Count) export, machine=$machine)"
+    }
+} catch {
+    # Mọi ngoại lệ (dumpbin, regex, EAP=Stop + native stderr…) thành
+    # annotation thay vì chết im — THƯ-32 cần thấy đúng chỗ hỏng.
+    Report "lỗi khi kiểm bảng export/kiến trúc/import: $($_.Exception.Message)"
 }
+Notice "đã qua kiểm export/kiến trúc/import — còn nạp thử LoadLibrary"
 
 # [THƯ-32.6] NẠP THỬ THẬT — không chỉ đọc bảng: LoadLibraryExW với
 # LOAD_WITH_ALTERED_SEARCH_PATH (=0x8) tìm phụ thuộc cạnh chính DLL,
 # đúng như in4up.exe sẽ nạp. Phân biệt mã lỗi: 126 thiếu phụ thuộc,
 # 193 sai kiến trúc, 127 thiếu export/procedure, khác giữ nguyên mã.
-Add-Type -TypeDefinition @'
-using System;
+# THƯ-32: Add-Type bọc try/catch — lỗi biên dịch C# phải thành annotation,
+# không được chết im giữa chừng.
+$loadHelperOk = $true
+# THƯ-32: dùng chuỗi nhiều dòng thường (KHÔNG here-string @'…'@) — here-string
+# là khác biệt parse duy nhất so với bản từng xanh trên CI; chuỗi '…' nhiều
+# dòng hợp lệ ở mọi phiên bản pwsh và không có ràng buộc '@ ở đầu dòng.
+$loadHelperSource = 'using System;
 using System.Runtime.InteropServices;
 public static class VieneuDllLoadTest {
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern IntPtr LoadLibraryExW(string path, IntPtr hFile, uint flags);
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool FreeLibrary(IntPtr hModule);
+}'
+try {
+    Add-Type -TypeDefinition $loadHelperSource
+} catch {
+    $loadHelperOk = $false
+    Report "Add-Type helper LoadLibrary thất bại: $($_.Exception.Message)"
 }
-'@ -ErrorAction Stop
+
+if (-not $loadHelperOk) {
+    if ($fail) { exit 1 }
+    exit 1
+}
 
 $LOAD_WITH_ALTERED_SEARCH_PATH = 0x8  # LOAD_WITH_ALTERED_SEARCH_PATH
-foreach ($dll in $required.Keys) {
-    $path = Join-Path $Directory $dll
-    if (-not (Test-Path $path)) { continue }  # đã Report ở trên
-    $handle = [VieneuDllLoadTest]::LoadLibraryExW($path, [IntPtr]::Zero, $LOAD_WITH_ALTERED_SEARCH_PATH)
-    if ($handle -eq [IntPtr]::Zero) {
-        $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-        switch ($code) {
-            126 { Report "nạp thử $dll THẤT BẠI error 126 — thiếu PHỤ THUỘC (xem bảng import phía trên)" }
-            193 { Report "nạp thử $dll THẤT BẠI error 193 — sai KIẾN TRÚC (x86/ARM64?)" }
-            127 { Report "nạp thử $dll THẤT BẠI error 127 — thiếu EXPORT/procedure" }
-            default { Report "nạp thử $dll THẤT BẠI error $code" }
+Notice "đã nạp được helper LoadLibrary — bắt đầu nạp thử từng DLL"
+try {
+    foreach ($dll in $required.Keys) {
+        $path = Join-Path $Directory $dll
+        if (-not (Test-Path $path)) { continue }  # đã Report ở trên
+        $handle = [VieneuDllLoadTest]::LoadLibraryExW($path, [IntPtr]::Zero, $LOAD_WITH_ALTERED_SEARCH_PATH)
+        if ($handle -eq [IntPtr]::Zero) {
+            $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            switch ($code) {
+                126 { Report "nạp thử $dll THẤT BẠI error 126 — thiếu PHỤ THUỘC (xem bảng import phía trên)" }
+                193 { Report "nạp thử $dll THẤT BẠI error 193 — sai KIẾN TRÚC (x86/ARM64?)" }
+                127 { Report "nạp thử $dll THẤT BẠI error 127 — thiếu EXPORT/procedure" }
+                default { Report "nạp thử $dll THẤT BẠI error $code" }
+            }
+        } else {
+            [void][VieneuDllLoadTest]::FreeLibrary($handle)
+            Write-Host "✓ nạp thử $dll — LoadLibrary thành công trên runner"
         }
-    } else {
-        [void][VieneuDllLoadTest]::FreeLibrary($handle)
-        Write-Host "✓ nạp thử $dll — LoadLibrary thành công trên runner"
     }
+} catch {
+    Report "lỗi khi nạp thử LoadLibrary: $($_.Exception.Message)"
 }
 
 if ($fail) { exit 1 }

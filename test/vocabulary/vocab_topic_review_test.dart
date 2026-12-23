@@ -254,7 +254,7 @@ void main() {
         (tester) async {
       provider.allWords.add(_word('rice', ['Food'], due: false));
       await pump(tester);
-      expect(find.text('🎉 No words to review!'), findsOneWidget);
+      expect(find.text('🎉 No words need review!'), findsOneWidget);
     });
 
     testWidgets('a11y: nhãn nút, vùng chạm; tên chủ đề không bị dịch',

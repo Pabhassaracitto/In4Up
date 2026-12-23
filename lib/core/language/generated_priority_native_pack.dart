@@ -48857,7 +48857,7 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'ja': '🌱「{value0}」を記憶の庭に植えました！',
   },
   '🎉 Không có từ nào cần ôn tập!': {
-    'en': '🎉 No words to review!',
+    'en': '🎉 No words need review!',
     'zh': '🎉 没有需要复习的词！',
     'zh_TW': '🎉 沒有需要複習的詞！',
     'hi': '🎉 समीक्षा के लिए कोई शब्द नहीं!',

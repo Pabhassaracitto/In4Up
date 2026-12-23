@@ -320,12 +320,14 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (_imageUrl != null && _imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(saved.id, _imageUrl);
     }
-    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e: `addContextual` trả đồng bộ
-    // chỉ chứng minh entry đã vào bộ nhớ. Chỉ báo thành công sau khi các
-    // lượt ghi Hive hoàn tất THẬT; ghi lỗi thì giữ sheet mở + báo lỗi
+    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB (PR #380): `addContextual` trả
+    // đồng bộ chỉ chứng minh entry đã vào bộ nhớ. Chỉ báo thành công sau
+    // khi lượt ghi của CHÍNH entry này hoàn tất THẬT (kể cả khi đã lỗi/
+    // đã complete trước lúc chờ); ghi lỗi thì giữ sheet mở + báo lỗi
     // (entry vẫn còn trong bộ nhớ phiên này, ghi lại khi có dịp).
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+        entryIds: [saved.id]);
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -403,7 +405,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
 
     // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+        entryIds: [entry.id]);
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -452,7 +455,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     );
     // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+        entryIds: result.entryIds);
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

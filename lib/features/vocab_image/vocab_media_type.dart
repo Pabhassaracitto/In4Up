@@ -47,32 +47,46 @@ bool isNetworkMediaUrl(String? urlOrPath) {
   return s.startsWith('http://') || s.startsWith('https://');
 }
 
+/// Bằng chứng thư mục documents THỰC TẾ của app này.
+///
+/// `VocabImageService` cập nhật [documentsDir] mỗi khi lấy được thư mục
+/// documents thật qua `getApplicationDocumentsDirectory()`. Chỉ khi đối
+/// chiếu được đường dẫn nằm đúng dưới `<documentsDir>/vocabulary_images/`
+/// mới coi là app-private đã chứng minh (phản hồi HUB trên PR #380: việc
+/// chỉ dựa trên substring `/app_flutter/vocabulary_images/` chưa chứng
+/// minh được đường dẫn thuộc app này — vd
+/// `/storage/emulated/0/Download/app_flutter/vocabulary_images/a.jpg`
+/// hay dữ liệu của app khác cũng chứa đoạn đó).
+abstract class AppDocumentsProof {
+  /// Đường dẫn thư mục documents thực tế của app (null = chưa biết ⇒
+  /// không đường dẫn tuyệt đối nào được coi là đã chứng minh).
+  static String? documentsDir;
+}
+
 /// VOCAB-SAVE-AUDIT-001 (THƯ-29) — chuẩn hoá giá trị media TRƯỚC khi ghi vào
 /// `imageUrl`/`imageUrl2` (qua `WordEntry.setMediaSlot`) hoặc resolve để đọc
 /// (`VocabImageService.resolvePath`). KHÔNG dùng ở `toJson`: serialize phải
-/// ghi nguyên giá trị đang lưu, không biến đổi dữ liệu cũ (phản hồi HUB
-/// 251e trên PR #380).
+/// ghi nguyên giá trị đang lưu, không biến đổi dữ liệu cũ.
 ///
-/// Thu hẹp theo bằng chứng thuộc app-private:
-///  * URL http(s) và relative path: giữ nguyên (đúng hợp đồng lưu trữ).
-///  * Chỉ đường dẫn chứa đoạn `/app_flutter/vocabulary_images/` mới được
-///    rút còn `vocabulary_images/<file>`: `app_flutter` là thư mục
-///    `getApplicationDocumentsDirectory()` của Flutter trên Android
-///    (`/data/user/0/<pkg>/app_flutter/...`) — đó là dấu hiệu chứng minh
-///    file thuộc kho ảnh RIÊNG của app này, phần đầu đường dẫn là của
-///    máy/buổi cài cũ nên không mang qua backup được.
-///  * MỌI đường dẫn còn lại giữ nguyên byte-for-byte — kể cả tuyệt đối
-///    chứa `vocabulary_images/` ở nơi khác (ảnh thật của người dùng nằm
-///    ngoài app, vd thư mục ảnh chia sẻ): cắt bừa ở đây có thể trỏ nhầm
-///    sang file trùng tên trong thư mục ảnh của app và làm mất tham
-///    chiếu gốc. File ngoài app vẫn đọc được qua fallback đường tuyệt
-///    đối nguyên văn trong `resolvePath`.
-String normalizeStoredMediaPath(String? value) {
+/// Chỉ rút gọn khi CHỨNG MINH được đường dẫn thuộc kho ảnh của chính app
+/// này: nằm đúng dưới `<provenAppDirPath>/vocabulary_images/`
+/// ([provenAppDirPath] mặc định lấy từ [AppDocumentsProof.documentsDir];
+/// `resolvePath` truyền thư mục documents nó vừa lấy được). MỌI đường dẫn
+/// còn lại — tuyệt đối ngoài app dù chứa `app_flutter/vocabulary_images/`,
+/// của app khác, Windows, URL, relative — giữ nguyên byte-for-byte: cắt
+/// bừa có thể trỏ nhầm sang file trùng tên trong kho của app và làm mất
+/// tham chiếu gốc. File ngoài app vẫn đọc được qua fallback đường tuyệt
+/// đối nguyên văn trong `resolvePath`.
+String normalizeStoredMediaPath(String? value, {String? provenAppDirPath}) {
   final raw = (value ?? '').trim();
   if (raw.isEmpty || isNetworkMediaUrl(raw)) return raw;
+  final proof = (provenAppDirPath ?? AppDocumentsProof.documentsDir)
+      ?.trim()
+      .replaceAll('\\', '/')
+      .replaceAll(RegExp(r'/+$'), '');
+  if (proof == null || proof.isEmpty) return raw;
   final unified = raw.replaceAll('\\', '/');
-  const segment = '/app_flutter/vocabulary_images/';
-  final at = unified.indexOf(segment);
-  if (at < 0) return raw;
-  return 'vocabulary_images/${unified.substring(at + segment.length)}';
+  final prefix = '$proof/vocabulary_images/';
+  if (!unified.startsWith(prefix)) return raw;
+  return 'vocabulary_images/${unified.substring(prefix.length)}';
 }

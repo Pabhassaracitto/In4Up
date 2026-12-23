@@ -149,8 +149,9 @@ class _FloatingBarState extends State<_FloatingBar> {
       textEndOffset: endOffset,
     );
 
+    final WordEntry savedEntry;
     try {
-      vocabProvider.addWithAutoClassify(
+      savedEntry = vocabProvider.addWithAutoClassify(
         text: word,
         meaning: '',
         context: ctx,
@@ -167,11 +168,13 @@ class _FloatingBarState extends State<_FloatingBar> {
       return false;
     }
 
-    // Chờ ghi Hive thật (HUB 251e): addWithAutoClassify đã thêm vào bộ
-    // nhớ là chưa đủ bằng chứng đã lưu bền. Context thuộc OverlayEntry
-    // sắp bị gỡ khi lưu thành công — nắm messenger trước khi await.
+    // Chờ ghi Hive thật (HUB, PR #380): addWithAutoClassify đã thêm vào bộ
+    // nhớ là chưa đủ bằng chứng đã lưu bền — đối chiếu theo chính entry
+    // vừa lưu. Context thuộc OverlayEntry sắp bị gỡ khi lưu thành công —
+    // nắm messenger trước khi await.
     final messenger = ScaffoldMessenger.of(context);
-    final persisted = await vocabProvider.flushPendingWordSaves();
+    final persisted = await vocabProvider.flushPendingWordSaves(
+        entryIds: [savedEntry.id]);
     if (!context.mounted) return false;
     if (!persisted) {
       messenger.showSnackBar(
@@ -557,8 +560,9 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     // entry mới → ghi tag; entry cũ → BỔ SUNG tag, không ghi đè nghĩa cũ
     // (smart-fill của addWithAutoClassify). Ghi lỗi ⇒ báo rõ và giữ sheet
     // để thử lại, thay vì đóng như đã lưu xong.
+    final WordEntry savedEntry;
     try {
-      vocabProvider.addWithAutoClassify(
+      savedEntry = vocabProvider.addWithAutoClassify(
         text: text,
         meaning: meaning,
         context: ctx,
@@ -584,11 +588,13 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       }
     }
 
-    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB 251e):
-    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ. Ghi lỗi ⇒ giữ
-    // sheet mở + báo lỗi để người dùng thử lại.
+    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB, PR #380):
+    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ — đối chiếu theo
+    // chính entry (kể cả lượt ghi lỗi đã complete trước lúc chờ). Ghi lỗi
+    // ⇒ giữ sheet mở + báo lỗi để người dùng thử lại.
     _saving = true;
-    final persisted = await vocabProvider.flushPendingWordSaves();
+    final persisted = await vocabProvider.flushPendingWordSaves(
+        entryIds: [savedEntry.id]);
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

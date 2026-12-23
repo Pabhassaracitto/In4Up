@@ -208,6 +208,7 @@ class VocabImageService {
     }
 
     final appDir = await getApplicationDocumentsDirectory();
+    AppDocumentsProof.documentsDir = appDir.path;
     final imageDir = Directory('${appDir.path}/$_imageDir');
     if (!imageDir.existsSync()) {
       imageDir.createSync(recursive: true);
@@ -232,13 +233,17 @@ class VocabImageService {
   Future<String?> resolvePath(String? relativePath) async {
     if (relativePath == null || relativePath.isEmpty) return null;
     final appDir = await getApplicationDocumentsDirectory();
-    // VOCAB-SAVE-AUDIT-001 (THƯ-29): normalizeStoredMediaPath CHỈ rút gọn
-    // khi đường dẫn chứng minh thuộc app-private (đoạn
-    // `/app_flutter/vocabulary_images/`) — khi đó thử trong thư mục ảnh
-    // CỦA MÁY NÀY trước. Đường dẫn ngoài app giữ nguyên nên `appDir/$stored`
-    // không tồn tại và rơi xuống fallback đọc file thật ở đường nguyên văn
-    // bên dưới, không trỏ nhầm sang ảnh trùng tên trong thư mục của app.
-    final stored = normalizeStoredMediaPath(relativePath);
+    AppDocumentsProof.documentsDir = appDir.path;
+    // VOCAB-SAVE-AUDIT-001 (THƯ-29) + phản hồi HUB (PR #380):
+    // normalizeStoredMediaPath CHỈ rút gọn khi đường dẫn nằm đúng dưới
+    // `<appDir>/vocabulary_images/` THỰC TẾ của máy này (đối chiếu bằng
+    // appDir vừa lấy, không dựa substring) — khi đó thử trong thư mục ảnh
+    // hiện tại trước. Đường không chứng minh được giữ nguyên nên
+    // `appDir/$stored` không tồn tại và rơi xuống fallback đọc file thật
+    // ở đường nguyên văn bên dưới, không trỏ nhầm sang ảnh trùng tên
+    // trong thư mục của app.
+    final stored =
+        normalizeStoredMediaPath(relativePath, provenAppDirPath: appDir.path);
     final absolutePath = '${appDir.path}/$stored';
     if (File(absolutePath).existsSync()) return absolutePath;
     // Fallback: nếu path đã là absolute và file thật còn ở đúng chỗ đó

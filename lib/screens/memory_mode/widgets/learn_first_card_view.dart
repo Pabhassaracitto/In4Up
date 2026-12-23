@@ -21,6 +21,9 @@ import 'package:provider/provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../models/memory_context_audio_logic.dart';
 import '../models/memory_item.dart';
+// Extension MemoryStageExtension (emoji/primaryColor) — bắt buộc import
+// trực tiếp, import chéo qua memory_item không đưa extension vào scope.
+import '../models/memory_stage.dart';
 import '../services/memory_source_launcher.dart';
 import '../services/memory_vocab_audio.dart';
 

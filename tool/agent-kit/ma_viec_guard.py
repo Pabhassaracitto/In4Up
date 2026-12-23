@@ -56,7 +56,7 @@ VALID_AREAS = {
     "ZIPFORMER", "PIPER", "PRON", "XLAT", "OCR", "SARA", "I18N", "REL",
     "WIN", "CI", "TPI", "TIPI", "LHB", "MAIN", "ISSUE", "AUDIT", "CABIN",
     "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
-    "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB", "BACKUP",
+    "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

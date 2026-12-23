@@ -23,6 +23,7 @@ class ChatContextPolicy {
     this.maxHistoryChars = 1500,
     this.maxMessageChars = 600,
     this.maxQuestionChars = 1500,
+    this.maxRemotePromptChars = 6000,
     this.contextTokens = 2048,
     this.reservedTokens = 96,
     this.charsPerToken = 3,
@@ -44,6 +45,10 @@ class ChatContextPolicy {
 
   /// Cắt bớt câu hỏi quá dài (dán cả đoạn văn vào ô chat).
   final int maxQuestionChars;
+
+  /// Trần prompt lượt hiện tại (ngữ cảnh một lần + câu hỏi) cho API remote —
+  /// context lớn hơn nhiều so với native, không cần cắt persona của Sara.
+  final int maxRemotePromptChars;
 
   /// Context native cố định (token) — xem `in4up_ai_create`.
   final int contextTokens;
@@ -75,6 +80,34 @@ class ChatContextPolicy {
     if (text.length <= maxQuestionChars) return text;
     return '${text.substring(0, maxQuestionChars)}…';
   }
+
+  /// Ghép ngữ cảnh một lần + câu hỏi trong trần [maxChars] (mặc định
+  /// [maxQuestionChars], tức ngân sách native).
+  ///
+  /// SARA-CHAT-AUDIT-001: câu hỏi nằm ở CUỐI, nên cắt đuôi chuỗi ghép sẽ làm
+  /// model không bao giờ thấy câu hỏi (persona Sara một mình đã > 1500 ký tự).
+  /// Vì vậy câu hỏi được giữ trước, chỉ NGỮ CẢNH bị cắt: bỏ khúc giữa, giữ
+  /// đầu (vai trò) và đuôi (dữ liệu đang mở).
+  String composePrompt(String question, String context, {int? maxChars}) {
+    final asked = clipQuestion(question.trim());
+    final ctx = context.trim();
+    if (ctx.isEmpty) return asked;
+    final suffix = '\n\nCâu hỏi: $asked';
+    final room = (maxChars ?? maxQuestionChars) - suffix.length;
+    if (ctx.length <= room) return '$ctx$suffix';
+    const gap = '\n…\n';
+    final keep = room - gap.length;
+    // Câu hỏi đã ăn gần hết ngân sách ⇒ bỏ ngữ cảnh, không bỏ câu hỏi.
+    if (keep < 40) return asked;
+    var headEnd = keep * 3 ~/ 10;
+    var tailStart = ctx.length - (keep - headEnd);
+    // Không cắt đôi cặp surrogate (emoji).
+    if (_isHighSurrogate(ctx.codeUnitAt(headEnd - 1))) headEnd--;
+    if (_isHighSurrogate(ctx.codeUnitAt(tailStart - 1))) tailStart++;
+    return '${ctx.substring(0, headEnd)}$gap${ctx.substring(tailStart)}$suffix';
+  }
+
+  bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 
   int estimateTokens(int chars) {
     if (chars <= 0) return 0;

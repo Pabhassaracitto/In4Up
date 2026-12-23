@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**320 card** — 🔨 **117** đang làm · 📋 **42** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**328 card** — 🔨 **117** đang làm · 📋 **50** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (102) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -234,8 +234,16 @@ Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (42)
+### 📋 Đề xuất (chưa nhận) (50)
 
+- **VIENEU-DESKTOP-AUDIT-001** — VieNeu Windows/Linux báo thiếu engine — audit Owner
+- **XLAT-CACHE-AUDIT-001** — Dịch: bản đệm tải theo từng 30 câu — audit Owner 1.40.7+52
+- **MEMORY-REVIEW-AUDIT-001** — Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF — audit Owner 1.40.7+52
+- **VOCAB-SAVE-AUDIT-001** — Đọc/Hiểu: lưu từ và cụm câu vào wordlist — audit Owner 1.40.7+52
+- **SARA-CHAT-AUDIT-001** — Sara: phản hồi chậm/sai và rung khi đọc — audit Owner 1.40.7+52
+- **SYNC-OFFLINE-AUDIT-001** — Đồng bộ: mất mạng tải mãi — audit Owner 1.40.7+52
+- **PDF-SPEECH-AUDIT-001** — PDF: đọc câu bị tải mãi và khựng khi xuống dòng — audit Owner 1.40.7+52
+- **READ-EDGE-AUDIT-001** — Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52
 - **SARA-BACKGROUND-READ-001** — Sara đọc nền và bong bóng Android cho Web/PDF/Đọc
 - **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
@@ -301,6 +309,14 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| VIENEU-DESKTOP-AUDIT-001 | VieNeu Windows/Linux báo thiếu engine — audit Owner | 📋 proposed — chờ nhận THU-32 | [THU-32](../Bangiao/THU-32-VIENEU-DESKTOP-AUDIT-001.md) |
+| XLAT-CACHE-AUDIT-001 | Dịch: bản đệm tải theo từng 30 câu — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-31 | [THU-31](../Bangiao/THU-31-XLAT-CACHE-AUDIT-001.md) |
+| MEMORY-REVIEW-AUDIT-001 | Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-30 | [THU-30](../Bangiao/THU-30-MEMORY-REVIEW-AUDIT-001.md) |
+| VOCAB-SAVE-AUDIT-001 | Đọc/Hiểu: lưu từ và cụm câu vào wordlist — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-29 | [THU-29](../Bangiao/THU-29-VOCAB-SAVE-AUDIT-001.md) |
+| SARA-CHAT-AUDIT-001 | Sara: phản hồi chậm/sai và rung khi đọc — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-28 | [THU-28](../Bangiao/THU-28-SARA-CHAT-AUDIT-001.md) |
+| SYNC-OFFLINE-AUDIT-001 | Đồng bộ: mất mạng tải mãi — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-27 | [THU-27](../Bangiao/THU-27-SYNC-OFFLINE-AUDIT-001.md) |
+| PDF-SPEECH-AUDIT-001 | PDF: đọc câu bị tải mãi và khựng khi xuống dòng — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-26 | [THU-26](../Bangiao/THU-26-PDF-SPEECH-AUDIT-001.md) |
+| READ-EDGE-AUDIT-001 | Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-25 | [THU-25](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) |
 | SARA-BACKGROUND-READ-001 | Sara đọc nền và bong bóng Android cho Web/PDF/Đọc | 📋 proposed — THU-24, chờ quyết định Owner; chưa code | [THU-24](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) |
 | GLIB-CONTRIBUTOR-001 | Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung | 📋 proposed — chờ nhận THU-23 và tài liệu | [THU-23](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) |
 | SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
@@ -12279,3 +12295,51 @@ rename class công khai vì private identifier là library-scoped:
 - **Bài học:** khi một mã có **nhiều dòng** trong bảng trạng thái, `hop_thu`/`kanban_index` đọc **dòng đầu tiên gặp** ⇒ trạng thái hiển thị có thể là **bản cũ** trong khi bản mới nằm dưới. Vì vậy **trước khi tóm tắt trạng thái cho owner, phải đếm trùng**. Không có cổng nào bắt lỗi này — `kanban_index` chỉ so tổng số, vẫn xanh dù có dòng trùng.
   - **Đề xuất cải cổng (chưa làm):** thêm kiểm "mã không được xuất hiện >1 lần trong bảng Tổng quan" vào `kanban_index.py` để lần sau máy bắt, không phải người.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | tra 9 mã → thấy XLAT-SCR-003 trùng → quét cả bảng → 7 dòng trùng/6 mã → xoá dòng cũ → cập nhật README → 3 cổng xanh
+
+### READ-EDGE-AUDIT-001 — Đọc: nội dung chìm dưới thanh điều hướng
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-25](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### PDF-SPEECH-AUDIT-001 — PDF: đọc câu bị tải mãi và khựng khi xuống dòng
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-26](../Bangiao/THU-26-PDF-SPEECH-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### SYNC-OFFLINE-AUDIT-001 — Đồng bộ: mất mạng tải mãi
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-27](../Bangiao/THU-27-SYNC-OFFLINE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### SARA-CHAT-AUDIT-001 — Sara: phản hồi chậm/sai và rung khi đọc
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-28](../Bangiao/THU-28-SARA-CHAT-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### VOCAB-SAVE-AUDIT-001 — Đọc/Hiểu: lưu từ và cụm câu vào wordlist
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-29](../Bangiao/THU-29-VOCAB-SAVE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### MEMORY-REVIEW-AUDIT-001 — Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-30](../Bangiao/THU-30-MEMORY-REVIEW-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### XLAT-CACHE-AUDIT-001 — Dịch: bản đệm tải theo từng 30 câu
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-31](../Bangiao/THU-31-XLAT-CACHE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### VIENEU-DESKTOP-AUDIT-001 — VieNeu Windows/Linux báo thiếu engine
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-32](../Bangiao/THU-32-VIENEU-DESKTOP-AUDIT-001.md); kiểm phiên bản desktop thực tế.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.

@@ -173,7 +173,7 @@ class MainActivity : FlutterActivity() {
 
     // Định dạng đọc hỗ trợ bởi tab Thiết bị của Thư viện đọc.
     private val textExtensions = setOf(
-        "txt", "lrc", "srt", "md", "markdown", "json", "docx", "pdf",
+        "txt", "lrc", "srt", "md", "markdown", "json", "docx", "pdf", "epub",
     )
 
     // -------------------------------------------------------------------------

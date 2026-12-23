@@ -13,6 +13,9 @@ import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/utils/system_insets.dart';
 
+import '../../../features/epub_reader/epub_models.dart';
+import '../../../features/epub_reader/epub_reader_screen.dart';
+import '../../../features/epub_reader/widgets/epub_open_messages.dart';
 import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
@@ -267,6 +270,23 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
         ));
         break;
 
+      // ── EPUB ───────────────────────────────────────────────
+      case RecentFileType.localEpub:
+        if (file.localPath == null) return;
+        if (!File(file.localPath!).existsSync()) {
+          _showOpenError(epubIssueMessage(context, EpubIssue.missing));
+          await _service.remove(file.id);
+          if (mounted) await _load();
+          return;
+        }
+        await _service.addOrUpdate(
+          file.copyWith(lastOpened: DateTime.now()),
+        );
+        if (!mounted) return;
+        await nav.push(EpubReaderScreen.route(file.localPath!));
+        if (mounted) await _load(); // Cập nhật phần trăm đã đọc.
+        break;
+
       // ── Cloud: load trực tiếp từ Firestore ────────────────
       case RecentFileType.cloud:
         if (file.cloudId == null) return;
@@ -329,7 +349,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       onCompleted: () async {
         if (!mounted) return;
         await _load();
-        if (!entry.isPdf) {
+        if (!entry.isPdf && !entry.isEpub) {
           _popIfPushedRoute();
         }
       },
@@ -600,7 +620,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
               },
             ),
             if (HomeWidgetBridge.instance.isAndroidHost &&
-                file.type != RecentFileType.cloud)
+                file.type != RecentFileType.cloud &&
+                // Lối tắt màn hình chính mới chỉ mở được văn bản và PDF.
+                file.type != RecentFileType.localEpub)
               ListTile(
                 leading: Icon(
                   Icons.add_to_home_screen_rounded,
@@ -1821,7 +1843,7 @@ class _DeviceTabState extends State<_DeviceTab> {
           _DevicePickButton(
             icon: Icons.upload_file_rounded,
             label: 'Chọn tệp từ thiết bị',
-            subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+            subtitle: 'PDF · EPUB · DOCX · TXT · MD · SRT · LRC',
             color: AppColors.success,
             loading: _picking,
             onTap: () => _pickFile(),
@@ -1865,7 +1887,7 @@ class _DeviceTabState extends State<_DeviceTab> {
           _DevicePickButton(
             icon: Icons.upload_file_rounded,
             label: 'Chọn tệp từ thiết bị',
-            subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+            subtitle: 'PDF · EPUB · DOCX · TXT · MD · SRT · LRC',
             color: AppColors.success,
             loading: _picking,
             onTap: () => _pickFile(),
@@ -1934,7 +1956,7 @@ class _DeviceTabState extends State<_DeviceTab> {
                                   ? scanningLabel
                                   : context.uiText(
                                       '${provider.count} tài liệu · '
-                                      '.txt .md .docx .pdf .lrc .srt .json'),
+                                      '.txt .md .docx .pdf .epub .lrc .srt .json'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -2078,7 +2100,7 @@ class _DeviceTabState extends State<_DeviceTab> {
                 _DevicePickButton(
                   icon: Icons.upload_file_rounded,
                   label: 'Chọn tệp từ thiết bị',
-                  subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+                  subtitle: 'PDF · EPUB · DOCX · TXT · MD · SRT · LRC',
                   color: AppColors.success,
                   loading: _picking,
                   onTap: () => _pickFile(),
@@ -2247,7 +2269,7 @@ class _DeviceEntryTile extends StatelessWidget {
 
   Color get _tileColor => switch (entry.ext) {
       'pdf' => AppColors.danger,
-      'docx' => TabPalette.read.color,
+      'docx' || 'epub' => TabPalette.read.color,
       'lrc' || 'srt' => AppColors.warning,
       _ => AppColors.success,
     };

@@ -4,6 +4,9 @@
 // Bấm vào file → load ngay, đóng sheet
 // Bấm "Xem tất cả" → TextProvider.clearText() → về ReadLibraryScreen
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
@@ -11,6 +14,9 @@ import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
+import '../../../features/epub_reader/epub_models.dart';
+import '../../../features/epub_reader/epub_reader_screen.dart';
+import '../../../features/epub_reader/widgets/epub_open_messages.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/widgets/pdf_open_messages.dart';
@@ -116,6 +122,23 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
         nav.push(MaterialPageRoute(
           builder: (_) => PdfReaderScreen(pdfPath: file.localPath!),
         ));
+        break;
+
+      case RecentFileType.localEpub:
+        if (file.localPath == null) return;
+        if (!File(file.localPath!).existsSync()) {
+          ScaffoldMessenger.maybeOf(nav.context)?.showSnackBar(SnackBar(
+            content: Text(epubIssueMessage(nav.context, EpubIssue.missing)),
+            behavior: SnackBarBehavior.floating,
+          ));
+          await _service.remove(file.id);
+          return;
+        }
+        await _service.addOrUpdate(
+          file.copyWith(lastOpened: DateTime.now()),
+        );
+        if (!nav.mounted) return;
+        unawaited(nav.push(EpubReaderScreen.route(file.localPath!)));
         break;
 
       case RecentFileType.cloud:
@@ -497,6 +520,8 @@ class _QuickFileRow extends StatelessWidget {
     switch (file.type) {
       case RecentFileType.localPdf:
         return [const Color(0xFF7B1818), const Color(0xFFBF3030)];
+      case RecentFileType.localEpub:
+        return [AppColors.glassOceanMid, TabPalette.read.color];
       case RecentFileType.cloud:
         return [const Color(0xFF0D3060), const Color(0xFF1565C0)];
       case RecentFileType.localText:
@@ -508,6 +533,8 @@ class _QuickFileRow extends StatelessWidget {
     switch (file.type) {
       case RecentFileType.localPdf:
         return AppColors.danger;
+      case RecentFileType.localEpub:
+        return TabPalette.read.color;
       case RecentFileType.cloud:
         return TabPalette.read.color;
       case RecentFileType.localText:

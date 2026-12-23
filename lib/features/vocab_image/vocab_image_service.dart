@@ -232,10 +232,12 @@ class VocabImageService {
   Future<String?> resolvePath(String? relativePath) async {
     if (relativePath == null || relativePath.isEmpty) return null;
     final appDir = await getApplicationDocumentsDirectory();
-    // VOCAB-SAVE-AUDIT-001 (THƯ-29): dữ liệu cũ/import có thể còn mang đường
-    // dẫn tuyệt đối app-private của máy khác/buổi cài khác. Chuẩn hoá về
-    // đoạn `vocabulary_images/<file>` rồi thử trong thư mục ảnh CỦA MÁY NÀY
-    // trước — file cùng tên ở đây thì xem được ngay, không migration.
+    // VOCAB-SAVE-AUDIT-001 (THƯ-29): normalizeStoredMediaPath CHỈ rút gọn
+    // khi đường dẫn chứng minh thuộc app-private (đoạn
+    // `/app_flutter/vocabulary_images/`) — khi đó thử trong thư mục ảnh
+    // CỦA MÁY NÀY trước. Đường dẫn ngoài app giữ nguyên nên `appDir/$stored`
+    // không tồn tại và rơi xuống fallback đọc file thật ở đường nguyên văn
+    // bên dưới, không trỏ nhầm sang ảnh trùng tên trong thư mục của app.
     final stored = normalizeStoredMediaPath(relativePath);
     final absolutePath = '${appDir.path}/$stored';
     if (File(absolutePath).existsSync()) return absolutePath;

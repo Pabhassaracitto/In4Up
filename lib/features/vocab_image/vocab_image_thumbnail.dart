@@ -36,6 +36,13 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
   /// không có file ⇒ icon ảnh hỏng, giống VocabularyMediaWidget.
   bool _resolveDone = false;
 
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): số thứ tự của lượt
+  /// resolve mới nhất. `imageUrl` đổi nhanh (cuộn danh sách, ô ảnh được tái
+  /// dùng cho từ khác) làm lượt cũ hoàn tất SAU lượt mới — không có guard
+  /// này kết quả cũ ghi đè và hiện ảnh của từ trước. Mỗi lượt chỉ được
+  /// setState khi vẫn là lượt mới nhất.
+  int _resolveSeq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -53,10 +60,11 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
   }
 
   Future<void> _resolve() async {
+    final seq = ++_resolveSeq;
     final raw = (widget.imageUrl ?? '').trim();
     if (raw.isEmpty || isNetworkMediaUrl(raw)) {
       // Rỗng: build() đã shrink. URL mạng: build() tự render Image.network.
-      if (mounted) setState(() => _resolveDone = true);
+      if (mounted && seq == _resolveSeq) setState(() => _resolveDone = true);
       return;
     }
     String? path;
@@ -67,12 +75,13 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
       // thay vì ném lỗi async và quay spinner vô hạn.
       path = null;
     }
-    if (mounted) {
-      setState(() {
-        _resolvedPath = path;
-        _resolveDone = true;
-      });
-    }
+    // Lượt cũ hoàn tất muộn (imageUrl đã đổi sang lượt mới) ⇒ bỏ kết quả,
+    // không cho ghi đè ảnh của từ hiện tại.
+    if (!mounted || seq != _resolveSeq) return;
+    setState(() {
+      _resolvedPath = path;
+      _resolveDone = true;
+    });
   }
 
   @override

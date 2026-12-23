@@ -98,6 +98,11 @@ class SelectionSaveSheetView extends StatefulWidget {
 class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   bool _batchMode = false;
   bool _didCommit = false;
+
+  /// Đang chờ ghi Hive thật (`flushPendingWordSaves`) — chống double-tap
+  /// ghi hai lần trong khoảng chờ bất đồng bộ (VOCAB-SAVE-AUDIT-001 +
+  /// phản hồi HUB 251e: snackbar thành công chỉ hiện sau khi ghi bền).
+  bool _saving = false;
   bool get _canCommit => !_didCommit && (widget.canCommit?.call() ?? true);
 
   // VOCAB-SAVE-AUDIT-001 (THƯ-29): các handler tách bạch `_didCommit`
@@ -277,8 +282,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (changed && mounted) setState(() {});
   }
 
-  void _saveWholeSelection() {
-    if (_didCommit) return;
+  Future<void> _saveWholeSelection() async {
+    if (_didCommit || _saving) return;
     if (!_canCommit) {
       _showSaveFailed();
       return;
@@ -314,6 +319,18 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     }
     if (_imageUrl != null && _imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(saved.id, _imageUrl);
+    }
+    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e: `addContextual` trả đồng bộ
+    // chỉ chứng minh entry đã vào bộ nhớ. Chỉ báo thành công sau khi các
+    // lượt ghi Hive hoàn tất THẬT; ghi lỗi thì giữ sheet mở + báo lỗi
+    // (entry vẫn còn trong bộ nhớ phiên này, ghi lại khi có dịp).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
     }
     _didCommit = true;
     widget.onSaved?.call(1);
@@ -384,6 +401,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       context.read<VocabularyProvider>().updateImageUrl(entry.id, details.imageUrl);
     }
 
+    // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
+    }
     _didCommit = true;
     widget.onSaved?.call(1);
     final message = context.uiText(isNew
@@ -401,8 +427,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     );
   }
 
-  void _importSelected() {
-    if (_didCommit) return;
+  Future<void> _importSelected() async {
+    if (_didCommit || _saving) return;
     if (!_canCommit) {
       _showSaveFailed();
       return;
@@ -424,6 +450,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
             surroundingText: sample,
           ),
     );
+    // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
+    _saving = true;
+    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      _showSaveFailed();
+      return;
+    }
     _didCommit = true;
     widget.onSaved?.call(result.addedCount + result.updatedCount);
     final messenger = ScaffoldMessenger.of(context);

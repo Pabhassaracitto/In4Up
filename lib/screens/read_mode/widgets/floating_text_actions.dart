@@ -100,7 +100,12 @@ class _FloatingBarState extends State<_FloatingBar> {
   /// giữ thanh nổi mở và báo rõ (VOCAB-SAVE-AUDIT-001) — trước đây chữ rỗng
   /// ném ArgumentError trong addWithAutoClassify, caller không tới được
   /// onDismiss và người dùng thấy bấm lưu "không phản ứng" với cụm/câu.
-  bool _saveQuick(BuildContext context) {
+  ///
+  /// ASYNC có chủ đích (HUB 251e, PR #380): `addWithAutoClassify` đồng bộ
+  /// chỉ chứng minh entry đã vào bộ nhớ — chỉ khi `flushPendingWordSaves`
+  /// xác nhận lượt ghi Hive hoàn tất thật mới báo "Đã lưu nhanh"; ghi lỗi
+  /// thì giữ thanh nổi mở + báo lỗi, không khẳng định đã lưu.
+  Future<bool> _saveQuick(BuildContext context) async {
     final vocabProvider = context.read<VocabularyProvider>();
     final tp = context.read<TextProvider>();
 
@@ -159,6 +164,22 @@ class _FloatingBarState extends State<_FloatingBar> {
           ),
         );
       }
+      return false;
+    }
+
+    // Chờ ghi Hive thật (HUB 251e): addWithAutoClassify đã thêm vào bộ
+    // nhớ là chưa đủ bằng chứng đã lưu bền. Context thuộc OverlayEntry
+    // sắp bị gỡ khi lưu thành công — nắm messenger trước khi await.
+    final messenger = ScaffoldMessenger.of(context);
+    final persisted = await vocabProvider.flushPendingWordSaves();
+    if (!context.mounted) return false;
+    if (!persisted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return false;
     }
 
@@ -306,11 +327,11 @@ class _FloatingBarState extends State<_FloatingBar> {
                 icon: Icons.bolt,
                 color: AppColors.success,
                 tooltip: context.uiText('Lưu nhanh'),
-                onTap: () {
+                onTap: () async {
                   SafeHaptics.lightImpact();
-                  // Chỉ đóng thanh nổi khi lưu thật sự xong; thất bại giữ
-                  // thanh mở + đã báo lỗi trong _saveQuick.
-                  if (_saveQuick(context)) onDismiss();
+                  // Chỉ đóng thanh nổi khi đã ghi bền (flush Hive xong);
+                  // thất bại giữ thanh mở + đã báo lỗi trong _saveQuick.
+                  if (await _saveQuick(context)) onDismiss();
                 },
               ),
               const SizedBox(width: 6),
@@ -487,7 +508,12 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     } catch (_) {}
   }
 
-  void _doSave() {
+  /// Đang chờ ghi Hive thật — chống double-tap ghi hai lần (VOCAB-SAVE-
+  /// AUDIT-001 + HUB 251e trên PR #380: snackbar thành công chỉ sau flush).
+  bool _saving = false;
+
+  Future<void> _doSave() async {
+    if (_saving) return;
     final vocabProvider = context.read<VocabularyProvider>();
     final tp = context.read<TextProvider>();
     final selectedInfo = tp.selectedTextInfo;
@@ -556,6 +582,23 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       if (entry != null) {
         vocabProvider.updateNotes(entry.id, note);
       }
+    }
+
+    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB 251e):
+    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ. Ghi lỗi ⇒ giữ
+    // sheet mở + báo lỗi để người dùng thử lại.
+    _saving = true;
+    final persisted = await vocabProvider.flushPendingWordSaves();
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
 
     tp.clearSelection();

@@ -469,9 +469,10 @@ class WordEntry {
   /// Slot khác 1/2 → bỏ qua (no-op). Chuỗi trắng coi như xoá.
   void setMediaSlot(int slot, String? path) {
     // VOCAB-SAVE-AUDIT-001 (THƯ-29): chốt hợp đồng lưu trữ ngay tại cổng ghi
-    // duy nhất — đường dẫn tuyệt đối app-private chỉ còn lưu đoạn tương đối
-    // `vocabulary_images/<file>` (xem normalizeStoredMediaPath). URL/relative
-    // giữ nguyên; chuỗi trắng vẫn là "xoá" như cũ.
+    // duy nhất — CHỈ đường dẫn chứng minh thuộc app-private (đoạn
+    // `/app_flutter/vocabulary_images/`, xem normalizeStoredMediaPath) mới
+    // rút còn `vocabulary_images/<file>`; mọi đường dẫn ngoài app giữ
+    // nguyên. URL/relative giữ nguyên; chuỗi trắng vẫn là "xoá" như cũ.
     final value = normalizeStoredMediaPath(path);
     if (slot == 1) {
       if (value.isEmpty) {
@@ -714,16 +715,16 @@ class WordEntry {
         'phonetic': phonetic,
         'phoneticSource': phoneticSource,
         'example': example,
-        // VOCAB-SAVE-AUDIT-001 (THƯ-29): JSON/backup không bao giờ mang
-        // đường dẫn tuyệt đối app-private mang theo — chỉ đoạn tương đối
-        // `vocabulary_images/<file>` (hoặc URL) đi ra ngoài máy. null giữ
-        // nguyên null để file cũ không đổi hình dạng.
-        'imageUrl':
-            imageUrl == null ? null : normalizeStoredMediaPath(imageUrl),
+        // VOCAB-SAVE-AUDIT-001 (THƯ-29) + phản hồi HUB 251e (PR #380):
+        // serialize ghi NGUYÊN giá trị đang lưu — không biến đổi dữ liệu
+        // cũ khi toJson. Việc rút gọn đường dẫn app_flutter chỉ xảy ra ở
+        // cổng GHI mới (setMediaSlot) và khi ĐỌC (resolvePath), không nằm
+        // ở đây, để backup/sync của dữ liệu cũ giữ nguyên tham chiếu.
+        'imageUrl': imageUrl,
         // VOCAB-MEDIA-003 (ADR-0013) — chỉ ghi khi có giá trị: giữ file nhỏ,
         // tương thích ngược (dữ liệu cũ không có key này đọc vẫn null).
         if (imageUrl2 != null && imageUrl2!.trim().isNotEmpty)
-          'imageUrl2': normalizeStoredMediaPath(imageUrl2),
+          'imageUrl2': imageUrl2,
         // PLAN-043 (ADR-0023) — cùng kỷ luật ghi-khi-có như imageUrl2.
         if (conceptId != null && conceptId!.trim().isNotEmpty)
           'conceptId': conceptId,

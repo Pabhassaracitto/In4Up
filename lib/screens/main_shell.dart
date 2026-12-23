@@ -14,6 +14,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 
 import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
+import '../features/backup/screens/local_backup_screen.dart';
 import '../core/background/background_task_tray.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/surface_tone.dart';
@@ -1376,6 +1377,15 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.tune_rounded,
         color: const Color(0xFF90CAF9),
       ),
+      // BACKUP-LOCAL-SAFE-001 (THƯ-33): một cửa vào duy nhất cho xuất sao lưu
+      // cục bộ + kiểm tra tệp nhập (chỉ xem trước, chưa ghi khôi phục).
+      'local_backup': tools.ToolItem(
+        id: 'local_backup',
+        title: context.uiText('Sao lưu cục bộ an toàn'),
+        subtitle: context.uiText('Xuất dữ liệu học ra máy, không tải lên mạng'),
+        icon: Icons.backup_rounded,
+        color: AppColors.jade,
+      ),
       'live_cabin': tools.ToolItem(
         id: 'live_cabin',
         title: context.uiText('Dịch Live Cabin'),
@@ -1597,6 +1607,7 @@ class _MainShellState extends State<MainShell> {
           'mascot_palette',
           'home_widgets',
           'shell_ui_settings',
+          'local_backup',
           'great_library',
           'tipitaka',
           'youtube_downloader',
@@ -1990,6 +2001,9 @@ class _MainShellState extends State<MainShell> {
     }
 
     switch (toolId) {
+      case 'local_backup':
+        await nav.push(LocalBackupScreen.route());
+        return;
       case 'live_cabin':
         nav.push(
           MaterialPageRoute(

@@ -27,6 +27,7 @@ import '../mascot/mascot_context_builder.dart';
 import '../mascot/mascot_live_document.dart';
 import '../mascot/widgets/mascot_chat_sheet.dart';
 import '../mascot/widgets/reader_mascot_dock.dart';
+import 'services/reader_chrome_auto_hide.dart';
 import '../translation/translation_service.dart';
 import '../ocr/ocr_cancel_token.dart';
 import '../../screens/ai_chat/ai_chat_screen.dart';
@@ -325,6 +326,36 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   bool get _showBottomChrome => _showTopChrome;
 
+  // SARA-CHAT-AUDIT-001: chỉ khi TTS đang phát và không bận việc gì khác thì
+  // thanh mới tự ẩn; chạm nền để hiện lại. Lúc gõ/ghi chú/tạm dừng: giữ nguyên.
+  late final ReaderChromeAutoHide _chromeAutoHide =
+      ReaderChromeAutoHide(onHide: _autoHideChrome);
+
+  void _syncChromeAutoHide() {
+    _chromeAutoHide.update(
+      armed: _chromeVisible &&
+          _controller.viewMode == PdfViewMode.pdfView &&
+          _controller.isReadingPlaying &&
+          !_controller.hasSelection &&
+          !_controller.pageTranslatePanelVisible &&
+          !_searchOpen &&
+          !_showWordlistPanel &&
+          !widget.writingMode &&
+          !MediaQuery.accessibleNavigationOf(context),
+    );
+  }
+
+  void _autoHideChrome() {
+    if (!mounted) return;
+    // Sheet/menu/dialog đang mở trên reader ⇒ chờ thêm một nhịp.
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _chromeAutoHide.poke();
+      return;
+    }
+    setState(() => _chromeVisible = false);
+    _bumpChrome();
+  }
+
   void _onControllerUpdate() {
     if (!mounted) return;
     if (_controller.viewerSelectionShouldBeCleared) {
@@ -345,6 +376,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   void _showChrome() {
     if (!mounted) return;
+    _chromeAutoHide.poke();
     if (_chromeVisible) return;
     setState(() => _chromeVisible = true);
     _bumpChrome();
@@ -372,6 +404,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   void dispose() {
     PdfDiagnostics.leaveReader();
+    _chromeAutoHide.dispose();
     _chromeListenable.dispose();
     _saraHost?.dispose();
     _searcher?.dispose();
@@ -757,6 +790,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   Widget _buildScaffold(BuildContext context) {
+    _syncChromeAutoHide();
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       body: Focus(
@@ -858,44 +892,47 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               child: ColoredBox(
                 color: Color(_readerTheme.surroundColorArgb),
                 child: BottomSafeArea(
-                  child: IgnorePointer(
-                    ignoring: !_showBottomChrome,
-                    child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 220),
-                      offset:
-                          _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: _showBottomChrome ? 1 : 0,
-                        // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
-                        // với chrome để không che nội dung khi đọc toàn màn hình.
-                        // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
-                        // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_controller.pageTranslatePanelVisible &&
-                                _controller.viewMode == PdfViewMode.pdfView)
-                              PdfPageTranslatePanel(
+                  child: Listener(
+                    onPointerDown: (_) => _chromeAutoHide.poke(),
+                    child: IgnorePointer(
+                      ignoring: !_showBottomChrome,
+                      child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 220),
+                        offset:
+                            _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
+                        curve: Curves.easeOutCubic,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: _showBottomChrome ? 1 : 0,
+                          // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
+                          // với chrome để không che nội dung khi đọc toàn màn hình.
+                          // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
+                          // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_controller.pageTranslatePanelVisible &&
+                                  _controller.viewMode == PdfViewMode.pdfView)
+                                PdfPageTranslatePanel(
+                                  controller: _controller,
+                                  onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                                ),
+                              PdfTtsBar(
                                 controller: _controller,
-                                onOpenInReadMode: _loadCurrentPageIntoReadMode,
+                                // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
+                                // ⇒ thanh không được cộng `padding.bottom` lần nữa.
+                                insetBottom: false,
+                                onUserInteraction: () => _showChrome(),
+                                showWordlistPanel: _showWordlistPanel,
+                                onToggleWordlist: () {
+                                  _showChrome();
+                                  setState(
+                                    () => _showWordlistPanel = !_showWordlistPanel,
+                                  );
+                                },
                               ),
-                            PdfTtsBar(
-                              controller: _controller,
-                              // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
-                              // ⇒ thanh không được cộng `padding.bottom` lần nữa.
-                              insetBottom: false,
-                              onUserInteraction: () => _showChrome(),
-                              showWordlistPanel: _showWordlistPanel,
-                              onToggleWordlist: () {
-                                _showChrome();
-                                setState(
-                                  () => _showWordlistPanel = !_showWordlistPanel,
-                                );
-                              },
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

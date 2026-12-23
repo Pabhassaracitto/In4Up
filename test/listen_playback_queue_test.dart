@@ -6,6 +6,7 @@ import 'package:in4up/models/audio_library_entry.dart';
 import 'package:in4up/models/audio_playlist.dart';
 import 'package:in4up/providers/player/playback_queue_controller.dart';
 
+import 'listen_multi_file_queue_test.dart';
 import 'listen_repeat_mode_test.dart';
 
 AudioQueueItem track(String name) => AudioQueueItem(source: name, title: name);
@@ -389,4 +390,7 @@ void main() {
 
   // LISTEN-REPEAT-001: nhóm lặp đăng ký từ file riêng (CI chạy host này).
   registerListenRepeatModeTests();
+
+  // LISTEN-MULTI-FILE-001: nối nhiều tệp vào hàng đợi (CI chạy host này).
+  registerListenMultiFileQueueTests();
 }

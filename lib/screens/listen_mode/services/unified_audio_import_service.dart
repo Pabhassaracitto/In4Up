@@ -10,6 +10,16 @@
 //   3. Tự động dò tệp lời phụ đề đi kèm cùng tên (`.lrc` / `.srt`) nằm cạnh
 //      tệp gốc để sao chép sang cạnh tệp âm thanh bền vững (`sidecarLrcPath`)
 //      cho `SourceArtifactStore.findLrc` tự nhận diện.
+//
+// LISTEN-MULTI-FILE-001 (THƯ-38) — bổ sung chế độ NỐI VÀO HÀNG ĐỢI:
+//   - Khi đã có bài đang phát / hàng đợi hiện hữu, các tệp được chọn được
+//     thêm vào CUỐI hàng đợi theo đúng thứ tự picker trả về, KHÔNG dừng bài,
+//     KHÔNG xoá hàng đợi cũ, KHÔNG tải/gửi âm thanh ra ngoài.
+//   - Khi chưa có bài nào, phát bài đầu tiên và xếp các bài còn lại theo thứ tự
+//     (giữ nguyên luồng cũ).
+//   - Picker theo tệp (`FilePicker.pickFiles`, `allowMultiple: true`) — không
+//     xin quyền đọc toàn bộ thư viện; cache của file_picker được copy vào
+//     `audio_imports/` theo quy tắc dedup hiện có của `AudioImportService`.
 
 import 'dart:io';
 
@@ -24,6 +34,14 @@ import '../../../services/audio_import_service.dart';
 import '../../../services/source_artifact_store.dart';
 import '../widgets/playback_problem_snack.dart';
 
+/// Một tệp do picker trả về: đường dẫn + tên hiển thị.
+typedef PickedAudioFile = ({String path, String name});
+
+/// Bộ chọn tệp có thể thay thế trong test (không cần platform channel).
+typedef PickAudioFilesFn = Future<List<PickedAudioFile>?> Function({
+  required bool allowMultiple,
+});
+
 class ImportedAudioEntry {
   const ImportedAudioEntry({
     required this.persistentPath,
@@ -36,14 +54,83 @@ class ImportedAudioEntry {
   final String? companionLrcPath;
 }
 
+/// Kết quả một lần nhập: danh sách tệp lưu được + số tệp bỏ qua (mất quyền,
+/// hỏng, hệ thống dọn cache trước khi copy...).
+class UnifiedAudioImportOutcome {
+  const UnifiedAudioImportOutcome({
+    required this.entries,
+    required this.skippedCount,
+  });
+
+  final List<ImportedAudioEntry> entries;
+  final int skippedCount;
+}
+
+/// Thông báo đã thêm N bài (và M tệp bỏ qua nếu có) — một SnackBar duy nhất,
+/// từng phần đi qua `context.uiText` để đủ 8 locale.
+void showAudioQueueAddedSnack(
+  BuildContext context, {
+  required int added,
+  int skipped = 0,
+}) {
+  if (added <= 0 && skipped <= 0) return;
+  final spans = <InlineSpan>[];
+  if (added > 0) {
+    spans.add(
+      TextSpan(
+        text: context.uiText('Đã thêm $added bài vào danh sách phát'),
+      ),
+    );
+  }
+  if (skipped > 0) {
+    if (spans.isNotEmpty) spans.add(const TextSpan(text: ' · '));
+    spans.add(
+      TextSpan(
+        text: context.uiText('Bỏ qua $skipped tệp không đọc được'),
+      ),
+    );
+  }
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text.rich(TextSpan(children: spans)),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
+
 class UnifiedAudioImportService {
-  UnifiedAudioImportService({AudioImportService? audioImportService})
-      : _audioImport = audioImportService ?? AudioImportService.instance;
+  UnifiedAudioImportService({
+    AudioImportService? audioImportService,
+    PickAudioFilesFn? pickFiles,
+  })  : _audioImport = audioImportService ?? AudioImportService.instance,
+        _pickFiles = pickFiles ?? pickFilesWithFilePicker;
 
   static final UnifiedAudioImportService instance =
       UnifiedAudioImportService();
 
   final AudioImportService _audioImport;
+  final PickAudioFilesFn _pickFiles;
+
+  /// Picker theo tệp thật — không yêu cầu quyền toàn bộ thư viện.
+  /// Trả `null` khi người dùng hủy hoặc picker lỗi; giữ nguyên thứ tự trả về.
+  static Future<List<PickedAudioFile>?> pickFilesWithFilePicker({
+    required bool allowMultiple,
+  }) async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.audio,
+        allowMultiple: allowMultiple,
+      );
+      if (result == null) return null; // người dùng hủy
+      return result.files
+          .where((f) => f.path != null && f.path!.trim().isNotEmpty)
+          .map((f) => (path: f.path!, name: f.name))
+          .toList(growable: false);
+    } catch (e) {
+      debugPrint('[UnifiedAudioImport] FilePicker error: $e');
+      return null;
+    }
+  }
 
   /// Tìm tệp lời `.lrc` hoặc `.srt` cùng tên nằm cạnh [sourceAudioPath].
   ///
@@ -160,11 +247,13 @@ class UnifiedAudioImportService {
     return null;
   }
 
-  /// Sao lưu danh sách `(sourcePath, displayName)` vào `audio_imports/`.
-  Future<List<ImportedAudioEntry>> persistPickedFiles(
-    List<({String path, String name})> files,
+  /// Sao lưu danh sách `(sourcePath, displayName)` vào `audio_imports/`,
+  /// giữ thứ tự đầu vào và đếm tệp lỗi (không dừng cả lô vì 1 tệp hỏng).
+  Future<UnifiedAudioImportOutcome> importPickedFiles(
+    List<PickedAudioFile> files,
   ) async {
     final imported = <ImportedAudioEntry>[];
+    var skipped = 0;
     for (final file in files) {
       try {
         final res = await _audioImport.ensurePersistent(
@@ -186,49 +275,54 @@ class UnifiedAudioImportService {
           ),
         );
       } catch (e) {
+        skipped++;
         debugPrint('[UnifiedAudioImport] Bỏ qua ${file.name}: $e');
       }
     }
-    return imported;
+    return UnifiedAudioImportOutcome(entries: imported, skippedCount: skipped);
   }
 
-  /// Mở trình chọn tệp âm thanh (mặc định cho phép chọn 1 hoặc nhiều bài cùng
-  /// lúc), sao lưu bền vững và phát ngay (1 bài → `loadSong`, nhiều bài →
-  /// `startQueue`).
+  /// Giữ tương thích với caller cũ chỉ cần danh sách tệp đã lưu.
+  Future<List<ImportedAudioEntry>> persistPickedFiles(
+    List<PickedAudioFile> files,
+  ) async =>
+      (await importPickedFiles(files)).entries;
+
+  /// Mở trình chọn tệp âm thanh, sao lưu bền vững và đưa vào hàng đợi.
+  ///
+  /// [allowMultiple] mặc định `true` — chọn nhiều tệp trong một lần.
+  ///
+  /// [preserveQueue] (mặc định `true`, LISTEN-MULTI-FILE-001):
+  ///   - Đã có bài đang phát / hàng đợi: nối các tệp mới vào CUỐI hàng đợi
+  ///     theo thứ tự chọn qua `PlayerProvider.enqueue`, không dừng bài, không
+  ///     xoá hàng đợi, không đổi repeat mode.
+  ///   - Chưa có bài nào: phát bài đầu tiên, các bài còn lại nối sau
+  ///     (`loadSong` cho 1 bài / `startQueue` cho nhiều bài).
+  /// Truyền `false` để giữ hành vi cũ «thay thế hàng đợi và phát ngay».
+  ///
+  /// Trả `true` khi có ít nhất một bài được thêm/phát; `false` khi hủy, lỗi
+  /// picker hoặc không lưu được tệp nào.
   Future<bool> pickAndPlayAudio(
     BuildContext context, {
     bool allowMultiple = true,
+    bool preserveQueue = true,
     ValueChanged<bool>? onImportingChanged,
     VoidCallback? onSingleTrackLoaded,
     Future<void> Function()? onCompleted,
   }) async {
-    FilePickerResult? result;
-    try {
-      result = await FilePicker.pickFiles(
-        type: FileType.audio,
-        allowMultiple: allowMultiple,
-      );
-    } catch (e) {
-      debugPrint('[UnifiedAudioImport] FilePicker error: $e');
-      return false;
-    }
-
-    if (result == null) return false;
-    final valid = result.files
-        .where((f) => f.path != null && f.path!.trim().isNotEmpty)
-        .map((f) => (path: f.path!, name: f.name))
-        .toList(growable: false);
-    if (valid.isEmpty || !context.mounted) return false;
+    final valid = await _pickFiles(allowMultiple: allowMultiple);
+    if (valid == null || valid.isEmpty || !context.mounted) return false;
 
     onImportingChanged?.call(true);
-    List<ImportedAudioEntry> entries = const [];
+    UnifiedAudioImportOutcome outcome;
     try {
-      entries = await persistPickedFiles(valid);
+      outcome = await importPickedFiles(valid);
     } finally {
       onImportingChanged?.call(false);
     }
 
     if (!context.mounted) return false;
+    final entries = outcome.entries;
     if (entries.isEmpty) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
@@ -244,6 +338,32 @@ class UnifiedAudioImportService {
     }
 
     final player = context.read<PlayerProvider>();
+    final items = entries
+        .map(
+          (e) => AudioQueueItem(
+            source: e.persistentPath,
+            title: e.displayName,
+          ),
+        )
+        .toList(growable: false);
+    final hasActivePlayback =
+        player.currentSongPath != null || player.queueItems.isNotEmpty;
+
+    if (preserveQueue && hasActivePlayback) {
+      // Không chạm engine: currentSongPath, trạng thái phát, activeIndex,
+      // failedIndices và repeatMode đều giữ nguyên.
+      final added = player.enqueue(items);
+      if (!context.mounted) return added > 0;
+      showAudioQueueAddedSnack(
+        context,
+        added: added,
+        skipped: outcome.skippedCount,
+      );
+      await onCompleted?.call();
+      return added > 0;
+    }
+
+    // Chưa có bài đang phát (hoặc caller yêu cầu thay thế hàng đợi).
     if (entries.length == 1) {
       final single = entries.first;
       final loaded = await player.loadSong(
@@ -260,20 +380,18 @@ class UnifiedAudioImportService {
         );
         return false;
       }
+      showAudioQueueAddedSnack(
+        context,
+        added: 1,
+        skipped: outcome.skippedCount,
+      );
       onSingleTrackLoaded?.call();
       await onCompleted?.call();
       return true;
     }
 
     final loaded = await player.startQueue(
-      entries
-          .map(
-            (e) => AudioQueueItem(
-              source: e.persistentPath,
-              title: e.displayName,
-            ),
-          )
-          .toList(growable: false),
+      items,
       skipFailures: true,
     );
     if (!context.mounted) return loaded;
@@ -285,6 +403,11 @@ class UnifiedAudioImportService {
       );
       return false;
     }
+    showAudioQueueAddedSnack(
+      context,
+      added: items.length,
+      skipped: outcome.skippedCount,
+    );
     await onCompleted?.call();
     return true;
   }

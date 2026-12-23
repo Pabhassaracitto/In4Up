@@ -74,6 +74,23 @@ class PlaybackQueueController {
         skipFailures: skipFailures);
   }
 
+  /// Append upcoming items at the tail without touching the active track,
+  /// cursor, failed marks, or the in-flight load generation.
+  ///
+  /// LISTEN-MULTI-FILE-001: selecting more audio while a track plays must not
+  /// stop playback, clear the queue, or reload the current item. Appending
+  /// only extends the tail, so all existing indices stay valid and the new
+  /// items are played in the exact order they were picked.
+  int append(List<AudioQueueItem> items) {
+    if (_disposed) return 0;
+    final incoming =
+        items.where((item) => !item.isMissing).toList(growable: false);
+    if (incoming.isEmpty) return 0;
+    _items = List<AudioQueueItem>.unmodifiable([..._items, ...incoming]);
+    _notify();
+    return incoming.length;
+  }
+
   /// A deliberate selection reports an error for that item; it does not
   /// silently choose a different one.
   Future<bool> select(int index, {

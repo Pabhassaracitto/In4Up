@@ -19,6 +19,7 @@ import '../models/memory_stage.dart';
 import '../models/rating_gate.dart';
 import '../models/review_session.dart'; // ← SwipeDirection lấy từ đây
 import '../sheets/review_settings_sheet.dart';
+import 'learn_first_card_view.dart';
 import 'swipe_grade_resolver.dart';
 
 /// ADR-0069 (D3) — mở hộp thoại chỉnh sửa nhanh thẻ nhớ dùng chung cho cả
@@ -41,6 +42,16 @@ Future<void> showEditMemoryCardDialog(
     example: result.example,
   );
 }
+
+// ══════════════════════════════════════════════════════
+//  LEARN PHASE — THƯ-35 (VOCAB-LEARN-FIRST-001)
+// ══════════════════════════════════════════════════════
+/// Giai đoạn của một thẻ trong phiên ôn khi «Học trước khi kiểm tra» bật.
+///
+/// [learn] — bước học: xem từ/nghĩa/ví dụ/nguồn + nghe; KHÔNG chấm điểm,
+/// KHÔNG ghi SRS (chỉ luồng đánh giá ở [test] mới cập nhật).
+/// [test]  — đúng UI kiểm tra cũ (lật thẻ + nút/vuốt chấm điểm).
+enum _LearnPhase { learn, test }
 
 // ══════════════════════════════════════════════════════
 //  SWIPE CONTROLLER - Logic timer ngầm
@@ -76,6 +87,15 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
   final _swipeTimer = _SwipeTimerController();
   String? _lastCardId; // Theo dõi card thay đổi để reset timer
 
+  // THƯ-35 (VOCAB-LEARN-FIRST-001) — giai đoạn của thẻ hiện tại.
+  // Học là MẶC ĐỊNH khi cài đặt bật; chỉ người học bấm «Chuyển sang kiểm
+  // tra» mới sang [_LearnPhase.test] (lúc đó dựng đúng UI kiểm tra cũ).
+  // Trạng thái này nằm ở presenter (KHÔNG trong controller) để không đụng
+  // luồng SRS/đánh giá — chỉ đổi cách dựng UI, không ghi gì cả.
+  _LearnPhase _phase = _LearnPhase.learn;
+  String? _phaseCardId;
+  String? _phaseSessionId;
+
   @override
   Widget build(BuildContext context) {
     return Consumer<MemoryController>(
@@ -103,8 +123,20 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
 
         if (card == null) {
           _lastCardId = null;
+          _phaseCardId = null;
+          _phaseSessionId = null;
           return _buildComplete(context, controller);
         }
+
+        // THƯ-35 — mỗi thẻ mới (hoặc phiên mới) bắt đầu ở BƯỚC HỌC.
+        if (_phaseCardId != card.id ||
+            _phaseSessionId != controller.currentSession?.id) {
+          _phaseCardId = card.id;
+          _phaseSessionId = controller.currentSession?.id;
+          _phase = _LearnPhase.learn;
+        }
+        final inLearnPhase = controller.learnBeforeTest &&
+            _phase == _LearnPhase.learn;
 
         return Column(
           children: [
@@ -171,9 +203,11 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                       stageDistribution: stats.stageDistribution,
                       initialShowMeaningFirst: controller.showMeaningFirst,
                       initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                      initialLearnBeforeTest: controller.learnBeforeTest,
                       onShowMeaningFirstChanged: controller.setShowMeaningFirst,
                       onAllowRateBeforeFlipChanged:
                           controller.setAllowRateBeforeFlip,
+                      onLearnBeforeTestChanged: controller.setLearnBeforeTest,
                       onStart: (settings) {
                         controller.startReview(
                           mode: settings.mode,
@@ -182,6 +216,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                           shuffle: settings.shuffle,
                           showMeaningFirst: settings.showMeaningFirst,
                           allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                          learnBeforeTest: settings.learnBeforeTest,
                         );
                       },
                     );
@@ -190,30 +225,52 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                 ),
               ],
             ),
-            Expanded(
-              child: _SwipeCardArea(
-                item: card,
-                isFlipped: controller.isCardFlipped,
-                allowRateBeforeFlip: controller.allowRateBeforeFlip,
-                showMeaningFirst: controller.showMeaningFirst,
-                swipeTimer: _swipeTimer,
-                onTap: controller.flipCard,
-                onLongPress: () => _editCard(card, controller),
-                onGrade: (grade) => _handleGrade(context, controller, grade),
-              ),
-            ),
-            // ── Grade buttons: ẩn retired/snoozed (hiếm dùng) ──
-            // PSRC-197 — hiện ngay cả khi thẻ chưa lật (mặc định); chỉ ẩn khi
-            // người học tự tắt "chấm điểm khi chưa lật" trong Cài đặt ôn tập.
-            if (controller.canRateCurrentCard)
-              _GradeButtons(
-                onGrade: (grade) => _handleGrade(context, controller, grade),
+            if (inLearnPhase)
+              // THƯ-35 — BƯỚC HỌC: xem từ/nghĩa/ví dụ/nguồn + nghe.
+              // Không nút chấm, không vuốt chấm, không ghi SRS ở đây.
+              Expanded(
+                child: LearnFirstCardView(
+                  item: card,
+                  onStartTest: () => setState(
+                    () => _phase = _LearnPhase.test,
+                  ),
+                ),
               )
-            else
-              _FlipHint(),
-            // Nhắc chỉ có nghĩa khi thẻ còn ở mặt trước — lật rồi thì thôi.
-            if (controller.allowRateBeforeFlip && !controller.isCardFlipped)
-              const _RateBeforeFlipHint(),
+            else ...[
+              Expanded(
+                child: _SwipeCardArea(
+                  item: card,
+                  isFlipped: controller.isCardFlipped,
+                  allowRateBeforeFlip: controller.allowRateBeforeFlip,
+                  showMeaningFirst: controller.showMeaningFirst,
+                  swipeTimer: _swipeTimer,
+                  onTap: controller.flipCard,
+                  onLongPress: () => _editCard(card, controller),
+                  onGrade: (grade) => _handleGrade(context, controller, grade),
+                ),
+              ),
+              // ── Grade buttons: ẩn retired/snoozed (hiếm dùng) ──
+              // PSRC-197 — hiện ngay cả khi thẻ chưa lật (mặc định); chỉ ẩn khi
+              // người học tự tắt "chấm điểm khi chưa lật" trong Cài đặt ôn tập.
+              if (controller.canRateCurrentCard)
+                _GradeButtons(
+                  onGrade: (grade) => _handleGrade(context, controller, grade),
+                )
+              else
+                _FlipHint(),
+              // Nhắc chỉ có nghĩa khi thẻ còn ở mặt trước — lật rồi thì thôi.
+              if (controller.allowRateBeforeFlip && !controller.isCardFlipped)
+                const _RateBeforeFlipHint(),
+              // THƯ-35 — «quay lại»: từ giai đoạn kiểm tra về bước học
+              // (không ghi SRS; nếu đang lật thì lật về mặt trước).
+              if (controller.learnBeforeTest)
+                _BackToLearnHint(
+                  onBack: () {
+                    if (controller.isCardFlipped) controller.flipCard();
+                    setState(() => _phase = _LearnPhase.learn);
+                  },
+                ),
+            ],
             SizedBox(height: max(24.0, MediaQuery.paddingOf(context).bottom + 8)),
           ],
         );
@@ -1393,6 +1450,35 @@ class _RateBeforeFlipHint extends StatelessWidget {
         'Chấm được ngay khi chưa lật — hoặc tap thẻ để xem nghĩa',
         style: TextStyle(color: Colors.grey[600], fontSize: 11),
         textAlign: TextAlign.center,
+      ),
+    );
+  }
+}
+
+/// THƯ-35 — nút «Quay lại bước học» ở giai đoạn kiểm tra.
+/// Chỉ đổi UI (setState ở presenter); KHÔNG ghi SRS, không đụng lịch ôn.
+class _BackToLearnHint extends StatelessWidget {
+  final VoidCallback onBack;
+
+  const _BackToLearnHint({required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: TextButton.icon(
+        key: const Key('memory-learn-back'),
+        onPressed: onBack,
+        icon: const Icon(Icons.arrow_back_rounded, size: 16),
+        label: Text(
+          context.uiText('Quay lại bước học'),
+          // AppColors.textMuted — không thêm Colors.grey[600] mới (design_lint).
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(44, 40),
+        ),
       ),
     );
   }

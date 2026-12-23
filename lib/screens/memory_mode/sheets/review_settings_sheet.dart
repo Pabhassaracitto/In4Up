@@ -14,8 +14,12 @@ class ReviewSettingsSheet extends StatefulWidget {
   final Map<MemoryStage, int> stageDistribution;
   final bool initialShowMeaningFirst;
   final bool initialAllowRateBeforeFlip;
+
+  /// THƯ-35 — bước học trước khi kiểm tra (mặc định bật).
+  final bool initialLearnBeforeTest;
   final ValueChanged<bool>? onShowMeaningFirstChanged;
   final ValueChanged<bool>? onAllowRateBeforeFlipChanged;
+  final ValueChanged<bool>? onLearnBeforeTestChanged;
   final ValueChanged<ReviewSettings> onStart;
 
   const ReviewSettingsSheet({
@@ -25,8 +29,10 @@ class ReviewSettingsSheet extends StatefulWidget {
     required this.stageDistribution,
     this.initialShowMeaningFirst = false,
     this.initialAllowRateBeforeFlip = true,
+    this.initialLearnBeforeTest = true,
     this.onShowMeaningFirstChanged,
     this.onAllowRateBeforeFlipChanged,
+    this.onLearnBeforeTestChanged,
     required this.onStart,
   });
 
@@ -37,8 +43,10 @@ class ReviewSettingsSheet extends StatefulWidget {
     required Map<MemoryStage, int> stageDistribution,
     bool initialShowMeaningFirst = false,
     bool initialAllowRateBeforeFlip = true,
+    bool initialLearnBeforeTest = true,
     ValueChanged<bool>? onShowMeaningFirstChanged,
     ValueChanged<bool>? onAllowRateBeforeFlipChanged,
+    ValueChanged<bool>? onLearnBeforeTestChanged,
     required ValueChanged<ReviewSettings> onStart,
   }) {
     showAppGlassModalSheet(
@@ -53,8 +61,10 @@ class ReviewSettingsSheet extends StatefulWidget {
           stageDistribution: stageDistribution,
           initialShowMeaningFirst: initialShowMeaningFirst,
           initialAllowRateBeforeFlip: initialAllowRateBeforeFlip,
+          initialLearnBeforeTest: initialLearnBeforeTest,
           onShowMeaningFirstChanged: onShowMeaningFirstChanged,
           onAllowRateBeforeFlipChanged: onAllowRateBeforeFlipChanged,
+          onLearnBeforeTestChanged: onLearnBeforeTestChanged,
           onStart: onStart,
         ),
       ),
@@ -75,11 +85,15 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
   /// PSRC-197 — mặc định bật: chấm điểm được ngay khi thẻ chưa lật.
   late bool _allowRateBeforeFlip;
 
+  /// THƯ-35 — mặc định bật: học từ/nghĩa/ví dụ trước, rồi tự chuyển kiểm tra.
+  late bool _learnBeforeTest;
+
   @override
   void initState() {
     super.initState();
     _showMeaningFirst = widget.initialShowMeaningFirst;
     _allowRateBeforeFlip = widget.initialAllowRateBeforeFlip;
+    _learnBeforeTest = widget.initialLearnBeforeTest;
   }
 
   @override
@@ -238,6 +252,15 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                     widget.onAllowRateBeforeFlipChanged?.call(v);
                   },
                 ),
+                // THƯ-35 — bước học trước khi kiểm tra (VOCAB-LEARN-FIRST-001).
+                _OptionSwitch(
+                  label: 'Học trước khi kiểm tra',
+                  value: _learnBeforeTest,
+                  onChanged: (v) {
+                    setState(() => _learnBeforeTest = v);
+                    widget.onLearnBeforeTestChanged?.call(v);
+                  },
+                ),
 
                 const SizedBox(height: 24),
 
@@ -255,6 +278,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                         shuffle: _shuffleOrder,
                         showMeaningFirst: _showMeaningFirst,
                         allowRateBeforeFlip: _allowRateBeforeFlip,
+                        learnBeforeTest: _learnBeforeTest,
                       ));
                     },
                     icon: const Icon(Icons.play_arrow),
@@ -294,6 +318,10 @@ class ReviewSettings {
   /// PSRC-197 — cho phép chấm điểm khi thẻ chưa lật (mặc định bật).
   final bool allowRateBeforeFlip;
 
+  /// THƯ-35 (VOCAB-LEARN-FIRST-001) — bước học trước khi kiểm tra
+  /// (mặc định bật: mở thẻ = học trước, người học tự chuyển sang kiểm tra).
+  final bool learnBeforeTest;
+
   const ReviewSettings({
     this.mode = ReviewMode.spaced,
     this.maxCards = 20,
@@ -301,6 +329,7 @@ class ReviewSettings {
     this.shuffle = false,
     this.showMeaningFirst = false,
     this.allowRateBeforeFlip = true,
+    this.learnBeforeTest = true,
   });
 }
 

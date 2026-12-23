@@ -55,7 +55,8 @@ void registerListenMultiFileWidgetTests() {
       return file;
     }
 
-    Future<void> pumpApp(WidgetTester tester, {Locale? locale}) async {
+    Future<void> pumpApp(WidgetTester tester,
+        {Locale locale = const Locale('vi')}) async {
       await tester.pumpWidget(
         ChangeNotifierProvider<PlayerProvider>.value(
           value: player,

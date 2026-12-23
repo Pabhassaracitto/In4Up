@@ -68,7 +68,7 @@ void registerListenMultiFileWidgetTests() {
       await tester.pumpAndSettle();
     }
 
-    Future<bool> pick(WidgetTester tester, BuildContext context) async =>
+    Future<bool?> pick(WidgetTester tester, BuildContext context) =>
         tester.runAsync(() => service.pickAndPlayAudio(context));
 
     Future<void> settleQueue(WidgetTester tester) async {

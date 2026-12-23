@@ -92,7 +92,9 @@ void showAudioQueueAddedSnack(
   }
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(
-      content: Text.rich(TextSpan(children: spans)),
+      // `Text` shim của localized_material.dart không có `Text.rich` ⇒ dùng
+      // `RichText` trực tiếp (vẫn đi qua `context.uiText` từng phần).
+      content: RichText(text: TextSpan(children: spans)),
       behavior: SnackBarBehavior.floating,
     ),
   );

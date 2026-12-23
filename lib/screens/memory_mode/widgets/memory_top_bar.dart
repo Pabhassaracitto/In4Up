@@ -113,26 +113,7 @@ class MemoryTopBar extends StatelessWidget {
             icon: Icons.tune_rounded,
             tooltip: context.uiText('Cài đặt ôn tập'),
             onTap: () {
-              ReviewSettingsSheet.show(
-                context,
-                totalDue: stats.dueToday,
-                totalItems: stats.totalItems,
-                stageDistribution: stats.stageDistribution,
-                initialShowMeaningFirst: controller.showMeaningFirst,
-                initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
-                onShowMeaningFirstChanged: controller.setShowMeaningFirst,
-                onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
-                onStart: (settings) {
-                  controller.startReview(
-                    mode: settings.mode,
-                    maxCards: settings.maxCards,
-                    stageFilter: settings.stageFilter,
-                    shuffle: settings.shuffle,
-                    showMeaningFirst: settings.showMeaningFirst,
-                    allowRateBeforeFlip: settings.allowRateBeforeFlip,
-                  );
-                },
-              );
+              ReviewSettingsSheet.show(context, controller);
             },
           ),
           const SizedBox(width: 4),

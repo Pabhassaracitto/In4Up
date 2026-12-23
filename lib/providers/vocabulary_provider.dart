@@ -13,6 +13,7 @@ import '../models/learning_activity.dart';
 import '../models/tipitaka_source_anchor.dart';
 import '../models/vocab_context.dart';
 import '../models/vocabulary_type.dart';
+import '../models/review_topic_scope.dart';
 import '../models/word_entry.dart';
 import '../services/auth_service.dart';
 import '../services/ipa_resolver.dart';
@@ -486,6 +487,28 @@ class VocabularyProvider extends ChangeNotifier {
     }
     topics.addAll(_customTopics);
     return topics;
+  }
+
+  /// Chủ đề → số từ, cho bảng chọn chủ đề ôn (gồm chủ đề tạo tay chưa có từ).
+  Map<String, int> get topicWordCounts {
+    final counts = {for (final t in allTopics) t: 0};
+    for (final w in _words) {
+      for (final t in w.topics.toSet()) {
+        if (t.isNotEmpty) counts[t] = counts[t]! + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// VOCAB-TOPIC-REVIEW-001 — phạm vi chủ đề của hàng ôn. Owner chốt
+  /// (2026-12-23): chỉ giữ khi app còn mở, mở lại app là ôn tất cả ⇒ CỐ Ý
+  /// không ghi xuống storage. Tách khỏi [filterTopic] (lọc danh sách).
+  ReviewTopicScope _reviewTopicScope = const ReviewTopicScope.all();
+  ReviewTopicScope get reviewTopicScope => _reviewTopicScope;
+
+  void setReviewTopicScope(ReviewTopicScope scope) {
+    _reviewTopicScope = scope;
+    notifyListeners();
   }
 
   bool isCustomLanguage(String lang) => _customLanguages.contains(lang);

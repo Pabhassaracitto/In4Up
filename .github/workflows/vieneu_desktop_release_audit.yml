@@ -1,0 +1,33 @@
+name: Audit published VieNeu desktop assets
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths: ['.github/workflows/vieneu_desktop_release_audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Inspect published packages (do not execute them)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p win linux
+          gh release download 1.40.0-Beta --pattern 'in4up-Windows-1.40.0-Beta.zip' --dir win
+          gh release download 1.40.2-Beta --pattern 'in4up-Linux-1.40.2-Beta.tar.gz' --dir linux
+          python3 - <<'PY'
+          import zipfile, tarfile
+          with zipfile.ZipFile('win/in4up-Windows-1.40.0-Beta.zip') as z:
+              win = z.namelist()
+          with tarfile.open('linux/in4up-Linux-1.40.2-Beta.tar.gz', 'r:gz') as t:
+              linux = t.getnames()
+          wanted = ('vieneu_tts', 'audiocpp', 'sea_g2p')
+          for label, names in [('Windows 1.40.0-Beta', win), ('Linux 1.40.2-Beta', linux)]:
+              found = [n for n in names if any(w in n.lower() for w in wanted)]
+              print(f'::notice title={label} archive inspection::{"; ".join(found) if found else "No native library names matched"}')
+          PY

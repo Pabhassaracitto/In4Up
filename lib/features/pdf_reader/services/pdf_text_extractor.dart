@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
@@ -155,60 +156,109 @@ class PdfTextExtractor {
 
     final cues = <PdfSentenceCue>[];
     try {
-      final textPage = await page.loadText();
+      // PDF-SPEECH-AUDIT-001 (P0): `page.loadText()` có thể treo với vài tệp
+      // PDF bị hỏng/lớn → thanh đọc kẹt ở loading vô hạn ("nút đọc to câu cứ
+      // loading"). Giới hạn thời gian: quá hạn thì coi trang không có chữ và
+      // trả [] (vòng đọc sẽ bỏ qua/nhảy trang), MÁY luôn về idle.
+      final textPage =
+          await page.loadText().timeout(const Duration(seconds: 12));
       if (textPage != null) {
-        final fullText = textPage.fullText;
-        final charRects = textPage.charRects;
-
-        final lineStarts = <int>[];
-        final lineEnds = <int>[];
-        var cursor = 0;
-        for (final raw in fullText.split('\n')) {
-          if (raw.trim().isNotEmpty) {
-            lineStarts.add(cursor);
-            lineEnds.add(cursor + raw.length);
-          }
-          cursor += raw.length + 1;
-        }
-
-        final buffer = StringBuffer();
-        var firstLine = -1;
-        for (int i = 0; i < lineStarts.length; i++) {
-          final line = fullText.substring(lineStarts[i], lineEnds[i]).trim();
-          if (firstLine < 0) firstLine = i;
-          if (buffer.isNotEmpty) buffer.write(' ');
-          buffer.write(line);
-
-          final accumulated = buffer.toString().trim();
-          final endsWithPunctuation = sentenceEndPattern.hasMatch(line);
-          final isShortHeading = line.length <= 42 && !endsWithPunctuation;
-          final tooLong = accumulated.length >= 300;
-
-          if (endsWithPunctuation ||
-              isShortHeading ||
-              tooLong ||
-              i == lineStarts.length - 1) {
-            final speak = cleanExtractedText(accumulated);
-            if (speak.replaceAll(RegExp(r'[^\w]'), '').length >= 2) {
-              cues.add(PdfSentenceCue(
-                pageIndex: pageIndex,
-                startOffset: lineStarts[firstLine],
-                endOffset: lineEnds[i],
-                speakText: speak,
-                lineRects: _lineRectsFor(charRects, lineStarts, lineEnds,
-                    firstLine, i),
-                rectHintSourceText: accumulated,
-              ));
-            }
-            buffer.clear();
-            firstLine = -1;
-          }
-        }
+        cues.addAll(buildSentencesFromText(
+          textPage.fullText,
+          textPage.charRects,
+          pageIndex,
+        ));
       }
+    } on TimeoutException {
+      debugPrint(
+          'PdfTextExtractor: loadText quá hạn trang $pageIndex — bỏ qua trang');
     } catch (e) {
       debugPrint('PdfTextExtractor: sentence error page $pageIndex: $e');
     }
     _sentenceCache[pageIndex] = cues;
+    return cues;
+  }
+
+  /// Hàm tách câu THUẦN (không chạm `page.loadText`) — seam để test trực tiếp
+  /// không cần pdfrx (PDF-SPEECH-AUDIT-001: kiểm tách câu tiếng Việt/Anh, xuống
+  /// dòng không dấu chấm, đoạn ngắn/dài, thứ tự/offset).
+  ///
+  /// Quy tắc gộp/dứt câu:
+  ///  - dòng kết thúc bằng dấu chấm câu (`sentenceEndPattern`) → dứt câu;
+  ///  - đoạn gộp đạt ≥ 300 ký tự (`tooLong`) → dứt để không thành một câu quá
+  ///    dài (tránh quá hạn tổng hợp);
+  ///  - dòng CUỐI → dứt (không bỏ sót câu chưa có dấu chấm);
+  ///  - dòng NGẮN không dấu chấm CHỈ tách thành câu riêng khi nó ĐỨNG RIÊNG
+  ///    (có một dòng trống phía sau — ngắt đoạn thật, ví dụ tiêu đề). Dòng bẻ
+  ///    gãy giữa câu (không ngắt đoạn) phải được GỘP tiếp → không khựng khi gặp
+  ///    xuống dòng không dấu chấm (báo lỗi Owner 1.40.7+52).
+  List<PdfSentenceCue> buildSentencesFromText(
+    String fullText, [
+    List<PdfRect> charRects = const [],
+    int pageIndex = 0,
+  ]) {
+    final cues = <PdfSentenceCue>[];
+    final lineStarts = <int>[];
+    final lineEnds = <int>[];
+    var cursor = 0;
+    for (final raw in fullText.split('\n')) {
+      if (raw.trim().isNotEmpty) {
+        lineStarts.add(cursor);
+        lineEnds.add(cursor + raw.length);
+      }
+      cursor += raw.length + 1;
+    }
+    if (lineStarts.isEmpty) return cues;
+
+    // blankAfter[i] = giữa dòng i và dòng không-rỗng kế có ≥1 dòng trống
+    // (ngắt đoạn thật). Dùng để PHÂN BIỆT tiêu đề đứng riêng (có ngắt đoạn)
+    // với dòng cuối bị bẻ gãy giữa câu (không ngắt đoạn).
+    final blankAfter = List<bool>.filled(lineStarts.length, false);
+    for (int i = 0; i < lineStarts.length; i++) {
+      if (i == lineStarts.length - 1) {
+        blankAfter[i] = true; // dòng cuối = biên câu
+        continue;
+      }
+      final gap = fullText.substring(lineEnds[i], lineStarts[i + 1]);
+      // ≥2 ký tự '\n' giữa hai dòng = có ít nhất một dòng trống ở giữa
+      // (kể cả dòng trống chứa toàn khoảng trắng, không chỉ '\n\n' nguyên văn).
+      blankAfter[i] = '\n'.allMatches(gap).length >= 2;
+    }
+
+    final buffer = StringBuffer();
+    var firstLine = -1;
+    for (int i = 0; i < lineStarts.length; i++) {
+      final line = fullText.substring(lineStarts[i], lineEnds[i]).trim();
+      if (firstLine < 0) firstLine = i;
+      if (buffer.isNotEmpty) buffer.write(' ');
+      buffer.write(line);
+
+      final accumulated = buffer.toString().trim();
+      final endsWithPunctuation = sentenceEndPattern.hasMatch(line);
+      final isShortHeading =
+          line.length <= 42 && !endsWithPunctuation && blankAfter[i];
+      final tooLong = accumulated.length >= 300;
+
+      if (endsWithPunctuation ||
+          isShortHeading ||
+          tooLong ||
+          i == lineStarts.length - 1) {
+        final speak = cleanExtractedText(accumulated);
+        if (speak.replaceAll(RegExp(r'[^\w]'), '').length >= 2) {
+          cues.add(PdfSentenceCue(
+            pageIndex: pageIndex,
+            startOffset: lineStarts[firstLine],
+            endOffset: lineEnds[i],
+            speakText: speak,
+            lineRects: _lineRectsFor(charRects, lineStarts, lineEnds,
+                firstLine, i),
+            rectHintSourceText: accumulated,
+          ));
+        }
+        buffer.clear();
+        firstLine = -1;
+      }
+    }
     return cues;
   }
 

@@ -1203,6 +1203,8 @@ jobs:
       # Word, trọng tài timeout/cancel của OCR, máy trạng thái TTS của PDF.
       # PLAN-035 (PDF-OCR-002 + XLAT-SCR-001): thêm batch OCR PDF + dịch
       # trang (cùng họ thuần logic — recognizer/translator tiêm vào).
+      # PDF-SPEECH-AUDIT-001 (THƯ-26): seam tách câu thuần + engine giả
+      # kiểm hợp đồng không quay vô hạn của máy đọc PDF.
       # Thuần logic (không plugin, không mạng) nên chạy được trên CI.
       - name: "Agent F tests — line mode / OCR guard / PDF TTS + batch OCR + page translate"
         id: agent-f-tests
@@ -1224,7 +1226,9 @@ jobs:
                    test/pdf_reader/reader_follow_policy_test.dart \
                    test/pdf_reader/reader_speed_test.dart \
                    test/pdf_reader/pdf_batch_ocr_test.dart \
-                   test/pdf_reader/pdf_page_translate_test.dart; do
+                   test/pdf_reader/pdf_page_translate_test.dart \
+                   test/pdf_reader/pdf_sentence_splitting_test.dart \
+                   test/pdf_reader/pdf_tts_reading_seam_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

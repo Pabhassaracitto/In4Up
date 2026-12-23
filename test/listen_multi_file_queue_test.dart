@@ -91,12 +91,19 @@ void registerListenMultiFileQueueTests() {
         () async {
       await queue.replace([track('a')]);
       queue.append([track('b'), track('c')]);
-      expect(starts, ['a']);
+      expect(starts, ['https://example.test/a.mp3']);
 
       expect(await queue.advanceAfterCompletion(), isTrue);
-      expect(starts, ['a', 'b']);
+      expect(starts, [
+        'https://example.test/a.mp3',
+        'https://example.test/b.mp3',
+      ]);
       expect(await queue.next(), isTrue);
-      expect(starts, ['a', 'b', 'c']);
+      expect(starts, [
+        'https://example.test/a.mp3',
+        'https://example.test/b.mp3',
+        'https://example.test/c.mp3',
+      ]);
       expect(queue.canGoNext, isFalse);
     });
 
@@ -104,11 +111,11 @@ void registerListenMultiFileQueueTests() {
       await queue.replace([track('a'), track('b')]);
       queue.append([track('c')]);
       expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
-      expect(starts.last, 'b');
+      expect(starts.last, 'https://example.test/b.mp3');
       expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
-      expect(starts.last, 'c');
+      expect(starts.last, 'https://example.test/c.mp3');
       expect(await queue.advanceAfterCompletion(wrap: true), isTrue);
-      expect(starts.last, 'a');
+      expect(starts.last, 'https://example.test/a.mp3');
     });
 
     test('append giữa lúc đang nạp bài không huỷ generation đang chạy',

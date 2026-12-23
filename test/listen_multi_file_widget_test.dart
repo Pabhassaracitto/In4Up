@@ -3,6 +3,10 @@
 // LISTEN-MULTI-FILE-001 (THƯ-38) — picker → import bền vững → hàng đợi tab Nghe
 // + widget thông báo & i18n. Đăng ký vào `test/listen_queue_widget_test.dart`
 // (có trong ma trận listen_queue_tests.yml và app_analyze.yml).
+//
+// Chú ý fakeAsync: PlayerProvider và AudioImportService chạy I/O thật + stream
+// trong real zone (tạo ở setUp ngoài fakeAsync) ⇒ mọi await thật trong
+// testWidgets phải đi qua `tester.runAsync`, như `pumpQueue` của file host.
 
 import 'dart:io';
 
@@ -30,12 +34,6 @@ void registerListenMultiFileWidgetTests() {
       );
 
   Future<void> flushEvents() => Future<void>.delayed(Duration.zero);
-
-  Future<void> settleQueue(PlayerProvider player) async {
-    await flushEvents();
-    await player.queueIdle;
-    await flushEvents();
-  }
 
   group('LISTEN-MULTI-FILE-001 — picker, import bền vững, widget thông báo', () {
     late Directory docsDir;
@@ -68,6 +66,18 @@ void registerListenMultiFileWidgetTests() {
         ),
       );
       await tester.pumpAndSettle();
+    }
+
+    Future<bool> pick(WidgetTester tester, BuildContext context) async =>
+        tester.runAsync(() => service.pickAndPlayAudio(context));
+
+    Future<void> settleQueue(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await flushEvents();
+        await player.queueIdle;
+        await flushEvents();
+      });
+      await tester.pump();
     }
 
     setUp(() async {
@@ -109,13 +119,16 @@ void registerListenMultiFileWidgetTests() {
 
     testWidgets('hủy picker (0 tệp): không đổi hàng đợi, không hiện thông báo',
         (tester) async {
-      await player.startQueue([track('a')]);
-      await settleQueue(player);
+      await tester.runAsync(() async {
+        await player.startQueue([track('a')]);
+        await flushEvents();
+        await player.queueIdle;
+      });
       await pumpApp(tester);
       pickerResult = () => null; // cancel
       final context = tester.element(find.byType(Scaffold));
 
-      final ok = await service.pickAndPlayAudio(context);
+      final ok = await pick(tester, context);
       await tester.pump();
 
       expect(ok, isFalse);
@@ -129,8 +142,11 @@ void registerListenMultiFileWidgetTests() {
       final f1 = writePicked('one.mp3', 1);
       final f2 = writePicked('two.mp3', 2);
       final f3 = writePicked('three.mp3', 3);
-      await player.startQueue([track('a')]);
-      await settleQueue(player);
+      await tester.runAsync(() async {
+        await player.startQueue([track('a')]);
+        await flushEvents();
+        await player.queueIdle;
+      });
       await pumpApp(tester);
       final loadsBefore = List<String>.from(audio.loads);
       final playsBefore = List<String?>.from(audio.plays);
@@ -142,7 +158,7 @@ void registerListenMultiFileWidgetTests() {
           ];
       final context = tester.element(find.byType(Scaffold));
 
-      final ok = await service.pickAndPlayAudio(context);
+      final ok = await pick(tester, context);
       await tester.pump();
 
       expect(ok, isTrue);
@@ -158,26 +174,26 @@ void registerListenMultiFileWidgetTests() {
             .every((e) => e.source.startsWith(p.join(docsDir.path, 'audio_imports'))),
         isTrue,
       );
-      expect(
-        find.text('Đã thêm 3 bài vào danh sách phát'),
-        findsOneWidget,
-      );
+      expect(find.text('Đã thêm 3 bài vào danh sách phát'), findsOneWidget);
 
       // Chuyển bài lần lượt theo đúng thứ tự đã chọn.
       audio.complete();
-      await settleQueue(player);
+      await settleQueue(tester);
       expect(player.queueIndex, 1);
       expect(player.currentSongPath, player.queueItems[1].source);
       audio.complete();
-      await settleQueue(player);
+      await settleQueue(tester);
       expect(player.queueIndex, 2);
     });
 
     testWidgets('trùng tệp: dedup nội dung theo quy tắc hiện có, vẫn xếp hàng',
         (tester) async {
       final f1 = writePicked('same.mp3', 7);
-      await player.startQueue([track('a')]);
-      await settleQueue(player);
+      await tester.runAsync(() async {
+        await player.startQueue([track('a')]);
+        await flushEvents();
+        await player.queueIdle;
+      });
       await pumpApp(tester);
       pickerResult = () => [
             (path: f1.path, name: 'same.mp3'),
@@ -185,7 +201,7 @@ void registerListenMultiFileWidgetTests() {
           ];
       final context = tester.element(find.byType(Scaffold));
 
-      expect(await service.pickAndPlayAudio(context), isTrue);
+      expect(await pick(tester, context), isTrue);
       await tester.pump();
 
       expect(player.queueItems.map((e) => e.title), ['a', 'same', 'same']);
@@ -202,8 +218,11 @@ void registerListenMultiFileWidgetTests() {
     testWidgets('một tệp hỏng/mất quyền: bỏ qua tệp đó, báo rõ, giữ hàng cũ',
         (tester) async {
       final good = writePicked('good.mp3', 11);
-      await player.startQueue([track('a')]);
-      await settleQueue(player);
+      await tester.runAsync(() async {
+        await player.startQueue([track('a')]);
+        await flushEvents();
+        await player.queueIdle;
+      });
       await pumpApp(tester);
       pickerResult = () => [
             (path: good.path, name: 'good.mp3'),
@@ -211,7 +230,7 @@ void registerListenMultiFileWidgetTests() {
           ];
       final context = tester.element(find.byType(Scaffold));
 
-      expect(await service.pickAndPlayAudio(context), isTrue);
+      expect(await pick(tester, context), isTrue);
       await tester.pump();
 
       expect(player.queueItems.map((e) => e.title), ['a', 'good']);
@@ -222,13 +241,16 @@ void registerListenMultiFileWidgetTests() {
 
     testWidgets('mọi tệp đều lỗi: hiện thông báo lỗi, không đổi hàng đợi',
         (tester) async {
-      await player.startQueue([track('a')]);
-      await settleQueue(player);
+      await tester.runAsync(() async {
+        await player.startQueue([track('a')]);
+        await flushEvents();
+        await player.queueIdle;
+      });
       await pumpApp(tester);
       pickerResult = () => [(path: '/nonexistent/x.mp3', name: 'x.mp3')];
       final context = tester.element(find.byType(Scaffold));
 
-      expect(await service.pickAndPlayAudio(context), isFalse);
+      expect(await pick(tester, context), isFalse);
       await tester.pump();
 
       expect(player.queueItems.map((e) => e.title), ['a']);
@@ -249,8 +271,8 @@ void registerListenMultiFileWidgetTests() {
           ];
       final context = tester.element(find.byType(Scaffold));
 
-      expect(await service.pickAndPlayAudio(context), isTrue);
-      await settleQueue(player);
+      expect(await pick(tester, context), isTrue);
+      await settleQueue(tester);
       await tester.pump();
 
       expect(player.queueItems.map((e) => e.title), ['first', 'second']);

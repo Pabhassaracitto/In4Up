@@ -1,0 +1,475 @@
+// READ-EDGE-AUDIT-001 (THƯ 25) — Đọc: nội dung chìm dưới thanh điều hướng.
+//
+// Bối cảnh: shell dùng `extendBody: glassOn` ⇒ đáy màn Đọc nằm SAU cụm đáy
+// (mini player + nav + thanh điều hướng). Chrome đáy (dock/toolbar) tự chừa
+// bằng `SafeArea`, nhưng khi KHÔNG có chrome nào bên dưới — mặc định ẩn
+// chrome, ẩn «Công cụ», chế độ Focus / «Một dòng» — thì trước khi sửa, vùng
+// nội dung chỉ có đệm 8–24 px và nằm sau thanh điều hướng.
+//
+// Test này (theo nghiệm thu THƯ-25):
+//   1. VỊ TRÍ THẬT với system insets khác nhau (0 / 34 / 92) — đo `getRect`
+//      của nút/thanh, không suy luận từ màu tự khai;
+//   2. TEXT SCALING 1.0 ↔ 1.3 — không tràn exception, nút vẫn ≥ 48 dp và
+//      vẫn bấm được (thao tác giữ nguyên);
+//   3. Chống cộng đúp: khi chrome đáy ĐÃ có bên dưới thì KHÔNG thêm dải;
+//   4. Source-scan khóa wiring trong màn Đọc (dùng chung helper SAFE-EDGE).
+//
+// ⚠️ PHÂN BIỆT MOCK ↔ MÁY THẬT: `MediaQuery.padding` trong các ca này MÔ
+// PHỎNG đúng số liệu mà shell (`_BodyBuilder` với `extendBody`) ghi vào body
+// (`max(systemInset, chiều cao cụm đáy)`). Đo trên máy Android thật (ảnh /
+// logcat, mẫu thiết bị/OS/build) vẫn là phần QA của HUB — sandbox không có
+// Flutter SDK nên CI là oracle.
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:in4up/features/translation/translation_service.dart';
+import 'package:in4up/features/tts/tts_service.dart';
+import 'package:in4up/models/playback_state.dart';
+import 'package:in4up/models/word_analysis.dart';
+import 'package:in4up/providers/player_provider.dart';
+import 'package:in4up/providers/text_provider.dart';
+import 'package:in4up/screens/read_mode/controllers/read_mode_controller.dart';
+import 'package:in4up/screens/read_mode/services/playback_controller.dart';
+import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
+import 'package:in4up/screens/read_mode/widgets/read_focus_view.dart';
+import 'package:in4up/screens/read_mode/widgets/read_top_bar.dart';
+import 'package:in4up/services/syntax_highlighter_service.dart';
+import 'package:in4up/utils/system_insets.dart';
+
+import '../translation/support/translation_fakes.dart';
+
+const _lines = <String>[
+  'Câu tiếng Việt đầu tiên để kiểm tra vùng đọc dưới thanh điều hướng.',
+  'Dòng thứ hai giữ nguyên tương phản khi chế độ tập trung được bật.',
+  'Câu cuối cùng phải nằm trên cụm đáy chứ không bị chìm xuống dưới.',
+};
+
+class _Tts implements TtsService {
+  // Mirror `_ControlledTts` của read_focus_playback_regression_suite: các
+  // thành viên hay được gọi phải có thật — noSuchMethod chỉ là lưới an toàn.
+  @override
+  String? get error => null;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> speak(
+    String text, {
+    String? language,
+    TtsReader? reader,
+    bool matchVoiceLanguage = false,
+  }) async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  void configure({
+    String? language,
+    double? speed,
+    double? pitch,
+    String? voiceId,
+    String? fptApiKey,
+    String? zaloApiKey,
+    bool? autoDetect,
+    TtsPriority? priority,
+  }) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Player extends ChangeNotifier implements PlayerProvider {
+  @override
+  PlaybackState get state => const PlaybackState();
+
+  @override
+  bool get isPlaying => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  final ValueNotifier<int> activeLineNotifier = ValueNotifier<int>(-1);
+
+  @override
+  final ValueNotifier<bool> isSourceNotifier = ValueNotifier<bool>(true);
+
+  @override
+  bool get isRunning => false;
+
+  // `skip` KHÔNG được khai ở đây: thật trả `Future<void>` — khai `void` là
+  // override sai kiểu. Các ca này không bấm nút trong ReadFocusView nên
+  // noSuchMethod không bao giờ được gọi.
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  void dispose() {
+    activeLineNotifier.dispose();
+    isSourceNotifier.dispose();
+    super.dispose();
+  }
+}
+
+class _ReadCtrl extends ChangeNotifier implements ReadModeController {
+  final Map<int, GlobalKey> _keys = {};
+
+  @override
+  bool get autoSyncEnabled => true;
+
+  @override
+  GlobalKey lineKey(int index) => _keys.putIfAbsent(
+        index,
+        () => GlobalKey(debugLabel: 'read_edge_$index'),
+      );
+
+  @override
+  String get readingProgressText => '1 / 3';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Bọc [child] trong MaterialApp + MediaQuery MÔ PHỎNG insets/độ phóng chữ.
+///
+/// `setSurfaceSize` phải chạy trước để View thật khớp [size] — nếu không,
+/// `getRect` đo theo View 800×600 còn MediaQuery khai 400×800 ⇒ số sai.
+Future<void> _setSurface(WidgetTester tester, Size size) async {
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+}
+
+Widget _wrap({
+  required Widget child,
+  required Size size,
+  double bottomInset = 0,
+  double textScale = 1.0,
+}) {
+  return MaterialApp(
+    home: MediaQuery(
+      data: MediaQueryData(
+        size: size,
+        padding: EdgeInsets.only(bottom: bottomInset),
+        viewPadding: EdgeInsets.only(bottom: bottomInset),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// Dựng ReadFocusView thật với provider — cùng dây như
+/// `read_focus_playback_regression_suite` nhưng tối giản cho đo vị trí.
+TextProvider _makeDocument() {
+  final provider = TextProvider(ttsService: _Tts())..toggleAutoSplit(false);
+  provider.loadText(_lines.join('\n'), title: 'READ-EDGE-AUDIT-001');
+  provider.setAnalyzedLines([
+    for (final line in provider.lines)
+      [
+        for (final word in SyntaxHighlighterService.tokenizeText(line.content))
+          AnalyzedWord(word: word),
+      ],
+  ]);
+  return provider;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late TranslationService translationService;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    translationService = translationTestService(
+      google: RecordingTranslationEngine('google_free'),
+    );
+    TranslationService.debugSetInstance(translationService);
+  });
+
+  tearDown(() {
+    TranslationService.debugSetInstance(null);
+    translationService.dispose();
+  });
+
+  group('READ-EDGE-AUDIT-001 — vị trí thật theo system inset (mô phỏng shell)',
+      () {
+    const size = Size(400, 800);
+
+    Future<void> pumpNav(
+      WidgetTester tester, {
+      required double bottomInset,
+      double textScale = 1.0,
+    }) async {
+      await _setSurface(tester, size);
+      var taps = 0;
+      await tester.pumpWidget(_wrap(
+        size: size,
+        bottomInset: bottomInset,
+        textScale: textScale,
+        child: Scaffold(
+          body: Column(
+            children: [
+              const Expanded(
+                child: SizedBox.expand(
+                  child: Text('vùng đọc'),
+                ),
+              ),
+              // ĐÚNG cách màn Đọc bọc khối Focus khi chrome đáy đang ẩn.
+              BottomSafeArea(
+                child: ReadFocusSentenceNav(
+                  index: 0,
+                  lineCount: 3,
+                  onPrevious: () {},
+                  onNext: () => taps++,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull,
+          reason: 'không được tràn layout khi phóng chữ hệ thống');
+      // Nút vẫn bấm được (thao tác giữ nguyên sau khi chừa inset).
+      await tester.tap(find.byKey(ReadFocusSentenceNav.nextKey));
+      expect(taps, 1);
+    }
+
+    Future<Rect> navRect(WidgetTester tester) async {
+      final rect =
+          tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      expect(rect.height, greaterThanOrEqualTo(48),
+          reason: 'vùng chạm nút chuyển câu phải ≥ 48 dp');
+      return rect;
+    }
+
+    testWidgets('inset 92 (mô phỏng cụm đáy + nav bar): nút nằm TRÊN dải',
+        (tester) async {
+      await pumpNav(tester, bottomInset: 92);
+      final rect = await navRect(tester);
+      expect(rect.bottom, lessThanOrEqualTo(800 - 92 + 0.5),
+          reason: 'nút «Câu sau» không được nằm sau thanh điều hướng');
+      expect(rect.bottom, greaterThan(800 - 92 - 60),
+          reason: 'chừa đúng MỘT lần — không tạo khoảng trống vô lý');
+    });
+
+    testWidgets('inset 34 (gesture bar): nút nằm TRÊN dải', (tester) async {
+      await pumpNav(tester, bottomInset: 34);
+      final rect = await navRect(tester);
+      expect(rect.bottom, lessThanOrEqualTo(800 - 34 + 0.5));
+    });
+
+    testWidgets('inset 0 (máy không có thanh điều hướng): không thêm dải',
+        (tester) async {
+      await pumpNav(tester, bottomInset: 0);
+      final rect = await navRect(tester);
+      expect(rect.bottom, greaterThan(800 - 60),
+          reason: 'không có inset ⇒ nút vẫn ở đáy, không hở khoảng trống');
+      expect(rect.bottom, lessThanOrEqualTo(800.5));
+    });
+
+    testWidgets('phóng chữ 1.3: không tràn, nút vẫn đủ 48 dp và bấm được',
+        (tester) async {
+      await pumpNav(tester, bottomInset: 92, textScale: 1.3);
+      final rect = await navRect(tester);
+      expect(rect.bottom, lessThanOrEqualTo(800 - 92 + 0.5));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('READ-EDGE-AUDIT-001 — ReadFocusTitleBar (vị trí «Dưới»)', () {
+    const size = Size(400, 800);
+
+    Future<void> pumpTitle(
+      WidgetTester tester, {
+      required bool applyBottomInset,
+      required double bottomInset,
+    }) async {
+      await _setSurface(tester, size);
+      final tp = TextProvider(ttsService: _Tts());
+      final ctrl = _ReadCtrl();
+      addTearDown(tp.dispose);
+      addTearDown(ctrl.dispose);
+      await tester.pumpWidget(_wrap(
+        size: size,
+        bottomInset: bottomInset,
+        child: Scaffold(
+          body: Column(
+            children: [
+              const Expanded(child: SizedBox.expand()),
+              ReadFocusTitleBar(
+                tp: tp,
+                controller: ctrl,
+                applyBottomInset: applyBottomInset,
+              ),
+            ],
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+
+    // Đo ICON (nội dung tương tác), không đo cả Container — dải chừa nằm
+    // TRONG container màu nên đáy container luôn = 800.
+    testWidgets('applyBottomInset=true: nội dung kết thúc TRÊN dải 92',
+        (tester) async {
+      await pumpTitle(tester, applyBottomInset: true, bottomInset: 92);
+      final rect = tester.getRect(find.byIcon(Icons.article_outlined));
+      expect(rect.bottom, lessThanOrEqualTo(800 - 92 + 0.5),
+          reason: 'thanh tiêu đề «Dưới» không được nằm sau thanh điều hướng');
+    });
+
+    testWidgets('applyBottomInset=false (vị trí «Trên»): KHÔNG thêm dải',
+        (tester) async {
+      await pumpTitle(tester, applyBottomInset: false, bottomInset: 92);
+      final rect = tester.getRect(find.byIcon(Icons.article_outlined));
+      expect(rect.bottom, greaterThan(800 - 92),
+          reason: 'chỉ chừa khi ở vị trí đáy — tránh cộng đúp với chrome khác');
+    });
+  });
+
+  group('READ-EDGE-AUDIT-001 — ReadFocusView thật (nút cuối + cờ)', () {
+    const size = Size(400, 800);
+
+    Future<Rect> pumpFocus(
+      WidgetTester tester, {
+      required bool bottomChromePresent,
+      required double bottomInset,
+    }) async {
+      await _setSurface(tester, size);
+      final text = _makeDocument();
+      final playback = _Playback();
+      final readCtrl = _ReadCtrl();
+      final player = _Player();
+      addTearDown(() {
+        readCtrl.dispose();
+        playback.dispose();
+        player.dispose();
+        text.dispose();
+      });
+      text.setCurrentLine(0);
+
+      await tester.pumpWidget(_wrap(
+        size: size,
+        bottomInset: bottomInset,
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: text),
+            ChangeNotifierProvider<PlayerProvider>.value(value: player),
+            ChangeNotifierProvider<PlaybackController>.value(
+              value: playback,
+            ),
+            ChangeNotifierProvider<ReadModeController>.value(
+              value: readCtrl,
+            ),
+          ],
+          child: Scaffold(
+            body: ReadFocusView(
+              bottomChromePresent: bottomChromePresent,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      // Đủ frame cho ensureVisible (220 ms) của _scheduleCenter chạy xong.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull,
+          reason: 'dựng ReadFocusView thật không được ném (mô phỏng inset 92)');
+      return tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+    }
+
+    testWidgets('chrome ẩn (bottomChromePresent=false): nút TRÊN dải 92',
+        (tester) async {
+      final rect = await pumpFocus(
+        tester,
+        bottomChromePresent: false,
+        bottomInset: 92,
+      );
+      expect(rect.bottom, lessThanOrEqualTo(800 - 92 + 0.5),
+          reason: 'đúng lỗi THƯ-25: nút chuyển câu phải nằm trên nav bar');
+      expect(rect.height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('chrome có bên dưới (true): KHÔNG thêm dải (chống cộng đúp)',
+        (tester) async {
+      final rect = await pumpFocus(
+        tester,
+        bottomChromePresent: true,
+        bottomInset: 92,
+      );
+      expect(rect.bottom, greaterThan(800 - 92),
+          reason: 'chrome đã chừa rồi — chừa lần nữa là hở khoảng trống');
+      expect(rect.bottom, greaterThanOrEqualTo(800 - 16));
+    });
+  });
+
+  group('READ-EDGE-AUDIT-001 — source-scan (khóa wiring, chống lùi)', () {
+    String code(String path) {
+      final file = File(path);
+      expect(file.existsSync(), isTrue, reason: 'Thiếu file: $path');
+      return file.readAsStringSync();
+    }
+
+    test('màn Đọc: cờ bottomChromePresent + cộng inset cho vùng nội dung', () {
+      final screen = code('lib/screens/read_mode/read_mode_screen.dart');
+      expect(screen.contains('final bottomChromePresent'), isTrue,
+          reason: 'phải tính chrome đáy trước khi dựng vùng nội dung');
+      expect(
+        screen.contains(
+            'bottomInsetExtra(context, const EdgeInsets.all(16))'),
+        isTrue,
+        reason: 'danh sách dòng phải cộng inset đáy khi chrome ẩn',
+      );
+      expect(screen.contains('? const EdgeInsets.all(16)'), isTrue,
+          reason: 'giữ nguyên 16 px khi chrome bên dưới đã chừa');
+      expect(screen.contains('applyBottomInset: true'), isTrue,
+          reason: 'thanh tiêu đề vị trí «Dưới» phải tự chừa');
+      expect(
+        screen.contains('bottomChromePresent: bottomChromePresent'),
+        isTrue,
+        reason: 'split view / panel từ đã lưu phải nhận cùng cờ',
+      );
+    });
+
+    test('khối Focus: BottomSafeArea nằm TRONG nền đọc', () {
+      final view = code('lib/screens/read_mode/widgets/read_focus_view.dart');
+      expect(view.contains('BottomSafeArea'), isTrue);
+      expect(view.contains('widget.bottomChromePresent'), isTrue);
+      expect(view.contains('BottomSafeArea(child: column)'), isTrue,
+          reason: 'chừa phải nằm trong ColoredBox, không bọc ngoài (lộ màu)');
+    });
+
+    test('ReadFocusTitleBar: chừa nằm trong Container màu', () {
+      final topBar = code('lib/screens/read_mode/widgets/read_top_bar.dart');
+      expect(
+        topBar.contains('applyBottomInset ? BottomSafeArea(child: row) : row'),
+        isTrue,
+      );
+      expect(topBar.contains('this.applyBottomInset = false'), isTrue,
+          reason: 'mặc định KHÔNG chừa — chỉ chừa ở vị trí đáy');
+    });
+
+    test('dùng helper SAFE-EDGE, không tự cộng padding thô', () {
+      final screen = code('lib/screens/read_mode/read_mode_screen.dart');
+      expect(screen.contains('bottomInsetExtra(context,'), isTrue);
+      expect(RegExp(r'padding:\s*EdgeInsets\.all\(\s*16\s*\+\s*')
+          .hasMatch(screen),
+          isFalse,
+          reason: 'không tự cộng tay — một nguồn sự thật là system_insets');
+    });
+  });
+}

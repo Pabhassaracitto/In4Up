@@ -29,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
+import 'package:in4up/features/tts/tts_settings.dart';
 import 'package:in4up/models/playback_state.dart';
 import 'package:in4up/models/word_analysis.dart';
 import 'package:in4up/providers/player_provider.dart';
@@ -47,7 +48,7 @@ const _lines = <String>[
   'Câu tiếng Việt đầu tiên để kiểm tra vùng đọc dưới thanh điều hướng.',
   'Dòng thứ hai giữ nguyên tương phản khi chế độ tập trung được bật.',
   'Câu cuối cùng phải nằm trên cụm đáy chứ không bị chìm xuống dưới.',
-};
+];
 
 class _Tts implements TtsService {
   // Mirror `_ControlledTts` của read_focus_playback_regression_suite: các

@@ -26,8 +26,11 @@ class LearnByHeartProvider extends ChangeNotifier {
   Future<void>? _initialLoadFuture;
 
   bool _isSyncEnabled = false;
-  bool _isEnablingSync = false;
   String? _syncUid;
+
+  /// Đổi mỗi lần bật/tắt đồng bộ: lượt bật cũ về muộn không được đụng vào
+  /// trạng thái của phiên hiện tại.
+  int _syncSession = 0;
 
   RecitationCategory? _selectedCategory;
   ReviewState? _selectedStateFilter;
@@ -98,37 +101,39 @@ class LearnByHeartProvider extends ChangeNotifier {
 
   /// Bật đồng bộ cho tài khoản [uid]: kéo cloud về trước, rồi đẩy hàng đợi.
   Future<void> enableSync(String uid) async {
-    if (_isEnablingSync) return;
     if (_isSyncEnabled && _syncUid == uid) return;
 
-    _isEnablingSync = true;
+    // Bật NGAY, trước khi chờ mạng: mạng hỏng thì người dùng vẫn thấy trạng
+    // thái lỗi và nút thử lại, thay vì "chưa đăng nhập".
+    final session = ++_syncSession;
+    _isSyncEnabled = true;
+    _syncUid = uid;
+    _sync.localRevision.removeListener(_onSyncRevision);
+    _sync.localRevision.addListener(_onSyncRevision);
+    notifyListeners();
     try {
-      _sync.localRevision.removeListener(_onSyncRevision);
-      _sync.localRevision.addListener(_onSyncRevision);
       await _sync.initialize(uid);
-
-      _isSyncEnabled = true;
-      _syncUid = uid;
+      if (session != _syncSession) return;
 
       // Pull trong initialize() đã báo qua localRevision nếu có thay đổi;
-      // nạp lại thêm 1 lần cho chắc (rẻ) rồi mới đẩy hàng đợi lên.
+      // nạp lại thêm 1 lần cho chắc (rẻ).
       await _reloadFromStorage();
-      await _sync.flushPending();
     } catch (e, stack) {
-      _isSyncEnabled = false;
-      _syncUid = null;
       debugPrint('❌ LHB enableSync error: $e\n$stack');
+      if (session == _syncSession) {
+        _isSyncEnabled = false;
+        _syncUid = null;
+      }
     } finally {
-      _isEnablingSync = false;
-      notifyListeners();
+      if (session == _syncSession) notifyListeners();
     }
   }
 
   void disableSync() {
+    _syncSession++;
     _sync.localRevision.removeListener(_onSyncRevision);
     _isSyncEnabled = false;
     _syncUid = null;
-    _isEnablingSync = false;
     _sync.dispose();
     notifyListeners();
   }
@@ -139,6 +144,8 @@ class LearnByHeartProvider extends ChangeNotifier {
     if (!_isSyncEnabled) return;
     try {
       await _sync.pullFromFirestore(forceAll: forceAll);
+      // Chưa kéo được thì chưa đẩy; hàng đợi chờ lần thử lại.
+      if (_sync.status.value == LhbSyncStatus.error) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ LHB syncNow error: $e\n$stack');

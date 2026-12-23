@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 import '../providers/vocabulary_provider.dart';
 import '../services/vocab_sync_service.dart';
 
+/// Trạng thái đồng bộ WordList. Khi lỗi, chạm vào để thử lại.
 class SyncStatusBadge extends StatelessWidget {
   const SyncStatusBadge({super.key});
 
@@ -20,7 +23,21 @@ class SyncStatusBadge extends StatelessWidget {
             return ValueListenableBuilder<DateTime?>(
               valueListenable: provider.lastSyncedNotifier,
               builder: (context, lastSync, _) {
-                return _buildBadge(context, status, lastSync);
+                final badge = _buildBadge(context, status, lastSync);
+                if (status != SyncStatus.error) return badge;
+                return Tooltip(
+                  message: context.uiText('Thử lại'),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => unawaited(provider.syncNow()),
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 44),
+                      child: Center(
+                          widthFactor: 1, heightFactor: 1, child: badge),
+                    ),
+                  ),
+                );
               },
             );
           },
@@ -82,6 +99,10 @@ class SyncStatusBadge extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
+          if (status == SyncStatus.error) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.refresh, size: 14, color: color),
+          ],
         ],
       ),
     );

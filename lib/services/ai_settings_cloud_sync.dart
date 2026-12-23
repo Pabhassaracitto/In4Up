@@ -27,6 +27,7 @@ import 'package:in4up_ai/in4up_ai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_service.dart';
+import 'cloud_sync_queue.dart';
 import 'firebase_rest_auth.dart';
 import 'firestore_rest_client.dart';
 
@@ -38,21 +39,27 @@ class AiSettingsSyncStatus {
   final AiSettingsSyncState state;
   final DateTime? lastSyncedAt;
   final String? message;
+
+  /// Lỗi do mạng — UI chỉ cần gợi ý thử lại, không cần chi tiết kỹ thuật.
+  final bool isNetworkError;
   const AiSettingsSyncStatus({
     this.state = AiSettingsSyncState.idle,
     this.lastSyncedAt,
     this.message,
+    this.isNetworkError = false,
   });
 
   AiSettingsSyncStatus copyWith({
     AiSettingsSyncState? state,
     DateTime? lastSyncedAt,
     String? message,
+    bool? isNetworkError,
   }) =>
       AiSettingsSyncStatus(
         state: state ?? this.state,
         lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
         message: message ?? this.message,
+        isNetworkError: isNetworkError ?? this.isNetworkError,
       );
 
 }
@@ -71,7 +78,15 @@ class AiSettingsCloudSync extends ChangeNotifier {
   AiSettingsSyncStatus get status => _status;
 
   Timer? _debounce;
-  bool _busy = false;
+
+  /// Tăng mỗi lần user đổi cấu hình — để một lần đẩy chỉ xoá dấu "chưa đẩy"
+  /// khi trong lúc đẩy không có thay đổi mới.
+  int _revision = 0;
+  late final CloudSyncQueue _cloud = CloudSyncQueue(
+    name: 'AiSettingsCloudSync',
+    onPhase: _onPhase,
+    onQueuedFlush: () => unawaited(syncNow()),
+  );
   String? _uid;
   StreamSubscription<AppUser?>? _authSub;
   bool _wired = false;
@@ -116,9 +131,11 @@ class AiSettingsCloudSync extends ChangeNotifier {
     _authSub = AuthService().authStateChanges.listen((user) {
       if (user == null) {
         _uid = null;
+        _cloud.restart();
         _set(_status.copyWith(state: AiSettingsSyncState.signedOut));
         return;
       }
+      if (_uid != user.uid) _cloud.restart();
       _uid = user.uid;
       // Đăng nhập (máy mới/phiên mới) ⇒ pull+merge NGAY, trước đó store vẫn
       // còn dữ liệu local nên UI không bị trống.
@@ -138,15 +155,46 @@ class AiSettingsCloudSync extends ChangeNotifier {
   }
 
   void _schedulePush(AiProviderStore store) {
+    _revision++;
+    // Đánh dấu NGAY: app bị tắt trong lúc chờ debounce thì lần mở sau vẫn đẩy.
+    unawaited(SharedPreferences.getInstance()
+        .then((prefs) => prefs.setBool(_kDirty, true)));
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 3), () async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kDirty, true);
-      if (_uid != null) unawaited(syncNow(store: store));
+    _debounce = Timer(const Duration(seconds: 3), () {
+      if (_uid == null) return;
+      if (_cloud.isBusy) {
+        _cloud.queueFlush();
+        return;
+      }
+      unawaited(syncNow(store: store));
     });
   }
 
-  /// Push (mặc định) hoặc pull-then-push.
+  void _onPhase(CloudSyncPhase phase) {
+    switch (phase) {
+      case CloudSyncPhase.idle:
+        break; // phiên mới/đăng xuất: nơi gọi tự đặt trạng thái
+      case CloudSyncPhase.syncing:
+        _set(_status.copyWith(state: AiSettingsSyncState.syncing));
+      case CloudSyncPhase.success:
+        _set(AiSettingsSyncStatus(
+          state: AiSettingsSyncState.ok,
+          lastSyncedAt: DateTime.now(),
+        ));
+      case CloudSyncPhase.error:
+        final error = _cloud.lastError;
+        _set(AiSettingsSyncStatus(
+          state: AiSettingsSyncState.error,
+          lastSyncedAt: _status.lastSyncedAt,
+          // Chi tiết kỹ thuật (không dịch) — UI ghép câu.
+          message: error == null ? null : '$error',
+          isNetworkError: isCloudNetworkError(error),
+        ));
+    }
+  }
+
+  /// Push (mặc định) hoặc pull-then-push. Luôn kết thúc: mất mạng thì trả
+  /// trạng thái `error`, cấu hình trên máy và dấu "chưa đẩy" còn nguyên.
   Future<AiSettingsSyncStatus> syncNow({
     AiProviderStore? store,
     bool pullFirst = false,
@@ -157,15 +205,16 @@ class AiSettingsCloudSync extends ChangeNotifier {
       // Chuỗi hiển thị do UI dựng (rule vàng #5) — service chỉ trả trạng thái.
       return _set(_status.copyWith(state: AiSettingsSyncState.signedOut));
     }
-    if (_busy) return _status;
-    _busy = true;
-    _set(_status.copyWith(state: AiSettingsSyncState.syncing));
 
-    try {
+    // Đăng nhập lúc mất mạng: chưa đọc được bản trên cloud thì lần đẩy đầu
+    // tiên vẫn phải hòa giải trước, nếu không sẽ đè mất cấu hình máy khác.
+    final pull = pullFirst || _cloud.needsPull;
+    await _cloud.run(isPull: pull, (attempt) async {
       await s.ensureLoaded();
+      if (hasPlugin) await attempt.settlePrevious();
 
-      if (pullFirst) {
-        final remote = await _read(uid);
+      if (pull) {
+        final remote = await attempt.wait(_read(uid));
         if (remote != null) {
           final merged = mergeAiSettings(
             local: s.snapshot(),
@@ -179,25 +228,27 @@ class AiSettingsCloudSync extends ChangeNotifier {
       }
 
       // Luôn push bản local (đã merge nếu pullFirst) ⇒ 2 máy hội tụ.
-      await _write(uid, s.snapshot());
+      final revision = _revision;
+      final snapshot = s.snapshot();
+      if (hasPlugin) {
+        await attempt.commit(
+          () => _write(uid, snapshot),
+          onAcknowledged: () => _markPushed(revision),
+        );
+      } else {
+        await attempt.wait(_write(uid, snapshot),
+            limit: kCloudCollectionTimeout);
+        await _markPushed(revision);
+      }
+      return CloudSyncPhase.success;
+    });
+    return _status;
+  }
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kDirty, false);
-      await prefs.setInt(
-          _kLastSyncedMs, DateTime.now().millisecondsSinceEpoch);
-      _busy = false;
-      return _set(AiSettingsSyncStatus(
-        state: AiSettingsSyncState.ok,
-        lastSyncedAt: DateTime.now(),
-      ));
-    } catch (e) {
-      _busy = false;
-      return _set(_status.copyWith(
-        state: AiSettingsSyncState.error,
-        // Chi tiết kỹ thuật (không dịch) — UI ghép câu.
-        message: '$e',
-      ));
-    }
+  Future<void> _markPushed(int revision) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (revision == _revision) await prefs.setBool(_kDirty, false);
+    await prefs.setInt(_kLastSyncedMs, DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Pull thủ công (nút "Tải từ Firebase"): merge remote vào local rồi áp.
@@ -210,7 +261,7 @@ class AiSettingsCloudSync extends ChangeNotifier {
     final path = _docPath(uid);
     Map<String, dynamic>? raw;
     if (hasPlugin) {
-      final snap = await _db!.doc(path).get();
+      final snap = await _db!.doc(path).get(kFromServer);
       raw = _stringKeyed(snap.data());
     } else {
       raw = await FirestoreRestClient().getDocument(path);

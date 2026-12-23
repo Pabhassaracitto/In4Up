@@ -5,6 +5,8 @@
 //   2. markDirty(wordId) → pending queue
 //   3. Khi có mạng → flushPending() lên Firestore
 //   4. Khi mở app → pullFromFirestore() (chỉ pull những gì mới hơn)
+//   Mỗi lượt đẩy/kéo đi qua [CloudSyncQueue]: có hạn chờ, chạy lần lượt, mất
+//   mạng thì báo lỗi và giữ nguyên hàng đợi để thử lại.
 //
 // Firestore schema:
 //   users/{uid}/vocabulary/{wordId}   ← WordEntry JSON
@@ -18,6 +20,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'cloud_sync_queue.dart';
 import 'firebase_rest_auth.dart';
 import 'firestore_rest_client.dart';
 
@@ -65,88 +68,120 @@ class VocabSyncService {
 
   static const _pendingBoxName = 'vocab_sync_pending';
   static const _vocabBoxName = 'vocabulary_v2';
+  static const _deletedPrefix = '__del__';
 
-  bool _isSyncing = false;
   Timer? _debounceTimer;
   StreamSubscription? _connectivitySub;
   String? _currentUid;
 
+  /// Id bị sửa SAU khi đã đóng gói vào lệnh ghi đang bay: server xác nhận lệnh
+  /// đó thì vẫn phải giữ id trong hàng đợi để đẩy bản mới.
+  final Set<String> _editedSincePacked = {};
+
+  late final CloudSyncQueue _cloud = CloudSyncQueue(
+    name: 'VocabSync',
+    onPhase: _onPhase,
+    onQueuedFlush: () => unawaited(flushPending()),
+  );
+
   final ValueNotifier<SyncStatus> status = ValueNotifier(SyncStatus.idle);
   final ValueNotifier<DateTime?> lastSyncedAt = ValueNotifier(null);
 
-  Future<void> initialize(String uid) async {
+  /// Tăng khi một lượt đẩy phải kéo trước và đã đổi dữ liệu trên máy → provider
+  /// nạp lại danh sách.
+  final ValueNotifier<int> localRevision = ValueNotifier(0);
+
+  void _onPhase(CloudSyncPhase phase) {
+    status.value = SyncStatus.values.byName(phase.name);
+    if (phase != CloudSyncPhase.success) return;
+    Future.delayed(const Duration(seconds: 3), () {
+      if (status.value == SyncStatus.success) status.value = SyncStatus.idle;
+    });
+  }
+
+  /// Bắt đầu phiên cho [uid] và kéo dữ liệu mới về. Trả về số từ đã cập nhật
+  /// trên máy; mạng lỗi thì [status] là `error`, hàng đợi còn nguyên.
+  Future<int> initialize(String uid) async {
+    dispose();
     _currentUid = uid;
+    lastSyncedAt.value = null;
     if (!hasDb) {
-      if (_useRestSync && FirebaseRestAuth().currentUser != null) {
+      if (FirebaseRestAuth().currentUser != null) {
         debugPrint('🔁 VocabSyncService.initialize: REST mode (Linux) uid=$uid');
       } else {
         debugPrint(
             '⚠️ VocabSyncService.initialize: no Firestore & no REST auth, skip sync');
-        return;
+        return 0;
       }
     }
+    final session = _cloud.session;
     if (!Hive.isBoxOpen(_pendingBoxName)) {
       await Hive.openBox<String>(_pendingBoxName);
+      if (session != _cloud.session) return 0;
     }
-    _connectivitySub?.cancel();
+    unawaited(_loadCachedCheckpoint());
+    // Lượt kéo phải giữ chỗ TRƯỚC khi nghe mạng: có nền báo trạng thái ngay lúc
+    // đăng ký, và lượt đẩy đó không được chạy trước khi kéo xong.
+    final pulled = pullFromFirestore();
+    _listenConnectivity();
+    return pulled;
+  }
+
+  void _listenConnectivity() {
     try {
       _connectivitySub =
           Connectivity().onConnectivityChanged.listen((results) {
-        final hasNetwork = results.any((r) =>
-            r == ConnectivityResult.wifi ||
-            r == ConnectivityResult.mobile ||
-            r == ConnectivityResult.ethernet);
-        if (hasNetwork) flushPending();
+        if (hasAnyNetwork(results)) unawaited(flushPending());
       });
     } catch (e) {
       // Desktop (Linux) có thể không có connectivity plugin → bỏ qua listener,
       // flushPending vẫn chạy qua debounce + các điểm gọi trực tiếp.
       debugPrint('⚠️ VocabSync: connectivity listener không khả dụng: $e');
     }
-
-    // Load last sync checkpoint
-    await _loadCheckpoint();
-    await pullFromFirestore();
   }
 
-  Future<void> _loadCheckpoint() async {
-    if (_currentUid == null) return;
-    if (!hasDb) {
-      // REST (Linux)
-      if (!_useRestSync) return;
-      try {
-        final doc =
-            await _rest.getDocument('users/$_currentUid/vocab_meta/checkpoint');
-        final ts = doc?['lastSyncedAt'];
-        if (ts is DateTime) lastSyncedAt.value = ts;
-      } catch (e) {
-        debugPrint('⚠️ VocabSync: REST load checkpoint: $e');
-      }
-      return;
-    }
+  /// Mốc đồng bộ gần nhất còn trong bản lưu đệm — chỉ để hiện cho người dùng
+  /// khi chưa có mạng; không chạm tới server.
+  Future<void> _loadCachedCheckpoint() async {
+    if (!hasDb) return;
+    final session = _cloud.session;
     try {
-      final firestore = db;
-      final doc = await firestore
+      final doc = await db
           .collection('users')
           .doc(_currentUid)
           .collection('vocab_meta')
           .doc('checkpoint')
-          .get();
-      if (doc.exists) {
-        final ts = doc.data()?['lastSyncedAt'] as Timestamp?;
-        lastSyncedAt.value = ts?.toDate();
+          .get(const GetOptions(source: Source.cache));
+      final at = doc.data()?['lastSyncedAt'];
+      if (session == _cloud.session && at is Timestamp) {
+        _adoptCheckpoint(at.toDate());
       }
-    } catch (_) {}
+    } catch (_) {
+      // Chưa từng lưu đệm: để trống.
+    }
   }
 
+  void _adoptCheckpoint(DateTime? at) {
+    final known = lastSyncedAt.value;
+    if (at != null && (known == null || at.isAfter(known))) {
+      lastSyncedAt.value = at;
+    }
+  }
+
+  /// Kết thúc phiên (đăng xuất). Hàng đợi trên máy được giữ lại.
   void dispose() {
     _connectivitySub?.cancel();
+    _connectivitySub = null;
     _debounceTimer?.cancel();
+    _currentUid = null;
+    _editedSincePacked.clear();
+    _cloud.restart();
   }
 
   void markDirty(String wordId) {
     if (!Hive.isBoxOpen(_pendingBoxName)) return;
     Hive.box<String>(_pendingBoxName).put(wordId, wordId);
+    _editedSincePacked.add(wordId);
 
     // Debounce: Đợi 5 giây sau lần thay đổi cuối cùng mới flush
     _debounceTimer?.cancel();
@@ -155,104 +190,81 @@ class VocabSyncService {
     });
   }
 
-  void markDeleted(String wordId) => markDirty('__del__$wordId');
+  void markDeleted(String wordId) => markDirty('$_deletedPrefix$wordId');
 
   Future<void> flushPending() async {
-    if (_isSyncing || _currentUid == null) return;
-    if (_useRestSync) {
-      await _flushPendingRest();
+    if (_currentUid == null || !Hive.isBoxOpen(_pendingBoxName)) return;
+    if (_cloud.isBusy) {
+      _cloud.queueFlush();
       return;
     }
-    if (!hasDb) return;
+    // Kéo trước, kể cả khi hàng đợi rỗng: có mạng lại mà lần kéo trước hỏng thì
+    // từ ở máy khác vẫn chưa về.
+    if (_cloud.needsPull) {
+      if (await pullFromFirestore() > 0) localRevision.value++;
+      if (_cloud.needsPull) return;
+    }
+    if (Hive.box<String>(_pendingBoxName).isEmpty) {
+      _cloud.nothingToFlush();
+      return;
+    }
+    await _cloud.run(_useRestSync ? _flushRest : _flushPlugin);
+  }
+
+  List<String> _pendingIds() =>
+      [for (final key in Hive.box<String>(_pendingBoxName).keys) '$key'];
+
+  Future<void> _dequeue(Iterable<String> acknowledged) async {
     if (!Hive.isBoxOpen(_pendingBoxName)) return;
+    await Hive.box<String>(_pendingBoxName).deleteAll(
+      acknowledged.where((id) => !_editedSincePacked.contains(id)).toList(),
+    );
+  }
 
-    final pendingBox = Hive.box<String>(_pendingBoxName);
-    if (pendingBox.isEmpty) {
-      status.value = SyncStatus.idle;
-      return;
-    }
+  Future<CloudSyncPhase> _flushPlugin(CloudSyncAttempt attempt) async {
+    final user = db.collection('users').doc(_currentUid);
+    final col = user.collection('vocabulary');
+    await attempt.settlePrevious();
 
-    if (!await _hasNetwork()) return;
-
-    _isSyncing = true;
-    status.value = SyncStatus.syncing;
-    try {
-      final vocabBox = Hive.isBoxOpen(_vocabBoxName)
-          ? Hive.box<String>(_vocabBoxName)
-          : null;
-      if (vocabBox == null) return;
-
-      final firestore = db;
-      final col =
-          firestore.collection('users').doc(_currentUid).collection('vocabulary');
-      final ids = pendingBox.keys.toList();
-
-      for (int i = 0; i < ids.length; i += 400) {
-        final batch = firestore.batch();
-        final chunk = ids.skip(i).take(400);
-        for (final id in chunk) {
-          final sid = id.toString();
-          if (sid.startsWith('__del__')) {
-            batch.delete(col.doc(sid.substring(7)));
-          } else {
-            final json = vocabBox.get(sid);
-            if (json == null) {
-              await pendingBox.delete(id);
-              continue;
-            }
-            try {
-              final map = jsonDecode(json) as Map<String, dynamic>;
-              map['_syncedAt'] = FieldValue.serverTimestamp();
-              batch.set(col.doc(sid), map);
-            } catch (_) {}
-          }
+    final vocabBox = Hive.box<String>(_vocabBoxName);
+    final ids = _pendingIds();
+    for (int i = 0; i < ids.length; i += 400) {
+      final chunk = ids.skip(i).take(400).toList();
+      _editedSincePacked.removeAll(chunk);
+      final batch = db.batch();
+      for (final id in chunk) {
+        if (id.startsWith(_deletedPrefix)) {
+          batch.delete(col.doc(id.substring(_deletedPrefix.length)));
+          continue;
         }
-        await batch.commit();
-        for (final id in chunk) await pendingBox.delete(id);
+        final json = vocabBox.get(id);
+        if (json == null) continue; // không còn trên máy → chỉ gỡ khỏi hàng đợi
+        try {
+          final map = jsonDecode(json) as Map<String, dynamic>;
+          map['_syncedAt'] = FieldValue.serverTimestamp();
+          batch.set(col.doc(id), map);
+        } catch (_) {}
       }
-
-      final now = DateTime.now();
-      await firestore
-          .collection('users')
-          .doc(_currentUid)
-          .collection('vocab_meta')
-          .doc('checkpoint')
-          .set({'lastSyncedAt': FieldValue.serverTimestamp()});
-
-      lastSyncedAt.value = now;
-      status.value = SyncStatus.success;
-      debugPrint('✅ VocabSync: flushed ${ids.length} items');
-
-      // Delay reset status to idle
-      Future.delayed(const Duration(seconds: 3), () {
-        if (status.value == SyncStatus.success) status.value = SyncStatus.idle;
-      });
-    } catch (e) {
-      status.value = SyncStatus.error;
-      debugPrint('⚠️ VocabSync flush error: $e');
-    } finally {
-      _isSyncing = false;
+      await attempt.commit(
+        batch.commit,
+        size: chunk.length,
+        onAcknowledged: () => _dequeue(chunk),
+      );
     }
+
+    await attempt.commit(() => user
+        .collection('vocab_meta')
+        .doc('checkpoint')
+        .set({'lastSyncedAt': FieldValue.serverTimestamp()}));
+
+    lastSyncedAt.value = DateTime.now();
+    debugPrint('✅ VocabSync: flushed ${ids.length} items');
+    return CloudSyncPhase.success;
   }
 
   // ═══════════════════════════════════════════════════════════
   // Shared & REST (Linux) helpers
   // ═══════════════════════════════════════════════════════════
-
-  /// Connectivity check an toàn đa nền tảng: nếu connectivity plugin không
-  /// khả dụng (Linux desktop) → coi như online, HTTP call sẽ tự fail và
-  /// pending queue được giữ lại nếu thật sự offline.
-  Future<bool> _hasNetwork() async {
-    try {
-      final conn = await Connectivity().checkConnectivity();
-      return conn.any((r) =>
-          r == ConnectivityResult.wifi ||
-          r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.ethernet);
-    } catch (_) {
-      return true;
-    }
-  }
 
   /// Áp dụng 1 doc kéo về: quy tắc "updatedAt mới hơn thắng".
   /// Trả về true nếu local được cập nhật từ remote.
@@ -262,6 +274,12 @@ class VocabSyncService {
     Box<String> vocabBox,
   ) async {
     remoteData.remove('_syncedAt');
+
+    // Đã xoá trên máy lúc mất mạng, lệnh xoá còn chờ đẩy: đừng dựng từ này dậy.
+    if (Hive.box<String>(_pendingBoxName)
+        .containsKey('$_deletedPrefix$docId')) {
+      return false;
+    }
 
     final localJson = vocabBox.get(docId);
     if (localJson != null) {
@@ -302,206 +320,117 @@ class VocabSyncService {
   }
 
   // ─── REST (Linux): flush pending queue lên Firestore ───────
-  Future<void> _flushPendingRest() async {
-    if (_isSyncing || _currentUid == null) return;
-    if (!Hive.isBoxOpen(_pendingBoxName)) return;
+  Future<CloudSyncPhase> _flushRest(CloudSyncAttempt attempt) async {
+    final user = 'users/$_currentUid';
+    final vocabBox = Hive.box<String>(_vocabBoxName);
+    final ids = _pendingIds();
 
-    final pendingBox = Hive.box<String>(_pendingBoxName);
-    if (pendingBox.isEmpty) {
-      status.value = SyncStatus.idle;
-      return;
-    }
-    if (!await _hasNetwork()) return;
-
-    _isSyncing = true;
-    status.value = SyncStatus.syncing;
-    try {
-      final vocabBox = Hive.isBoxOpen(_vocabBoxName)
-          ? Hive.box<String>(_vocabBoxName)
-          : null;
-      if (vocabBox == null) return;
-
-      final ids = pendingBox.keys.toList();
-
-      // Mỗi doc cần ≤ 2 writes (update + serverTime transform) → chunk 200
-      // để luôn nằm dưới limit 500 writes/commit của Firestore.
-      const chunkSize = 200;
-      for (int i = 0; i < ids.length; i += chunkSize) {
-        final chunk = ids.skip(i).take(chunkSize);
-        final writes = <Map<String, dynamic>>[];
-        final doneIds = <dynamic>[];
-
-        for (final id in chunk) {
-          final sid = id.toString();
-          if (sid.startsWith('__del__')) {
-            writes.add(_rest.deleteWrite(
-                'users/$_currentUid/vocabulary/${sid.substring(7)}'));
-          } else {
-            final json = vocabBox.get(sid);
-            if (json == null) {
-              await pendingBox.delete(id);
-              continue;
-            }
-            try {
-              final map = jsonDecode(json) as Map<String, dynamic>;
-              final path = 'users/$_currentUid/vocabulary/$sid';
-              writes.add(_rest.updateWrite(path, map));
-              writes.add(_rest.serverTimeWrite(path, '_syncedAt'));
-            } catch (_) {}
-          }
-          doneIds.add(id);
+    // Mỗi doc cần ≤ 2 writes (update + serverTime transform) → chunk 200
+    // để luôn nằm dưới limit 500 writes/commit của Firestore.
+    const chunkSize = 200;
+    for (int i = 0; i < ids.length; i += chunkSize) {
+      final chunk = ids.skip(i).take(chunkSize).toList();
+      _editedSincePacked.removeAll(chunk);
+      final writes = <Map<String, dynamic>>[];
+      for (final id in chunk) {
+        if (id.startsWith(_deletedPrefix)) {
+          writes.add(_rest.deleteWrite(
+              '$user/vocabulary/${id.substring(_deletedPrefix.length)}'));
+          continue;
         }
-
-        if (writes.isNotEmpty) await _rest.commitWrites(writes);
-        for (final id in doneIds) {
-          await pendingBox.delete(id);
-        }
+        final json = vocabBox.get(id);
+        if (json == null) continue;
+        try {
+          final map = jsonDecode(json) as Map<String, dynamic>;
+          final path = '$user/vocabulary/$id';
+          writes.add(_rest.updateWrite(path, map));
+          writes.add(_rest.serverTimeWrite(path, '_syncedAt'));
+        } catch (_) {}
       }
+      if (writes.isNotEmpty) {
+        await attempt.wait(_rest.commitWrites(writes),
+            limit: kCloudCollectionTimeout);
+      }
+      await _dequeue(chunk);
+    }
 
-      // Checkpoint (giống plugin: FieldValue.serverTimestamp())
-      final cpPath = 'users/$_currentUid/vocab_meta/checkpoint';
-      await _rest.commitWrites([
+    // Checkpoint (giống plugin: FieldValue.serverTimestamp())
+    final cpPath = '$user/vocab_meta/checkpoint';
+    await attempt.wait(
+      _rest.commitWrites([
         _rest.updateWrite(cpPath, const <String, dynamic>{}),
         _rest.serverTimeWrite(cpPath, 'lastSyncedAt'),
-      ]);
+      ]),
+      limit: kCloudCollectionTimeout,
+    );
 
-      final now = DateTime.now();
-      lastSyncedAt.value = now;
-      status.value = SyncStatus.success;
-      debugPrint('✅ VocabSync (REST): flushed ${ids.length} items');
-
-      Future.delayed(const Duration(seconds: 3), () {
-        if (status.value == SyncStatus.success) status.value = SyncStatus.idle;
-      });
-    } catch (e) {
-      status.value = SyncStatus.error;
-      debugPrint('⚠️ VocabSync flush (REST) error: $e');
-    } finally {
-      _isSyncing = false;
-    }
+    lastSyncedAt.value = DateTime.now();
+    debugPrint('✅ VocabSync (REST): flushed ${ids.length} items');
+    return CloudSyncPhase.success;
   }
 
-  // ─── REST (Linux): pull từ Firestore về Hive ───────────────
-  Future<int> _pullRest({bool forceAll = false}) async {
-    if (_currentUid == null || _isSyncing) return 0;
-    try {
-      if (!await _hasNetwork()) return 0;
-
-      final vocabBox = Hive.isBoxOpen(_vocabBoxName)
-          ? Hive.box<String>(_vocabBoxName)
-          : null;
-      if (vocabBox == null) return 0;
-
-      status.value = SyncStatus.syncing;
-
-      final meta =
-          await _rest.getDocument('users/$_currentUid/vocab_meta/checkpoint');
-      DateTime? lastSync;
-      final rawTs = meta?['lastSyncedAt'];
-      if (rawTs is DateTime) lastSync = rawTs;
-
-      final List<FirestoreRestDoc> docs;
-      if (lastSync != null && !forceAll && vocabBox.isNotEmpty) {
-        // Chỉ lấy những bản ghi có _syncedAt mới hơn checkpoint
-        docs = await _rest.runQuery(
-          parentPath: 'users/$_currentUid',
-          collectionId: 'vocabulary',
-          filterField: '_syncedAt',
-          filterAfter: lastSync,
-        );
-      } else {
-        docs = await _rest.listCollection('users/$_currentUid/vocabulary');
-      }
-
-      if (docs.isEmpty) {
-        status.value = SyncStatus.idle;
-        return 0;
-      }
-
-      int updated = 0;
+  /// Kéo những từ mới hơn checkpoint về Hive (hoặc tất cả khi [forceAll]).
+  /// Trả về số từ đã ghi xuống máy; lỗi mạng thì [status] là `error`.
+  Future<int> pullFromFirestore({bool forceAll = false}) async {
+    if (_currentUid == null || !Hive.isBoxOpen(_vocabBoxName)) return 0;
+    var updated = 0;
+    await _cloud.run(isPull: true, (attempt) async {
+      final vocabBox = Hive.box<String>(_vocabBoxName);
+      final all = forceAll || vocabBox.isEmpty;
+      final docs = _useRestSync
+          ? await _fetchRest(attempt, all)
+          : await _fetchPlugin(attempt, all);
       for (final doc in docs) {
         if (await _applyPulledDoc(doc.id, doc.data, vocabBox)) updated++;
+        attempt.ensureCurrent();
       }
-
-      if (updated > 0) {
-        lastSyncedAt.value = DateTime.now();
-      }
-
-      status.value = SyncStatus.success;
-      debugPrint(
-          '✅ VocabSync (REST): pulled ${docs.length} docs, $updated applied');
-
-      Future.delayed(const Duration(seconds: 3), () {
-        if (status.value == SyncStatus.success) status.value = SyncStatus.idle;
-      });
-
-      return updated;
-    } catch (e) {
-      status.value = SyncStatus.error;
-      debugPrint('⚠️ VocabSync pull (REST) error: $e');
-      return 0;
-    }
+      debugPrint('✅ VocabSync: pulled ${docs.length} docs, $updated applied');
+      if (updated > 0) lastSyncedAt.value = DateTime.now();
+      return docs.isEmpty ? CloudSyncPhase.idle : CloudSyncPhase.success;
+    });
+    return updated;
   }
 
-  Future<int> pullFromFirestore({bool forceAll = false}) async {
-    if (_currentUid == null || _isSyncing) return 0;
-    if (_useRestSync) return _pullRest(forceAll: forceAll);
-    try {
-      if (!await _hasNetwork()) return 0;
+  Future<List<FirestoreRestDoc>> _fetchPlugin(
+      CloudSyncAttempt attempt, bool all) async {
+    final user = db.collection('users').doc(_currentUid);
+    final meta = await attempt.wait(
+        user.collection('vocab_meta').doc('checkpoint').get(kFromServer));
+    final lastSync = meta.data()?['lastSyncedAt'] as Timestamp?;
+    _adoptCheckpoint(lastSync?.toDate());
 
-      final vocabBox = Hive.isBoxOpen(_vocabBoxName)
-          ? Hive.box<String>(_vocabBoxName)
-          : null;
-      if (vocabBox == null) return 0;
-
-      status.value = SyncStatus.syncing;
-
-      final firestore = db;
-      final meta = await firestore
-          .collection('users')
-          .doc(_currentUid)
-          .collection('vocab_meta')
-          .doc('checkpoint')
-          .get();
-
-      Query<Map<String, dynamic>> query =
-          firestore.collection('users').doc(_currentUid).collection('vocabulary');
-
-      final lastSync = meta.data()?['lastSyncedAt'] as Timestamp?;
-      if (lastSync != null && !forceAll && vocabBox.isNotEmpty) {
-        // Chỉ lấy những bản ghi có _syncedAt mới hơn checkpoint nếu không forceAll và local có dữ liệu
-        query = query.where('_syncedAt', isGreaterThan: lastSync);
-      }
-
-      final snapshot = await query.get();
-      if (snapshot.docs.isEmpty) {
-        status.value = SyncStatus.idle;
-        return 0;
-      }
-
-      int updated = 0;
-      for (final doc in snapshot.docs) {
-        final remoteData = Map<String, dynamic>.from(doc.data());
-        if (await _applyPulledDoc(doc.id, remoteData, vocabBox)) updated++;
-      }
-
-      if (updated > 0) {
-        lastSyncedAt.value = DateTime.now();
-      }
-
-      status.value = SyncStatus.success;
-      debugPrint('✅ VocabSync: pulled $updated words');
-
-      Future.delayed(const Duration(seconds: 3), () {
-        if (status.value == SyncStatus.success) status.value = SyncStatus.idle;
-      });
-
-      return updated;
-    } catch (e) {
-      status.value = SyncStatus.error;
-      debugPrint('⚠️ VocabSync pull error: $e');
-      return 0;
+    Query<Map<String, dynamic>> query = user.collection('vocabulary');
+    if (lastSync != null && !all) {
+      // Chỉ lấy những bản ghi có _syncedAt mới hơn checkpoint
+      query = query.where('_syncedAt', isGreaterThan: lastSync);
     }
+    final snapshot = await attempt.wait(query.get(kFromServer),
+        limit: kCloudCollectionTimeout);
+    return [
+      for (final doc in snapshot.docs)
+        FirestoreRestDoc(doc.id, Map<String, dynamic>.of(doc.data())),
+    ];
+  }
+
+  Future<List<FirestoreRestDoc>> _fetchRest(
+      CloudSyncAttempt attempt, bool all) async {
+    final user = 'users/$_currentUid';
+    final meta =
+        await attempt.wait(_rest.getDocument('$user/vocab_meta/checkpoint'));
+    final lastSync = meta?['lastSyncedAt'];
+    _adoptCheckpoint(lastSync is DateTime ? lastSync : null);
+
+    return attempt.wait(
+      lastSync is DateTime && !all
+          ? _rest.runQuery(
+              parentPath: user,
+              collectionId: 'vocabulary',
+              filterField: '_syncedAt',
+              filterAfter: lastSync,
+            )
+          : _rest.listCollection('$user/vocabulary'),
+      limit: kCloudCollectionTimeout,
+    );
   }
 
   Future<void> pushAll() async {
@@ -532,14 +461,17 @@ class VocabSyncService {
     int? cloudCount;
     if (_currentUid != null) {
       try {
-        if (await _hasNetwork()) {
+        if (await hasCloudNetwork()) {
           final docs = _useRestSync
-              ? await _rest.listCollection('users/$_currentUid/vocabulary')
+              ? await _rest
+                  .listCollection('users/$_currentUid/vocabulary')
+                  .timeout(kCloudCollectionTimeout)
               : (await db
                       .collection('users')
                       .doc(_currentUid)
                       .collection('vocabulary')
-                      .get())
+                      .get(kFromServer)
+                      .timeout(kCloudCollectionTimeout))
                   .docs;
           cloudCount = docs.length;
         }

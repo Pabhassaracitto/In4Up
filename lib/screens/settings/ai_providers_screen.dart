@@ -2423,6 +2423,9 @@ class _CloudSyncSection extends StatelessWidget {
         final mm = d.minute.toString().padLeft(2, '0');
         return '${context.uiText("Đã đồng bộ")} ${d.day}/${d.month} $hh:$mm';
       case AiSettingsSyncState.error:
+        if (st.isNetworkError) {
+          return context.uiText('Lỗi mạng — kiểm tra kết nối rồi thử lại');
+        }
         final detail = st.message;
         return detail == null
             ? context.uiText('Đồng bộ lỗi')

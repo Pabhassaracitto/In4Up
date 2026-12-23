@@ -14,6 +14,7 @@ import 'package:in4up/features/mascot/mascot_stage_preference.dart';
 import 'package:in4up/features/mascot/widgets/mascot_bubble.dart';
 import 'package:in4up/features/mascot/widgets/reader_mascot_dock.dart';
 import 'package:in4up/features/pdf_reader/services/reader_chrome_auto_hide.dart';
+import 'package:in4up/features/pdf_reader/widgets/reader_bottom_fade.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -199,27 +200,91 @@ void main() {
     });
   });
 
-  testWidgets('thanh đọc: tự ẩn sau nhịp nghỉ, chạm thì đếm lại, dispose sạch',
+  testWidgets('thanh đọc: mờ sau nhịp nghỉ, chạm gọi về, tạm dừng hiện lại',
       (tester) async {
-    var hidden = 0;
-    final autoHide = ReaderChromeAutoHide(onHide: () => hidden++);
-    autoHide.update(armed: false);
+    var faded = 0;
+    var covered = false;
+    final autoHide = ReaderChromeAutoHide(
+      onFade: () => faded++,
+      canFade: () => !covered,
+    );
+    autoHide.update(eligible: false);
     await tester.pump(const Duration(seconds: 10));
-    expect(hidden, 0);
+    expect(autoHide.faded, isFalse);
 
-    autoHide.update(armed: true);
+    autoHide.update(eligible: true);
     await tester.pump(const Duration(seconds: 4));
-    autoHide.update(armed: true); // rebuild không đếm lại
+    autoHide.update(eligible: true); // rebuild không đếm lại
     await tester.pump(const Duration(seconds: 1));
-    expect(hidden, 1);
+    expect(autoHide.faded, isTrue);
+    expect(faded, 1);
 
-    autoHide.poke();
-    await tester.pump(const Duration(seconds: 4));
-    autoHide.poke();
-    await tester.pump(const Duration(seconds: 4));
-    expect(hidden, 1);
+    expect(autoHide.reveal(), isTrue);
+    expect(autoHide.faded, isFalse);
+    covered = true; // đang mở sheet
+    await tester.pump(const Duration(seconds: 6));
+    expect(autoHide.faded, isFalse);
+    covered = false;
+    await tester.pump(const Duration(seconds: 5));
+    expect(autoHide.faded, isTrue);
+
+    autoHide.update(eligible: false); // tạm dừng đọc
+    expect(autoHide.faded, isFalse);
+    autoHide.update(eligible: true);
     autoHide.dispose();
     await tester.pump(const Duration(seconds: 10));
-    expect(hidden, 1);
+    expect(faded, 2);
+  });
+
+  testWidgets('thanh đáy mờ DẦN; mờ rồi thì chạm xuyên xuống trang',
+      (tester) async {
+    var page = 0;
+    var bar = 0;
+    Widget host({required bool faded}) => MaterialApp(
+          home: Scaffold(
+            body: Stack(children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => page++,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ReaderBottomFade(
+                  visible: true,
+                  faded: faded,
+                  child: GestureDetector(
+                    key: const Key('bar'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => bar++,
+                    child: const SizedBox(height: 64, width: double.infinity),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        );
+    final fade = find.descendant(
+      of: find.byType(ReaderBottomFade),
+      matching: find.byType(FadeTransition),
+    );
+    double opacity() => tester.widget<FadeTransition>(fade).opacity.value;
+
+    await tester.pumpWidget(host(faded: false));
+    final position = tester.getCenter(find.byKey(const Key('bar')));
+    await tester.tapAt(position);
+    expect(bar, 1);
+
+    await tester.pumpWidget(host(faded: true));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(opacity(), inExclusiveRange(0.05, 0.95));
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
+    await tester.tapAt(position);
+    expect(bar, 1);
+    expect(page, 1);
   });
 }

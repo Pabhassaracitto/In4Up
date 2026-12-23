@@ -585,12 +585,14 @@ void main() {
           provider.addWithAutoClassify(text: 'lưu được', meaning: 'z');
       expect(await provider.flushPendingWordSaves(entryIds: [entryB.id]),
           isTrue);
-      // A chưa retry vẫn false; id chưa từng ghi cũng false (không chứng minh).
+      // A chưa retry vẫn false. Id chưa từng có lượt ghi trong phiên này
+      // thì trung lập (không có lượt ghi nào để thất bại — entry có sẵn
+      // từ đĩa và lần lưu không đổi gì) ⇒ không tính false.
       expect(await provider.flushPendingWordSaves(entryIds: [entryA.id]),
           isFalse);
       expect(
           await provider.flushPendingWordSaves(entryIds: const ['never-saved']),
-          isFalse);
+          isTrue);
 
       // Retry cùng entry A (ghi lại qua đường lưu thật updateNotes) ⇒
       // kết quả mới nhất thắng và dữ liệu thật nằm trong Hive.

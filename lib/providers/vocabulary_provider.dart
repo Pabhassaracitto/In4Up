@@ -854,10 +854,14 @@ class VocabularyProvider extends ChangeNotifier {
   ///
   /// Truyền [entryIds] để chỉ khẳng định các entry đó (đường sheet đơn
   /// lẻ). Không truyền = mọi entry từng được ghi trong phiên này.
-  /// Entry chưa từng có lượt ghi (không có bản ghi kết quả) ⇒ `false`:
-  /// không có bằng chứng đã ghi bền thì không báo thành công. Đây là
-  /// bằng chứng ghi bền thay cho việc suy từ "addWithAutoClassify không
-  /// ném lỗi" (nó chỉ chứng minh đã thêm vào bộ nhớ).
+  /// Entry CHƯA có lượt ghi nào trong phiên này là trung lập: không có
+  /// lượt ghi để thất bại — entry có sẵn từ bản ghi trên đĩa và lần lưu
+  /// này không đổi gì (`addWithAutoClassify` không gọi `_saveWord` khi
+  /// không có thay đổi) thì vẫn bền theo bản ghi cũ. Chỉ lượt ghi đã
+  /// THỬ và lỗi mới tính `false`, và nó còn vết theo entry kể cả sau khi
+  /// future đã complete. Đây là bằng chứng ghi bền thay cho việc suy từ
+  /// "addWithAutoClassify không ném lỗi" (nó chỉ chứng minh đã thêm vào
+  /// bộ nhớ).
   Future<bool> flushPendingWordSaves({Iterable<String>? entryIds}) async {
     var ok = true;
     // Chỉ CHỜ các lượt đang bay hoàn tất (kết quả của chúng đã được ghi
@@ -870,7 +874,7 @@ class VocabularyProvider extends ChangeNotifier {
     final recorded = ids == null
         ? _saveResultByEntry.values
         : ids.map((id) => _saveResultByEntry[id]);
-    if (recorded.contains(false) || recorded.contains(null)) ok = false;
+    if (recorded.contains(false)) ok = false;
     return ok;
   }
 

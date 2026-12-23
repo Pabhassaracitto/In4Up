@@ -9,6 +9,7 @@ import 'tipitaka_source_anchor.dart';
 // hàm SM-2 DUY NHẤT. Re-export để mọi nơi import word_entry vẫn dùng được.
 import 'skill_review_data.dart';
 import '../core/theme/app_colors.dart';
+import '../features/vocab_image/vocab_media_type.dart';
 export 'skill_review_data.dart';
 
 const double kThreshold = 0.6;
@@ -467,7 +468,11 @@ class WordEntry {
   /// đang có slot 2 ⇒ slot 2 LÊN THAY (promote); xoá slot 2 chỉ xoá slot 2.
   /// Slot khác 1/2 → bỏ qua (no-op). Chuỗi trắng coi như xoá.
   void setMediaSlot(int slot, String? path) {
-    final value = (path ?? '').trim();
+    // VOCAB-SAVE-AUDIT-001 (THƯ-29): chốt hợp đồng lưu trữ ngay tại cổng ghi
+    // duy nhất — đường dẫn tuyệt đối app-private chỉ còn lưu đoạn tương đối
+    // `vocabulary_images/<file>` (xem normalizeStoredMediaPath). URL/relative
+    // giữ nguyên; chuỗi trắng vẫn là "xoá" như cũ.
+    final value = normalizeStoredMediaPath(path);
     if (slot == 1) {
       if (value.isEmpty) {
         final secondary = (imageUrl2 ?? '').trim();
@@ -709,11 +714,16 @@ class WordEntry {
         'phonetic': phonetic,
         'phoneticSource': phoneticSource,
         'example': example,
-        'imageUrl': imageUrl,
+        // VOCAB-SAVE-AUDIT-001 (THƯ-29): JSON/backup không bao giờ mang
+        // đường dẫn tuyệt đối app-private mang theo — chỉ đoạn tương đối
+        // `vocabulary_images/<file>` (hoặc URL) đi ra ngoài máy. null giữ
+        // nguyên null để file cũ không đổi hình dạng.
+        'imageUrl':
+            imageUrl == null ? null : normalizeStoredMediaPath(imageUrl),
         // VOCAB-MEDIA-003 (ADR-0013) — chỉ ghi khi có giá trị: giữ file nhỏ,
         // tương thích ngược (dữ liệu cũ không có key này đọc vẫn null).
         if (imageUrl2 != null && imageUrl2!.trim().isNotEmpty)
-          'imageUrl2': imageUrl2,
+          'imageUrl2': normalizeStoredMediaPath(imageUrl2),
         // PLAN-043 (ADR-0023) — cùng kỷ luật ghi-khi-có như imageUrl2.
         if (conceptId != null && conceptId!.trim().isNotEmpty)
           'conceptId': conceptId,

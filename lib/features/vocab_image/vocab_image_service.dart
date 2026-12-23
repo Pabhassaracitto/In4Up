@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'vocab_image_normalize.dart';
 import 'vocab_image_web_service.dart';
+import 'vocab_media_type.dart';
 
 /// Service quản lý hình ảnh cho từ vựng
 class VocabImageService {
@@ -231,9 +232,15 @@ class VocabImageService {
   Future<String?> resolvePath(String? relativePath) async {
     if (relativePath == null || relativePath.isEmpty) return null;
     final appDir = await getApplicationDocumentsDirectory();
-    final absolutePath = '${appDir.path}/$relativePath';
+    // VOCAB-SAVE-AUDIT-001 (THƯ-29): dữ liệu cũ/import có thể còn mang đường
+    // dẫn tuyệt đối app-private của máy khác/buổi cài khác. Chuẩn hoá về
+    // đoạn `vocabulary_images/<file>` rồi thử trong thư mục ảnh CỦA MÁY NÀY
+    // trước — file cùng tên ở đây thì xem được ngay, không migration.
+    final stored = normalizeStoredMediaPath(relativePath);
+    final absolutePath = '${appDir.path}/$stored';
     if (File(absolutePath).existsSync()) return absolutePath;
-    // Fallback: nếu path đã là absolute
+    // Fallback: nếu path đã là absolute và file thật còn ở đúng chỗ đó
+    // (cùng máy, cùng buổi cài) thì vẫn đọc được như trước.
     if (File(relativePath).existsSync()) return relativePath;
     return null;
   }

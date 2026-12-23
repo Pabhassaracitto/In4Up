@@ -46,3 +46,26 @@ bool isNetworkMediaUrl(String? urlOrPath) {
   final s = (urlOrPath ?? '').trim().toLowerCase();
   return s.startsWith('http://') || s.startsWith('https://');
 }
+
+/// VOCAB-SAVE-AUDIT-001 (THƯ-29) — chuẩn hoá giá trị media TRƯỚC khi ghi vào
+/// `imageUrl`/`imageUrl2` hoặc resolve để đọc:
+///
+///  * URL http(s) và relative path: giữ nguyên (đúng hợp đồng lưu trữ).
+///  * Đường dẫn TUYỆT ĐỐI của app cũ nằm dưới thư mục app-private
+///    (vd `/data/user/0/<pkg>/app_flutter/vocabulary_images/<hash>.jpg`):
+///    chỉ giữ đoạn `vocabulary_images/<file>` — phần đầu là bộ nhớ riêng
+///    của MÁY/BUỔI CÀI ĐẶT đó, chép vào JSON/backup sang máy khác là thành
+///    đường dẫn chết ("có ảnh nhưng JSON chỉ trỏ bộ nhớ riêng, chưa xem
+///    được"). File thật vẫn nằm cùng tên trong `vocabulary_images/` của
+///    máy hiện tại nên đọc lại được ngay, không cần migration.
+///  * Đường dẫn tuyệt đối NGOÀI `vocabulary_images/`: giữ nguyên — helper
+///    này không đoán nơi ở của file ngoài thư mục ảnh của app.
+String normalizeStoredMediaPath(String? value) {
+  final raw = (value ?? '').trim();
+  if (raw.isEmpty || isNetworkMediaUrl(raw)) return raw;
+  final unified = raw.replaceAll('\\', '/');
+  const segment = 'vocabulary_images/';
+  final at = unified.indexOf(segment);
+  if (at < 0) return raw;
+  return unified.substring(at);
+}

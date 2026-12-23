@@ -138,12 +138,17 @@ Iterable<String> _hardSplitLong(String sentence, int maxUnitLength) sync* {
 /// Dịch các seed của MỘT trang, tuần tự, có progress + điểm dừng.
 ///
 /// [shouldStop] cho caller hủy từ ngoài (đổi trang, đóng panel, dịch lại).
+///
+/// [usedEngine] cho biết câu vừa xong có gọi engine thật không. Câu lấy từ
+/// bản đệm không cần [delayBetween] (XLAT-CACHE-AUDIT-001); không truyền thì
+/// câu nào cũng chờ như trước.
 Future<PdfPageTranslateReport> translatePdfPageUnits({
   required int pageIndex,
   required List<PdfPageSentenceTranslation> seeds,
   required PdfSentenceTranslator translate,
   void Function(int done, int total)? onProgress,
   bool Function()? shouldStop,
+  bool Function()? usedEngine,
   Duration delayBetween = kPdfPageTranslateDelay,
   int maxConsecutiveFailures = kPdfPageTranslateMaxConsecutiveFailures,
 }) async {
@@ -205,7 +210,9 @@ Future<PdfPageTranslateReport> translatePdfPageUnits({
     }
 
     if (i < seeds.length - 1 && delayBetween > Duration.zero) {
-      await Future<void>.delayed(delayBetween);
+      await Future<void>.delayed(
+        (usedEngine?.call() ?? true) ? delayBetween : Duration.zero,
+      );
     }
   }
 

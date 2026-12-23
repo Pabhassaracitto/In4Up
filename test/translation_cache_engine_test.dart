@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/pdf_reader/services/pdf_page_translate.dart';
 import 'package:in4up/features/translation/cache/translation_cache.dart';
 import 'package:in4up/features/translation/engines/llm_mt_engine.dart';
 import 'package:in4up/features/translation/engines/translation_engine.dart';
 import 'package:in4up/features/translation/text_provider_translation.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/auto_language_identifier.dart';
+import 'package:in4up/features/web_reader/services/web_page_translation.dart';
 import 'package:in4up/models/text_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,6 +51,12 @@ class _SwappableDocument extends ChangeNotifier with TranslationMixin {
   List<TextItem> get lines => current;
 
   Future<void> saveCurrentTranslationsToCloud() async {}
+
+  /// Đường mở .lrc / .srt / STT của `TextProvider`: bỏ lượt cũ rồi thay dòng.
+  void openSubtitles(List<TextItem> next) {
+    abandonTranslationRun();
+    current = next;
+  }
 }
 
 String _sentence(int number) => 'Hello world, this is sentence number $number.';
@@ -391,6 +399,8 @@ void main() {
     test('đổi ngôn ngữ khi engine còn đang trả lời: kết quả cũ không lẫn vào',
         () async {
       await _seedCache(service, Iterable<int>.generate(count), 'JA');
+      // Vài câu tiếng Việt đã hiện ⇒ đổi đích phải tự dịch lại.
+      await _seedCache(service, [0, 1, 2], 'VI');
       final seeded = engine.calls;
       final gate = Completer<void>();
       final entered = Completer<void>();
@@ -445,6 +455,72 @@ void main() {
       expect(engine.calls, 1, reason: 'lượt cũ không dịch tiếp tài liệu mới');
       expect(reader.isTranslating, isFalse);
       reader.dispose();
+    });
+
+    test('mở phụ đề khác khi đang dịch: lượt cũ bị bỏ, tài liệu mới dịch được '
+        'ngay', () async {
+      final reader = _SwappableDocument()..translationServiceForTest = service;
+      await reader.setTranslationSourceLanguage('EN',
+          retranslateExisting: false);
+      reader.current = [
+        for (var i = 0; i < 3; i++) TextItem(id: 'a$i', content: _sentence(i)),
+      ];
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      engine
+        ..waitFor = gate.future
+        ..onCall = () {
+          if (!entered.isCompleted) entered.complete();
+        };
+      final oldRun = reader.translateAll();
+      await entered.future;
+      final revision = reader.translationDocumentRevision;
+
+      reader.openSubtitles([
+        for (var i = 100; i < 102; i++)
+          TextItem(id: 'b$i', content: _sentence(i)),
+      ]);
+      expect(reader.isTranslating, isFalse);
+      expect(reader.translationDocumentRevision, revision + 1);
+      final newRun = reader.translateAll();
+      expect(reader.isTranslating, isTrue);
+      gate.complete();
+      await Future.wait([oldRun, newRun]);
+
+      expect(engine.log, [
+        'EN>VI:${_sentence(0)}',
+        'EN>VI:${_sentence(100)}',
+        'EN>VI:${_sentence(101)}',
+      ]);
+      _expectTranslated(reader, 'VI');
+      expect(reader.translationStatus, TranslationRunStatus.succeeded);
+      reader.dispose();
+    });
+
+    test('«Thử lại»: dịch thường chỉ làm câu thiếu, «Dịch lại tất cả» thì làm '
+        'lại hết', () async {
+      await _seedCache(service, [0], 'VI');
+      engine.succeeds = false;
+      await doc.prepare(service, count: 2);
+      await doc.translateAll();
+      expect(doc.translationStatus, TranslationRunStatus.partial);
+      engine
+        ..succeeds = true
+        ..log.clear();
+      await doc.retryTranslation();
+      expect(engine.log, ['EN>VI:${_sentence(1)}']);
+      _expectTranslated(doc, 'VI');
+
+      engine.succeeds = false;
+      await doc.translateAll(forceRetranslate: true);
+      expect(doc.translationStatus, TranslationRunStatus.failed);
+      _expectTranslated(doc, 'VI'); // lỗi không xoá bản dịch đang có
+      engine
+        ..succeeds = true
+        ..log.clear();
+      await doc.retryTranslation();
+      expect(engine.log,
+          ['EN>VI:${_sentence(0)}', 'EN>VI:${_sentence(1)}']);
     });
 
     test('engine hỏng: câu có bản đệm vẫn hiện đủ, dừng sau 5 lỗi; dịch tiếp '
@@ -585,6 +661,39 @@ void main() {
           greaterThan(const Duration(milliseconds: 140)),
           reason: 'câu gọi engine thật vẫn giữ nhịp');
       service.dispose();
+    });
+
+    test('trang PDF và trang web: chỉ chờ sau đoạn gọi engine thật', () async {
+      const delay = Duration(milliseconds: 100);
+      final texts = [for (var i = 0; i < 32; i++) _sentence(i)];
+      for (final usedEngine in [false, true]) {
+        final units = usedEngine ? texts.take(4).toList() : texts;
+        final clock = Stopwatch()..start();
+        final pdf = await translatePdfPageUnits(
+          pageIndex: 0,
+          seeds: ocrTextToTranslationSeeds(0, units.join('\n\n')),
+          translate: (text) async => _expected(text, 'VI'),
+          usedEngine: () => usedEngine,
+          delayBetween: delay,
+        );
+        final pdfTime = clock.elapsed;
+        clock.reset();
+        final web = await translateWebPageUnits(
+          units: units,
+          translate: (text) async => _expected(text, 'VI'),
+          usedEngine: () => usedEngine,
+          delayBetween: delay,
+        );
+        final webTime = clock.elapsed;
+
+        final expected = [for (final text in units) _expected(text, 'VI')];
+        expect(pdf.translations.map((unit) => unit.translation), expected);
+        expect(web.translations.map((unit) => unit.translation), expected);
+        for (final elapsed in [pdfTime, webTime]) {
+          expect(elapsed > const Duration(milliseconds: 280), usedEngine,
+              reason: 'usedEngine=$usedEngine, $elapsed');
+        }
+      }
     });
 
     test('câu lẫn hai ngôn ngữ đọc lại được phần đã dịch', () async {

@@ -82,6 +82,19 @@ class TranslationResult {
     this.route,
   });
 
+  /// Kết quả này có tốn một lượt gọi engine không?
+  ///
+  /// XLAT-CACHE-AUDIT-001: nhịp chờ giữa hai câu chỉ để giữ quota engine thật.
+  /// Bản đệm, câu cùng ngôn ngữ, ô trống hay link không gọi engine nào ⇒
+  /// không có gì phải chờ.
+  bool get usedEngine => !const <String>{
+        'cache',
+        'same-language',
+        'skip',
+        'link-only',
+        'cancelled',
+      }.contains(engineName);
+
   factory TranslationResult.success({
     required String original,
     required String translated,

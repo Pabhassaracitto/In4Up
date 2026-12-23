@@ -27,6 +27,34 @@ import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
 import 'pdf_ocr_sheet.dart';
 import '../../../core/theme/tab_palette.dart';
+
+/// Giá trị cho `LinearProgressIndicator` của thanh đọc to (PDF-SPEECH-AUDIT-001,
+/// triệu chứng 1 — Owner 1.40.7+52: "đường thẳng cứ chạy ánh sáng xanh liên tục
+/// như đang tải mãi; chỉ khi bấm phát âm thanh thì nó mới ngưng load").
+///
+/// `null` ở `LinearProgressIndicator` = indeterminate: đoạn sáng quét đi quét
+/// lại vô hạn. Trước đây idle cũng rơi vào `null` (điều kiện cũ chỉ cho giá trị
+/// khi `active && totalCues > 0`) ⇒ chưa bấm gì, đường tiến độ đã "đang tải"
+/// mãi mãi. Hợp đồng mới:
+///  - chưa mở phiên (`!active`) → `0.0` determinate (rỗng, đứng yên);
+///  - phiên đang nạp mà chưa trích được câu nào (`totalCues == 0`) → `null`
+///    (indeterminate hợp lệ trong chốc lát; `extractSentences` đã có timeout
+///    12s nên không quay vô hạn được nữa);
+///  - đang phát/tạm dừng → phân số `(readingCueIndex + 1) / totalCues`,
+///    kẹp trong [0, 1].
+double? pdfTtsProgressValue({
+  required bool active,
+  required int totalCues,
+  required int readingCueIndex,
+}) {
+  if (!active) return 0.0;
+  if (totalCues <= 0) return null;
+  final value = (readingCueIndex + 1) / totalCues;
+  if (value < 0) return 0.0;
+  if (value > 1) return 1.0;
+  return value;
+}
+
 class PdfTtsBar extends StatelessWidget {
   final PdfReaderController controller;
   final VoidCallback? onUserInteraction;
@@ -108,10 +136,13 @@ class PdfTtsBar extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
-                    value: active && controller.totalCues > 0
-                        ? ((controller.readingCueIndex + 1) /
-                            controller.totalCues)
-                        : null,
+                    // PDF-SPEECH-AUDIT-001: idle phải là 0.0 determinate chứ
+                    // không phải null (null = quét sáng vô hạn như đang tải).
+                    value: pdfTtsProgressValue(
+                      active: active,
+                      totalCues: controller.totalCues,
+                      readingCueIndex: controller.readingCueIndex,
+                    ),
                     minHeight: 3,
                     backgroundColor: Colors.white12,
                     valueColor:

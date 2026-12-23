@@ -1228,7 +1228,8 @@ jobs:
                    test/pdf_reader/pdf_batch_ocr_test.dart \
                    test/pdf_reader/pdf_page_translate_test.dart \
                    test/pdf_reader/pdf_sentence_splitting_test.dart \
-                   test/pdf_reader/pdf_tts_reading_seam_test.dart; do
+                   test/pdf_reader/pdf_tts_reading_seam_test.dart \
+                   test/pdf_reader/pdf_tts_bar_progress_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

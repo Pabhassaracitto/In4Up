@@ -95,3 +95,4 @@ Quá **2 lượt** không có trả lời ⇒ bên gửi **tự chọn phương 
 `⚠️ tự quyết vì quá hạn` trong file rồi làm tiếp. Không dừng cả dây chuyền vì
 một câu hỏi treo.
 | `VOCAB-CUTOUT-001` | `arena/b6e60f65-in4up` | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem VOCAB-CUTOUT-001` — **Từ vựng ảnh / Around Me**: crop vật chính thủ công trước khi tách nền + tách nền trắng `#FFFFFF` (tái dụng service `background_removal` có sẵn), preview trước/sau (trắng và alpha), giữ ảnh gốc, hoàn tác, fallback giữ ảnh gốc khi segmentation thất bại | 🟡 **mới nhận — đang làm** | — | — | — |
+| `MEMORY-REVIEW-AUDIT-001` | `arena/98ffdb7d-in4up` | THƯ-30: Nhớ/Hiểu — ôn tập graph + điều hướng nguồn PDF (audit 1.40.7+52) | 🟡 **mới nhận — chờ làm** | — | — | phối hợp THƯ-29 (wordlist) · thiếu Flutter/Dart SDK + máy Android thật để QA |

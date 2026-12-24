@@ -1,3 +1,5 @@
+import 'loop_advance.dart';
+
 class LoopPresets {
   LoopPresets._(); // Không cho khởi tạo
 

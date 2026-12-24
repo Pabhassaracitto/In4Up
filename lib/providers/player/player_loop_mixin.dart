@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../audio/audio_player_service.dart';
+import '../../models/loop_advance.dart';
 import '../../models/playback_state.dart';
 import '../../models/repeat_mode.dart';
 import '../../services/storage_service.dart';
@@ -65,6 +66,9 @@ mixin PlayerLoopMixin on ChangeNotifier {
 
   /// Trạng thái lặp ba chiều (LISTEN-REPEAT-001) — đầu đọc duy nhất cho UI.
   RepeatMode get repeatMode => _repeatMode;
+
+  /// Chế độ nút lặp tiếp (THƯ-39) — đầu đọc duy nhất cho UI.
+  LoopAdvanceMode get loopAdvanceMode => _loopAdvanceMode;
 
   /// Bộ đếm cũ `repeatTrack` giờ là alias của [RepeatMode.one]: "lặp bài
   /// hiện tại khi hết bài". Giữ tên để caller cũ (điều phối hoàn thành) không

@@ -1209,6 +1209,9 @@ class PdfReaderController extends ChangeNotifier {
   final Map<int, List<PdfPageSentenceTranslation>> _pageTranslations = {};
   static const int _kPageTranslationCacheLimit = 6;
 
+  /// Ngôn ngữ đích của MỌI trang trong [_pageTranslations].
+  String? _pageTranslationsTarget;
+
   bool _pageTranslatePanelVisible = false;
   bool _isTranslatingPage = false;
   double _pageTranslateProgress = 0;
@@ -1236,7 +1239,18 @@ class PdfReaderController extends ChangeNotifier {
     }
   }
 
+  /// XLAT-CACHE-AUDIT-001: bản đệm trang chỉ khoá theo số trang. Đổi đích (ở
+  /// đây hay ở Tab Đọc) mà chỉ xoá trang đang xem thì lật sang trang khác vẫn
+  /// hiện bản dịch của ngôn ngữ cũ ⇒ bỏ hết; TranslationCache bên dưới vẫn giữ
+  /// từng câu theo ngôn ngữ nên đổi lại không phải gọi engine.
+  void _dropPageTranslationsOfOtherTarget() {
+    final target = TranslationService().targetLang;
+    if (_pageTranslationsTarget != target) _pageTranslations.clear();
+    _pageTranslationsTarget = target;
+  }
+
   void showPageTranslatePanel() {
+    _dropPageTranslationsOfOtherTarget();
     _pageTranslatePanelVisible = true;
     _pageTranslateError = null;
     notifyListeners();
@@ -1246,13 +1260,14 @@ class PdfReaderController extends ChangeNotifier {
   }
 
   /// AUDIT v1.30.1 (mục 2): ngôn ngữ ĐÍCH vừa đổi ⇒ bản dịch của trang đang
-  /// hiện là của ngôn ngữ cũ. Xoá cache của trang đó và dịch lại NGAY (chỉ khi
+  /// hiện là của ngôn ngữ cũ. Xoá cache trang và dịch lại NGAY (chỉ khi
   /// panel đang mở — đóng panel thì lần mở sau `showPageTranslatePanel` tự dịch
   /// bằng ngôn ngữ mới).
   Future<void> retranslateCurrentPage() async {
     final doc = _document;
     if (doc == null) return;
     if (_currentPage < 0 || _currentPage >= doc.pages.length) return;
+    _dropPageTranslationsOfOtherTarget();
     _pageTranslations.remove(_currentPage);
     notifyListeners();
     if (_pageTranslatePanelVisible) {
@@ -1280,6 +1295,7 @@ class PdfReaderController extends ChangeNotifier {
     final doc = _document;
     if (doc == null) return;
     final pageIndex = _currentPage.clamp(0, doc.pages.length - 1);
+    _dropPageTranslationsOfOtherTarget();
     if (!force &&
         (_pageTranslations[pageIndex]?.isNotEmpty ?? false)) {
       return;
@@ -1325,11 +1341,18 @@ class PdfReaderController extends ChangeNotifier {
       // 2) Dịch tuần tự qua TranslationService (cache → online → offline,
       // glossary protect-tokens đã ở trong pipeline của translateText).
       final service = TranslationService();
+      // Chốt đích cho cả trang: đổi ngôn ngữ giữa chừng không được cho ra một
+      // trang nửa tiếng này nửa tiếng kia.
+      final target = service.targetLang;
+      var usedEngine = true;
       final report = await translatePdfPageUnits(
         pageIndex: pageIndex,
         seeds: seeds,
+        usedEngine: () => usedEngine,
         translate: (text) async {
-          final result = await service.translateText(text);
+          final result =
+              await service.translateText(text, targetLang: target);
+          usedEngine = result.usedEngine;
           return (result.isSuccess && result.translatedText.trim().isNotEmpty)
               ? result.translatedText
               : null;
@@ -1339,10 +1362,18 @@ class PdfReaderController extends ChangeNotifier {
           _pageTranslateProgress = total <= 0 ? 1 : done / total;
           notifyListeners();
         },
-        shouldStop: () => runId != _pageTranslateRunId,
+        shouldStop: () =>
+            runId != _pageTranslateRunId || service.targetLang != target,
       );
       if (runId != _pageTranslateRunId) return;
+      if (service.targetLang != target) {
+        // Đích đổi từ nơi khác (Tab Đọc, YouTube) nên không ai gọi
+        // retranslateCurrentPage(): tự dịch lại thay vì để panel trống.
+        await translateCurrentPage(force: true);
+        return;
+      }
 
+      _dropPageTranslationsOfOtherTarget();
       _pageTranslations[pageIndex] = report.translations;
       _trimPageTranslationCache(pageIndex);
       if (report.translations.every((t) => !t.hasTranslation)) {
@@ -1350,7 +1381,9 @@ class PdfReaderController extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('PdfReaderController: translateCurrentPage error: $e');
-      _pageTranslateError = 'translate_failed';
+      if (runId == _pageTranslateRunId) {
+        _pageTranslateError = 'translate_failed';
+      }
     } finally {
       if (runId == _pageTranslateRunId) {
         _isTranslatingPage = false;
@@ -1871,6 +1904,8 @@ class PdfReaderController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    // Bản dịch trang về muộn cũng vậy, và câu còn lại không gọi engine nữa.
+    _pageTranslateRunId++;
     // Đổi phiên trước khi tháo: callback TTS đến muộn không được đụng vào
     // controller đã dispose (notifyListeners sau dispose = crash).
     _speedRestart?.cancel();

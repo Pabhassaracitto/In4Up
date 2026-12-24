@@ -100,11 +100,15 @@ Iterable<String> _splitLongSentence(String sentence, int maxUnitLength) sync* {
 
 /// Translates units sequentially (online engines are rate-limited), reporting
 /// partial results as they complete. [shouldStop] is checked between requests.
+///
+/// [usedEngine] tells whether the last unit really hit an engine; cached units
+/// do not need [delayBetween] (XLAT-CACHE-AUDIT-001). Omitted = always wait.
 Future<WebPageTranslateReport> translateWebPageUnits({
   required List<String> units,
   required WebUnitTranslator translate,
   WebTranslationUnitCallback? onUnit,
   bool Function()? shouldStop,
+  bool Function()? usedEngine,
   Duration delayBetween = kWebPageTranslationDelay,
   int maxConsecutiveFailures = kWebPageTranslationMaxConsecutiveFailures,
 }) async {
@@ -160,7 +164,9 @@ Future<WebPageTranslateReport> translateWebPageUnits({
     }
 
     if (index < units.length - 1 && delayBetween > Duration.zero) {
-      await Future<void>.delayed(delayBetween);
+      await Future<void>.delayed(
+        (usedEngine?.call() ?? true) ? delayBetween : Duration.zero,
+      );
     }
   }
 

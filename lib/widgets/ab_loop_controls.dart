@@ -1178,8 +1178,10 @@ class _LoopButton extends StatelessWidget {
       onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 64,
-        height: 64,
+        // Tối thiểu 64dp thay vì cố định 64 (THƯ-39): chữ 200% làm nút A/B
+        // cao lên thay vì tràn dọc trong vòng tròn cố định.
+        constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: isActive ? color : Colors.white.withValues(alpha: 0.1),

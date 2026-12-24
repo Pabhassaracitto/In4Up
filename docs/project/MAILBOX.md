@@ -69,6 +69,7 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-39 | `LISTEN-AB-CONTEXT-001` | [Lặp A–B: tự chọn câu hoặc khoảng](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) | 📬 CHỜ NHẬN · phối hợp THU-38 |
 | THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-36 | `VOCAB-CONTEXT-LINK-001` | [Lưu từ và cụm câu kèm ngữ cảnh](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |

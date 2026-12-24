@@ -418,8 +418,12 @@ class _MainControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    // Wrap thay Row (THƯ-39): ở màn hẹp/chữ 200%, A + nội dung giữa + B tự
+    // xuống hàng thay vì tràn ngang 61px như Row spaceEvenly cũ.
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.center,
       children: [
         // Nút A
         _LoopButton(

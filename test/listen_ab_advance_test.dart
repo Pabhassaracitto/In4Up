@@ -148,24 +148,24 @@ void registerListenAbAdvanceTests() {
     test('lời xuất hiện giữa phiên: không tự đổi vùng, áp từ lần bấm tiếp',
         () async {
       await startOneTrack();
-      player.setLoop(s(12), s(18), startImmediately: false);
+      player.setLoop(s(2), s(5), startImmediately: false);
 
       // Chưa có lời: Tự động đi theo khoảng như cũ.
       var result = player.advanceLoopToNext(currentLineStarts());
       expect(result.basis, LoopAdvanceBasis.interval);
-      expect(player.loopStart, s(18));
-      expect(player.loopEnd, s(24));
+      expect(player.loopStart, s(5));
+      expect(player.loopEnd, s(8));
 
       // STT xong giữa phiên: nạp lời — vùng đang lặp giữ nguyên tuyệt đối.
       understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
-      expect(player.loopStart, s(18));
-      expect(player.loopEnd, s(24));
+      expect(player.loopStart, s(5));
+      expect(player.loopEnd, s(8));
 
-      // Lần bấm tiếp theo mới theo câu (A=18 nằm trong câu 10–20 ⇒ 20–30).
+      // Lần bấm tiếp theo mới theo câu (A=5 nằm gọn trong câu 0–10 ⇒ 10–20).
       result = player.advanceLoopToNext(currentLineStarts());
       expect(result.basis, LoopAdvanceBasis.sentence);
-      expect(player.loopStart, s(20));
-      expect(player.loopEnd, s(30));
+      expect(player.loopStart, s(10));
+      expect(player.loopEnd, s(20));
     });
 
     test('lời bị xóa giữa phiên: lần bấm tới theo khoảng, không mốc giả',

@@ -226,6 +226,9 @@ class PdfReaderController extends ChangeNotifier {
   List<PdfSentenceCue> get readingCues => _readingCues;
   int get readingCueIndex => _readingCueIndex;
   bool get isReadingActive => _ttsMachine.isActive;
+
+  /// Đang phát thật (tạm dừng ⇒ false).
+  bool get isReadingPlaying => _ttsMachine.isPlaying;
   bool get ttsAutoAdvance => _ttsAutoAdvance;
   int get totalCues => _readingCues.length;
   bool get hasReadingContent => _readingCues.isNotEmpty;

@@ -27,6 +27,8 @@ import '../mascot/mascot_context_builder.dart';
 import '../mascot/mascot_live_document.dart';
 import '../mascot/widgets/mascot_chat_sheet.dart';
 import '../mascot/widgets/reader_mascot_dock.dart';
+import 'services/reader_chrome_auto_hide.dart';
+import 'widgets/reader_bottom_fade.dart';
 import '../translation/translation_service.dart';
 import '../ocr/ocr_cancel_token.dart';
 import '../../screens/ai_chat/ai_chat_screen.dart';
@@ -325,6 +327,35 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   bool get _showBottomChrome => _showTopChrome;
 
+  // SARA-CHAT-AUDIT-001 (owner duyệt 2026-12-23): khi TTS đang phát và không
+  // bận việc gì khác, CHỈ thanh đáy mờ dần; chạm nền để hiện lại. Thanh trên
+  // giữ nguyên hành vi cũ.
+  late final ReaderChromeAutoHide _bottomAutoHide = ReaderChromeAutoHide(
+    onFade: () {
+      if (mounted) setState(() {});
+    },
+    // Sheet/menu/dialog đang mở trên reader ⇒ chưa mờ.
+    canFade: () => mounted && ModalRoute.of(context)?.isCurrent != false,
+  );
+
+  void _syncBottomAutoHide() {
+    _bottomAutoHide.update(
+      eligible: _chromeVisible &&
+          _controller.viewMode == PdfViewMode.pdfView &&
+          _controller.isReadingPlaying &&
+          !_controller.hasSelection &&
+          !_controller.pageTranslatePanelVisible &&
+          !_searchOpen &&
+          !_showWordlistPanel &&
+          !widget.writingMode &&
+          !MediaQuery.accessibleNavigationOf(context),
+    );
+  }
+
+  void _revealBottomBar() {
+    if (_bottomAutoHide.reveal()) setState(() {});
+  }
+
   void _onControllerUpdate() {
     if (!mounted) return;
     if (_controller.viewerSelectionShouldBeCleared) {
@@ -345,6 +376,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   void _showChrome() {
     if (!mounted) return;
+    _revealBottomBar();
     if (_chromeVisible) return;
     setState(() => _chromeVisible = true);
     _bumpChrome();
@@ -365,6 +397,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       _controller.clearSelection();
       return;
     }
+    // Thanh đáy đang mờ: chạm chỉ gọi nó về, không tắt luôn thanh trên.
+    if (_bottomAutoHide.reveal()) {
+      setState(() {});
+      return;
+    }
     setState(() => _chromeVisible = !_chromeVisible);
     _bumpChrome();
   }
@@ -372,6 +409,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   void dispose() {
     PdfDiagnostics.leaveReader();
+    _bottomAutoHide.dispose();
     _chromeListenable.dispose();
     _saraHost?.dispose();
     _searcher?.dispose();
@@ -757,6 +795,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   Widget _buildScaffold(BuildContext context) {
+    _syncBottomAutoHide();
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       body: Focus(
@@ -841,6 +880,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 ),
               ),
             ),
+            // SAFE-EDGE-001: dải thanh điều hướng luôn tô đúng màu canvas của
+            // chủ đề đọc. Chỉ tô DẢI ĐÓ: thanh ẩn/mờ thì lộ trang PDF, không
+            // để lại một mảng trống cao bằng thanh.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: systemBottomInset(context),
+              child: ColoredBox(color: Color(_readerTheme.surroundColorArgb)),
+            ),
             Positioned(
               left: 0,
               right: 0,
@@ -848,57 +897,39 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               // SAFE-INSET-001: PDF reader là route toàn màn hình (KHÔNG có
               // bottomNavigationBar của shell) ⇒ phải tự chừa vùng thanh điều
               // hướng hệ thống, nếu không thanh TTS bị chìm dưới gesture bar.
-              //
-              // SAFE-EDGE-001 (HUB rà 2026-12-13): `BottomSafeArea` chỉ trả
-              // `Padding` — nó KHÔNG tô nền. Trước đây dải inset đáy để lộ
-              // viewer (trang PDF trắng) trong khi scope vẫn khai bề mặt đáy là
-              // `elevated` ⇒ icon SÁNG trên nền trang TRẮNG = kém tương phản.
-              // Nay dải đó được TÔ đúng màu canvas của chủ đề đọc ⇒ bề mặt khai
-              // báo và bề mặt thật là một.
-              child: ColoredBox(
-                color: Color(_readerTheme.surroundColorArgb),
-                child: BottomSafeArea(
-                  child: IgnorePointer(
-                    ignoring: !_showBottomChrome,
-                    child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 220),
-                      offset:
-                          _showBottomChrome ? Offset.zero : const Offset(0, 1.1),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: _showBottomChrome ? 1 : 0,
-                        // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
-                        // với chrome để không che nội dung khi đọc toàn màn hình.
-                        // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
-                        // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_controller.pageTranslatePanelVisible &&
-                                _controller.viewMode == PdfViewMode.pdfView)
-                              PdfPageTranslatePanel(
-                                controller: _controller,
-                                onOpenInReadMode: _loadCurrentPageIntoReadMode,
-                              ),
-                            PdfTtsBar(
-                              controller: _controller,
-                              // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
-                              // ⇒ thanh không được cộng `padding.bottom` lần nữa.
-                              insetBottom: false,
-                              onUserInteraction: () => _showChrome(),
-                              showWordlistPanel: _showWordlistPanel,
-                              onToggleWordlist: () {
-                                _showChrome();
-                                setState(
-                                  () => _showWordlistPanel = !_showWordlistPanel,
-                                );
-                              },
-                            ),
-                          ],
+              child: BottomSafeArea(
+                child: ReaderBottomFade(
+                  visible: _showBottomChrome,
+                  faded: _bottomAutoHide.faded,
+                  onPointerDown: _revealBottomBar,
+                  // Panel "Dịch màn hình" ghép TRÊN thanh TTS: cùng ẩn/hiện
+                  // với chrome để không che nội dung khi đọc toàn màn hình.
+                  // Chỉ ở chế độ xem trang — Text Mode có đường Read Mode
+                  // đầy đủ hơn (PLAN-035 · XLAT-SCR-001).
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_controller.pageTranslatePanelVisible &&
+                          _controller.viewMode == PdfViewMode.pdfView)
+                        PdfPageTranslatePanel(
+                          controller: _controller,
+                          onOpenInReadMode: _loadCurrentPageIntoReadMode,
                         ),
+                      PdfTtsBar(
+                        controller: _controller,
+                        // SAFE-EDGE-001: dock ngoài ĐÃ là `BottomSafeArea`
+                        // ⇒ thanh không được cộng `padding.bottom` lần nữa.
+                        insetBottom: false,
+                        onUserInteraction: () => _showChrome(),
+                        showWordlistPanel: _showWordlistPanel,
+                        onToggleWordlist: () {
+                          _showChrome();
+                          setState(
+                            () => _showWordlistPanel = !_showWordlistPanel,
+                          );
+                        },
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),

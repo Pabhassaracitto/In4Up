@@ -57,6 +57,7 @@ VALID_AREAS = {
     "WIN", "CI", "TPI", "TIPI", "LHB", "MAIN", "ISSUE", "AUDIT", "CABIN",
     "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB",
+    "SYNC",  # THƯ-27 SYNC-OFFLINE-AUDIT-001 do HUB cấp.
     # THU-30 (MEMORY-REVIEW-AUDIT-001): HUB cấp mã việc mới cho lane Nhớ/SRS
     # — đăng ký vùng `MEMORY` theo đúng mục 'Bảng quyết định' của cổng.
     "MEMORY",

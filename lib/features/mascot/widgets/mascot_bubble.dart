@@ -698,10 +698,24 @@ class _MascotBubbleState extends State<MascotBubble> {
           ),
 
           // ── Nhãn LIVE & âm vị đang đọc (co giãn an toàn tới 200% cỡ chữ) ──
-          if (_isSpeaking) ...[
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxPanelW),
+          // SARA-CHAT-AUDIT-001: luôn chừa chỗ cho nhãn. Dock neo mép đáy, nên
+          // chèn/bỏ hàng này theo từng câu sẽ làm cả nhân vật nhô lên/xuống.
+          const SizedBox(height: 4),
+          Visibility(
+            key: const Key('mascot-cam-live-slot'),
+            visible: _isSpeaking,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: ConstrainedBox(
+              // Không rộng hơn khung (avatar / hàng 3 nút) để từ dài không đẩy
+              // nhân vật sang ngang khi dock neo mép phải.
+              constraints: BoxConstraints(
+                maxWidth: math.min(
+                  maxPanelW,
+                  math.max(avatarSize, MascotBubble.kMinHitTarget * 3),
+                ),
+              ),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -755,7 +769,7 @@ class _MascotBubbleState extends State<MascotBubble> {
                 ),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

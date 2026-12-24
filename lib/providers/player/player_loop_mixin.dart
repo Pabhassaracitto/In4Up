@@ -363,9 +363,17 @@ mixin PlayerLoopMixin on ChangeNotifier {
   /// câu / vùng chưa hợp lệ) giữ nguyên vùng và trả kết quả để UI báo rõ lý
   /// do theo `basis`.
   ///
-  /// Giữ nguyên các hợp đồng cũ: đang chờ khoảng lặng thì kết thúc khoảng
-  /// lặng trước (như `_advanceToNextSentence` cũ), số lần lặp/gap do
-  /// [setLoop] áp mặc định của mode như trước đây.
+  /// Nghiệm thu Hub (2026-12-24):
+  ///  * Số lần lặp và khoảng lặng người dùng đã chọn được GIỮ NGUYÊN khi
+  ///    nhảy vùng ([setLoop] mặc định sẽ ghi đè mất nếu không truyền lại);
+  ///    bộ đếm vòng của ĐOẠN MỚI bắt đầu lại từ 0 — mỗi vùng lặp là một
+  ///    phiên đếm riêng.
+  ///  * Mọi callback khoảng lặng đang chờ/đang chạy bị vô hiệu hóa TRƯỚC
+  ///    khi tính, kể cả khi kết quả không di chuyển: seek/play muộn của
+  ///    callback cũ không bao giờ ghi đè vùng/vị trí mới hay tự phát lại
+  ///    khi người dùng đang pause/đổi bài. Đang chờ gap mà bấm lặp tiếp
+  ///    thì phát tiếp từ A của vùng mới (hành vi cũ qua `toggleLoopPause`,
+  ///    nay đi qua generation mới nên an toàn).
   LoopAdvanceResult advanceLoopToNext(List<Duration> lineStarts) {
     final a = _loopStart;
     final b = _loopEnd;
@@ -383,8 +391,12 @@ mixin PlayerLoopMixin on ChangeNotifier {
       );
     }
 
-    // Đang chờ gap → kết thúc gap trước để timer không seek ngược (hành vi cũ).
-    if (_isWaitingGap) toggleLoopPause();
+    // Vô hiệu hóa callback khoảng lặng đang chờ/đang seek dở (kể cả từ
+    // toggleLoopPause) trước khi tính: generation tăng ⇒ callback cũ tự
+    // ngừng ở mốc kiểm tra tiếp theo và kéo lại đúng A hiện tại nếu seek
+    // cũ hoàn tất muộn (xem _onGapEnded) — không play sai, không seek ngược.
+    final wasGapActive = _isWaitingGap || _loopTransitioning;
+    cancelGapTimer();
 
     final result = computeNextLoopRegion(
       a: a,
@@ -394,7 +406,31 @@ mixin PlayerLoopMixin on ChangeNotifier {
       mode: _loopAdvanceMode,
     );
     if (!result.reachedEnd) {
-      setLoop(result.start, result.end, startImmediately: true);
+      // Giữ nguyên lựa chọn số lần/gap của người dùng. setLoop quy đổi
+      // repeatCount <= 0 thành mặc định của mode nên khôi phục đúng giá
+      // trị đã lưu (0 = vô hạn) ngay sau khi áp vùng mới; _loopCount do
+      // setLoop reset về 0 = quy ước bộ đếm của đoạn mới.
+      final savedMaxLoopCount = _maxLoopCount;
+      final savedGapDuration = _gapDuration;
+      setLoop(
+        result.start,
+        result.end,
+        repeatCount: savedMaxLoopCount,
+        gapSeconds: savedGapDuration,
+        startImmediately: true,
+      );
+      _maxLoopCount = savedMaxLoopCount;
+      _gapDuration = savedGapDuration;
+      if (wasGapActive && wantsPlayback) {
+        // Đang chờ khoảng lặng mà bấm lặp tiếp ⇒ phát tiếp từ A mới, như
+        // hành vi toggleLoopPause cũ nhưng qua đường an toàn.
+        unawaited(audioService.play());
+      }
+    } else if (wasGapActive && wantsPlayback) {
+      // Không di chuyển được: kết thúc khoảng lặng một cách an toàn dưới
+      // generation MỚI (callback cũ đã bị vô hiệu ở trên) — seek về A hiện
+      // tại rồi phát tiếp; pause/đổi bài sẽ bị stillCurrent chặn.
+      unawaited(_onGapEnded(_repeatGeneration, currentSongPath));
     }
     return result;
   }
@@ -437,6 +473,15 @@ mixin PlayerLoopMixin on ChangeNotifier {
         unawaited(seek(start).whenComplete(() {
           if (generation == _repeatGeneration && source == currentSongPath) {
             _loopTransitioning = false;
+          } else if (source != null &&
+              source == currentSongPath &&
+              _isLooping &&
+              _loopStart != null &&
+              _loopStart != start) {
+            // Seek vòng cũ hoàn tất muộn sau khi advance đổi vùng: kéo lại
+            // đúng A hiện tại thay vì lặng lẽ đứng ở A cũ (cùng quy ước với
+            // _onGapEnded — nghiệm thu Hub điểm 2).
+            unawaited(seek(_loopStart!));
           }
         }));
       }
@@ -461,11 +506,26 @@ mixin PlayerLoopMixin on ChangeNotifier {
     bool stillCurrent() => _isLooping && wantsPlayback && source != null &&
         source == currentSongPath && generation == _repeatGeneration;
     if (!stillCurrent() || _loopStart == null) return;
+    final start = _loopStart!;
     _gapTimer = null;
     _isWaitingGap = false;
     _loopTransitioning = true;
-    await seek(_loopStart!);
-    if (!stillCurrent()) return;
+    await seek(start);
+    if (!stillCurrent()) {
+      // Bị vô hiệu giữa chừng (advance / pause / đổi bài / xóa lặp): seek
+      // cũ có thể vừa ghi đè vị trí mới hơn khi hoàn tất muộn. Nếu vẫn cùng
+      // bài và A–B còn đó thì kéo lại đúng A hiện tại; tuyệt đối không tự
+      // phát lại — chỉ đường phát hiện tại (generation mới) được quyết định.
+      if (source != null &&
+          source == currentSongPath &&
+          _isLooping &&
+          _loopStart != null &&
+          _loopStart != start) {
+        unawaited(seek(_loopStart!));
+      }
+      if (generation == _repeatGeneration) _loopTransitioning = false;
+      return;
+    }
     _loopTransitioning = false;
     await audioService.play();
     if (stillCurrent()) notifyListeners();

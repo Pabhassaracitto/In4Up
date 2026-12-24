@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/models/audio_queue_item.dart';
+import 'package:in4up/models/loop_advance.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 import 'package:in4up/widgets/ab_loop_controls.dart';
@@ -321,6 +322,167 @@ void registerListenAbAdvanceWidgetTests() {
       await tester.pump();
       expect(player.loopAdvanceMode.name, 'interval');
       expect(tester.takeException(), isNull);
+    });
+
+    // ── Nghiệm thu Hub THƯ-39 (2026-12-24) ────────────────────────────────
+
+    testWidgets('giữ số lần + khoảng lặng khác mặc định khi bấm lặp tiếp '
+        'qua UI', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18),
+          lines: linesAt([0, 10, 20, 30, 40]));
+      player.setMaxLoopCount(5);
+      player.setGapDuration(2);
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+
+      expect(player.loopStart, s(20));
+      expect(player.maxLoopCount, 5);
+      expect(player.gapDuration, 2.0);
+    });
+
+    testWidgets('mốc đơn: Tự động báo mốc chưa đủ tin cậy; Theo câu vô '
+        'hiệu hóa + báo rõ', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18), lines: linesAt([10]));
+
+      expect(
+        find.text('Will repeat by interval — sentence markers are not '
+            'reliable enough on this track'),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(modeChip('sentence'));
+      await tester.tap(modeChip('sentence'));
+      await tester.pump();
+
+      expect(
+        find.text('By sentence: sentence markers are not reliable enough '
+            'on this track'),
+        findsOneWidget,
+      );
+      expect(advanceButtonEnabled(tester), isFalse);
+    });
+
+    testWidgets('lời xuất hiện khi đang chọn Theo khoảng: thông báo theo '
+        'khoảng, không hứa theo câu', (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+      await tester.ensureVisible(modeChip('interval'));
+      await tester.tap(modeChip('interval'));
+      await tester.pump();
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text('Synced lyrics are now available — the next repeat tap '
+            'will follow the interval.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('lời xuất hiện khi vùng ở câu cuối: thông báo câu cuối',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(42), s(48));
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text('Synced lyrics are now available — the current region '
+            'is in the last recognized sentence.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('lời rồi bị xóa trước post-frame: không báo sai',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      understand.clear();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('đổi chế độ trước post-frame: thông báo theo chế độ mới',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoopAdvanceMode(LoopAdvanceMode.interval);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text('Synced lyrics are now available — the next repeat tap '
+            'will follow the interval.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('đổi bài trước post-frame: không báo lời của bài cũ',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      final started = player.startQueue([
+        AudioQueueItem(source: 'https://example.test/ab3.mp3', title: 'ef'),
+      ]);
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        if (!player.isQueueLoading) break;
+      }
+      expect(await started, isTrue);
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('đọc lại dữ liệu lúc bấm: lời bị xóa sau build ⇒ theo '
+        'khoảng, không dùng mốc cũ', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18),
+          lines: linesAt([0, 10, 20, 30, 40]));
+
+      // Không pump: closure của lần build vẫn giữ lineStarts cũ — đường
+      // production phải đọc lại nguồn tại thời điểm bấm.
+      understand.clear();
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+
+      expect(player.loopStart, s(18));
+      expect(player.loopEnd, s(24));
+    });
+
+    testWidgets('đọc lại dữ liệu lúc bấm: đổi bài sau build ⇒ không dùng '
+        'lời bài cũ', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18),
+          lines: linesAt([0, 10, 20, 30, 40]));
+
+      // Đổi bài + đặt vùng trên bài MỚI mà không pump (UI chưa rebuild).
+      final started = player.startQueue([
+        AudioQueueItem(source: 'https://example.test/ab2.mp3', title: 'cd'),
+      ]);
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        if (!player.isQueueLoading) break;
+      }
+      expect(await started, isTrue);
+      expect(player.currentSongPath, contains('ab2.mp3'));
+      player.setLoop(s(12), s(18), startImmediately: false);
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+
+      // Mốc của bài cũ tuyệt đối không được dùng cho bài mới.
+      expect(player.loopStart, s(18));
+      expect(player.loopEnd, s(24));
     });
   });
 }

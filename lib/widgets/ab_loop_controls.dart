@@ -749,10 +749,31 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
     if (hadValid || !nowValid || !widget.player.hasLoop) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Nghiệm thu Hub (điểm 4): xác nhận lại SAU post-frame bằng trạng
+      // thái hiện tại — trước callback người dùng có thể đã đổi bài, xóa
+      // lời hoặc đổi chế độ. Thông báo dùng căn cứ THỰC TẾ của lần bấm tới
+      // (cùng preview với nút), không mặc định "theo câu".
+      final player = widget.player;
+      if (player.currentSongPath != track || !player.hasLoop) return;
+      final freshUnderstand = context.read<UnderstandProvider>();
+      if (!_hasValidMarkersNow(freshUnderstand)) return;
+      final freshLines = [
+        for (final line in freshUnderstand.lrcLines) line.timestamp,
+      ];
+      final preview = player.previewNextLoopAdvance(freshLines);
+      final String? message = switch (preview?.basis) {
+        LoopAdvanceBasis.sentence =>
+          'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.',
+        LoopAdvanceBasis.interval =>
+          'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo khoảng.',
+        LoopAdvanceBasis.lastSentence =>
+          'Đã có lời đồng bộ — vùng hiện tại đang ở câu cuối nhận diện được.',
+        _ => null,
+      };
+      if (message == null) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
-          content: Text(context.uiText(
-              'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.')),
+          content: Text(context.uiText(message)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -766,13 +787,19 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
       case LoopAdvanceBasis.sentence:
         return 'Sẽ lặp theo câu';
       case LoopAdvanceBasis.interval:
+        // Tự động rơi về khoảng: phân biệt chưa có mốc nào với mốc chưa
+        // đủ tin cậy (hasValidSentenceMarkers) để nhãn không nói sai.
         return preview.mode == LoopAdvanceMode.auto
-            ? 'Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ'
+            ? (preview.hasValidSentenceMarkers
+                ? 'Sẽ lặp theo khoảng — mốc câu chưa đủ tin cậy trên bài này'
+                : 'Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ')
             : 'Sẽ lặp theo khoảng';
       case LoopAdvanceBasis.lastSentence:
         return 'Đã ở câu cuối của bài';
       case LoopAdvanceBasis.sentenceUnavailable:
-        return 'Theo câu: chưa có lời đồng bộ hợp lệ trên bài này';
+        return preview.hasValidSentenceMarkers
+            ? 'Theo câu: mốc câu chưa đủ tin cậy trên bài này'
+            : 'Theo câu: chưa có lời đồng bộ hợp lệ trên bài này';
       case LoopAdvanceBasis.endOfFile:
         return 'Đã chạm cuối bài';
       case LoopAdvanceBasis.invalidRegion:
@@ -841,7 +868,23 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
               enabled: canMove,
               onTap: canMove
                   ? () {
-                      final result = player.advanceLoopToNext(lineStarts);
+                      // Nghiệm thu Hub (điểm 6): đọc lại nguồn tại thời
+                      // điểm BẤM — không dùng `lineStarts` của lần build
+                      // trước. Bài vừa đổi (lời chưa đồng bộ theo bài mới)
+                      // thì coi như chưa có mốc, tuyệt đối không dùng lời
+                      // của bài cũ.
+                      final freshUnderstand =
+                          context.read<UnderstandProvider>();
+                      final trackNow = player.currentSongPath;
+                      final freshLineStarts = trackNow == _trackPath
+                          ? [
+                              for (final line in freshUnderstand.lrcLines)
+                                line.timestamp,
+                            ]
+                          : <Duration>[];
+                      _trackPath = trackNow;
+                      final result =
+                          player.advanceLoopToNext(freshLineStarts);
                       // Race: lời/vùng đổi giữa preview và tap ⇒ không di
                       // chuyển thì báo rõ lý do thay vì im lặng.
                       if (result.reachedEnd) {

@@ -20,6 +20,14 @@
 // A–B từ mốc câu hợp lệ của bài đang phát rồi đi câu kế tiếp; chỉ khi không
 // có mốc hợp lệ (văn bản thuần chưa đồng bộ thời gian) mới đi theo khoảng
 // đúng B − A và UI phải báo rõ. Xem ADR-0102.
+//
+// BỔ SUNG nghiệm thu Hub (2026-12-24): phân biệt dữ liệu ĐỦ tin cậy để xác
+// định câu hiện tại/câu kế với trường hợp không đủ an toàn (một mốc đơn, A
+// trước dòng đầu, vùng A–B trải nhiều câu, câu kế là câu cuối thiếu mốc kết
+// thúc thật) — thiếu tin cậy thì Tự động đi theo khoảng và UI khai rõ,
+// Theo câu dừng tại chỗ; không bao giờ biến ước lượng (span sao chép) thành
+// mốc đáng tin. Độ dài vùng giữ NGUYÊN chính xác: theo khoảng đúng B − A,
+// theo câu đúng biên mốc — không còn nới tối thiểu 400 ms âm thầm.
 
 /// Cách nút lặp tiếp được chọn (THƯ-39) — lựa chọn của người dùng trong một
 /// phiên nghe. KHÔNG lưu qua khởi động lại app (chưa có thỏa thuận lưu vĩnh
@@ -29,9 +37,10 @@ enum LoopAdvanceMode {
   /// khoảng B − A (UI báo rõ khi rơi về khoảng).
   auto,
 
-  /// Luôn theo câu. Không có dữ liệu mốc hợp lệ ⇒ KHÔNG bịa mốc, KHÔNG âm
-  /// thầm theo khoảng: kết quả mang [LoopAdvanceBasis.sentenceUnavailable]
-  /// và vùng giữ nguyên để UI báo cho người dùng.
+  /// Luôn theo câu. Không có dữ liệu mốc hợp lệ, hoặc mốc chưa Đủ tin cậy
+  /// để xác định câu hiện tại/câu kế ⇒ KHÔNG bịa mốc, KHÔNG âm thầm theo
+  /// khoảng: kết quả mang [LoopAdvanceBasis.sentenceUnavailable] và vùng
+  /// giữ nguyên để UI báo cho người dùng.
   sentence,
 
   /// Luôn theo khoảng: A mới = B cũ, B mới = A mới + (B − A) cũ, dù có lời.
@@ -52,8 +61,9 @@ enum LoopAdvanceBasis {
   /// Đã ở câu cuối nhận diện được mà không còn câu tiếp — vùng giữ nguyên.
   lastSentence,
 
-  /// Người dùng chọn Theo câu nhưng bài không có mốc câu hợp lệ — vùng giữ
-  /// nguyên, không giả vờ theo câu.
+  /// Người dùng chọn Theo câu nhưng bài không có mốc câu hợp lệ (hoặc mốc
+  /// chưa đủ tin cậy) — vùng giữ nguyên, không giả vờ theo câu. UI phân
+  /// biệt hai sub-case qua [LoopAdvanceResult.hasValidSentenceMarkers].
   sentenceUnavailable,
 
   /// B đã chạm cuối file (khi biết thời lượng) — không còn đoạn tiếp.
@@ -106,8 +116,14 @@ class LoopAdvanceResult {
       'usedLyrics=$usedLyrics, reachedEnd=$reachedEnd)';
 }
 
-/// Độ dài tối thiểu của một vùng lặp — chặn mốc câu quá sát nhau (karaoke
-/// từng từ, hoặc 2 dòng LRC cùng giây) sinh ra vùng 0 ms làm app nhảy liên tục.
+/// Độ dài tối thiểu của một vùng lặp (hợp đồng PSRC-275 cũ).
+///
+/// Nghiệm thu Hub cho THƯ-39 (2026-12-24): hằng số KHÔNG còn được áp dụng
+/// để nới vùng — độ dài giữ nguyên CHÍNH XÁC (theo khoảng đúng B − A, theo
+/// câu đúng biên mốc) vì nới âm thầm làm sai hợp đồng (đoạn 200 ms bị thành
+/// 400 ms). Vùng 0 ms không thể sinh ra từ mốc thật vì
+/// [sanitizeLoopLineStarts] đã loại trùng và sắp xếp chặt. Constant giữ lại
+/// cho tương thích API của caller/test cũ.
 const Duration kMinLoopAdvanceSpan = Duration(milliseconds: 400);
 
 /// Trần độ dài cũ của nhánh theo khoảng (PSRC-275).
@@ -183,19 +199,43 @@ int _sentenceIndexContaining(Duration a, List<Duration> lines) {
   return containing;
 }
 
+/// Nghiệm thu Hub cho THƯ-39 — dữ liệu mốc có ĐỦ tin cậy để xác định "câu
+/// chứa A" không, trong [lines] ĐÃ làm sạch:
+///  * cần ít nhất 2 mốc — một mốc đơn không tạo thành câu có biên biết được;
+///  * A phải thuộc một câu đã xác định (không đứng trước mốc đầu tiên);
+///  * vùng [A, B) không được trải quá câu chứa A (B vượt mốc bắt đầu của câu
+///    sau) — khi đó vùng không "tương ứng" với một câu duy nhất.
+///
+/// Thiếu một điều kiện ⇒ không đủ an toàn: Tự động đi theo khoảng (UI khai
+/// rõ qua [LoopAdvanceResult.hasValidSentenceMarkers]), Theo câu dừng tại
+/// chỗ. Câu kế là câu cuối (thiếu mốc kết thúc thật) cũng thuộc nhóm chưa
+/// đủ tin cậy — xử lý ở nhánh theo câu trong [computeNextLoopRegion], không
+/// bịa B bằng độ dài đoạn cũ.
+bool _sentenceDataSufficient(Duration a, Duration b, List<Duration> lines) {
+  if (lines.length < 2) return false;
+  final idx = _sentenceIndexContaining(a, lines);
+  if (idx < 0) return false;
+  if (idx + 1 < lines.length && b > lines[idx + 1]) return false;
+  return true;
+}
+
 /// THƯ-39 — tính vùng lặp kế tiếp theo [mode].
 ///
 /// Neo của phép "theo câu" là mốc A (giữ nguyên ngữ nghĩa đã nghiệm thu ở
-/// PSRC-275 cho ca đúng biên: vùng 10–20 với mốc 10/20/30 ⇒ câu kế 20–30,
-/// vùng dài hơn một câu vẫn trượt đúng MỘT câu): xác định câu chứa A rồi lấy
-/// câu ngay sau nó làm vùng mới, đầu vùng = mốc của câu kế, cuối vùng = mốc
-/// của câu sau nữa (hoặc bắt đầu + độ dài A–B khi câu kế là câu cuối).
+/// PSRC-275 cho ca đúng biên: vùng 10–20 với mốc 10/20/30 ⇒ câu kế 20–30):
+/// xác định câu chứa A rồi lấy câu ngay sau nó làm vùng mới, đầu vùng = mốc
+/// của câu kế, cuối vùng = mốc của câu sau nữa — luôn là biên THẬT từ dữ
+/// liệu, không sao chép độ dài đoạn cũ làm B cho câu cuối.
 ///
-///   • Tự động + có mốc hợp lệ ⇒ theo câu như trên.
-///   • Tự động + không mốc hợp lệ ⇒ theo khoảng, `basis == interval`
-///     (UI báo rõ "chưa có lời đồng bộ hợp lệ" — không bịa mốc câu).
-///   • Theo câu + không mốc hợp lệ ⇒ [LoopAdvanceBasis.sentenceUnavailable],
-///     giữ nguyên vùng.
+/// Chỉ theo câu khi dữ liệu ĐỦ tin cậy (xem [_sentenceDataSufficient]) và
+/// câu kế không phải câu cuối thiếu mốc kết thúc:
+///
+///   • Tự động + đủ tin cậy ⇒ theo câu như trên.
+///   • Tự động + không mốc / chưa đủ tin cậy ⇒ theo khoảng, `basis ==
+///     interval` (UI báo rõ qua `hasValidSentenceMarkers` phân biệt "chưa có
+///     lời hợp lệ" và "mốc chưa đủ tin cậy" — không bịa mốc câu).
+///   • Theo câu + không mốc / chưa đủ tin cậy ⇒
+///     [LoopAdvanceBasis.sentenceUnavailable], giữ nguyên vùng.
 ///   • Theo khoảng ⇒ luôn dịch đúng B − A, kể cả khi có lời.
 ///   • Ở câu cuối đã nhận diện được ⇒ [LoopAdvanceBasis.lastSentence], giữ
 ///     nguyên vùng trong MỌI chế độ muốn theo câu (không lặng lẽ đổi sang
@@ -243,25 +283,36 @@ LoopAdvanceResult computeNextLoopRegion({
         return unchanged(LoopAdvanceBasis.sentenceUnavailable);
       }
     } else {
-      final nextIdx = _sentenceIndexContaining(a, validLines) + 1;
-      if (nextIdx >= validLines.length) {
-        // A đã nằm trong câu cuối của bài — không còn câu nào để nhảy.
-        // THƯ-39: giữ vùng + báo câu cuối, TUYỆT ĐỐI không rơi về khoảng.
+      // Có mốc: chỉ theo câu khi dữ liệu ĐỦ tin cậy và câu kế có mốc kết
+      // thúc thật. Mốc đơn / A trước dòng đầu / vùng trải nhiều câu / câu
+      // kế là câu cuối ⇒ chưa đủ an toàn (nghiệm thu Hub) — ước lượng
+      // không bao giờ thành mốc đáng tin.
+      final sufficient = _sentenceDataSufficient(a, b, validLines);
+      final idx = _sentenceIndexContaining(a, validLines);
+      if (sufficient && idx >= validLines.length - 1) {
+        // A đã nằm trong câu cuối nhận diện được — không còn câu nào để
+        // nhảy. THƯ-39: giữ vùng + báo câu cuối, TUYỆT ĐỐI không rơi về
+        // khoảng.
         return unchanged(LoopAdvanceBasis.lastSentence);
       }
-      final nextStart = validLines[nextIdx];
-      final nextEnd = (nextIdx + 1 < validLines.length)
-          ? validLines[nextIdx + 1]
-          : nextStart + span;
-      return LoopAdvanceResult(
-        start: nextStart,
-        end: _clampEnd(nextStart, nextEnd, duration),
-        usedLyrics: true,
-        reachedEnd: false,
-        basis: LoopAdvanceBasis.sentence,
-        mode: mode,
-        hasValidSentenceMarkers: true,
-      );
+      if (sufficient && idx + 1 < validLines.length - 1) {
+        final nextStart = validLines[idx + 1];
+        final nextEnd = validLines[idx + 2];
+        return LoopAdvanceResult(
+          start: nextStart,
+          end: _clampEnd(nextStart, nextEnd, duration),
+          usedLyrics: true,
+          reachedEnd: false,
+          basis: LoopAdvanceBasis.sentence,
+          mode: mode,
+          hasValidSentenceMarkers: true,
+        );
+      }
+      if (mode == LoopAdvanceMode.sentence) {
+        return unchanged(LoopAdvanceBasis.sentenceUnavailable);
+      }
+      // Tự động + chưa đủ tin cậy ⇒ khoảng ở dưới; hasValidSentenceMarkers
+      // vẫn true để UI báo "mốc chưa đủ tin cậy" thay vì "chưa có lời".
     }
   }
 
@@ -300,24 +351,19 @@ LoopAdvanceResult previewNextLoopRegion({
       mode: mode,
     );
 
-/// Bảo đảm vùng mới không vượt quá độ dài file khi đã biết độ dài và dài tối
-/// thiểu [kMinLoopAdvanceSpan] — nhưng KHÔNG bao giờ vượt thời lượng hay tạo
-/// đoạn 0: sát cuối file thì chấp nhận ngắn hơn tối thiểu (còn > 0) thay vì
-/// nới vượt file.
-///
-/// Thứ tự quan trọng: kẹp theo độ dài file TRƯỚC; khi nới tối thiểu mà vượt
-/// file thì giữ mốc cuối file (trước THƯ-39 nhánh này nới thẳng qua file:
-/// bắt đầu 59.9 s trong file 60 s cho ra B = 60.3 s).
+/// Kẹp mốc cuối vùng mới theo độ dài file khi đã biết độ dài — NHƯNG giữ
+/// nguyên độ dài vùng chính xác (theo khoảng đúng B − A; theo câu đúng biên
+/// mốc kế tiếp). Nghiệm thu Hub cho THƯ-39: bỏ nới tối thiểu
+/// [kMinLoopAdvanceSpan] âm thầm vì nó đổi độ dài người dùng đã đặt (đoạn
+/// 200 ms thành 400 ms). Vùng 0 không sinh được: nhánh khoảng đã chặn
+/// `B >= duration` ở trên nên đầu vùng luôn trước cuối file, nhánh theo câu
+/// lấy từ hai mốc liên tiếp đã loại trùng trong [sanitizeLoopLineStarts].
 Duration _clampEnd(Duration start, Duration end, Duration? duration) {
   var result = end;
   final known =
       (duration == null || duration <= Duration.zero) ? null : duration;
   if (known != null && known > start && result > known) {
     result = known;
-  }
-  if (result - start < kMinLoopAdvanceSpan) {
-    final minEnd = start + kMinLoopAdvanceSpan;
-    result = (known != null && minEnd > known) ? known : minEnd;
   }
   if (result < start) result = start;
   return result;

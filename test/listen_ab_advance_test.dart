@@ -9,6 +9,8 @@
 // Đăng ký vào `listen_playback_queue_test.dart` — ma trận CI chỉ chạy các
 // file liệt kê sẵn và workflow là nam châm (không thêm được).
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart' hide RepeatMode;
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/models/loop_advance.dart';
@@ -244,6 +246,189 @@ void registerListenAbAdvanceTests() {
       expect(player.loopStart, s(20));
       expect(player.repeatMode, RepeatMode.one);
       expect(player.repeatTrack, isTrue);
+    });
+
+    // ── Nghiệm thu Hub THƯ-39 (2026-12-24) ────────────────────────────────
+
+    test('advance giữ số lần + khoảng lặng đã chọn; bộ đếm đoạn mới về 0',
+        () async {
+      await startOneTrack();
+      player.setLoop(s(12), s(18),
+          repeatCount: 5, gapSeconds: 0, startImmediately: false);
+      // Đếm 2 vòng qua đường engine thật (gap 0 ⇒ seek về A, không chờ).
+      player.checkLoopPosition(s(18), s(17.9));
+      await Future<void>.delayed(Duration.zero);
+      player.checkLoopPosition(s(18), s(17.9));
+      await Future<void>.delayed(Duration.zero);
+      expect(player.loopCount, 2);
+
+      player.setGapDuration(2); // khác mặc định của mode (0) — phải giữ
+      final result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.reachedEnd, isFalse);
+      expect(player.maxLoopCount, 5);
+      expect(player.gapDuration, 2.0);
+      // Quy ước đã chốt: đoạn mới là phiên đếm mới (_loopCount reset).
+      expect(player.loopCount, 0);
+    });
+
+    test('advance giữ vô hạn (0 lần) — setLoop không áp mặc định lên lựa '
+        'chọn của người dùng', () async {
+      await startOneTrack();
+      player.setLoop(s(12), s(18),
+          repeatCount: 5, gapSeconds: 0, startImmediately: false);
+      player.setMaxLoopCount(0);
+
+      player.advanceLoopToNext(currentLineStarts());
+
+      expect(player.maxLoopCount, 0);
+    });
+
+    test('span ngắn theo khoảng giữ đúng B−A qua player (1.0–1.2 ⇒ '
+        '1.2–1.4, không nới 400 ms)', () async {
+      await startOneTrack();
+      player.setLoop(s(1), s(1.2), startImmediately: false);
+
+      final result = player.advanceLoopToNext(currentLineStarts());
+
+      expect(result.basis, LoopAdvanceBasis.interval);
+      expect(player.loopStart, s(1.2));
+      expect(player.loopEnd, s(1.4));
+    });
+
+    test('dữ liệu không đủ tin cậy qua player: vùng trải nhiều câu ⇒ '
+        'khoảng khai rõ; mốc đơn + Theo câu ⇒ dừng', () async {
+      await startOneTrack();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(25), startImmediately: false);
+
+      var result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.basis, LoopAdvanceBasis.interval);
+      expect(result.hasValidSentenceMarkers, isTrue);
+      expect(player.loopStart, s(25));
+      expect(player.loopEnd, s(38));
+
+      understand.loadLrcLines(linesAt([10]));
+      player.setLoopAdvanceMode(LoopAdvanceMode.sentence);
+      player.setLoop(s(12), s(18), startImmediately: false);
+      result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.basis, LoopAdvanceBasis.sentenceUnavailable);
+      expect(player.loopStart, s(12));
+      expect(player.loopEnd, s(18));
+    });
+
+    test('đang chờ khoảng lặng bấm lặp tiếp: không seek A cũ, phát tiếp '
+        'từ A mới, timer cũ bị hủy', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.3, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+      final seekCountBefore = audio.seeks.length;
+      final playsBefore = audio.plays.length;
+
+      final result = player.advanceLoopToNext(currentLineStarts());
+
+      expect(result.basis, LoopAdvanceBasis.sentence);
+      expect(player.loopStart, s(20));
+      // Đường cũ qua toggleLoopPause seek về A cũ (12) trước rồi mới tới
+      // A mới — đường an toàn chỉ seek A mới.
+      expect(audio.seeks.sublist(seekCountBefore), [s(20)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.plays.length, greaterThan(playsBefore));
+
+      // Timer gap cũ (0.3 s) đã bị hủy: chờ quá hạn không seek thêm.
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      expect(audio.seeks.sublist(seekCountBefore), [s(20)]);
+      expect(player.loopStart, s(20));
+      expect(player.isWaitingGap, isFalse);
+    });
+
+    test('race gap: seek cũ treo completer, advance xong hoàn tất muộn '
+        'không ghi đè vị trí, không play sai', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+
+      // Người dùng bỏ qua khoảng lặng: _onGapEnded bắt đầu seek A cũ
+      // nhưng seek bị treo trên completer để điều khiển thứ tự hoàn thành.
+      final gate = Completer<void>();
+      audio.seekGate = gate;
+      player.toggleLoopPause();
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.seeks, contains(s(12)));
+      expect(player.isWaitingGap, isFalse);
+
+      // Bấm lặp tiếp khi seek cũ đang treo:
+      final result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.basis, LoopAdvanceBasis.sentence);
+      expect(player.loopStart, s(20));
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.currentState.position, s(20));
+      final playsBefore = audio.plays.length;
+
+      // Seek cũ hoàn tất MUỘN (đảo thứ tự): callback cũ đã bị vô hiệu —
+      // không ghi đè vị trí về 12, không tự play thêm.
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.currentState.position, s(20));
+      expect(audio.plays.length, playsBefore);
+      expect(player.loopStart, s(20));
+      expect(player.loopEnd, s(30));
+    });
+
+    test('race gap khi advance không di chuyển: callback cũ bị vô hiệu, '
+        'không play thừa', () async {
+      await startOneTrack();
+      await player.play();
+      player.setLoopAdvanceMode(LoopAdvanceMode.sentence);
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+
+      final gate = Completer<void>();
+      audio.seekGate = gate;
+      player.toggleLoopPause();
+      await Future<void>.delayed(Duration.zero);
+
+      final playsBefore = audio.plays.length;
+      final result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.basis, LoopAdvanceBasis.sentenceUnavailable);
+      expect(player.loopStart, s(12));
+      await Future<void>.delayed(Duration.zero);
+      // Kết thúc khoảng lặng an toàn đã phát tiếp đúng một lần từ A.
+      expect(audio.plays.length, playsBefore + 1);
+      expect(audio.currentState.position, s(12));
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.plays.length, playsBefore + 1);
+      expect(audio.currentState.position, s(12));
+    });
+
+    test('pause trong gap rồi advance: không tự phát lại', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+      await player.pause();
+      final playsBefore = audio.plays.length;
+
+      final result = player.advanceLoopToNext(currentLineStarts());
+
+      expect(result.basis, LoopAdvanceBasis.sentence);
+      expect(player.loopStart, s(20));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.plays.length, playsBefore);
     });
   });
 }

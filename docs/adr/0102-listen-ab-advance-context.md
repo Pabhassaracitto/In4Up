@@ -67,3 +67,35 @@ vùng trong lòng câu cuối 42–48 ⇒ 48–54 lặng lẽ, không báo câu 
   câu cuối/cận cuối, mốc trùng/lệch thứ tự/âm/chồng/ngoài thời lượng, đổi bài
   và thêm lời giữa phiên, ba chế độ.
 - Chưa kiểm trên máy Android thật (sandbox không có thiết bị): ghi rõ trong PR.
+
+## Bổ sung sau nghiệm thu Hub (2026-12-24, PR #392)
+
+1. **Giữ cấu hình khi nhảy vùng:** `advanceLoopToNext` truyền lại
+   `_maxLoopCount`/`_gapDuration` hiện tại qua `setLoop` và khôi phục đúng
+   giá trị (0 = vô hạn) vì `setLoop` quy đổi `repeatCount <= 0` thành mặc
+   định của mode. Quy ước bộ đếm: `_loopCount` của đoạn mới bắt đầu lại từ
+   0 — mỗi vùng lặp là một phiên đếm riêng.
+2. **Vô hiệu hóa callback khoảng lặng:** advance hủy timer + tăng
+   generation TRƯỚC khi tính, kể cả khi kết quả không di chuyển.
+   `_onGapEnded`/seek vòng cũ hoàn tất muộn sẽ kéo lại đúng A hiện tại
+   (cùng bài, A–B còn đó) và không bao giờ tự play; đường phát tiếp sau
+   advance (kể cả ca không di chuyển) đi qua generation mới và vẫn tôn
+   trọng `wantsPlayback` (pause/đổi bài không bị phát lại sai).
+3. **Span chính xác, không nới âm thầm:** bỏ nới tối thiểu 400 ms — theo
+   khoảng đúng B−A, theo câu đúng biên mốc kế tiếp; chỉ kẹp theo thời
+   lượng file. `kMinLoopAdvanceSpan` giữ cho tương thích API, không còn áp
+   dụng.
+4. **Thông báo lời xuất hiện dùng căn cứ thực tế:** post-frame callback
+   đọc lại bài hiện tại + lời hiện tại + chế độ hiện tại, tính preview và
+   chọn thông báo theo basis thật (câu / khoảng / câu cuối); đổi bài, xóa
+   lời hoặc đổi mode trước callback đều được phản ánh đúng.
+5. **Đủ tin cậy mới theo câu:** cần ≥2 mốc, A thuộc một câu đã xác định
+   (không trước mốc đầu), vùng [A,B) không trải quá câu chứa A, và câu kế
+   không phải câu cuối thiếu mốc kết thúc thật. Thiếu điều kiện: Tự động
+   theo khoảng (UI phân biệt "chưa có lời" vs "mốc chưa đủ tin cậy" qua
+   `hasValidSentenceMarkers`), Theo câu dừng tại chỗ. Không còn bịa B của
+   câu cuối bằng span cũ.
+6. **Đọc lại dữ liệu lúc bấm:** handler của nút advance đọc
+   `UnderstandProvider` hiện hành tại thời điểm tap (không dùng dữ liệu
+   của lần build trước) và coi như chưa có mốc khi bài vừa đổi so với
+   lần đồng bộ cuối — không bao giờ dùng lời của bài cũ.

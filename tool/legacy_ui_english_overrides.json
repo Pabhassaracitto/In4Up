@@ -4631,5 +4631,14 @@
   "Không lặp": "No repeat",
   "Lặp một bài": "Repeat one",
   "Lặp toàn danh sách": "Repeat entire queue",
-  "Cả hàng đợi": "Whole queue"
+  "Cả hàng đợi": "Whole queue",
+  "Theo khoảng": "By interval",
+  "Sẽ lặp theo câu": "Will repeat by sentence",
+  "Sẽ lặp theo khoảng": "Will repeat by interval",
+  "Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ": "Will repeat by interval — no valid synced lyrics yet",
+  "Theo câu: chưa có lời đồng bộ hợp lệ trên bài này": "By sentence: this track has no valid synced lyrics",
+  "Đã ở câu cuối của bài": "Already at the last sentence of this track",
+  "Đã chạm cuối bài": "Reached the end of this track",
+  "Vùng A–B chưa hợp lệ": "The A–B region is not valid yet",
+  "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.": "Synced lyrics are now available — the next repeat tap will follow sentences."
 }

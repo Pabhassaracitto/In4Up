@@ -389,4 +389,7 @@ void main() {
 
   // LISTEN-REPEAT-001: nhóm lặp đăng ký từ file riêng (CI chạy host này).
   registerListenRepeatModeTests();
+
+  // LISTEN-AB-CONTEXT-001 (THƯ-39): nhóm lặp A–B theo ngữ cảnh (engine thật).
+  registerListenAbAdvanceTests();
 }

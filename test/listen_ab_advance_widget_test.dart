@@ -144,8 +144,6 @@ void registerListenAbAdvanceWidgetTests() {
       return detector.onTap != null;
     }
 
-    final advanceIcon = find.byIcon(Icons.subdirectory_arrow_right_rounded);
-
     testWidgets('A–B nằm trọn trong câu (12–18, mốc 10/20) ⇒ bấm lặp tiếp '
         'ra đúng câu kế 20–30', (tester) async {
       await loadTrackWithLoop(tester, s(12), s(18),

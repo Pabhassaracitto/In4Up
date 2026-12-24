@@ -49,9 +49,41 @@ class LoopPresets {
   /// PSRC-275 — nhãn chính xác khi biết vùng A–B có khớp mốc dòng lời hay
   /// không. Dùng cái này ở UI để nhãn khớp đúng việc nút sắp làm (vùng A–B
   /// lệch mốc dòng thì nút lặp theo KHOẢNG THỜI GIAN, không phải theo câu).
+  ///
+  /// THƯ-39: chữ ký này giữ nguyên để không vỡ caller cũ, nhưng KHÔNG còn
+  /// dùng ở UI production — cổng "khớp mốc trong 50 ms" là chính là nguyên
+  /// nhân owner báo "có lời vẫn theo khoảng". UI nay dùng [nextRepeatLabelForBasis].
+  @Deprecated('THƯ-39: dùng nextRepeatLabelForBasis (xem ADR-0102)')
   static String nextRepeatLabelFor({
     required bool hasLyrics,
     required bool alignsWithLines,
   }) =>
       (hasLyrics && alignsWithLines) ? 'Lặp câu tiếp' : 'Lặp đoạn tiếp';
+
+  /// LISTEN-AB-CONTEXT-001 (THƯ-39) — nhãn nút lặp tiếp theo CĂN CỨ THỰC TẾ
+  /// sắp dùng ([LoopAdvanceBasis] từ preview cùng phép tính với hành động):
+  /// chỉ gọi là "câu" khi lần bấm tới thật sự nhảy theo mốc câu.
+  static String nextRepeatLabelForBasis(LoopAdvanceBasis basis) =>
+      basis == LoopAdvanceBasis.sentence ? 'Lặp câu tiếp' : 'Lặp đoạn tiếp';
+
+  /// THƯ-39 — nhãn ba lựa chọn chế độ lặp tiếp (mặc định Tự động). Chuỗi
+  /// nguồn tiếng Việt đi qua shim `uiText` ở UI nên locale ≠ vi không bao giờ
+  /// thấy tiếng Việt (pack ưu tiên + English fallback — xem ADR-0102).
+  static String advanceModeLabel(LoopAdvanceMode mode) {
+    switch (mode) {
+      case LoopAdvanceMode.auto:
+        return 'Tự động';
+      case LoopAdvanceMode.sentence:
+        return 'Theo câu';
+      case LoopAdvanceMode.interval:
+        return 'Theo khoảng';
+    }
+  }
+
+  /// Mọi chế độ theo đúng thứ tự hiển thị trên bộ chọn ba lựa chọn.
+  static const List<LoopAdvanceMode> advanceModes = [
+    LoopAdvanceMode.auto,
+    LoopAdvanceMode.sentence,
+    LoopAdvanceMode.interval,
+  ];
 }

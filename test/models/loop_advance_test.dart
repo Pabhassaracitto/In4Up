@@ -183,13 +183,28 @@ void main() {
     });
 
     test('mốc dòng sát nhau (karaoke) không sinh vùng 0 ms', () {
+      // A đứng trước cặp mốc sát nhau 1.00/1.05: câu kế là mốc 1.00 và vì
+      // câu sau nó chỉ cách 50 ms nên _clampEnd nới về tối thiểu 400 ms
+      // thay vì sinh vùng 50 ms.
       final r = computeNextLoopRegion(
-        a: _s(1),
-        b: _s(1.05),
-        lineStarts: [_s(1), _s(1.05)],
+        a: _s(0.5),
+        b: _s(0.9),
+        lineStarts: [_s(1), _s(1.05), _s(3)],
       );
+      expect(r.start, _s(1));
       expect(r.end, greaterThan(r.start));
       expect(r.end - r.start, greaterThanOrEqualTo(kMinLoopAdvanceSpan));
+    });
+
+    test('A ngay tại mốc đầu của cặp mốc sát nhau (< sai số 50 ms) ⇒ '
+        'coi như đã trong câu sau của cặp', () {
+      final r = computeNextLoopRegion(
+        a: _s(1),
+        b: _s(2),
+        lineStarts: [_s(1), _s(1.03)],
+      );
+      expect(r.basis, LoopAdvanceBasis.lastSentence);
+      expect((r.start, r.end), (_s(1), _s(2)));
     });
   });
 
@@ -242,6 +257,207 @@ void main() {
       );
       expect(r.reachedEnd, isTrue);
       expect((r.start, r.end), (_s(42), _s(48)));
+    });
+  });
+
+  // ───────────────────────────────────────────────────────────────────────
+  // THƯ-39 — làm sạch mốc + ba chế độ + biên cuối file
+  // ───────────────────────────────────────────────────────────────────────
+  group('THƯ-39 — sanitizeLoopLineStarts', () {
+    test('lệch thứ tự + trùng + âm + ngoài thời lượng ⇒ sạch, không sửa gốc',
+        () {
+      final input = [_s(20), _s(10), _s(10), _s(-5), _s(70), _s(0)];
+      final cleaned = sanitizeLoopLineStarts(input, duration: _s(60));
+      expect(cleaned, [_s(0), _s(10), _s(20)]);
+      // Đầu vào không bị sửa (thuần biến đổi, dữ liệu gốc giữ nguyên).
+      expect(input, [_s(20), _s(10), _s(10), _s(-5), _s(70), _s(0)]);
+    });
+
+    test('không biết thời lượng ⇒ chỉ bỏ âm và trùng', () {
+      expect(
+        sanitizeLoopLineStarts([_s(30), _s(-1), _s(30), _s(5)]),
+        [_s(5), _s(30)],
+      );
+    });
+  });
+
+  group('THƯ-39 — mốc bẩn vẫn xác định đúng câu kế tiếp', () {
+    test('mốc chưa sort + trùng nguyên văn: 12–18 ⇒ 20–30', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: [_s(30), _s(0), _s(20), _s(10), _s(10)],
+      );
+      expect((r.start, r.end), (_s(20), _s(30)));
+      expect(r.basis, LoopAdvanceBasis.sentence);
+    });
+
+    test('mốc âm bị bỏ: 3–7 với mốc [-5,0,10,20] ⇒ 10–20', () {
+      final r = computeNextLoopRegion(
+        a: _s(3),
+        b: _s(7),
+        lineStarts: [_s(-5), _s(0), _s(10), _s(20)],
+      );
+      expect((r.start, r.end), (_s(10), _s(20)));
+    });
+
+    test('mọi mốc đều ngoài thời lượng ⇒ coi như chưa có mốc hợp lệ', () {
+      final r = computeNextLoopRegion(
+        a: _s(5),
+        b: _s(8),
+        lineStarts: [_s(70), _s(80)],
+        duration: _s(60),
+      );
+      expect(r.basis, LoopAdvanceBasis.interval);
+      expect(r.hasValidSentenceMarkers, isFalse);
+      expect((r.start, r.end), (_s(8), _s(11)));
+    });
+
+    test('A đứng trước dòng đầu tiên ⇒ câu kế là dòng đầu tiên', () {
+      final r = computeNextLoopRegion(
+        a: _s(2),
+        b: _s(8),
+        lineStarts: [_s(10), _s(20), _s(30)],
+      );
+      expect((r.start, r.end), (_s(10), _s(20)));
+      expect(r.basis, LoopAdvanceBasis.sentence);
+    });
+  });
+
+  group('THƯ-39 — ba chế độ Tự động / Theo câu / Theo khoảng', () {
+    final lines = [_s(0), _s(10), _s(20), _s(30), _s(40)];
+
+    test('Theo khoảng: có lời vẫn giữ đúng B−A', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: lines,
+        mode: LoopAdvanceMode.interval,
+      );
+      expect(r.basis, LoopAdvanceBasis.interval);
+      expect(r.usedLyrics, isFalse);
+      expect((r.start, r.end), (_s(18), _s(24)));
+    });
+
+    test('Theo câu: trong câu ⇒ câu kế tiếp', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: lines,
+        mode: LoopAdvanceMode.sentence,
+      );
+      expect(r.basis, LoopAdvanceBasis.sentence);
+      expect((r.start, r.end), (_s(20), _s(30)));
+    });
+
+    test('Theo câu + không lời ⇒ sentenceUnavailable, giữ nguyên vùng', () {
+      final r = computeNextLoopRegion(
+        a: _s(5),
+        b: _s(8),
+        lineStarts: const [],
+        mode: LoopAdvanceMode.sentence,
+      );
+      expect(r.basis, LoopAdvanceBasis.sentenceUnavailable);
+      expect(r.reachedEnd, isTrue);
+      expect((r.start, r.end), (_s(5), _s(8)));
+    });
+
+    test('Theo câu + chỉ có mốc ngoài thời lượng ⇒ sentenceUnavailable', () {
+      final r = computeNextLoopRegion(
+        a: _s(5),
+        b: _s(8),
+        lineStarts: [_s(70)],
+        duration: _s(60),
+        mode: LoopAdvanceMode.sentence,
+      );
+      expect(r.basis, LoopAdvanceBasis.sentenceUnavailable);
+    });
+
+    test('Tự động + không lời ⇒ interval và khai rõ không có mốc', () {
+      final r = computeNextLoopRegion(
+        a: _s(5),
+        b: _s(8),
+        lineStarts: const [],
+      );
+      expect(r.basis, LoopAdvanceBasis.interval);
+      expect(r.hasValidSentenceMarkers, isFalse);
+      expect(r.mode, LoopAdvanceMode.auto);
+    });
+
+    test('Theo câu ở lòng câu cuối ⇒ lastSentence, KHÔNG rơi về khoảng', () {
+      final r = computeNextLoopRegion(
+        a: _s(42),
+        b: _s(48),
+        lineStarts: lines,
+        mode: LoopAdvanceMode.sentence,
+      );
+      expect(r.basis, LoopAdvanceBasis.lastSentence);
+      expect((r.start, r.end), (_s(42), _s(48)));
+    });
+  });
+
+  group('THƯ-39 — cận cuối file và độ dài lớn', () {
+    test('câu kế bắt đầu sát cuối ⇒ B kẹp đúng thời lượng, không vượt, '
+        'không đoạn 0', () {
+      final r = computeNextLoopRegion(
+        a: _s(5),
+        b: _s(10),
+        lineStarts: [_s(0), _s(59.9)],
+        duration: _s(60),
+      );
+      expect(r.start, _s(59.9));
+      expect(r.end, _s(60));
+      expect(r.end, lessThanOrEqualTo(_s(60)));
+      expect(r.end, greaterThan(r.start));
+    });
+
+    test('khoảng dài 15 phút giữ nguyên độ dài (bỏ trần 10 phút cũ)', () {
+      final r = computeNextLoopRegion(
+        a: _s(0),
+        b: _s(900),
+        lineStarts: const [],
+        duration: _s(3600),
+      );
+      expect((r.start, r.end), (_s(900), _s(1800)));
+      expect(r.basis, LoopAdvanceBasis.interval);
+    });
+
+    test('B chạm cuối file ⇒ endOfFile, giữ nguyên', () {
+      final r = computeNextLoopRegion(
+        a: _s(50),
+        b: _s(60),
+        lineStarts: [_s(0), _s(10), _s(20)],
+        duration: _s(60),
+      );
+      expect(r.basis, LoopAdvanceBasis.endOfFile);
+      expect(r.reachedEnd, isTrue);
+    });
+
+    test('preview khớp compute trên ma trận ca (nhãn không lệch hành vi)', () {
+      final cases = <({Duration a, Duration b, List<Duration> lines, LoopAdvanceMode mode})>[
+        (a: _s(12), b: _s(18), lines: [_s(0), _s(10), _s(20)], mode: LoopAdvanceMode.auto),
+        (a: _s(5), b: _s(8), lines: const [], mode: LoopAdvanceMode.auto),
+        (a: _s(5), b: _s(8), lines: const [], mode: LoopAdvanceMode.sentence),
+        (a: _s(42), b: _s(48), lines: [_s(0), _s(40)], mode: LoopAdvanceMode.auto),
+        (a: _s(12), b: _s(18), lines: [_s(0), _s(10), _s(20)], mode: LoopAdvanceMode.interval),
+      ];
+      for (final c in cases) {
+        final acted = computeNextLoopRegion(
+          a: c.a,
+          b: c.b,
+          lineStarts: c.lines,
+          mode: c.mode,
+        );
+        final preview = previewNextLoopRegion(
+          a: c.a,
+          b: c.b,
+          lineStarts: c.lines,
+          mode: c.mode,
+        );
+        expect(preview.basis, acted.basis);
+        expect((preview.start, preview.end), (acted.start, acted.end));
+        expect(preview.reachedEnd, acted.reachedEnd);
+      }
     });
   });
 

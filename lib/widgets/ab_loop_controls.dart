@@ -581,11 +581,19 @@ class _ExtendedControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
+    // THƯ-39: bộ ba lựa chọn Tự động / Theo câu / Theo khoảng + dòng trạng
+    // thái + nút lặp tiếp đứng thành cụm riêng TRÊN hàng nút cũ — người dùng
+    // thấy ngay lần bấm tới sẽ theo câu hay theo khoảng trước khi bấm.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
+        _NextLoopAdvanceControls(player: player),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
         // Skip Gap / Skip to next loop
         if (player.isWaitingGap)
           _ActionButton(
@@ -601,46 +609,6 @@ class _ExtendedControls extends StatelessWidget {
             color: AppColors.jade,
             onTap: () => player.skipToNextLoop(),
           ),
-
-        // LISTEN-630-01: lặp phần tiếp theo — dịch vùng A→B sang câu kế
-        // (theo dòng LRC nếu có, nếu không thì dịch đúng độ dài A–B bắt đầu
-        // tại B) rồi lặp.
-        // Giúp "lười vận động thân mà nhận được tâm": dưỡng chất tự thấm,
-        // không cần mò xa.
-        //
-        // PSRC-178: nút này làm HAI việc khác nhau tuỳ nguồn có lời hay không,
-        // nên nhãn phải nói đúng việc nó sắp làm — "câu" khi có LRC (nhảy
-        // theo mốc câu), "đoạn" khi không có lời (cắt một đoạn cùng độ dài
-        // với A–B, bắt đầu tại B). Một nhãn "Lặp câu tiếp" duy nhất khiến
-        // người dùng tưởng app nhảy sai khi file chưa có lời.
-        Consumer2<UnderstandProvider, PlayerProvider>(
-          builder: (_, understand, player, __) {
-            final hasLyrics = understand.lrcLines.isNotEmpty;
-            // PSRC-275: nhãn phải khớp VIỆC SẮP LÀM. Chỉ nhảy theo câu khi
-            // vùng A–B thật sự khớp mốc thời gian của một dòng lời; lệch mốc
-            // (hoặc chưa có lời) thì nút lặp theo KHOẢNG THỜI GIAN.
-            final a = player.loopStart;
-            final b = player.loopEnd;
-            final aligns = a != null &&
-                b != null &&
-                loopRegionAlignsWithLines(
-                  a,
-                  b,
-                  [for (final line in understand.lrcLines) line.timestamp],
-                );
-            return _ActionButton(
-              icon: Icons.subdirectory_arrow_right_rounded,
-              // Nhãn do hàm THUẦN quyết định ⇒ test được, và chỉ có MỘT chỗ
-              // định nghĩa (PSRC-178 / PSRC-275).
-              label: LoopPresets.nextRepeatLabelFor(
-                hasLyrics: hasLyrics,
-                alignsWithLines: aligns,
-              ),
-              color: AppColors.jade,
-              onTap: () => _advanceToNextSentence(context, player),
-            );
-          },
-        ),
 
         // Save button
         _ActionButton(
@@ -693,56 +661,253 @@ class _ExtendedControls extends StatelessWidget {
           color: AppColors.danger,
           onTap: () => player.clearLoop(),
         ),
+          ],
+        ),
       ],
     );
   }
 }
 
-/// LISTEN-630-01 / PSRC-178 / PSRC-275: di chuyển vùng lặp A→B sang phần
-/// tiếp theo rồi lặp lại.
+/// LISTEN-AB-CONTEXT-001 (THƯ-39) — cụm điều khiển "lặp tiếp" production:
+/// bộ chọn Tự động / Theo câu / Theo khoảng, dòng trạng thái nói rõ lần bấm
+/// tới sẽ theo câu hay theo khoảng, và nút lặp tiếp.
 ///
-/// Ưu tiên dòng lời (LRC): đã có "tạo lời" thì lặp **từng câu đã tạo** theo
-/// mốc thời gian của chính câu đó. Chưa có lời thì dịch đúng **độ dài A–B**
-/// bắt đầu tại B (A = 10 s, B = 20 s ⇒ 20 → 30 s).
+/// Nhãn + trạng thái đến từ `previewNextLoopAdvance` — CÙNG phép tính thuần
+/// sẽ chạy khi bấm (`advanceLoopToNext` trong PlayerLoopMixin) — nên nhãn
+/// không bao giờ lệch hành vi. Khi preview cho thấy lần bấm tới không di
+/// chuyển được vùng (câu cuối / cuối file / Theo câu mà thiếu mốc hợp lệ),
+/// nút bị vô hiệu hóa kèm dòng trạng thái giải thích; race giữa preview và
+/// tap (lời vừa đổi) vẫn được báo bằng SnackBar theo `basis`.
 ///
-/// Toàn bộ phép tính nằm trong `computeNextLoopRegion` (hàm THUẦN, test được ở
-/// host VM); hàm này chỉ đọc state, gọi tính toán rồi áp vào player.
-void _advanceToNextSentence(BuildContext context, PlayerProvider player) {
-  final a = player.loopStart;
-  final b = player.loopEnd;
-  if (a == null || b == null) return;
+/// Lời đồng bộ xuất hiện GIỮA phiên (STT xong khi đang lặp): báo ngắn một lần
+/// qua listener của UnderstandProvider — không seek, không đổi vùng A–B đang
+/// lặp; quy tắc mới áp từ lần bấm tiếp. Đổi bài thì mốc cũ không nhiễm: đổi
+/// bài luôn clear UnderstandProvider ở player, và listener ở đây nhận lại
+/// mốc cơ sở im lặng khi `currentSongPath` thay đổi.
+class _NextLoopAdvanceControls extends StatefulWidget {
+  final PlayerProvider player;
 
-  // Đang chờ gap → kết thúc gap trước để timer không seek ngược
-  if (player.isWaitingGap) {
-    player.toggleLoopPause();
+  const _NextLoopAdvanceControls({required this.player});
+
+  @override
+  State<_NextLoopAdvanceControls> createState() =>
+      _NextLoopAdvanceControlsState();
+}
+
+class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
+  UnderstandProvider? _understand;
+  bool? _hadValidMarkers;
+  String? _trackPath;
+
+  Duration? get _knownDuration => widget.player.state.duration > Duration.zero
+      ? widget.player.state.duration
+      : null;
+
+  bool _hasValidMarkersNow(UnderstandProvider understand) =>
+      sanitizeLoopLineStarts(
+        [for (final line in understand.lrcLines) line.timestamp],
+        duration: _knownDuration,
+      ).isNotEmpty;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final understand = context.read<UnderstandProvider>();
+    if (identical(understand, _understand)) return;
+    _understand?.removeListener(_onLyricsChanged);
+    _understand = understand;
+    understand.addListener(_onLyricsChanged);
+    _hadValidMarkers = _hasValidMarkersNow(understand);
+    _trackPath = widget.player.currentSongPath;
   }
 
-  final understand = context.read<UnderstandProvider>();
-  final lines = understand.lrcLines;
+  @override
+  void dispose() {
+    _understand?.removeListener(_onLyricsChanged);
+    super.dispose();
+  }
 
-  final result = computeNextLoopRegion(
-    a: a,
-    b: b,
-    lineStarts: [for (final line in lines) line.timestamp],
-    duration: player.state.duration > Duration.zero
-        ? player.state.duration
-        : null,
-  );
+  void _onLyricsChanged() {
+    final understand = _understand;
+    if (understand == null || !mounted) return;
+    final nowValid = _hasValidMarkersNow(understand);
+    final track = widget.player.currentSongPath;
+    final previousTrack = _trackPath;
+    final hadValid = _hadValidMarkers;
+    _trackPath = track;
+    _hadValidMarkers = nowValid;
+    // Mốc cơ sở chưa có, hoặc vừa đổi bài: nhận trạng thái mới im lặng —
+    // không báo "vừa xuất hiện" cho lời của bài mới.
+    if (hadValid == null || previousTrack != track) return;
+    if (hadValid || !nowValid || !widget.player.hasLoop) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+              'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.')),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    });
+  }
 
-  // Đã ở câu cuối của bài: KHÔNG bịa một đoạn mới (lỗi cũ: cắt 10 giây tuỳ
-  // tiện làm mốc lệch hẳn khỏi câu), chỉ báo cho người dùng biết.
-  if (result.reachedEnd) {
+  /// Dòng trạng thái (chuỗi nguồn tĩnh để shim dịch đúng từng locale).
+  String _statusText(LoopAdvanceResult? preview) {
+    if (preview == null) return 'Vùng A–B chưa hợp lệ';
+    switch (preview.basis) {
+      case LoopAdvanceBasis.sentence:
+        return 'Sẽ lặp theo câu';
+      case LoopAdvanceBasis.interval:
+        return preview.mode == LoopAdvanceMode.auto
+            ? 'Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ'
+            : 'Sẽ lặp theo khoảng';
+      case LoopAdvanceBasis.lastSentence:
+        return 'Đã ở câu cuối của bài';
+      case LoopAdvanceBasis.sentenceUnavailable:
+        return 'Theo câu: chưa có lời đồng bộ hợp lệ trên bài này';
+      case LoopAdvanceBasis.endOfFile:
+        return 'Đã chạm cuối bài';
+      case LoopAdvanceBasis.invalidRegion:
+        return 'Vùng A–B chưa hợp lệ';
+    }
+  }
+
+  void _showBasisMessage(BuildContext context, LoopAdvanceBasis basis) {
+    final String message;
+    switch (basis) {
+      case LoopAdvanceBasis.lastSentence:
+        message =
+            'Đây là câu cuối của bài — không còn câu tiếp theo để lặp.';
+        break;
+      case LoopAdvanceBasis.sentenceUnavailable:
+        message = 'Theo câu: chưa có lời đồng bộ hợp lệ trên bài này';
+        break;
+      case LoopAdvanceBasis.endOfFile:
+        message = 'Đã chạm cuối bài';
+        break;
+      case LoopAdvanceBasis.interval:
+      case LoopAdvanceBasis.sentence:
+      case LoopAdvanceBasis.invalidRegion:
+        message = 'Vùng A–B chưa hợp lệ';
+        break;
+    }
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
-        content: Text(context.uiText(
-            'Đây là câu cuối của bài — không còn câu tiếp theo để lặp.')),
+        content: Text(context.uiText(message)),
         duration: const Duration(seconds: 2),
       ),
     );
-    return;
   }
 
-  player.setLoop(result.start, result.end, startImmediately: true);
+  @override
+  Widget build(BuildContext context) {
+    return Consumer2<UnderstandProvider, PlayerProvider>(
+      builder: (context, understand, player, _) {
+        final lineStarts = [
+          for (final line in understand.lrcLines) line.timestamp,
+        ];
+        final preview = player.previewNextLoopAdvance(lineStarts);
+        final basis = preview?.basis ?? LoopAdvanceBasis.invalidRegion;
+        final canMove = basis == LoopAdvanceBasis.sentence ||
+            basis == LoopAdvanceBasis.interval;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _LoopAdvanceModeChips(player: player),
+            const SizedBox(height: 8),
+            Text(
+              context.uiText(_statusText(preview)),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.grey[400],
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _ActionButton(
+              icon: Icons.subdirectory_arrow_right_rounded,
+              // Nhãn theo căn cứ THỰC TẾ của lần bấm tới (preview cùng phép
+              // tính với hành động) — một chỗ định nghĩa ở LoopPresets.
+              label: LoopPresets.nextRepeatLabelForBasis(basis),
+              color: AppColors.jade,
+              enabled: canMove,
+              onTap: canMove
+                  ? () {
+                      final result = player.advanceLoopToNext(lineStarts);
+                      // Race: lời/vùng đổi giữa preview và tap ⇒ không di
+                      // chuyển thì báo rõ lý do thay vì im lặng.
+                      if (result.reachedEnd) {
+                        _showBasisMessage(context, result.basis);
+                      }
+                    }
+                  : null,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// THƯ-39 — ba chip chọn chế độ lặp tiếp của phiên nghe. Vùng chạm mỗi chip
+/// tối thiểu 48 dp; Wrap để màn hẹp / chữ lớn tự xuống hàng thay vì tràn.
+class _LoopAdvanceModeChips extends StatelessWidget {
+  final PlayerProvider player;
+
+  const _LoopAdvanceModeChips({required this.player});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final mode in LoopPresets.advanceModes)
+          Builder(builder: (context) {
+            final selected = player.loopAdvanceMode == mode;
+            final label = context.uiText(LoopPresets.advanceModeLabel(mode));
+            return Semantics(
+              button: true,
+              label: label,
+              child: GestureDetector(
+                key: ValueKey<String>('loop-advance-mode-${mode.name}'),
+                onTap: () => player.setLoopAdvanceMode(mode),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                  ),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.jade.withValues(alpha: 0.25)
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: selected ? AppColors.jade : Colors.white24,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: selected ? Colors.white : Colors.white70,
+                        fontSize: 12,
+                        fontWeight:
+                            selected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 }
 
 class _LoopCountSelector extends StatelessWidget {
@@ -1059,40 +1224,59 @@ class _ActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// THƯ-39 — `false` khi lần bấm tới không di chuyển được vùng (câu cuối /
+  /// cuối file / Theo câu mà thiếu mốc hợp lệ): nút xám rõ và không nhận tap,
+  /// kèm dòng trạng thái giải thích ngay trên nút. Mặc định `true` để mọi
+  /// caller cũ giữ nguyên hành vi.
+  final bool enabled;
 
   const _ActionButton({
     required this.icon,
     required this.label,
     required this.color,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = enabled ? color : Colors.white38;
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
+      onTap: enabled ? onTap : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: enabled
+                ? color.withValues(alpha: 0.2)
+                : Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: enabled
+                  ? color.withValues(alpha: 0.5)
+                  : Colors.white24,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: effectiveColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: effectiveColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -43,6 +43,12 @@ mixin PlayerLoopMixin on ChangeNotifier {
   bool _hasHandledCompletion = false;
   int _repeatGeneration = 0;
 
+  /// LISTEN-AB-CONTEXT-001 (THƯ-39) — chế độ nút "lặp tiếp" (Tự động / Theo
+  /// câu / Theo khoảng) cho MỘT phiên nghe. Chỉ nằm trong bộ nhớ: không lưu
+  /// qua khởi động lại (chưa có thỏa thuận lưu vĩnh viễn), sống sót qua đổi
+  /// bài như [RepeatMode] vì đó là lựa chọn của phiên, không phải của bài.
+  LoopAdvanceMode _loopAdvanceMode = LoopAdvanceMode.auto;
+
   double _gapDuration = 0.0;
   bool _isWaitingGap = false;
   Timer? _gapTimer;
@@ -314,6 +320,79 @@ mixin PlayerLoopMixin on ChangeNotifier {
   void setMaxLoopCount(int count) {
     _maxLoopCount = count;
     notifyListeners();
+  }
+
+  /// THƯ-39 — đặt chế độ nút lặp tiếp cho phiên nghe hiện tại. Chỉ đổi lựa
+  /// chọn: không seek, không đổi vùng A–B, không lưu xuống đĩa.
+  void setLoopAdvanceMode(LoopAdvanceMode mode) {
+    if (mode == _loopAdvanceMode) return;
+    _loopAdvanceMode = mode;
+    notifyListeners();
+  }
+
+  Duration? get _knownDuration =>
+      state.duration > Duration.zero ? state.duration : null;
+
+  /// THƯ-39 — xem trước căn cứ lần bấm lặp tiếp tới mà không di chuyển vùng.
+  /// UI dùng kết quả này cho nhãn nút + dòng trạng thái nên nhãn luôn khớp
+  /// hành vi (cùng phép tính thuần [computeNextLoopRegion]).
+  ///
+  /// [lineStarts] phải là mốc của BÀI ĐANG PHÁT tại thời điểm xem/bấm —
+  /// caller lấy từ UnderstandProvider hiện hành; đổi bài thì provider đã
+  /// clear nên mốc bài cũ không lọt sang bài mới qua đường này.
+  LoopAdvanceResult? previewNextLoopAdvance(List<Duration> lineStarts) {
+    final a = _loopStart;
+    final b = _loopEnd;
+    if (a == null || b == null) return null;
+    return previewNextLoopRegion(
+      a: a,
+      b: b,
+      lineStarts: lineStarts,
+      duration: _knownDuration,
+      mode: _loopAdvanceMode,
+    );
+  }
+
+  /// THƯ-39 — đường PLAYER production của nút lặp tiếp: tính vùng kế tiếp
+  /// từ mốc [lineStarts] của bài đang phát rồi áp qua [setLoop] khi di
+  /// chuyển được; khi không (câu cuối / cuối file / thiếu mốc ở chế độ Theo
+  /// câu / vùng chưa hợp lệ) giữ nguyên vùng và trả kết quả để UI báo rõ lý
+  /// do theo `basis`.
+  ///
+  /// Giữ nguyên các hợp đồng cũ: đang chờ khoảng lặng thì kết thúc khoảng
+  /// lặng trước (như `_advanceToNextSentence` cũ), số lần lặp/gap do
+  /// [setLoop] áp mặc định của mode như trước đây.
+  LoopAdvanceResult advanceLoopToNext(List<Duration> lineStarts) {
+    final a = _loopStart;
+    final b = _loopEnd;
+    if (a == null || b == null) {
+      return LoopAdvanceResult(
+        start: a ?? Duration.zero,
+        end: b ?? Duration.zero,
+        usedLyrics: false,
+        reachedEnd: true,
+        basis: LoopAdvanceBasis.invalidRegion,
+        mode: _loopAdvanceMode,
+        hasValidSentenceMarkers:
+            sanitizeLoopLineStarts(lineStarts, duration: _knownDuration)
+                .isNotEmpty,
+      );
+    }
+
+    // Đang chờ gap → kết thúc gap trước để timer không seek ngược (hành vi cũ).
+    if (_isWaitingGap) toggleLoopPause();
+
+    final result = computeNextLoopRegion(
+      a: a,
+      b: b,
+      lineStarts: lineStarts,
+      duration: _knownDuration,
+      mode: _loopAdvanceMode,
+    );
+    if (!result.reachedEnd) {
+      setLoop(result.start, result.end, startImmediately: true);
+    }
+    return result;
   }
 
   void setGapDuration(double seconds) {

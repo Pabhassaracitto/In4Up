@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/models/loop_advance.dart';
 import 'package:in4up/models/loop_presets.dart';
 
 String _read(String path) {
@@ -304,35 +305,42 @@ void main() {
       expect(LoopPresets.nextRepeatLabel(hasLyrics: false), 'Lặp đoạn tiếp');
     });
 
-    test('PSRC-275 — nhãn chính xác khi biết A–B có khớp mốc dòng hay không',
+    test('THƯ-39 — nhãn theo CĂN CỨ preview: sentence → "câu", còn lại → "đoạn"',
         () {
-      // Hợp đồng mới: chỉ gọi là "câu" khi có lời VÀ vùng A–B khớp mốc dòng.
+      // Hợp đồng THƯ-39 thay PSRC-275: cổng "A/B trùng mốc trong 50 ms" bị bỏ
+      // (chính nó làm vùng trong câu rơi về khoảng dù có lời). Nhãn nay theo
+      // `LoopAdvanceBasis` — cùng phép tính sẽ chạy khi bấm.
       expect(
-        LoopPresets.nextRepeatLabelFor(
-            hasLyrics: true, alignsWithLines: true),
+        LoopPresets.nextRepeatLabelForBasis(LoopAdvanceBasis.sentence),
         'Lặp câu tiếp',
       );
-      expect(
-        LoopPresets.nextRepeatLabelFor(
-            hasLyrics: true, alignsWithLines: false),
-        'Lặp đoạn tiếp',
-      );
-      expect(
-        LoopPresets.nextRepeatLabelFor(
-            hasLyrics: false, alignsWithLines: true),
-        'Lặp đoạn tiếp',
-      );
+      for (final basis in LoopAdvanceBasis.values) {
+        if (basis == LoopAdvanceBasis.sentence) continue;
+        expect(
+          LoopPresets.nextRepeatLabelForBasis(basis),
+          'Lặp đoạn tiếp',
+          reason: 'basis $basis không được giả vờ là theo câu',
+        );
+      }
     });
 
-    test('nút A–B dùng hàm nhãn + đọc trạng thái lời và mốc khớp', () {
+    test('THƯ-39 — nút A–B dùng preview/basis + bộ chọn 3 chế độ ở player', () {
       expect(
-        abControlsCode.contains('LoopPresets.nextRepeatLabelFor('),
+        abControlsCode.contains('LoopPresets.nextRepeatLabelForBasis('),
         isTrue,
       );
-      expect(abControlsCode.contains('lrcLines.isNotEmpty'), isTrue);
-      expect(abControlsCode.contains('loopRegionAlignsWithLines('), isTrue);
+      expect(abControlsCode.contains('sanitizeLoopLineStarts('), isTrue);
+      expect(abControlsCode.contains('understand.lrcLines'), isTrue);
+      expect(abControlsCode.contains('previewNextLoopAdvance('), isTrue);
+      expect(abControlsCode.contains('advanceLoopToNext('), isTrue);
+      expect(abControlsCode.contains('setLoopAdvanceMode('), isTrue);
+      // Cổng cũ: A/B phải trùng biên mới theo câu (lỗi owner báo ở THƯ-39).
+      expect(abControlsCode.contains('loopRegionAlignsWithLines('), isFalse);
       // Hard-code nhãn cũ ⇒ file chưa có lời vẫn ghi "câu" (đúng lỗi PSRC-178).
       expect(abControlsCode.contains("label: 'Lặp câu tiếp'"), isFalse);
+      // Engine: một nguồn cho chế độ + đường bấm production.
+      expect(loopMixinCode.contains('loopAdvanceMode'), isTrue);
+      expect(loopMixinCode.contains('advanceLoopToNext('), isTrue);
     });
 
     test('rule #5 — 2 nhãn có đủ 8 locale + English fallback', () {
@@ -342,7 +350,22 @@ void main() {
           as Map<String, dynamic>;
       final vietnamese =
           RegExp(r'[đĐơƠưƯảạằắẳẵặầấẩẫậẻẽẹềếểễệỉĩịỏọồốổỗộờớởỡợủũụừứửữựỳỷỹỵ]');
-      for (final key in ['Lặp câu tiếp', 'Lặp đoạn tiếp']) {
+      for (final key in [
+        'Lặp câu tiếp',
+        'Lặp đoạn tiếp',
+        // THƯ-39: bộ chọn 3 chế độ + dòng trạng thái + thông báo lời vừa tới.
+        'Tự động',
+        'Theo câu',
+        'Theo khoảng',
+        'Sẽ lặp theo câu',
+        'Sẽ lặp theo khoảng',
+        'Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ',
+        'Theo câu: chưa có lời đồng bộ hợp lệ trên bài này',
+        'Đã ở câu cuối của bài',
+        'Đã chạm cuối bài',
+        'Vùng A–B chưa hợp lệ',
+        'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.',
+      ]) {
         final entry = pack[key];
         expect(entry, isNotNull, reason: 'thiếu "$key" trong pack ưu tiên');
         final values = (entry as Map).cast<String, String>();

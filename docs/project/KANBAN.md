@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**335 card** — 🔨 **117** đang làm · 📋 **57** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**338 card** — 🔨 **117** đang làm · 📋 **60** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (102) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -234,8 +234,11 @@ Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (57)
+### 📋 Đề xuất (chưa nhận) (60)
 
+- **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
+- **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
+- **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
 - **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
@@ -316,6 +319,9 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| WORD-READ-EXPORT-001 | Đọc Word gần nguyên bản và xuất Word | 📋 proposed — chờ nhận THU-42; sau sửa lỗi | [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) |
+| PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
+| OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 📋 proposed — chờ nhận THU-40; ưu tiên trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) |
 | LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 📋 proposed — chờ nhận THU-39 | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) |
 | LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 📋 proposed — chờ nhận THU-38 | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
 | READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 📋 proposed — chờ nhận THU-37 | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
@@ -12399,3 +12405,21 @@ rename class công khai vì private identifier là library-scoped:
 - **Trạng thái:** 📋 proposed — chưa nhận.
 - **Yêu cầu và nghiệm thu:** [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md); phối hợp THƯ-38/#386.
 - **Lịch sử:** Owner duyệt quy ước; chưa có code, CI hay QA máy thật cho việc này.
+
+### OCR-SCAN-MULTIPAGE-001 — Quét OCR hơn 10 trang an toàn
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md); ưu tiên trước release; rà cả đồng bộ và xuất PDF theo yêu cầu gốc.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho việc này.
+
+### PDF-STUDY-EXPORT-001 — Xuất PDF phục vụ đọc và học
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md); phối hợp THƯ-40/#393.
+- **Lịch sử:** HUB cấp việc; chưa code, CI hay QA thiết bị.
+
+### WORD-READ-EXPORT-001 — Đọc Word gần nguyên bản và xuất Word
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md); phối hợp THƯ-37/#387 và THƯ-41.
+- **Lịch sử:** HUB cấp việc; chưa code, CI hay QA thiết bị.

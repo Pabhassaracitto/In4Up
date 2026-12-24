@@ -249,13 +249,16 @@ class _LoopHeader extends StatelessWidget {
         _StatusIcon(player: player),
         const SizedBox(width: 8),
 
-        // Status Text
-        Text(
-          context.uiText(_getStatusText()),
-          style: TextStyle(
-            color: _getStatusColor(),
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
+        // Status Text — Flexible để chữ 200% ở màn hẹp không tràn hàng
+        // (THƯ-39 kiểm ở 360dp ×2.0; Row cũ overflow tại đây).
+        Flexible(
+          child: Text(
+            context.uiText(_getStatusText()),
+            style: TextStyle(
+              color: _getStatusColor(),
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
 
@@ -981,14 +984,17 @@ class _GapDurationSlider extends StatelessWidget {
                     : Colors.grey,
               ),
               const SizedBox(width: 8),
-              Text(
-                'Khoảng lặng:',
-                style: TextStyle(
-                  color: Colors.grey[400],
-                  fontSize: 12,
+              // Expanded (THƯ-39): chữ 200% ở màn hẹp không còn đẩy badge
+              // tràn hàng như trước — nhãn co lại thay vì overflow.
+              Expanded(
+                child: Text(
+                  'Khoảng lặng:',
+                  style: TextStyle(
+                    color: Colors.grey[400],
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              const Spacer(),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1034,9 +1040,12 @@ class _GapDurationSlider extends StatelessWidget {
             ),
           ),
 
-          // Quick presets
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          // Quick presets — Wrap thay Row (THƯ-39): ở chữ lớn/màn hẹp các
+          // preset tự xuống hàng thay vì tràn ngang.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
             children: [0.0, 1.0, 2.0, 3.0, 5.0].map((seconds) {
               // AUDIT v1.30.1 (mục 7) — trước đây nhãn là
               // `'${seconds.toInt()}s'` nên mọi preset đều in số nguyên của

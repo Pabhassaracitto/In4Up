@@ -62,8 +62,13 @@ void registerListenAbAdvanceWidgetTests() {
       understand.dispose();
     });
 
-    Future<void> pumpControls(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
+    Future<void> pumpControls(
+      WidgetTester tester, {
+      double width = 800,
+      double textScale = 1.0,
+      bool showModeIndicator = true,
+    }) async {
+      tester.view.physicalSize = Size(width, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -74,9 +79,16 @@ void registerListenAbAdvanceWidgetTests() {
             ChangeNotifierProvider<UnderstandProvider>.value(
                 value: understand),
           ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(child: ABLoopControls()),
+          child: MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: ABLoopControls(
+                    showModeIndicator: showModeIndicator,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -84,20 +96,52 @@ void registerListenAbAdvanceWidgetTests() {
       await tester.pump();
     }
 
+    final advanceIcon = find.byIcon(Icons.subdirectory_arrow_right_rounded);
+
     Future<void> loadTrackWithLoop(
       WidgetTester tester,
       Duration a,
       Duration b, {
       List<LrcLine> lines = const [],
+      double width = 800,
+      double textScale = 1.0,
+      bool showModeIndicator = true,
     }) async {
-      await player.startQueue([
+      // Đừng `await startQueue` thẳng trong fakeAsync: load hoàn tất qua
+      // microtask/timer thật ⇒ treo tới timeout (pattern pumpQueue của
+      // listen_queue_widget_test). Chạy nền + runAsync/pump tới khi queue idle.
+      final started = player.startQueue([
         AudioQueueItem(source: 'https://example.test/ab.mp3', title: 'ab'),
       ]);
-      await tester.pump();
-      await Future<void>.delayed(Duration.zero);
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 10));
+        if (!player.isQueueLoading) break;
+      }
+      expect(await started, isTrue);
       if (lines.isNotEmpty) understand.loadLrcLines(lines);
       player.setLoop(a, b, startImmediately: false);
-      await pumpControls(tester);
+      await pumpControls(
+        tester,
+        width: width,
+        textScale: textScale,
+        showModeIndicator: showModeIndicator,
+      );
+    }
+
+    Finder modeChip(String mode) =>
+        find.byKey(ValueKey<String>('loop-advance-mode-$mode'));
+
+    bool advanceButtonEnabled(WidgetTester tester) {
+      final detector = tester.widget<GestureDetector>(
+        find
+            .ancestor(
+              of: advanceIcon,
+              matching: find.byType(GestureDetector),
+            )
+            .first,
+      );
+      return detector.onTap != null;
     }
 
     final advanceIcon = find.byIcon(Icons.subdirectory_arrow_right_rounded);
@@ -147,6 +191,131 @@ void registerListenAbAdvanceWidgetTests() {
 
       expect(player.loopStart, s(42));
       expect(player.loopEnd, s(48));
+    });
+
+    testWidgets('ba lựa chọn hiển thị đủ; Tự động trong câu ⇒ nhãn + '
+        'trạng thái theo câu', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18),
+          lines: linesAt([0, 10, 20, 30, 40]));
+
+      expect(find.text('Automatic'), findsOneWidget);
+      expect(find.text('By sentence'), findsWidgets);
+      expect(find.text('By interval'), findsOneWidget);
+      expect(find.text('Repeat next sentence'), findsOneWidget);
+      expect(find.text('Will repeat by sentence'), findsOneWidget);
+      expect(advanceButtonEnabled(tester), isTrue);
+    });
+
+    testWidgets('chọn Theo khoảng: có lời vẫn lặp theo khoảng', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18),
+          lines: linesAt([0, 10, 20, 30, 40]));
+
+      await tester.ensureVisible(modeChip('interval'));
+      await tester.tap(modeChip('interval'));
+      await tester.pump();
+
+      expect(find.text('Will repeat by interval'), findsOneWidget);
+      expect(find.text('Repeat next segment'), findsOneWidget);
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+      expect(player.loopStart, s(18));
+      expect(player.loopEnd, s(24));
+    });
+
+    testWidgets('chọn Theo câu mà không có lời hợp lệ: nút vô hiệu hóa + '
+        'báo rõ, bấm không di chuyển vùng giả', (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+
+      await tester.ensureVisible(modeChip('sentence'));
+      await tester.tap(modeChip('sentence'));
+      await tester.pump();
+
+      expect(
+        find.text('By sentence: this track has no valid synced lyrics'),
+        findsOneWidget,
+      );
+      expect(advanceButtonEnabled(tester), isFalse);
+
+      await tester.tap(advanceIcon, warnIfMissed: false);
+      await tester.pump();
+      expect(player.loopStart, s(5));
+      expect(player.loopEnd, s(8));
+    });
+
+    testWidgets('Tự động không lời: trạng thái báo rõ sẽ theo khoảng',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+
+      expect(
+        find.text(
+            'Will repeat by interval — no valid synced lyrics yet'),
+        findsOneWidget,
+      );
+      expect(find.text('Repeat next segment'), findsOneWidget);
+      expect(advanceButtonEnabled(tester), isTrue);
+    });
+
+    testWidgets('lòng câu cuối: trạng thái câu cuối + nút vô hiệu hóa',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(42), s(48),
+          lines: linesAt([0, 10, 20, 30, 40]));
+
+      expect(
+        find.text('Already at the last sentence of this track'),
+        findsOneWidget,
+      );
+      expect(advanceButtonEnabled(tester), isFalse);
+    });
+
+    testWidgets('lời xuất hiện giữa phiên: báo ngắn một lần, không đổi vùng, '
+        'lần bấm tiếp theo câu', (tester) async {
+      await loadTrackWithLoop(tester, s(5), s(8));
+      final seeksBefore = audio.seeks.length;
+
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text(
+            'Synced lyrics are now available — the next repeat tap will follow sentences.'),
+        findsOneWidget,
+      );
+      // Không tự seek, không đổi vùng đang lặp.
+      expect(audio.seeks.length, seeksBefore);
+      expect(player.loopStart, s(5));
+      expect(player.loopEnd, s(8));
+
+      // Lần bấm tiếp mới áp quy tắc theo câu: A=5 trong câu 0–10 ⇒ 10–20.
+      await tester.tap(advanceIcon);
+      await tester.pump();
+      expect(player.loopStart, s(10));
+      expect(player.loopEnd, s(20));
+    });
+
+    testWidgets('màn hẹp 360dp + chữ 200%: không tràn, chip vẫn bấm được',
+        (tester) async {
+      await loadTrackWithLoop(
+        tester,
+        s(12),
+        s(18),
+        lines: linesAt([0, 10, 20, 30, 40]),
+        width: 360,
+        textScale: 2.0,
+        showModeIndicator: false,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(modeChip('interval'), findsOneWidget);
+      expect(modeChip('sentence'), findsOneWidget);
+      expect(modeChip('auto'), findsOneWidget);
+
+      await tester.ensureVisible(modeChip('interval'));
+      await tester.tap(modeChip('interval'));
+      await tester.pump();
+      expect(player.loopAdvanceMode.name, 'interval');
+      expect(tester.takeException(), isNull);
     });
   });
 }

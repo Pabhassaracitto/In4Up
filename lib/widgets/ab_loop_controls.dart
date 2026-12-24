@@ -1276,12 +1276,18 @@ class _ActionButton extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: effectiveColor),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: effectiveColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+              // Flexible (THƯ-39): nhãn dài ở chữ 200% được xuống hàng trong
+              // nút thay vì tràn ngang (CI bắt overflow tại Row này).
+              Flexible(
+                child: Text(
+                  label,
+                  softWrap: true,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: effectiveColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

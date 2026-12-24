@@ -234,4 +234,7 @@ void main() {
 
   // LISTEN-REPEAT-001: nhóm nút lặp đăng ký từ file riêng (CI chạy host này).
   registerListenRepeatToggleWidgetTests();
+
+  // LISTEN-AB-CONTEXT-001 (THƯ-39): nhóm lặp A–B theo ngữ cảnh qua UI thật.
+  registerListenAbAdvanceWidgetTests();
 }

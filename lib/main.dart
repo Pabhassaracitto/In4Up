@@ -55,6 +55,8 @@ import 'services/firebase_rest_auth.dart';
 import 'services/linux_media_backends.dart';
 import 'screens/read_mode/services/tts_service_impl.dart';
 import 'services/reader_display_settings.dart';
+import 'services/sync_account_guard.dart';
+import 'widgets/sync_account_notice.dart';
 import 'services/whisper_service.dart';
 
 // IN4-17 (XLAT-SCR-003): thư viện entrypoint của ENGINE NỀN
@@ -177,6 +179,12 @@ Future<void> main(List<String> args) async {
   if (!Hive.isBoxOpen('vocab_sync_pending')) {
     await Hive.openBox<String>('vocab_sync_pending');
   }
+
+  // Issue #391: chưa biết dữ liệu trên máy thuộc tài khoản nào thì đồng bộ tạm
+  // dừng và hỏi. Phải nối TRƯỚC khi các provider nghe auth và bắt đầu đồng bộ.
+  installSyncAccountPrompt(DictDeepLinkRouter.instance.navigatorKey);
+  await SyncAccountGuard.instance
+      .noteRestoredSession(AuthService().currentUserInfo?.uid);
 
   // Linux: FlutterFire không có plugin native → khôi phục phiên đăng nhập qua
   // REST fallback (chạy nền, không block startup; authStateChanges sẽ phát

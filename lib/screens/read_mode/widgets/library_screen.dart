@@ -35,6 +35,7 @@ import 'cloud_picker_sheet.dart';
 import 'library_add_sheet.dart';
 import 'recent_file_card.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../widgets/cloud_load_error.dart';
 // ═══════════════════════════════════════════════════════════
 // MAIN SCREEN
 // ═══════════════════════════════════════════════════════════
@@ -1365,6 +1366,13 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
               color: TabPalette.read.color,
               strokeWidth: 2,
             ),
+          );
+        }
+
+        if (snap.hasError) {
+          return CloudLoadError(
+            error: snap.error,
+            onRetry: () => setState(() {}),
           );
         }
 

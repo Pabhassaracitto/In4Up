@@ -15,6 +15,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import 'cloud_sync_queue.dart';
+
 // ─── Model ────────────────────────────────────────────────
 class TextLibraryEntry {
   final String id;
@@ -185,6 +187,7 @@ class TextLibraryService {
   }
 
   // ── Stream realtime ──────────────────────────────────────
+  // Lỗi được phát ra cho nơi nghe: nuốt đi thì StreamBuilder chờ mãi.
   Stream<List<TextLibraryEntry>> watchAll() {
     final col = _collection;
     if (col == null) return Stream.value([]);
@@ -194,32 +197,44 @@ class TextLibraryService {
         .snapshots()
         .map((snap) => snap.docs
             .map((d) => TextLibraryEntry.fromFirestore(d))
-            .toList())
-        .handleError((e) {
-      debugPrint('TextLibraryService.watchAll error: $e');
-      return <TextLibraryEntry>[];
-    });
+            .toList());
   }
 
   // ── Lấy toàn bộ một lần ──────────────────────────────────
-  Future<List<TextLibraryEntry>> fetchAll() async {
+  /// Null khi không đọc được — khác với danh sách rỗng.
+  Future<List<TextLibraryEntry>?> fetchAll() async {
     final col = _collection;
     if (col == null) return const [];
 
     try {
-      final snap = await col.orderBy('updatedAt', descending: true).get();
+      final snap = await col
+          .orderBy('updatedAt', descending: true)
+          .get()
+          .timeout(kCloudCollectionTimeout);
       return snap.docs.map(TextLibraryEntry.fromFirestore).toList();
     } catch (e) {
       debugPrint('TextLibraryService.fetchAll error: $e');
-      return const [];
+      return null;
     }
   }
 
   // ── Thêm mới ─────────────────────────────────────────────
+  // Lệnh ghi quá hạn chờ vẫn nằm trong SDK và sẽ lên cloud khi có mạng lại.
+  // Người dùng đã thấy "lưu thất bại" nên sẽ bấm lưu lần nữa: lần đó phải ghi
+  // vào ĐÚNG tài liệu cũ, không thì cloud có hai bản giống nhau.
+  final Map<String, String> _unconfirmedAdds = {};
+
+  /// Id cho một tài liệu sắp tạo — nơi gọi giữ lại để lưu lại nhiều lần vẫn là
+  /// một tài liệu. Null khi chưa đăng nhập.
+  String? newEntryId() => _collection?.doc().id;
+
+  /// Thêm một văn bản. Null khi chưa đăng nhập hoặc chưa được server xác nhận.
+  /// Không truyền [id] thì lần thử lại với cùng nội dung tự dùng lại id cũ.
   Future<TextLibraryEntry?> add({
     required String title,
     required String content,
     String? category,
+    String? id,
   }) async {
     final col = _collection;
     if (col == null) return null;
@@ -231,17 +246,21 @@ class TextLibraryService {
           .length;
       final now = DateTime.now();
 
-      final docRef = await col.add({
-        'title': title.trim(),
-        'content': content.trim(),
-        'category': category?.trim(),
-        'wordCount': wordCount,
-        'createdAt': Timestamp.fromDate(now),
-        'updatedAt': Timestamp.fromDate(now),
-      });
-
-      final snap = await docRef.get();
-      return TextLibraryEntry.fromFirestore(snap);
+      final draft = '${col.path}\n$title\n$category\n$content';
+      final doc = col.doc(id ?? _unconfirmedAdds[draft]);
+      final entry = TextLibraryEntry(
+        id: doc.id,
+        title: title.trim(),
+        content: content.trim(),
+        category: category?.trim(),
+        wordCount: wordCount,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _unconfirmedAdds[draft] = doc.id;
+      await doc.set(entry.toFirestore()).timeout(kCloudRequestTimeout);
+      _unconfirmedAdds.remove(draft);
+      return entry;
     } catch (e) {
       debugPrint('TextLibraryService.add error: $e');
       return null;
@@ -254,7 +273,10 @@ class TextLibraryService {
     if (col == null) return false;
 
     try {
-      await col.doc(entry.id).update(entry.copyWith().toFirestore());
+      await col
+          .doc(entry.id)
+          .update(entry.copyWith().toFirestore())
+          .timeout(kCloudRequestTimeout);
       return true;
     } catch (e) {
       debugPrint('TextLibraryService.update error: $e');
@@ -268,7 +290,7 @@ class TextLibraryService {
     if (col == null) return false;
 
     try {
-      await col.doc(id).delete();
+      await col.doc(id).delete().timeout(kCloudRequestTimeout);
       return true;
     } catch (e) {
       debugPrint('TextLibraryService.delete error: $e');
@@ -282,7 +304,7 @@ class TextLibraryService {
     if (col == null) return null;
 
     try {
-      final snap = await col.doc(id).get();
+      final snap = await col.doc(id).get().timeout(kCloudRequestTimeout);
       if (!snap.exists) return null;
       return TextLibraryEntry.fromFirestore(snap);
     } catch (e) {

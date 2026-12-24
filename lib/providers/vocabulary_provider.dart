@@ -451,8 +451,11 @@ class VocabularyProvider extends ChangeNotifier {
   final StorageService _storage = StorageService();
   bool _isSyncEnabled = false;
   StreamSubscription<AppUser?>? _authSub;
-  bool _isEnablingSync = false;
   String? _syncUid;
+
+  /// Đổi mỗi lần bật/tắt đồng bộ: lượt bật cũ về muộn không được đụng vào
+  /// trạng thái của phiên hiện tại.
+  int _syncSession = 0;
 
   // ─── Getters ─────────────────────────────────────────────
   List<WordEntry> get allWords => _words;
@@ -524,6 +527,9 @@ class VocabularyProvider extends ChangeNotifier {
       if (pulledCount > 0) {
         await _reloadFromHive();
       }
+      // Chưa kéo được thì chưa đẩy: giữ thứ tự Pull before Push, và không giao
+      // thêm lệnh ghi cho SDK khi mạng đang hỏng. Hàng đợi chờ lần thử lại.
+      if (_sync.needsPull) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ syncNow error: $e\n$stack');
@@ -749,23 +755,21 @@ class VocabularyProvider extends ChangeNotifier {
   Box<String> get _conceptBox => Hive.box<String>(_conceptBoxName);
 
   Future<void> enableSync(String uid) async {
-    if (_isEnablingSync) return;
     if (_isSyncEnabled && _syncUid == uid) return;
 
-    _isEnablingSync = true;
+    // Bật NGAY, trước khi chờ mạng: sửa đổi trong lúc chờ vẫn phải vào hàng
+    // đợi, và mạng hỏng thì người dùng còn thấy trạng thái lỗi để thử lại.
+    final session = ++_syncSession;
+    _isSyncEnabled = true;
+    _syncUid = uid;
+    _sync.localRevision
+      ..removeListener(_onSyncRevision)
+      ..addListener(_onSyncRevision);
+    notifyListeners();
     try {
-      await _sync.initialize(uid);
-
       // ★ CHIẾN LƯỢC: Pull before Push
-      final isLocalEmpty = _box.isEmpty;
-      final pulledCount = await _sync.pullFromFirestore(forceAll: isLocalEmpty);
-
-      if (isLocalEmpty && pulledCount > 0) {
-        debugPrint('🔄 Local rỗng, đã kéo $pulledCount từ vựng từ Firebase.');
-      }
-
-      _isSyncEnabled = true;
-      _syncUid = uid;
+      final pulledCount = await _sync.initialize(uid);
+      if (session != _syncSession) return;
 
       // Reload lại list để hiển thị dữ liệu mới kéo về
       if (pulledCount > 0) {
@@ -773,21 +777,25 @@ class VocabularyProvider extends ChangeNotifier {
       }
 
       // Sau khi đã Pull an toàn, mới xử lý các thay đổi đang chờ (nếu có)
-      await _sync.flushPending();
+      if (!_sync.needsPull) await _sync.flushPending();
     } catch (e, stack) {
-      _isSyncEnabled = false;
-      _syncUid = null;
       debugPrint('❌ enableSync error: $e\n$stack');
+      if (session == _syncSession) {
+        _isSyncEnabled = false;
+        _syncUid = null;
+      }
     } finally {
-      _isEnablingSync = false;
-      notifyListeners();
+      if (session == _syncSession) notifyListeners();
     }
   }
 
+  void _onSyncRevision() => unawaited(_reloadFromHive());
+
   void disableSync() {
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _isSyncEnabled = false;
     _syncUid = null;
-    _isEnablingSync = false;
     _sync.dispose();
     notifyListeners();
   }
@@ -1926,6 +1934,8 @@ class VocabularyProvider extends ChangeNotifier {
   void dispose() {
     VocabularyBridge.detach(this);
     _authSub?.cancel();
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _sync.dispose();
     super.dispose();
   }

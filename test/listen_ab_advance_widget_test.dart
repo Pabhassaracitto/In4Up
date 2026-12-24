@@ -67,6 +67,7 @@ void registerListenAbAdvanceWidgetTests() {
       double width = 800,
       double textScale = 1.0,
       bool showModeIndicator = true,
+      bool compact = false,
     }) async {
       tester.view.physicalSize = Size(width, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -86,6 +87,7 @@ void registerListenAbAdvanceWidgetTests() {
                 body: SingleChildScrollView(
                   child: ABLoopControls(
                     showModeIndicator: showModeIndicator,
+                    compact: compact,
                   ),
                 ),
               ),
@@ -106,6 +108,7 @@ void registerListenAbAdvanceWidgetTests() {
       double width = 800,
       double textScale = 1.0,
       bool showModeIndicator = true,
+      bool compact = false,
     }) async {
       // Đừng `await startQueue` thẳng trong fakeAsync: load hoàn tất qua
       // microtask/timer thật ⇒ treo tới timeout (pattern pumpQueue của
@@ -126,6 +129,7 @@ void registerListenAbAdvanceWidgetTests() {
         width: width,
         textScale: textScale,
         showModeIndicator: showModeIndicator,
+        compact: compact,
       );
     }
 
@@ -302,6 +306,9 @@ void registerListenAbAdvanceWidgetTests() {
         width: 360,
         textScale: 2.0,
         showModeIndicator: false,
+        // Compact: bề mặt production thu gọn (ẩn slider khoảng lặng + bộ đếm
+        // vòng) — chốt riêng bề mặt cụm lặp tiếp THƯ-39 ở màn hẹp/chữ lớn.
+        compact: true,
       );
 
       expect(tester.takeException(), isNull);

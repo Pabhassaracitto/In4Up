@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/theme/app_theme.dart';
 import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
 import 'package:in4up/features/pdf_reader/pdf_reader_screen.dart';
+import 'package:in4up/features/pdf_reader/models/pdf_sentence_cue.dart';
+import 'package:in4up/features/pdf_reader/services/pdf_text_extractor.dart';
 import 'package:in4up/features/pdf_reader/widgets/pdf_page_translate_panel.dart';
 import 'package:in4up/features/pdf_reader/widgets/pdf_toolbar.dart';
 import 'package:in4up/features/translation/translation_service.dart';
@@ -80,6 +82,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final fixturePath = '${hiveDir.path}/fixture.pdf';
     const imageKey = Key('reader-image');
     await tester.pumpWidget(RepaintBoundary(key: imageKey, child: ChangeNotifierProvider<VocabularyProvider>.value(
       value: vocab,
@@ -87,7 +90,7 @@ void main() {
         theme: AppTheme.dark(), locale: const Locale('vi'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-        home: PdfReaderScreen(pdfPath: '${hiveDir.path}/fixture.pdf'),
+        home: PdfReaderScreen(pdfPath: fixturePath),
       ),
     )));
     await tester.pump(const Duration(milliseconds: 300));
@@ -182,6 +185,28 @@ void main() {
       selectedPixels = await brightPixels();
     }
     expect(selectedPixels, greaterThan(20000), reason: 'PDF bright pixels before=$before after selection=$selectedPixels');
+    // THƯ-31/PDF-SPEECH-AUDIT-001: trên PDFium THẬT, rect của pdfrx có
+    // top > bottom (không gian PDF) nên `Rect.height` âm. Tách câu phải cho
+    // lineRects vẽ được (karaoke tô sáng + tự cuộn dựa vào đây) — bộ lọc
+    // toạ độ cũ đo bằng height màn hình từng loại sạch mọi ô chữ. Test thuần
+    // ở pdf_sentence_splitting_test chỉ mô phỏng; khẳng định ở đây chạy trên
+    // PDFium thật do CI cung cấp (PDFIUM_TEST_LIBRARY).
+    final sentenceCues = await tester.runAsync<List<PdfSentenceCue>>(() async {
+      final doc = await PdfDocument.openFile(fixturePath);
+      try {
+        return await PdfTextExtractor().extractSentences(doc.pages[0], 0);
+      } finally {
+        await doc.dispose();
+      }
+    });
+    expect(sentenceCues, isNotNull);
+    expect(sentenceCues, isNotEmpty, reason: 'fixture PDF phải tách được câu');
+    expect(
+      sentenceCues!.every((cue) => cue.lineRects.isNotEmpty),
+      isTrue,
+      reason: 'lineRects rỗng trên PDF thật = karaoke mất highlight',
+    );
+    expect(sentenceCues.every((cue) => cue.isUsable), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

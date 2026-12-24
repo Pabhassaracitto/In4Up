@@ -58,6 +58,7 @@ VALID_AREAS = {
     "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB",
     "SYNC",  # THƯ-27 SYNC-OFFLINE-AUDIT-001 do HUB cấp.
+    "PDF",  # THƯ-26 PDF-SPEECH-AUDIT-001 do HUB cấp.
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

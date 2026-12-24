@@ -17,6 +17,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/pdf_reader/services/pdf_geometry.dart';
 import 'package:in4up/features/pdf_reader/services/pdf_text_extractor.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfRect;
 
@@ -263,6 +264,43 @@ void main() {
       expect(callsPage2, 1, reason: 'trang 2 nạp độc lập với trang 1');
       expect(page2.single.speakText, 'Page two text.');
       expect(page2.single.pageIndex, 2);
+    });
+  });
+
+  // ── Lane THƯ-31 (PR #379, commit fbb68628) đo bằng PDFium thật: rect PDF
+  // có top > bottom (gốc dưới-trái, xem pdf_geometry.dart) nên `Rect.height`
+  // ÂM. Bộ lọc cũ `r.height <= 0` trong `_rectPartsFromCharRects` loại mọi
+  // ô chữ → `lineRects` luôn rỗng với PDF thật → karaoke không tô sáng,
+  // không tự cuộn, và `isUsable` luôn false. Test này mô phỏng đúng dạng
+  // `charRects` của pdfrx (một rect/ký tự, top > bottom): bản cũ đỏ toàn bộ.
+  // Đối chiếu PDFium thật nằm ở pdf_real_viewer_test (cùng workflow CI).
+  group('THƯ-31/PDF-SPEECH-AUDIT-001 — lineRects với toạ độ PDF (top > bottom)',
+      () {
+    test('cue có lineRects vẽ được và isUsable=true', () {
+      const text = 'Hello world.\nSecond line here.';
+      final charRects = <PdfRect>[];
+      var x = 0.0;
+      for (final ch in text.split('')) {
+        if (ch == '\n') {
+          charRects.add(PdfRect(0, 100, 0, 90));
+          x = 0;
+          continue;
+        }
+        // top = 100 > bottom = 90: đúng quy ước không gian PDF của pdfrx.
+        charRects.add(PdfRect(x, 100, x + 6, 90));
+        x += 6;
+      }
+
+      final cues = PdfTextExtractor().buildSentencesFromText(text, charRects);
+
+      expect(cues, hasLength(2));
+      for (final cue in cues) {
+        expect(cue.lineRects, isNotEmpty,
+            reason: 'lineRects rỗng = karaoke không tô được');
+        expect(cue.lineRects.every(isPaintablePdfRect), isTrue);
+        expect(pdfRectHeight(cue.bounds), greaterThan(0));
+        expect(cue.isUsable, isTrue);
+      }
     });
   });
 }

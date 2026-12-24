@@ -8,6 +8,7 @@ import '../../../models/color_mode.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../models/pdf_sentence_cue.dart';
 import '../models/pdf_word_info.dart';
+import 'pdf_geometry.dart';
 
 /// Nạp chữ một trang cho TTS THẤT BẠI (quá hạn `loadText` hoặc `loadText`
 /// ném lỗi) — phân biệt hẳn với trang rỗng thật / trang scan không lớp chữ.
@@ -346,7 +347,12 @@ class PdfTextExtractor {
     final e = end.clamp(s, charRects.length);
     for (int i = s; i < e; i++) {
       final r = _pdfRectToRect(charRects[i]);
-      if (r.width <= 0 || r.height <= 0) continue;
+      // Rect PDF có top > bottom (gốc dưới-trái) nên `r.height` ÂM với mọi
+      // PDF thật: phép lọc `height <= 0` cũ loại sạch mọi ô chữ, khiến
+      // `lineRects` luôn rỗng (karaoke không tô/không tự cuộn — lane THƯ-31
+      // đã đo bằng PDFium thật ở PR #379). Dùng bộ kiểm không gian PDF của
+      // repo (`pdf_geometry.dart`): chiều cao đúng nghĩa là top - bottom.
+      if (!isPaintablePdfRect(r)) continue;
       boxes.add(r);
     }
     if (boxes.isEmpty) return const [];
@@ -362,7 +368,10 @@ class PdfTextExtractor {
     var current = boxes.first;
     for (int i = 1; i < boxes.length; i++) {
       final next = boxes[i];
-      final height = current.height > 0 ? current.height : next.height;
+      // Chiều cao PDF dương (top - bottom): `current.height` âm nên ngưỡng
+      // sameLine cũ luôn âm → mọi ô bị tách riêng lẻ. Ô đã qua
+      // `isPaintablePdfRect` nên chiều cao này > 0.
+      final height = pdfRectHeight(current);
       final sameLine = (next.top - current.top).abs() < height * 0.6;
       if (next.left - current.right > gapLimit || !sameLine) {
         out.add(current);
@@ -385,7 +394,10 @@ class PdfTextExtractor {
     Rect? out;
     for (int i = s; i < e; i++) {
       final r = _pdfRectToRect(charRects[i]);
-      if (r.width <= 0 && r.height <= 0) continue;
+      // Cùng bộ kiểm không gian PDF như `_rectPartsFromCharRects` (trước đây
+      // `&&` nên rect lật ngược vô tình được giữ — nay nói rõ bằng
+      // `isPaintablePdfRect` thay vì may rủi theo dấu của `height`).
+      if (!isPaintablePdfRect(r)) continue;
       out = (out == null) ? r : out.expandToInclude(r);
     }
     return out ?? Rect.zero;

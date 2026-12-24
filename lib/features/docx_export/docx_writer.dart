@@ -41,7 +41,7 @@ class DocxWriter {
 
     final encoded = ZipEncoder().encode(archive);
     if (encoded == null) {
-      throw const StateError('docx-zip-encode-failed');
+      throw StateError('docx-zip-encode-failed');
     }
     return Uint8List.fromList(encoded);
   }

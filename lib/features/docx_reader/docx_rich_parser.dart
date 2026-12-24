@@ -640,7 +640,7 @@ class _BodyScanner {
       try {
         final content = f.content;
         if (content is! List<int>) return;
-        if (content.length > maxImageBytes) return; // bỏ ảnh quá lớn
+        if (content.length > DocxRichParser.maxImageBytes) return; // bỏ ảnh quá lớn
         // Text còn sót trong đoạn → flush trước để thứ tự gần Word.
         if (_para.runs.isNotEmpty) _flushParagraph();
         _target.add(

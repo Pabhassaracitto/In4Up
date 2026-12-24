@@ -187,7 +187,7 @@ List<int> tableImageHeaderDocx() {
         'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
         '<Override PartName="/word/footer1.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
-        '<Override PartName="/word/media/image1.png" ContentType="image/png"/>'
+        '<Override PartName="/word/media/image1.png" ContentType="image/png"/>' +
         _contentTypesTail,
   );
   addText('_rels/.rels', _relsRoot);

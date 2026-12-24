@@ -219,8 +219,8 @@ class _ParagraphView extends material.StatelessWidget {
     if (run.superscript || run.subscript) {
       style = style.copyWith(
         fontFeatures: <FontFeature>[
-          if (run.superscript) FontFeature.superscript(),
-          if (run.subscript) FontFeature.subscript(),
+          if (run.superscript) FontFeature.superscripts(),
+          if (run.subscript) FontFeature.subscripts(),
         ],
       );
     }
@@ -353,7 +353,8 @@ class _TableView extends material.StatelessWidget {
       used += span;
       cells.add(
         material.TableCell(
-          columnSpan: span,
+          // Flutter 3.44: TableCell không còn columnSpan — ô span hiển thị
+          // như 1 cột (vẫn bù ô thiếu để bảng vuông).
           child: material.Padding(
             padding: const material.EdgeInsets.all(7),
             child: material.Column(

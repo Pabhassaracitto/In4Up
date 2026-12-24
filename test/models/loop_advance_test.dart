@@ -620,5 +620,55 @@ void main() {
       expect(r.basis, LoopAdvanceBasis.sentence);
       expect((r.start, r.end), (_s(10), _s(10.1)));
     });
+
+    // ── Nghiệm thu Hub vòng 2: lời từng phần (partial STT) ────────────────
+    test('partial [0,10] đang chạy: Tự động theo khoảng, KHÔNG tuyên bố '
+        'câu cuối dù A sau mốc cuối', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: [_s(0), _s(10)],
+        markersComplete: false,
+      );
+      expect(r.basis, LoopAdvanceBasis.interval);
+      expect(r.hasValidSentenceMarkers, isTrue);
+      expect((r.start, r.end), (_s(18), _s(24)));
+    });
+
+    test('cùng đầu vào nhưng markersComplete=true ⇒ lastSentence '
+        '(đối chứng: chỉ nguồn hoàn chỉnh mới được tuyên bố câu cuối)', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: [_s(0), _s(10)],
+        markersComplete: true,
+      );
+      expect(r.basis, LoopAdvanceBasis.lastSentence);
+      expect(r.reachedEnd, isTrue);
+    });
+
+    test('partial + Theo câu ⇒ sentenceUnavailable (không câu cuối, '
+        'không giả vờ theo câu)', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: [_s(0), _s(10)],
+        mode: LoopAdvanceMode.sentence,
+        markersComplete: false,
+      );
+      expect(r.basis, LoopAdvanceBasis.sentenceUnavailable);
+      expect((r.start, r.end), (_s(12), _s(18)));
+    });
+
+    test('partial giữa bài: không nhảy câu dù mốc kế đã có', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: [_s(0), _s(10), _s(20), _s(30)],
+        markersComplete: false,
+      );
+      expect(r.basis, LoopAdvanceBasis.interval);
+      expect((r.start, r.end), (_s(18), _s(24)));
+    });
   });
 }

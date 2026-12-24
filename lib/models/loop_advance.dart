@@ -230,6 +230,12 @@ bool _sentenceDataSufficient(Duration a, Duration b, List<Duration> lines) {
 /// Chỉ theo câu khi dữ liệu ĐỦ tin cậy (xem [_sentenceDataSufficient]) và
 /// câu kế không phải câu cuối thiếu mốc kết thúc:
 ///
+/// Lời từng phần (partial STT chưa kết thúc — [markersComplete] = false,
+/// do nguồn khai báo chứ không suy từ số mốc) không bao giờ đủ tin cậy:
+/// Tự động theo khoảng, Theo câu báo chưa đủ, không tuyên bố câu cuối dù
+/// đã có nhiều mốc. Khi lời hoàn chỉnh về sau, căn cứ mới áp từ lần bấm
+/// tiếp theo.
+///
 ///   • Tự động + đủ tin cậy ⇒ theo câu như trên.
 ///   • Tự động + không mốc / chưa đủ tin cậy ⇒ theo khoảng, `basis ==
 ///     interval` (UI báo rõ qua `hasValidSentenceMarkers` phân biệt "chưa có
@@ -249,6 +255,7 @@ LoopAdvanceResult computeNextLoopRegion({
   required List<Duration> lineStarts,
   Duration? duration,
   LoopAdvanceMode mode = LoopAdvanceMode.auto,
+  bool markersComplete = true,
 }) {
   final validLines = sanitizeLoopLineStarts(lineStarts, duration: duration);
   final hasMarkers = validLines.isNotEmpty;
@@ -285,9 +292,10 @@ LoopAdvanceResult computeNextLoopRegion({
     } else {
       // Có mốc: chỉ theo câu khi dữ liệu ĐỦ tin cậy và câu kế có mốc kết
       // thúc thật. Mốc đơn / A trước dòng đầu / vùng trải nhiều câu / câu
-      // kế là câu cuối ⇒ chưa đủ an toàn (nghiệm thu Hub) — ước lượng
-      // không bao giờ thành mốc đáng tin.
-      final sufficient = _sentenceDataSufficient(a, b, validLines);
+      // kế là câu cuối / lời từng phần chưa kết thúc ⇒ chưa đủ an toàn
+      // (nghiệm thu Hub) — ước lượng không bao giờ thành mốc đáng tin.
+      final sufficient =
+          markersComplete && _sentenceDataSufficient(a, b, validLines);
       final idx = _sentenceIndexContaining(a, validLines);
       if (sufficient && idx >= validLines.length - 1) {
         // A đã nằm trong câu cuối nhận diện được — không còn câu nào để
@@ -342,6 +350,7 @@ LoopAdvanceResult previewNextLoopRegion({
   required List<Duration> lineStarts,
   Duration? duration,
   LoopAdvanceMode mode = LoopAdvanceMode.auto,
+  bool markersComplete = true,
 }) =>
     computeNextLoopRegion(
       a: a,
@@ -349,6 +358,7 @@ LoopAdvanceResult previewNextLoopRegion({
       lineStarts: lineStarts,
       duration: duration,
       mode: mode,
+      markersComplete: markersComplete,
     );
 
 /// Kẹp mốc cuối vùng mới theo độ dài file khi đã biết độ dài — NHƯNG giữ

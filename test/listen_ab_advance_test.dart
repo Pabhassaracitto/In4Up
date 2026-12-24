@@ -430,5 +430,186 @@ void registerListenAbAdvanceTests() {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(audio.plays.length, playsBefore);
     });
+
+    // ── Nghiệm thu Hub vòng 2: lời từng phần (partial STT) ────────────────
+    // Callback production (`onPartialResult`/`partialResultStream`) nạp
+    // partial qua `loadLrcLines(..., complete: false)` dưới guard
+    // `_isCurrentAudio(path, generation)`; test đi qua đúng đường ghi đó
+    // vào UnderstandProvider rồi qua player/UI-path thật.
+
+    test('partial [0,10] đang chạy: Tự động theo khoảng (không câu cuối), '
+        'Theo câu báo chưa đủ', () async {
+      await startOneTrack();
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      expect(understand.lrcLinesComplete, isFalse);
+      player.setLoop(s(12), s(18), startImmediately: false);
+
+      var result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.interval);
+      expect(player.loopStart, s(18));
+      expect(player.loopEnd, s(24));
+
+      player.setLoopAdvanceMode(LoopAdvanceMode.sentence);
+      player.setLoop(s(12), s(18), startImmediately: false);
+      result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.sentenceUnavailable);
+      expect(player.loopStart, s(12));
+      expect(player.loopEnd, s(18));
+    });
+
+    test('hoàn tất bổ sung câu: áp căn cứ mới từ lần bấm tiếp; hoàn tất '
+        'thật ở câu cuối mới báo lastSentence', () async {
+      await startOneTrack();
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      player.setLoop(s(12), s(18), startImmediately: false);
+
+      // STT hoàn tất: nạp toàn bộ lời (complete mặc định) — vùng không tự đổi.
+      understand.loadLrcLines(linesAt([0, 10, 20, 30]));
+      expect(understand.lrcLinesComplete, isTrue);
+      expect(player.loopStart, s(12));
+      expect(player.loopEnd, s(18));
+
+      var result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.sentence);
+      expect(player.loopStart, s(20));
+      expect(player.loopEnd, s(30));
+
+      // Hoàn tất thật và A nằm trong câu cuối (30–) ⇒ lastSentence hợp lệ.
+      player.setLoop(s(32), s(38), startImmediately: false);
+      result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.lastSentence);
+      expect(player.loopStart, s(32));
+      expect(player.loopEnd, s(38));
+    });
+
+    test('hủy STT giữa chừng: lời từng phần vẫn chưa hoàn chỉnh, không '
+        'thành câu cuối', () async {
+      await startOneTrack();
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      // Hủy job: không có lần nạp hoàn chỉnh nào — cờ giữ nguyên false.
+      expect(understand.lrcLinesComplete, isFalse);
+      player.setLoop(s(12), s(18), startImmediately: false);
+
+      final result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.interval);
+      expect(player.loopStart, s(18));
+    });
+
+    test('đổi bài: cờ hoàn chỉnh reset theo bài mới; mốc partial của bài '
+        'cũ không tạo tuyên bố câu cuối', () async {
+      await player.startQueue([track('a'), track('b')]);
+      await settleQueue();
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      expect(understand.lrcLinesComplete, isFalse);
+
+      await player.nextTrack();
+      await settleQueue();
+      expect(player.currentSongPath, contains('b.mp3'));
+      // Đường production clear UnderstandProvider khi đổi bài (kể cả cờ).
+      expect(understand.lrcLines, isEmpty);
+      expect(understand.lrcLinesComplete, isFalse);
+
+      // Late partial của job cũ (đã qua guard ở nơi gọi) vẫn chỉ là
+      // partial: Tự động theo khoảng, tuyệt đối không lastSentence.
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      player.setLoop(s(12), s(18), startImmediately: false);
+      final result = player.advanceLoopToNext(
+        currentLineStarts(),
+        markersComplete: understand.lrcLinesComplete,
+      );
+      expect(result.basis, LoopAdvanceBasis.interval);
+      expect(player.loopStart, s(18));
+    });
+
+    // ── Nghiệm thu Hub vòng 2: thứ tự seek mới → play khi chờ gap ────────
+
+    test('gap: completer treo seek MỚI — không play trước khi seek xong, '
+        'xong thì play tại A mới', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+
+      final gate = Completer<void>();
+      audio.seekGate = gate;
+      final playsBefore = audio.plays.length;
+
+      final result = player.advanceLoopToNext(currentLineStarts());
+      expect(result.basis, LoopAdvanceBasis.sentence);
+      expect(player.loopStart, s(20));
+      await Future<void>.delayed(Duration.zero);
+      // Seek tới A mới đang treo: chưa được phát (đường cũ play ngay).
+      expect(audio.plays.length, playsBefore);
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.plays.length, playsBefore + 1);
+      expect(audio.currentState.position, s(20));
+    });
+
+    test('gap: pause trong lúc seek mới đang treo — hoàn tất seek không '
+        'tự phát', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+
+      final gate = Completer<void>();
+      audio.seekGate = gate;
+      player.advanceLoopToNext(currentLineStarts());
+      await Future<void>.delayed(Duration.zero);
+      await player.pause();
+      final playsBefore = audio.plays.length;
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.plays.length, playsBefore);
+      expect(audio.currentState.position, s(20));
+    });
+
+    test('gap: đổi bài trong lúc seek mới đang treo — hoàn tất muộn '
+        'không tự phát trên bài mới', () async {
+      await startOneTrack();
+      await player.play();
+      understand.loadLrcLines(linesAt([0, 10, 20, 30, 40]));
+      player.setLoop(s(12), s(18),
+          gapSeconds: 0.5, repeatCount: 5, startImmediately: false);
+      player.checkLoopPosition(s(18), s(17.9));
+      expect(player.isWaitingGap, isTrue);
+
+      final gate = Completer<void>();
+      audio.seekGate = gate;
+      player.advanceLoopToNext(currentLineStarts());
+      await Future<void>.delayed(Duration.zero);
+
+      await player.startQueue([track('z')]);
+      await settleQueue();
+      final playsBefore = audio.plays.length;
+
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(audio.plays.length, playsBefore);
+    });
   });
 }

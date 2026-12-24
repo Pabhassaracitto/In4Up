@@ -215,7 +215,9 @@ mixin PlayerSttMixin on ChangeNotifier {
               .where((l) => l.text.trim().isNotEmpty)
               .toList();
           if (lrcLines.isNotEmpty) {
-            understandProvider!.loadLrcLines(lrcLines);
+            // Partial đang chạy: chưa phải lời hoàn chỉnh — không được
+            // suy ra hết bài từ số mốc (LISTEN-AB-CONTEXT-001).
+            understandProvider!.loadLrcLines(lrcLines, complete: false);
           }
         },
       );
@@ -472,7 +474,9 @@ mixin PlayerSttMixin on ChangeNotifier {
             .where((l) => l.text.trim().isNotEmpty)
             .toList();
         if (lrcLines.isNotEmpty) {
-          understandProvider!.loadLrcLines(lrcLines);
+          // Partial đang chạy: khai báo chưa hoàn chỉnh để lớp lặp A–B
+          // không tuyên bố câu cuối từ dữ liệu chưa kết thúc.
+          understandProvider!.loadLrcLines(lrcLines, complete: false);
         }
       });
 

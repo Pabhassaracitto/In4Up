@@ -341,6 +341,13 @@ void main() {
       // Engine: một nguồn cho chế độ + đường bấm production.
       expect(loopMixinCode.contains('loopAdvanceMode'), isTrue);
       expect(loopMixinCode.contains('advanceLoopToNext('), isTrue);
+      // Nghiệm thu Hub vòng 2: lời từng phần của STT phải nạp với
+      // complete: false (dưới guard _isCurrentAudio) và trạng thái hoàn
+      // chỉnh phải chảy xuống tận phép tính lặp tiếp (model + player + UI).
+      expect(sttMixin.contains('complete: false'), isTrue);
+      expect(sttMixin.contains('_isCurrentAudio(path, generation)'), isTrue);
+      expect(loopMixinCode.contains('markersComplete'), isTrue);
+      expect(abControlsCode.contains('lrcLinesComplete'), isTrue);
     });
 
     test('rule #5 — 2 nhãn có đủ 8 locale + English fallback', () {

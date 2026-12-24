@@ -760,7 +760,10 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
       final freshLines = [
         for (final line in freshUnderstand.lrcLines) line.timestamp,
       ];
-      final preview = player.previewNextLoopAdvance(freshLines);
+      final preview = player.previewNextLoopAdvance(
+        freshLines,
+        markersComplete: freshUnderstand.lrcLinesComplete,
+      );
       final String? message = switch (preview?.basis) {
         LoopAdvanceBasis.sentence =>
           'Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.',
@@ -841,7 +844,10 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
         final lineStarts = [
           for (final line in understand.lrcLines) line.timestamp,
         ];
-        final preview = player.previewNextLoopAdvance(lineStarts);
+        final preview = player.previewNextLoopAdvance(
+          lineStarts,
+          markersComplete: understand.lrcLinesComplete,
+        );
         final basis = preview?.basis ?? LoopAdvanceBasis.invalidRegion;
         final canMove = basis == LoopAdvanceBasis.sentence ||
             basis == LoopAdvanceBasis.interval;
@@ -876,15 +882,21 @@ class _NextLoopAdvanceControlsState extends State<_NextLoopAdvanceControls> {
                       final freshUnderstand =
                           context.read<UnderstandProvider>();
                       final trackNow = player.currentSongPath;
-                      final freshLineStarts = trackNow == _trackPath
+                      final sameTrack = trackNow == _trackPath;
+                      final freshLineStarts = sameTrack
                           ? [
                               for (final line in freshUnderstand.lrcLines)
                                 line.timestamp,
                             ]
                           : <Duration>[];
                       _trackPath = trackNow;
-                      final result =
-                          player.advanceLoopToNext(freshLineStarts);
+                      final result = player.advanceLoopToNext(
+                        freshLineStarts,
+                        // Cùng lần đọc mới: lời từng phần chưa kết thúc
+                        // không bao giờ được coi là đủ tin cậy theo câu.
+                        markersComplete: sameTrack &&
+                            freshUnderstand.lrcLinesComplete,
+                      );
                       // Race: lời/vùng đổi giữa preview và tap ⇒ không di
                       // chuyển thì báo rõ lý do thay vì im lặng.
                       if (result.reachedEnd) {

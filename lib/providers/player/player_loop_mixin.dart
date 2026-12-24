@@ -344,7 +344,10 @@ mixin PlayerLoopMixin on ChangeNotifier {
   /// [lineStarts] phải là mốc của BÀI ĐANG PHÁT tại thời điểm xem/bấm —
   /// caller lấy từ UnderstandProvider hiện hành; đổi bài thì provider đã
   /// clear nên mốc bài cũ không lọt sang bài mới qua đường này.
-  LoopAdvanceResult? previewNextLoopAdvance(List<Duration> lineStarts) {
+  LoopAdvanceResult? previewNextLoopAdvance(
+    List<Duration> lineStarts, {
+    bool markersComplete = true,
+  }) {
     final a = _loopStart;
     final b = _loopEnd;
     if (a == null || b == null) return null;
@@ -354,6 +357,7 @@ mixin PlayerLoopMixin on ChangeNotifier {
       lineStarts: lineStarts,
       duration: _knownDuration,
       mode: _loopAdvanceMode,
+      markersComplete: markersComplete,
     );
   }
 
@@ -374,7 +378,10 @@ mixin PlayerLoopMixin on ChangeNotifier {
   ///    khi người dùng đang pause/đổi bài. Đang chờ gap mà bấm lặp tiếp
   ///    thì phát tiếp từ A của vùng mới (hành vi cũ qua `toggleLoopPause`,
   ///    nay đi qua generation mới nên an toàn).
-  LoopAdvanceResult advanceLoopToNext(List<Duration> lineStarts) {
+  LoopAdvanceResult advanceLoopToNext(
+    List<Duration> lineStarts, {
+    bool markersComplete = true,
+  }) {
     final a = _loopStart;
     final b = _loopEnd;
     if (a == null || b == null) {
@@ -404,6 +411,7 @@ mixin PlayerLoopMixin on ChangeNotifier {
       lineStarts: lineStarts,
       duration: _knownDuration,
       mode: _loopAdvanceMode,
+      markersComplete: markersComplete,
     );
     if (!result.reachedEnd) {
       // Giữ nguyên lựa chọn số lần/gap của người dùng. setLoop quy đổi
@@ -417,14 +425,26 @@ mixin PlayerLoopMixin on ChangeNotifier {
         result.end,
         repeatCount: savedMaxLoopCount,
         gapSeconds: savedGapDuration,
-        startImmediately: true,
+        startImmediately: false,
       );
       _maxLoopCount = savedMaxLoopCount;
       _gapDuration = savedGapDuration;
       if (wasGapActive && wantsPlayback) {
-        // Đang chờ khoảng lặng mà bấm lặp tiếp ⇒ phát tiếp từ A mới, như
-        // hành vi toggleLoopPause cũ nhưng qua đường an toàn.
-        unawaited(audioService.play());
+        // Nghiệm thu Hub: seek tới A mới phải XONG trước khi play — play
+        // ngay không await seek có thể phát tại vị trí cũ. Chuỗi seek→play
+        // kiểm generation/bài/ý định phát tại lúc seek xong: pause hay đổi
+        // bài trong lúc seek đang treo thì không tự phát lại.
+        final generation = _repeatGeneration;
+        final source = currentSongPath;
+        unawaited(seek(result.start).then((_) {
+          if (generation == _repeatGeneration &&
+              source == currentSongPath &&
+              wantsPlayback) {
+            unawaited(audioService.play());
+          }
+        }));
+      } else {
+        unawaited(seek(result.start));
       }
     } else if (wasGapActive && wantsPlayback) {
       // Không di chuyển được: kết thúc khoảng lặng một cách an toàn dưới

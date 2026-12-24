@@ -484,5 +484,47 @@ void registerListenAbAdvanceWidgetTests() {
       expect(player.loopStart, s(18));
       expect(player.loopEnd, s(24));
     });
+
+    // ── Nghiệm thu Hub vòng 2: lời từng phần qua UI ───────────────────────
+
+    testWidgets('lời từng phần đang chạy [0,10]: trạng thái khoảng chưa '
+        'đủ tin cậy, nút vẫn bấm được, không tuyên bố câu cuối',
+        (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18));
+
+      // Như callback partial của STT: nạp mốc nhưng khai báo chưa hoàn chỉnh.
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      await tester.pump();
+
+      expect(
+        find.text('Will repeat by interval — sentence markers are not '
+            'reliable enough on this track'),
+        findsOneWidget,
+      );
+      expect(advanceButtonEnabled(tester), isTrue);
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+      expect(player.loopStart, s(18));
+      expect(player.loopEnd, s(24));
+    });
+
+    testWidgets('lời hoàn chỉnh về sau: không tự đổi vùng, lần bấm tiếp '
+        'theo câu', (tester) async {
+      await loadTrackWithLoop(tester, s(12), s(18));
+      understand.loadLrcLines(linesAt([0, 10]), complete: false);
+      await tester.pump();
+
+      // STT hoàn tất và nạp toàn bộ lời — vùng đang lặp giữ nguyên.
+      understand.loadLrcLines(linesAt([0, 10, 20, 30]));
+      await tester.pump();
+      expect(player.loopStart, s(12));
+      expect(player.loopEnd, s(18));
+
+      await tester.tap(advanceIcon);
+      await tester.pump();
+      expect(player.loopStart, s(20));
+      expect(player.loopEnd, s(30));
+    });
   });
 }

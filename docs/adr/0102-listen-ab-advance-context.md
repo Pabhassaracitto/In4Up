@@ -99,3 +99,21 @@ vùng trong lòng câu cuối 42–48 ⇒ 48–54 lặng lẽ, không báo câu 
    `UnderstandProvider` hiện hành tại thời điểm tap (không dùng dữ liệu
    của lần build trước) và coi như chưa có mốc khi bài vừa đổi so với
    lần đồng bộ cuối — không bao giờ dùng lời của bài cũ.
+
+## Bổ sung nghiệm thu Hub vòng 2 (2026-12-24)
+
+7. **Nguồn và trạng thái hoàn chỉnh của lời:** `UnderstandProvider` giữ
+   cờ `lrcLinesComplete` do nguồn khai báo qua `loadLrcLines(complete:)`
+   — file LRC/STT hoàn tất = true; kết quả từng phần của STT
+   (`onPartialResult`, `partialResultStream`, đều dưới guard
+   `_isCurrentAudio(path, generation)`) = false. Cờ không bao giờ suy từ
+   số mốc; hủy STT giữa chừng giữ dữ liệu ở trạng thái partial; đổi bài
+   đi qua `clear()` reset cả mốc lẫn cờ. Phép tính lặp tiếp nhận
+   `markersComplete`: partial không bao giờ đủ tin cậy theo câu (Tự động
+   theo khoảng + khai rõ “chưa đủ tin cậy”, Theo câu báo chưa đủ) và
+   không bao giờ tuyên bố câu cuối; lời hoàn chỉnh về sau áp căn cứ mới
+   từ lần bấm tiếp theo.
+8. **Thứ tự seek→play khi rời khoảng lặng:** khi advance lúc đang chờ
+   gap, seek tới A mới phải hoàn tất trước khi play (chuỗi có kiểm
+   generation/bài/`wantsPlayback` tại thời điểm seek xong) — pause hoặc
+   đổi bài trong lúc seek đang treo thì không tự phát lại.

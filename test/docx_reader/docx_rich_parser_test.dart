@@ -28,7 +28,8 @@ void main() {
       expect(allText, contains('Màu đỏ cỡ 16pt'));
       expect(allText, contains('Canh giữa'));
       // Entity XML đã decode đúng.
-      expect(allText, contains('a & b < c > d "e" đô'));
+      // &#273;&#7897; trong fixture = đ +ộ (U+0111, U+1ED9) — decode đúng.
+      expect(allText, contains('a & b < c > d "e" độ'));
     });
 
     test('Tiêu đề đọc từ styles.xml (Heading1 → cấp 1)', () {

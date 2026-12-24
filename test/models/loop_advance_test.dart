@@ -194,29 +194,54 @@ void main() {
   });
 
   // ───────────────────────────────────────────────────────────────────────
-  // Ranh giới: có lời nhưng A–B KHÔNG khớp mốc dòng ⇒ rơi về vế 1
+  // THƯ-39 (LISTEN-AB-CONTEXT-001) — Owner duyệt quy ước MỚI, thay hợp đồng
+  // PSRC-275 cũ ("A/B phải trùng mốc trong 50 ms mới theo câu"):
+  // mặc định Tự động xác định CÂU chứa vùng A–B bằng mốc hợp lệ của bài đang
+  // phát rồi đi câu kế tiếp, không đòi A/B trùng biên. Các ca dưới đây ĐỎ trên
+  // mã cũ (rơi về khoảng) và XANH sau khi sửa — xem test widget production
+  // trong listen_ab_advance_widget_test.dart (fail-trước qua UI thật).
   // ───────────────────────────────────────────────────────────────────────
-  group('Có lời nhưng KHÔNG khớp mốc dòng ⇒ lặp theo khoảng thời gian', () {
+  group('THƯ-39 — A–B nằm trong câu (không trùng biên) vẫn theo câu', () {
     final lines = [_s(0), _s(10), _s(20), _s(30), _s(40)];
 
-    test('A–B 13–18 (lệch hẳn mốc) ⇒ 18–23, không nhảy dòng', () {
+    test('A–B 13–18 trong câu 10–20 ⇒ câu kế 20–30', () {
       final r = computeNextLoopRegion(
         a: _s(13),
         b: _s(18),
         lineStarts: lines,
       );
-      expect(r.usedLyrics, isFalse);
-      expect((r.start, r.end), (_s(18), _s(23)));
+      expect(r.usedLyrics, isTrue);
+      expect((r.start, r.end), (_s(20), _s(30)));
     });
 
-    test('A–B 3–7 (lệch hẳn mốc) ⇒ 7–11', () {
+    test('A–B 3–7 trong câu 0–10 ⇒ câu kế 10–20', () {
       final r = computeNextLoopRegion(
         a: _s(3),
         b: _s(7),
         lineStarts: lines,
       );
-      expect(r.usedLyrics, isFalse);
-      expect((r.start, r.end), (_s(7), _s(11)));
+      expect(r.usedLyrics, isTrue);
+      expect((r.start, r.end), (_s(10), _s(20)));
+    });
+
+    test('A–B 12–18 (owner báo: có lời vẫn theo khoảng) ⇒ 20–30', () {
+      final r = computeNextLoopRegion(
+        a: _s(12),
+        b: _s(18),
+        lineStarts: lines,
+      );
+      expect((r.start, r.end), (_s(20), _s(30)));
+      expect(r.usedLyrics, isTrue);
+    });
+
+    test('A–B trong lòng CÂU CUỐI (42–48) ⇒ reachedEnd, giữ nguyên vùng', () {
+      final r = computeNextLoopRegion(
+        a: _s(42),
+        b: _s(48),
+        lineStarts: lines,
+      );
+      expect(r.reachedEnd, isTrue);
+      expect((r.start, r.end), (_s(42), _s(48)));
     });
   });
 

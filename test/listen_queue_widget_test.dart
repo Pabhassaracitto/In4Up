@@ -13,6 +13,7 @@ import 'package:in4up/services/audio_library_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'listen_ab_advance_widget_test.dart';
 import 'listen_repeat_toggle_widget_test.dart';
 import 'support/fake_queue_player.dart';
 

@@ -9,7 +9,7 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **336** dòng; **154** xong, **117** đang làm, **58** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
+- Kanban: **338** dòng; **154** xong, **117** đang làm, **60** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
 - **1171** file Dart; **486.949** dòng trong `lib/`; **627** file `*_test.dart`.
 - **126** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **32** module nghiệp vụ; **699 file** trong features; **7.822** dòng native; 30 workflow.
@@ -84,7 +84,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **336** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **58** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
+| Thẻ việc trên bảng | **338** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **60** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.40.7+52` (`versionCode 52` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Quyết định kiến trúc | **126** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |

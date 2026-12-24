@@ -32,7 +32,7 @@ import '../models/learn_by_heart_stats.dart';
 import 'learn_by_heart_merge.dart';
 import 'learn_by_heart_storage.dart';
 
-enum LhbSyncStatus { idle, syncing, success, error }
+enum LhbSyncStatus { idle, syncing, success, error, otherAccount }
 
 /// Những gì một lượt kéo đọc được từ cloud, chưa hòa giải.
 typedef _CloudChanges = ({
@@ -80,9 +80,15 @@ class LearnByHeartSyncService {
 
   late final CloudSyncQueue _cloud = CloudSyncQueue(
     name: 'LHB sync',
+    account: () => _uid,
     onPhase: _onPhase,
     onQueuedFlush: () => unawaited(flushPending()),
+    onAccountMerged: () => unawaited(_mergeAccount()),
   );
+
+  /// Chưa kéo được (mạng hỏng, hoặc dữ liệu trên máy thuộc tài khoản khác) thì
+  /// chưa được đẩy.
+  bool get needsPull => _cloud.needsPull;
 
   Timer? _debounce;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -149,7 +155,12 @@ class LearnByHeartSyncService {
 
   Future<void> _pullThenFlush() async {
     await pullFromFirestore();
-    if (!_cloud.needsPull) await flushPending();
+    if (!needsPull) await flushPending();
+  }
+
+  Future<void> _mergeAccount() async {
+    await pullFromFirestore(forceAll: true);
+    if (!needsPull) await pushAll();
   }
 
   /// Kết thúc phiên (đăng xuất). Hàng đợi trên máy được giữ lại.

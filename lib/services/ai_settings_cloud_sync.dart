@@ -32,7 +32,7 @@ import 'firebase_rest_auth.dart';
 import 'firestore_rest_client.dart';
 
 /// Trạng thái đồng bộ (cho UI hiện "lần cuối đồng bộ").
-enum AiSettingsSyncState { idle, syncing, ok, error, signedOut }
+enum AiSettingsSyncState { idle, syncing, ok, error, signedOut, otherAccount }
 
 @immutable
 class AiSettingsSyncStatus {
@@ -84,8 +84,10 @@ class AiSettingsCloudSync extends ChangeNotifier {
   int _revision = 0;
   late final CloudSyncQueue _cloud = CloudSyncQueue(
     name: 'AiSettingsCloudSync',
+    account: () => _uid,
     onPhase: _onPhase,
     onQueuedFlush: () => unawaited(syncNow()),
+    onAccountMerged: () => unawaited(syncNow()),
   );
   String? _uid;
   StreamSubscription<AppUser?>? _authSub;
@@ -181,6 +183,8 @@ class AiSettingsCloudSync extends ChangeNotifier {
           state: AiSettingsSyncState.ok,
           lastSyncedAt: DateTime.now(),
         ));
+      case CloudSyncPhase.otherAccount:
+        _set(_status.copyWith(state: AiSettingsSyncState.otherAccount));
       case CloudSyncPhase.error:
         final error = _cloud.lastError;
         _set(AiSettingsSyncStatus(

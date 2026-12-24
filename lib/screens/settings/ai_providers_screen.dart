@@ -24,6 +24,7 @@ import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/services/ai_settings_cloud_sync.dart';
 import 'package:in4up/services/ai_shared_key_pool.dart';
+import 'package:in4up/widgets/sync_account_notice.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -2432,6 +2433,8 @@ class _CloudSyncSection extends StatelessWidget {
             : '${context.uiText("Đồng bộ lỗi")}: $detail';
       case AiSettingsSyncState.signedOut:
         return context.uiText('Chưa đăng nhập — chỉ lưu trên máy');
+      case AiSettingsSyncState.otherAccount:
+        return context.uiText(kSyncPausedLabel);
     }
   }
 
@@ -2446,6 +2449,7 @@ class _CloudSyncSection extends StatelessWidget {
         final color = switch (st.state) {
           AiSettingsSyncState.ok => AppColors.success,
           AiSettingsSyncState.error => AppColors.danger,
+          AiSettingsSyncState.otherAccount => AppColors.warning,
           _ => AppColors.textMuted,
         };
         return AppleBentoCard(
@@ -2508,6 +2512,10 @@ class _CloudSyncSection extends StatelessWidget {
                   ),
                 ),
               ),
+              if (st.state == AiSettingsSyncState.otherAccount) ...[
+                const SizedBox(height: 10),
+                const SyncAccountNotice(),
+              ],
               if (expanded) ...[
                 const SizedBox(height: 10),
                 const Divider(height: 1, color: AppColors.borderSubtle),

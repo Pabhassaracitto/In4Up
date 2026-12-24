@@ -529,7 +529,7 @@ class VocabularyProvider extends ChangeNotifier {
       }
       // Chưa kéo được thì chưa đẩy: giữ thứ tự Pull before Push, và không giao
       // thêm lệnh ghi cho SDK khi mạng đang hỏng. Hàng đợi chờ lần thử lại.
-      if (_sync.status.value == SyncStatus.error) return;
+      if (_sync.needsPull) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ syncNow error: $e\n$stack');
@@ -777,7 +777,7 @@ class VocabularyProvider extends ChangeNotifier {
       }
 
       // Sau khi đã Pull an toàn, mới xử lý các thay đổi đang chờ (nếu có)
-      if (_sync.status.value != SyncStatus.error) await _sync.flushPending();
+      if (!_sync.needsPull) await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ enableSync error: $e\n$stack');
       if (session == _syncSession) {

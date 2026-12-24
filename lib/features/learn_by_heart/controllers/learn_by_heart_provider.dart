@@ -145,7 +145,7 @@ class LearnByHeartProvider extends ChangeNotifier {
     try {
       await _sync.pullFromFirestore(forceAll: forceAll);
       // Chưa kéo được thì chưa đẩy; hàng đợi chờ lần thử lại.
-      if (_sync.status.value == LhbSyncStatus.error) return;
+      if (_sync.needsPull) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ LHB syncNow error: $e\n$stack');

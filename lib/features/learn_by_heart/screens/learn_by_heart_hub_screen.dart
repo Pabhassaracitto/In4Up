@@ -18,6 +18,8 @@ import 'chunking_flow_screen.dart';
 import 'item_editor_dialog.dart';
 import 'new_learning_screen.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../widgets/sync_account_notice.dart';
+
 class LearnByHeartHubScreen extends StatefulWidget {
   final bool embedded;
 
@@ -112,6 +114,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return Icons.cloud_done_rounded;
       case LhbSyncStatus.error:
         return Icons.cloud_off_rounded;
+      case LhbSyncStatus.otherAccount:
+        return Icons.pause_circle_outline_rounded;
       case LhbSyncStatus.idle:
         return Icons.cloud_queue_rounded;
     }
@@ -125,6 +129,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return TabPalette.remember.color;
       case LhbSyncStatus.error:
         return AppColors.danger;
+      case LhbSyncStatus.otherAccount:
+        return AppColors.warning;
       case LhbSyncStatus.idle:
         return Colors.white70;
     }
@@ -138,6 +144,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return l10n.syncSuccess;
       case LhbSyncStatus.error:
         return l10n.syncError;
+      case LhbSyncStatus.otherAccount:
+        return context.uiText(kSyncPausedLabel);
       case LhbSyncStatus.idle:
         return l10n.syncIdle;
     }
@@ -174,6 +182,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
           ),
           const SizedBox(height: 10),
         ],
+        if (status == LhbSyncStatus.otherAccount) const SyncAccountNotice(),
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(

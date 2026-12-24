@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/services/sync_account_guard.dart';
 import 'package:in4up/services/vocab_sync_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -354,6 +355,8 @@ void main() {
     // Đăng nhập tài khoản khác khi mạng đã tốt; trả lời của phiên cũ về muộn.
     cloud.link = CloudLink.online;
     cloud.putFromOtherDevice(_path('only-b', uid: 'user-b'), _word('only-b'));
+    // B đã nhận dữ liệu trên máy; chưa nhận thì sync_account_switch_test phủ.
+    unawaited(SyncAccountGuard.instance.moveDataTo('user-b'));
     unawaited(provider.enableSync('user-b'));
     async.elapse(const Duration(seconds: 5));
     cloud.restore();

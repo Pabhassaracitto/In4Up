@@ -10,7 +10,9 @@
 //   • mỗi lúc chỉ MỘT lượt chạy, kể cả khi mạng/đồng hồ/người dùng cùng gọi;
 //   • lệnh ghi quá hạn vẫn nằm trong hàng đợi của SDK (không huỷ được) ⇒ lượt
 //     sau CHỜ lệnh đó thay vì xếp thêm một bản sao;
-//   • đăng xuất/đổi tài khoản giữa chừng: kết quả về muộn của phiên cũ bị bỏ.
+//   • đăng xuất/đổi tài khoản giữa chừng: kết quả về muộn của phiên cũ bị bỏ;
+//   • dữ liệu trên máy thuộc tài khoản khác: không gửi, không nhận
+//     ([SyncAccountGuard]).
 // Lớp này KHÔNG tự thử lại và không quyết định bản nào thắng — hai việc đó
 // vẫn thuộc về service gọi nó.
 
@@ -21,7 +23,9 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
 
-enum CloudSyncPhase { idle, syncing, success, error }
+import 'sync_account_guard.dart';
+
+enum CloudSyncPhase { idle, syncing, success, error, otherAccount }
 
 /// Hạn chờ một yêu cầu — bằng timeout sẵn có của `FirestoreRestClient`.
 const Duration kCloudRequestTimeout = Duration(seconds: 30);
@@ -38,6 +42,13 @@ class CloudOffline implements Exception {
   const CloudOffline();
   @override
   String toString() => 'CloudOffline';
+}
+
+/// Dữ liệu trên máy thuộc tài khoản khác.
+class CloudOtherAccount implements Exception {
+  const CloudOtherAccount();
+  @override
+  String toString() => 'CloudOtherAccount';
 }
 
 class _SessionEnded implements Exception {
@@ -68,16 +79,28 @@ bool isCloudNetworkError(Object? error) =>
 class CloudSyncQueue {
   CloudSyncQueue({
     required this.name,
+    required this.account,
     required this.onPhase,
     required this.onQueuedFlush,
-  });
+    required this.onAccountMerged,
+  }) {
+    SyncAccountGuard.instance.addListener(() {
+      if (_lastError is CloudOtherAccount) onAccountMerged();
+    });
+  }
 
   /// Tên hiện trong log.
   final String name;
+
+  /// uid đang đăng nhập; null khi đã đăng xuất.
+  final String? Function() account;
   final ValueChanged<CloudSyncPhase> onPhase;
 
   /// Gọi khi lượt vừa xong mà trong lúc chạy đã có yêu cầu đẩy khác.
   final VoidCallback onQueuedFlush;
+
+  /// Gọi khi người dùng vừa gộp dữ liệu trên máy vào tài khoản đang bị chặn.
+  final VoidCallback onAccountMerged;
 
   int _session = 0;
   Completer<void>? _turn;
@@ -125,6 +148,8 @@ class CloudSyncQueue {
       await _turn!.future;
       if (session != _session) return false;
     }
+    final uid = account();
+    if (uid == null) return false;
     final turn = _turn = Completer<void>();
     onPhase(CloudSyncPhase.syncing);
 
@@ -132,13 +157,18 @@ class CloudSyncQueue {
     var result = CloudSyncPhase.error;
     Object? failure;
     try {
+      if (!await SyncAccountGuard.instance.allows(uid)) {
+        throw const CloudOtherAccount();
+      }
       if (!await hasCloudNetwork()) throw const CloudOffline();
       attempt.ensureCurrent();
       result = await body(attempt);
       attempt.ensureCurrent();
     } catch (error) {
       failure = error;
-      result = CloudSyncPhase.error;
+      result = error is CloudOtherAccount
+          ? CloudSyncPhase.otherAccount
+          : CloudSyncPhase.error;
     }
 
     if (session != _session) {

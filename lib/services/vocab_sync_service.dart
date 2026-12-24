@@ -24,7 +24,7 @@ import 'cloud_sync_queue.dart';
 import 'firebase_rest_auth.dart';
 import 'firestore_rest_client.dart';
 
-enum SyncStatus { idle, syncing, success, error }
+enum SyncStatus { idle, syncing, success, error, otherAccount }
 
 class VocabSyncService {
   static final VocabSyncService _instance = VocabSyncService._();
@@ -80,9 +80,15 @@ class VocabSyncService {
 
   late final CloudSyncQueue _cloud = CloudSyncQueue(
     name: 'VocabSync',
+    account: () => _currentUid,
     onPhase: _onPhase,
     onQueuedFlush: () => unawaited(flushPending()),
+    onAccountMerged: () => unawaited(_mergeAccount()),
   );
+
+  /// Chưa kéo được (mạng hỏng, hoặc dữ liệu trên máy thuộc tài khoản khác) thì
+  /// chưa được đẩy.
+  bool get needsPull => _cloud.needsPull;
 
   final ValueNotifier<SyncStatus> status = ValueNotifier(SyncStatus.idle);
   final ValueNotifier<DateTime?> lastSyncedAt = ValueNotifier(null);
@@ -431,6 +437,11 @@ class VocabSyncService {
           : _rest.listCollection('$user/vocabulary'),
       limit: kCloudCollectionTimeout,
     );
+  }
+
+  Future<void> _mergeAccount() async {
+    if (await pullFromFirestore(forceAll: true) > 0) localRevision.value++;
+    if (!needsPull) await pushAll();
   }
 
   Future<void> pushAll() async {

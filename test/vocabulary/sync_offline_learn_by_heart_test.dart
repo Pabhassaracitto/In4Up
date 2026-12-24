@@ -13,6 +13,7 @@ import 'package:in4up/features/learn_by_heart/controllers/learn_by_heart_provide
 import 'package:in4up/features/learn_by_heart/models/learn_by_heart_item.dart';
 import 'package:in4up/features/learn_by_heart/services/learn_by_heart_storage.dart';
 import 'package:in4up/features/learn_by_heart/services/learn_by_heart_sync_service.dart';
+import 'package:in4up/services/sync_account_guard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_cloud.dart';
@@ -208,6 +209,8 @@ void main() {
 
     cloud.link = CloudLink.online;
     cloud.putFromOtherDevice(_path('only-b', uid: 'user-b'), _remote('only-b'));
+    // B đã nhận dữ liệu trên máy; chưa nhận thì sync_account_switch_test phủ.
+    unawaited(SyncAccountGuard.instance.moveDataTo('user-b'));
     unawaited(provider.enableSync('user-b'));
     async.elapse(const Duration(seconds: 5));
     cloud.restore();

@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
+import '../core/theme/app_colors.dart';
 import '../providers/vocabulary_provider.dart';
 import '../services/vocab_sync_service.dart';
+import 'sync_account_notice.dart';
 
-/// Trạng thái đồng bộ WordList. Khi lỗi, chạm vào để thử lại.
+/// Trạng thái đồng bộ WordList. Khi lỗi, chạm vào để thử lại; khi dữ liệu trên
+/// máy thuộc tài khoản khác, chạm vào để xem cách xử lý.
 class SyncStatusBadge extends StatelessWidget {
   const SyncStatusBadge({super.key});
 
@@ -24,12 +27,16 @@ class SyncStatusBadge extends StatelessWidget {
               valueListenable: provider.lastSyncedNotifier,
               builder: (context, lastSync, _) {
                 final badge = _buildBadge(context, status, lastSync);
-                if (status != SyncStatus.error) return badge;
+                final paused = status == SyncStatus.otherAccount;
+                if (status != SyncStatus.error && !paused) return badge;
                 return Tooltip(
-                  message: context.uiText('Thử lại'),
+                  message: context.uiText(
+                      paused ? kSyncOtherAccountTitle : 'Thử lại'),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => unawaited(provider.syncNow()),
+                    onTap: () => unawaited(paused
+                        ? showSyncAccountDialog(context)
+                        : provider.syncNow()),
                     child: ConstrainedBox(
                       constraints:
                           const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -62,6 +69,11 @@ class SyncStatusBadge extends StatelessWidget {
         color = Colors.red;
         icon = Icons.sync_problem;
         label = 'Lỗi đồng bộ';
+        break;
+      case SyncStatus.otherAccount:
+        color = AppColors.warning;
+        icon = Icons.pause_circle_outline;
+        label = kSyncPausedLabel;
         break;
       case SyncStatus.success:
         color = Colors.green;

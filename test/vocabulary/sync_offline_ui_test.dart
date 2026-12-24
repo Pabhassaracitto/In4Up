@@ -4,6 +4,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
@@ -13,8 +14,10 @@ import 'package:hive/hive.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/screens/text_library/text_entry_dialog.dart';
+import 'package:in4up/services/sync_account_guard.dart';
 import 'package:in4up/services/text_library_service.dart';
 import 'package:in4up/services/vocab_sync_service.dart';
+import 'package:in4up/widgets/sync_account_notice.dart';
 import 'package:in4up/widgets/sync_status_badge.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -139,9 +142,7 @@ void main() {
     unawaited(watching.cancel());
   });
 
-  testWidgets('nhãn đồng bộ WordList: lỗi thì chạm vào để thử lại',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<void> openBoxes() async {
     for (final box in [
       'vocabulary_v2',
       'vocabulary_meta',
@@ -153,6 +154,61 @@ void main() {
       await Hive.openBox<String>(box, bytes: Uint8List(0));
     }
     await Hive.openBox<dynamic>('settings', bytes: Uint8List(0));
+  }
+
+  testWidgets('nhãn đồng bộ WordList: dữ liệu của tài khoản khác thì phải hỏi',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'cloud_sync_owner_uid_v1': 'user-truoc'});
+    await openBoxes();
+    final word = WordEntry(id: 'w0', word: 'word', meaning: 'nghĩa');
+    unawaited(Hive.box<String>('vocabulary_v2')
+        .put('w0', jsonEncode(word.toJson())));
+    final navigatorKey = GlobalKey<NavigatorState>();
+    installSyncAccountPrompt(navigatorKey);
+    addTearDown(() => SyncAccountGuard.instance.onFirstBlocked = null);
+    final provider = VocabularyProvider();
+    unawaited(provider.enableSync('user-a')); // trước frame đầu, như lúc mở app
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: provider,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        home: const Scaffold(body: Center(child: SyncStatusBadge())),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget,
+        reason: 'đồng bộ dừng thì phải hỏi, không được im lặng');
+    await tester.tap(find.byType(FilledButton)); // Để sau
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.pause_circle_outline), findsOneWidget);
+    expect(provider.syncStatus, SyncStatus.otherAccount);
+    expect(cloud.writes, 0);
+
+    // Đã trả lời "Để sau": không tự hỏi lại, chỉ còn nhãn để chạm.
+    unawaited(provider.syncNow());
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.tap(find.byType(SyncStatusBadge));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextButton)));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.pause_circle_outline), findsNothing);
+    expect(cloud.pathsUnder('users/user-a/vocabulary/'), hasLength(1));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    provider.dispose();
+    await tester.pump(const Duration(minutes: 1));
+    unawaited(Hive.close());
+    await tester.pump();
+  });
+
+  testWidgets('nhãn đồng bộ WordList: lỗi thì chạm vào để thử lại',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await openBoxes();
     final provider = VocabularyProvider();
     provider.allWords.add(WordEntry(id: 'w0', word: 'word', meaning: 'nghĩa'));
 

@@ -256,6 +256,11 @@ def _(_):
     return None
 
 
+@pr_case("pr: MEMORY-REVIEW-AUDIT-001 được nhận ⇒ XANH", {"PR_BODY": f"CON NHẬN `MEMORY-REVIEW-AUDIT-001` — nhánh `{NHANH}`", "PR_HEAD": NHANH}, 0)
+def _(_):
+    return None
+
+
 @pr_case("pr: thân PR trống ⇒ ĐỎ (thiếu khai)", {"PR_BODY": "", "PR_HEAD": NHANH}, 1)
 def _(_):
     return None

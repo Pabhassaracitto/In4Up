@@ -59,6 +59,9 @@ VALID_AREAS = {
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U", "LISTEN", "SAFE", "GLIB",
     "SYNC",  # THƯ-27 SYNC-OFFLINE-AUDIT-001 do HUB cấp.
     "PDF",  # THƯ-26 PDF-SPEECH-AUDIT-001 do HUB cấp.
+    # THU-30 (MEMORY-REVIEW-AUDIT-001): HUB cấp mã việc mới cho lane Nhớ/SRS
+    # — đăng ký vùng `MEMORY` theo đúng mục 'Bảng quyết định' của cổng.
+    "MEMORY",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

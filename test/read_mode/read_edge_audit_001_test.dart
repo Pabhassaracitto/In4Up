@@ -195,11 +195,12 @@ Widget _shellLike({
   required double systemInset,
   bool hasBottomNavigationBar = true,
   double textScale = 1.0,
+  Size size = _shellTestSize,
 }) {
   return MaterialApp(
     builder: (context, child) => MediaQuery(
       data: MediaQueryData(
-        size: _shellTestSize,
+        size: size,
         padding: EdgeInsets.only(bottom: systemInset),
         viewPadding: EdgeInsets.only(bottom: systemInset),
         textScaler: TextScaler.linear(textScale),
@@ -697,8 +698,10 @@ void registerReadEdgeAudit001Tests() {
       double systemInset = 48,
       bool focus = false,
       bool singleLine = false,
+      double textScale = 1.0,
+      Size size = _shellTestSize,
     }) async {
-      await _setSurface(tester, _shellTestSize);
+      await _setSurface(tester, size);
       final text = _makeDocument(translationService);
       final playback = _Playback();
       final player = _Player();
@@ -710,6 +713,8 @@ void registerReadEdgeAudit001Tests() {
 
       await tester.pumpWidget(_shellLike(
         systemInset: systemInset,
+        size: size,
+        textScale: textScale,
         body: MultiProvider(
           providers: [
             ChangeNotifierProvider<TextProvider>.value(value: text),
@@ -782,6 +787,36 @@ void registerReadEdgeAudit001Tests() {
       expect(dockVisible, isTrue);
       expect(padding.bottom, 16,
           reason: 'dock đã SafeArea; danh sách không được cộng inset lần hai');
+    });
+
+    testWidgets('dock hiện + text scale 1.3: không overflow', (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults,
+        systemInset: 48,
+        textScale: 1.3,
+      );
+      final dock = tester.getRect(find.byKey(const Key('read-bottom-dock')));
+      final screen = tester.getRect(find.byType(Scaffold));
+      await unmount(tester);
+      expect(dock.left, greaterThanOrEqualTo(screen.left));
+      expect(dock.right, lessThanOrEqualTo(screen.right + 0.5));
+    });
+
+    testWidgets('dock hiện ở 320dp + text scale 1.3: không overflow',
+        (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults,
+        systemInset: 48,
+        textScale: 1.3,
+        size: const Size(320, 800),
+      );
+      final dock = tester.getRect(find.byKey(const Key('read-bottom-dock')));
+      final screen = tester.getRect(find.byType(Scaffold));
+      await unmount(tester);
+      expect(dock.left, greaterThanOrEqualTo(screen.left));
+      expect(dock.right, lessThanOrEqualTo(screen.right + 0.5));
     });
 
     testWidgets('Một dòng + chrome hiện: nút nằm trên dock, không cộng đúp',

@@ -1273,14 +1273,26 @@ jobs:
       # precheck Google Play services/RAM trước khi mở máy quét, và trọng tài
       # phiên quét (activity bị huỷ / crash native ⇒ không treo im lặng).
       # Thuần Dart (kênh native được thay bằng seam `OcrNativeBridge.invoke`),
-      # không cần thiết bị. Tự bỏ qua nếu nhánh chưa có file.
-      - name: "OCR scan safety tests — OCR-SCAN-CRASH-001 (logic thuần)"
+      # không cần thiết bị. THƯ-40 thêm camera acquisition → OCR → preview/save/
+      # reopen, batch cleanup và PDF; các test giả không thay QA Android thật.
+      # Tự bỏ qua nếu nhánh chưa có file.
+      - name: "OCR scan safety + multipage tests — OCR-SCAN-CRASH-001 / THƯ-40"
         id: ocr-scan-tests
         run: |
           set +e
           files=""
           for f in test/ocr/ocr_precheck_test.dart \
-                   test/ocr/ocr_scan_guard_test.dart; do
+                   test/ocr/ocr_scan_guard_test.dart \
+                   test/ocr/ocr_camera_service_test.dart \
+                   test/ocr/ocr_scan_session_test.dart \
+                   test/ocr/ocr_camera_multipage_test.dart \
+                   test/ocr/ocr_scan_pdf_test.dart \
+                   test/ocr/ocr_study_store_test.dart \
+                   test/ocr/ocr_study_ui_test.dart \
+                   test/ocr/ocr_service_test.dart \
+                   test/ocr/ocr_script_test.dart \
+                   test/ocr/ocr_cancel_token_test.dart \
+                   test/ocr/ocr_i18n_coverage_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -1288,7 +1300,7 @@ jobs:
             exit 0
           fi
           echo "Chạy:$files"
-          flutter test $files -r expanded > ocr_scan_test.log 2>&1
+          flutter test $files --concurrency=1 -r expanded > ocr_scan_test.log 2>&1
           code=$?
           cat ocr_scan_test.log
           if [ "$code" -ne 0 ]; then

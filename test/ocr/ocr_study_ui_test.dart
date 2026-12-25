@@ -248,6 +248,12 @@ void main() {
         'Mở nguồn trang',
         'Không tìm thấy bản quét đã lưu.',
         'Kết quả chưa đầy đủ. Chỉ các trang đã xong được giữ lại.',
+        'Tiếp tục quét',
+        'Thêm trang',
+        'Thử lại trang này',
+        'Xuất PDF ảnh (không có lớp chữ)',
+        'Lưu ảnh & trang chưa nhận dạng',
+        'Máy quét không phản hồi. Hãy thử lại hoặc chọn ảnh có sẵn.',
       ]) {
         expect(
           AppUITranslations.translate(label, locale),

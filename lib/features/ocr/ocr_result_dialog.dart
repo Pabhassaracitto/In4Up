@@ -17,9 +17,14 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_ai_refine_service.dart';
+import 'ocr_scan_pdf.dart';
+import 'ocr_scan_session.dart';
 import 'ocr_study_document.dart';
 import 'ocr_source_viewer.dart';
 import '../../core/theme/tab_palette.dart';
+
+enum OcrDraftAction { accept, addPages, retryPage }
+
 /// Kết quả người dùng đã xác nhận từ [OcrResultDialog].
 class OcrDraft {
   /// Văn bản (user có thể đã sửa tay trước khi xác nhận).
@@ -32,12 +37,16 @@ class OcrDraft {
   /// (rule vàng #3).
   final String? imagePath;
   final List<OcrStudyPage> pages;
+  final OcrDraftAction action;
+  final int pageIndex;
 
   const OcrDraft({
     required this.content,
     required this.title,
     this.imagePath,
     this.pages = const [],
+    this.action = OcrDraftAction.accept,
+    this.pageIndex = 0,
   });
 }
 
@@ -49,6 +58,10 @@ class OcrResultDialog extends StatefulWidget {
   final int initialPage;
   final bool partial;
   final int? plannedPages;
+  final bool allowEmpty;
+  final bool canAddPages;
+  final bool canRetryPage;
+  final Future<void> Function(List<OcrStudyPage>, String)? onExportPdf;
 
   const OcrResultDialog({
     super.key,
@@ -59,6 +72,10 @@ class OcrResultDialog extends StatefulWidget {
     this.initialPage = 0,
     this.partial = false,
     this.plannedPages,
+    this.allowEmpty = false,
+    this.canAddPages = false,
+    this.canRetryPage = false,
+    this.onExportPdf,
   });
 
   /// Mở dialog. Trả về null nếu user hủy.
@@ -71,6 +88,10 @@ class OcrResultDialog extends StatefulWidget {
     int initialPage = 0,
     bool partial = false,
     int? plannedPages,
+    bool allowEmpty = false,
+    bool canAddPages = false,
+    bool canRetryPage = false,
+    Future<void> Function(List<OcrStudyPage>, String)? onExportPdf,
   }) {
     return showDialog<OcrDraft>(
       context: context,
@@ -83,6 +104,10 @@ class OcrResultDialog extends StatefulWidget {
         initialPage: initialPage,
         partial: partial,
         plannedPages: plannedPages,
+        allowEmpty: allowEmpty,
+        canAddPages: canAddPages,
+        canRetryPage: canRetryPage,
+        onExportPdf: onExportPdf,
       ),
     );
   }
@@ -96,6 +121,8 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
   late final List<OcrStudyPage> _pages;
   late int _pageIndex;
   bool _isRefining = false;
+  bool _isExporting = false;
+  bool _submitted = false;
   bool _showingBeforeAi = false;
   String? _beforeAiText;
   String? _aiText;
@@ -238,7 +265,8 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
   }
 
   void _changePage(int index) {
-    if (_isRefining || index < 0 || index >= _pages.length) return;
+    if (_isRefining || _isExporting || index < 0 || index >= _pages.length)
+      return;
     _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
     setState(() {
       _pageIndex = index;
@@ -249,21 +277,56 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
     });
   }
 
-  void _submit() {
+  bool get _canSaveImages =>
+      widget.allowEmpty &&
+      _pages.every(
+        (page) => page.recognitionFailed && page.imagePath?.isNotEmpty == true,
+      );
+
+  void _submit([OcrDraftAction action = OcrDraftAction.accept]) {
+    if (_submitted || _isRefining || _isExporting) return;
     _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
     final content = _pages
         .map((page) => page.text.trim())
         .where((text) => text.isNotEmpty)
         .join('\n\n');
-    if (content.isEmpty) return;
+    if (content.isEmpty && action == OcrDraftAction.accept && !_canSaveImages)
+      return;
+    _submitted = true;
     Navigator.of(context).pop(
       OcrDraft(
         content: content,
         title: widget.suggestedTitle,
         imagePath: _pages.first.imagePath,
         pages: List.unmodifiable(_pages),
+        action: action,
+        pageIndex: _pageIndex,
       ),
     );
+  }
+
+  Future<void> _exportPdf() async {
+    if (_isExporting || _submitted || _isRefining) return;
+    _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
+    setState(() => _isExporting = true);
+    try {
+      final export = widget.onExportPdf ?? shareOcrScanPdf;
+      await export(List.unmodifiable(_pages), widget.suggestedTitle);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiText(
+                'Không xuất được PDF ảnh. Kiểm tra ảnh nguồn và dung lượng rồi thử lại.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
   @override
@@ -279,6 +342,11 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
             File(imagePath).existsSync()
         ? imagePath
         : null;
+    final failed = _pages.any((page) => page.recognitionFailed);
+    final completed = _pages.where((page) => !page.recognitionFailed).length;
+    final canExport =
+        _pages.length <= OcrScanLimits.maxDocumentPages &&
+        _pages.every((page) => page.imagePath?.isNotEmpty == true);
 
     return SafeArea(
       child: Dialog(
@@ -352,13 +420,19 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                     children: [
                       Text(
                         context.uiText(
-                          'Kết quả chưa đầy đủ. Chỉ các trang đã xong được giữ lại.',
+                          failed
+                              ? 'Kết quả chưa đầy đủ. Kiểm tra các trang trước khi lưu.'
+                              : 'Kết quả chưa đầy đủ. Chỉ các trang đã xong được giữ lại.',
                         ),
                       ),
                       Text(
-                        context.uiText(
-                          'Đã quét ${_pages.length}/${widget.plannedPages ?? _pages.length} trang',
-                        ),
+                        failed
+                            ? context.uiText(
+                                'Đã nhận dạng $completed/${widget.plannedPages ?? _pages.length} trang',
+                              )
+                            : context.uiText(
+                                'Đã quét ${_pages.length}/${widget.plannedPages ?? _pages.length} trang',
+                              ),
                       ),
                     ],
                   ),
@@ -392,12 +466,78 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextButton.icon(
-                        onPressed: () =>
-                            openOcrPageSource(context, _pages[_pageIndex]),
-                        icon: const Icon(Icons.open_in_new),
-                        label: Text(context.uiText('Mở nguồn trang')),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: () =>
+                                openOcrPageSource(context, _pages[_pageIndex]),
+                            icon: const Icon(Icons.open_in_new),
+                            label: Text(context.uiText('Mở nguồn trang')),
+                          ),
+                          if (widget.canAddPages)
+                            TextButton.icon(
+                              key: const ValueKey('ocr-preview-add-pages'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              onPressed: _isRefining || _isExporting
+                                  ? null
+                                  : () => _submit(OcrDraftAction.addPages),
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                              ),
+                              label: Text(context.uiText('Thêm trang')),
+                            ),
+                          if (canExport)
+                            TextButton.icon(
+                              key: const ValueKey('ocr-preview-export-pdf'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              onPressed: _isRefining || _isExporting
+                                  ? null
+                                  : _exportPdf,
+                              icon: _isExporting
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.picture_as_pdf_outlined),
+                              label: Text(
+                                context.uiText(
+                                  'Xuất PDF ảnh (không có lớp chữ)',
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
+                      if (_pages[_pageIndex].recognitionFailed) ...[
+                        Text(
+                          context.uiText(
+                            'Trang này chưa nhận dạng được. Có thể sửa chữ hoặc thử lại.',
+                          ),
+                        ),
+                        if (widget.canRetryPage)
+                          TextButton.icon(
+                            key: const ValueKey('ocr-preview-retry-page'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: _isRefining || _isExporting
+                                ? null
+                                : () => _submit(OcrDraftAction.retryPage),
+                            icon: const Icon(Icons.refresh),
+                            label: Text(context.uiText('Thử lại trang này')),
+                          ),
+                      ],
                       if (previewPath != null) ...[
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
@@ -539,18 +679,27 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                       child: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _ctrl,
                         builder: (_, value, __) {
+                          final hasText =
+                              value.text.trim().isNotEmpty ||
+                              _pages.asMap().entries.any(
+                                (entry) =>
+                                    entry.key != _pageIndex &&
+                                    entry.value.text.trim().isNotEmpty,
+                              );
                           final canSave =
                               !_isRefining &&
-                              (value.text.trim().isNotEmpty ||
-                                  _pages.asMap().entries.any(
-                                    (entry) =>
-                                        entry.key != _pageIndex &&
-                                        entry.value.text.trim().isNotEmpty,
-                                  ));
+                              !_isExporting &&
+                              (hasText || _canSaveImages);
                           return ElevatedButton.icon(
-                            onPressed: canSave ? _submit : null,
+                            onPressed: canSave ? () => _submit() : null,
                             icon: const Icon(Icons.save_alt),
-                            label: Text('Nạp vào Đọc'),
+                            label: Text(
+                              !hasText && _canSaveImages
+                                  ? context.uiText(
+                                      'Lưu ảnh & trang chưa nhận dạng',
+                                    )
+                                  : 'Nạp vào Đọc',
+                            ),
                           );
                         },
                       ),

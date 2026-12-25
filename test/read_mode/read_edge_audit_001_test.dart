@@ -24,6 +24,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -252,6 +253,22 @@ void registerReadEdgeAudit001Tests() {
 
   group('READ-EDGE-AUDIT-001', () {
     late TranslationService translationService;
+    late Directory storageDir;
+
+    // ReadModeScreen đọc read_focus_title_position qua StorageService ngay ở
+    // initState. Mở box thật trong temp dir để bốn trường hợp màn hình thật
+    // không phụ thuộc Hive do một test file khác khởi tạo.
+    setUpAll(() async {
+      storageDir = await Directory.systemTemp.createTemp('read_edge_audit_');
+      Hive.init(storageDir.path);
+      await Hive.openBox('settings');
+    });
+
+    tearDownAll(() {
+      // Không await Hive.close() trong widget suite: fake-async có thể treo
+      // đóng box. Xoá thư mục tạm đồng bộ; process test sẽ dọn Hive khi thoát.
+      if (storageDir.existsSync()) storageDir.deleteSync(recursive: true);
+    });
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});

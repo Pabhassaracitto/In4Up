@@ -18,6 +18,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/backup/services/local_backup_restore.dart';
+import 'package:in4up/features/backup/services/local_backup_service.dart';
 import 'package:in4up/features/backup/services/local_backup_schema.dart';
 
 const String _kSourceSchema =
@@ -499,7 +500,7 @@ void _restoreTests() {
             }),
           },
         },
-        const <String, Object?>{
+        rawSettings: const <String, Object?>{
           'font_size': 18.0,
           'reader_line_height': 1.6,
           'api_key': 'MUST_NOT_APPEAR',
@@ -659,7 +660,7 @@ void _restoreTests() {
       final crashed = await first.applyConfirmation(ticket);
       expect(crashed.kind, LocalRestoreOutcomeKind.failed);
       expect(local.store, beforeCrash); // word-1 của tác vụ khác KHÔNG bị xoá
-      expect(await journal.inspect(), LocalRestoreJournalState.aborted);
+      expect(await LocalRestoreJournal(journal).inspect(), LocalRestoreJournalState.aborted);
 
       // Giả lập crash thật: nhật ký còn `pending` (chưa kịp đánh dấu aborted).
       await journal.write(journal.contents!.replaceFirst('"aborted"', '"pending"'));
@@ -710,7 +711,7 @@ void _restoreTests() {
       expect(result.isOk, isTrue);
       expect(result.journalClearFailed, isTrue);
       final restored = Map<String, Object?>.from(local.store);
-      expect(await journal.inspect(), LocalRestoreJournalState.committed);
+      expect(await LocalRestoreJournal(journal).inspect(), LocalRestoreJournalState.committed);
 
       // Restart: journal committed còn sót ⇒ KHÔNG rollback bản ghi vừa khôi phục.
       journal.failDelete = false;
@@ -721,7 +722,7 @@ void _restoreTests() {
       final recovery = await restarted.recoverInterruptedRestore();
       expect(recovery.canApplyNewRestore, isTrue);
       expect(local.store, restored);
-      expect(await journal.inspect(), LocalRestoreJournalState.absent);
+      expect(await LocalRestoreJournal(journal).inspect(), LocalRestoreJournalState.absent);
     });
 
     test('FAIL-BEFORE/PASS-AFTER 3: journal chỉ fingerprint, không rò nội dung/bí mật', () async {

@@ -190,6 +190,9 @@ class LocalRestoreJournal {
     final stateRaw = decoded['state'];
     if (stateRaw is! String) throw const FormatException('journal state missing');
     final state = _stateFromName(stateRaw);
+    if (state == null) {
+      throw const FormatException('journal state unknown');
+    }
     if (state != LocalRestoreJournalState.pending &&
         state != LocalRestoreJournalState.committed &&
         state != LocalRestoreJournalState.aborted) {

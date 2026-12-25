@@ -62,6 +62,11 @@ VALID_AREAS = {
     # THU-30 (MEMORY-REVIEW-AUDIT-001): HUB cấp mã việc mới cho lane Nhớ/SRS
     # — đăng ký vùng `MEMORY` theo đúng mục 'Bảng quyết định' của cổng.
     "MEMORY",
+    # THƯ-37 (READER-EPUB-001): HUB cấp mã việc cho lane đọc EPUB — đăng ký
+    # vùng `READER` theo đúng chỉ dẫn của cổng ("thêm vùng phải sửa chính
+    # cổng này"), như tiền lệ MEMORY ở PR #382. HUB yêu cầu sửa cổng danh
+    # tính PR đỏ tại phản hồi nghiệm thu vòng 1 trên #387 (2026-12-25).
+    "READER",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

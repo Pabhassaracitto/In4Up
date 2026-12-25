@@ -6,13 +6,14 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**338 card** — 🔨 **119** đang làm · 📋 **58** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
-Cờ ⏳ **104** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**340 card** — 🔨 **120** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+Cờ ⏳ **105** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (104) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (105) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
+- **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
@@ -116,10 +117,11 @@ Cờ ⏳ **104** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (119)
+### 🔨 Đang làm (120)
 
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
+- **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
@@ -238,8 +240,10 @@ Cờ ⏳ **104** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (58)
+### 📋 Đề xuất (chưa nhận) (59)
 
+- **SHERPA-CLONE-001** — Thẩm định clone giọng sherpa-onnx ZipVoice trên Android
+- **TTS-MP3-EXPORT-001** — Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp
 - **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
 - **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
 - **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
@@ -258,7 +262,6 @@ Cờ ⏳ **104** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **READ-EDGE-AUDIT-001** — Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52
 - **SARA-BACKGROUND-READ-001** — Sara đọc nền và bong bóng Android cho Web/PDF/Đọc
 - **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
-- **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
 - **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
 - **LISTEN-REPEAT-001** — Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển
@@ -321,6 +324,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| SHERPA-CLONE-001 | Thẩm định clone giọng sherpa-onnx ZipVoice trên Android | 📋 proposed — chờ nhận THU-44; WP0 Go/No-Go | [THU-44](../Bangiao/THU-44-SHERPA-CLONE-001.md) |
+| TTS-MP3-EXPORT-001 | Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp | 📋 proposed — chờ nhận THU-43; thử qua beta | [THU-43](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) |
 | WORD-READ-EXPORT-001 | Đọc Word gần nguyên bản và xuất Word | 📋 proposed — chờ nhận THU-42; sau sửa lỗi | [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) |
 | PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
 | OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 🔨 doing — đã nhập #393; chờ QA Android trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md), `71bbeb7` |
@@ -341,7 +346,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-EDGE-AUDIT-001 | Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-25 | [THU-25](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) |
 | SARA-BACKGROUND-READ-001 | Sara đọc nền và bong bóng Android cho Web/PDF/Đọc | 📋 proposed — THU-24, chờ quyết định Owner; chưa code | [THU-24](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) |
 | GLIB-CONTRIBUTOR-001 | Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung | 📋 proposed — chờ nhận THU-23 và tài liệu | [THU-23](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) |
-| SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
+| SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 🔨 đã nhập code — chờ QA máy thật | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md); PR #366 `45032c7`; CI `51786259820` |
 | VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
 | LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |
 | LISTEN-REPEAT-001 | Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển | 📋 proposed — chờ nhận THU-18 | [THU-18](../Bangiao/THU-18-LISTEN-REPEAT-001.md) |

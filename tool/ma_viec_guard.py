@@ -65,6 +65,12 @@ VALID_AREAS = {
     # THƯ-42 (WORD-READ-EXPORT-001): HUB cấp mã ở thư nhưng vùng chưa có
     # ở base f6b588f — lane đăng ký theo tiền lệ PDF/MEMORY (PR #382).
     "WORD",
+    # SHELL-LANDING-001 (THƯ-22): repo đã dùng mã vùng SHELL từ trước
+    # (SHELL-001, SHELL-GEAR-001, SHELL-MINI-002 trong lib/ + test/) nên thiếu
+    # vùng này là danh sách cũ, không phải mã rác. Thiếu nó ⇒ THƯ-22 không nhánh
+    # nào xanh được (phép 5 ĐỎ ⇒ job App Analyze dừng trước khi cài Flutter).
+    "SHELL",
+    "SHERPA",  # THƯ-44 SHERPA-CLONE-001 do HUB cấp.
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

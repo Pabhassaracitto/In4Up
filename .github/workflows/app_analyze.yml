@@ -335,6 +335,124 @@ jobs:
           fi
           exit $code
 
+      # SHELL-LANDING-001 (THƯ-22) — hai tầng máy bắt, cố ý TÁCH và khác bản chất:
+      #
+      #  (A) `test/shell/shell_landing_wiring_test.dart` — THUẦN (không widget, không
+      #      Hive, không plugin): vài giây, pin bước CI này còn nối + hợp đồng khôi
+      #      phục trong `main_shell.dart`. ĐÂY LÀ TẦNG GATE.
+      #  (B) `test/shell/shell_landing_restore_test.dart` — widget dựng `MainShell`
+      #      THẬT (25 ca widget + 1 ca thuần). Đây là TẦNG HÀNH VI THẬT và cũng là
+      #      GATE: exit code của suite truyền thẳng ra job — không cờ bỏ qua lỗi,
+      #      không ép exit 0 (HUB yêu cầu 2026-12-14 và lặp lại 2026-12-25: "Oracle
+      #      xanh không chứng minh test hành vi đạt").
+      #      Lịch sử treo đã ĐO và sửa ở chính test: run 49232705004 cho thấy suite
+      #      chạy tới ca 5 trong 17 s; các ca còn lại đỏ/treo vì lỗi của fixture
+      #      (thiếu closeApp, await IO đĩa Hive trong fake-async, IO của router
+      #      share cần vùng real-async) — đã sửa từng nguyên nhân trong test.
+      #      Trần ngoài 6 phút chỉ để một ca treo-âm-thầm không ăn hết job 25 phút;
+      #      chạm trần = exit 124 ≠ 0 = job ĐỎ, không bị che.
+      #      Nghiệm thu THU-22 vẫn phải làm trên MÁY THẬT.
+      - name: "SHELL-LANDING-001 — pin hợp đồng khôi phục tab (THUẦN, gate)"
+        id: shell-landing-tests
+        timeout-minutes: 8
+        run: |
+          set +e
+          if [ ! -f test/shell/shell_landing_wiring_test.dart ]; then
+            echo "Không có test/shell/shell_landing_wiring_test.dart trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 5m flutter test --concurrency=1 --reporter=expanded \
+            test/shell/shell_landing_wiring_test.dart > shell_landing_wiring.log 2>&1
+          code=$?
+          cat shell_landing_wiring.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py shell_landing_wiring.log "SHELL-LANDING-001 wiring pin" 8
+          fi
+          exit $code
+
+      # Tầng (B) — GATE hành vi thật. Pin trong shell_landing_wiring_test.dart
+      # giữ cả hai chiều: bước này phải CÒN và phải truyền thẳng exit code;
+      # gắn lại cờ bỏ qua lỗi hay ép exit 0 ở đây sẽ làm pin đỏ.
+      - name: "SHELL-LANDING-001 — hành vi thật (widget, GATE)"
+        id: shell-landing-widget-tests
+        timeout-minutes: 10
+        run: |
+          set +e
+          if [ ! -f test/shell/shell_landing_restore_test.dart ]; then
+            echo "Không có test/shell/shell_landing_restore_test.dart trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          # PHÉP THỬ PHÂN BIỆT (rất rẻ, 1 bit): chạy đúng tệp đó với tên ca KHÔNG
+          # khớp gì. `setUpAll` sẽ KHÔNG chạy, nhưng tệp vẫn được nạp + `main()` vẫn
+          # chạy + vẫn phải biên dịch. Vì vậy:
+          #   • probe exit 0 nhanh  ⇒ nạp/biên dịch ỔN ⇒ treo nằm ở `setUpAll` hoặc
+          #     trong thân các ca;
+          #   • probe exit 124      ⇒ treo ngay khi NẠP tệp/khởi tạo binding.
+          # Kết quả bắn vào annotation (`::warning`) — đọc được bằng API, khác với
+          # artifact (blob storage bị chặn egress nên lượt trước không đọc được log).
+          timeout -k 5s 100s flutter test --concurrency=1 --reporter=expanded \
+            --plain-name "____shell_landing_probe_khong_khop____" \
+            test/shell/shell_landing_restore_test.dart > shell_landing_probe.log 2>&1
+          probe=$?
+          echo "probe exit=$probe"
+          cat shell_landing_probe.log
+          if [ "$probe" = "124" ]; then
+            echo "::warning title=SHELL-LANDING-001: treo khi NAP tep::probe cham 100s => treo o buoc nap/main(), KHONG phai o than cac ca. Doc: shell_landing_probe.log."
+          elif [ "$probe" = "0" ]; then
+            echo "::warning title=SHELL-LANDING-001: nap tep OK::probe exit 0 => nao bien dich on; treo nam o setUpAll (Hive.openBox) hoac than cac ca."
+          else
+            echo "::warning title=SHELL-LANDING-001: probe exit $probe::Xem shell_landing_probe.log (file nap duoc nhung bao loi som)."
+          fi
+
+          # 6 phút: chặn trần cái treo, không để nó ăn hết ngân sách job (25 phút).
+          # Chạm trần ⇒ exit 124 ⇒ bước đỏ thật (GATE), không bị che.
+          # `--timeout=15s`: nếu chỉ MỘT ca treo trong thân ca thì ca đó lộ tên.
+          timeout -k 10s 6m flutter test --concurrency=1 --reporter=expanded \
+            --timeout=15s \
+            test/shell/shell_landing_restore_test.dart > shell_landing_test.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error title=SHELL-LANDING-001 widget suite FAIL (exit $code)::Suite hành vi đỏ — xem progress/head-of-log bên dưới và artifact app-shell-landing-test-log."
+          else
+            echo "SHELL-LANDING-001 widget suite exit 0 (toàn bộ ca đạt)."
+          fi
+          cat shell_landing_test.log
+          # Artifact BỊ CHẶN egress (chỉ đọc được 926 byte) nên log phải đi vào
+          # ANNOTATION — kênh duy nhất đọc được từ xa.
+          #
+          # Đo lượt trước cho thấy chỉ cần hai kênh này là đủ định vị ca lỗi:
+          #   • mọi dòng tiến trình `+N` (và 20 dòng cuối), và
+          #   • 30 dòng ĐẦU — chỗ `flutter` ghi lỗi khởi động trước khi có reporter.
+          prog=$(grep -anE '^[0-9]{2}:[0-9]{2} \+[0-9]' shell_landing_test.log 2>/dev/null | head -n 80 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          first=$(head -n 30 shell_landing_test.log 2>/dev/null | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 progress (exit $code)::${prog:-KHONG_CO_DONG_TIEN_TRINH_NAO=suite khong toi duoc ca dau}"
+          echo "::warning title=SHELL-LANDING-001 head of log::${first:-TRONG}"
+          # Dòng lỗi + đuôi log: annotation tiến trình chỉ nói "ca nào đỏ",
+          # muốn biết VÌ SAO phải có dòng Expected/Actual/ngoại lệ và đoạn cuối
+          # (suite có kết thúc bằng summary không, hay chết giữa chừng).
+          fails=$(grep -anE 'EXCEPTION CAUGHT|TestFailure|assertion was thrown|Expected:|Actual:|Which:|timed out|MissingPluginException|FileSystemException|Uncaught|Zone|IncomingFileRouter|UnifiedReadImport|open failed|persist failed|loadTextFile' shell_landing_test.log 2>/dev/null | head -n 40 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 failure detail::${fails:-KHONG_CO_DONG_LOI}"
+          asserts=$(grep -an -A3 'The following assertion was thrown running a test:' shell_landing_test.log 2>/dev/null | head -n 24 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 assertion detail::${asserts:-KHONG_CO_ASSERTION}"
+          last=$(tail -n 30 shell_landing_test.log 2>/dev/null | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 tail of log::${last:-TRONG}"
+          # Log đã lọc tiếng ồn lặp mỗi lần dựng shell để đọc được chuỗi xử lý
+          # share/intent (router, persist, load) ở các ca đỏ.
+          filtered=$(grep -avE 'PlayerProvider restored|VocabularyBridge initialized|Storage: saved|Controller loaded' shell_landing_test.log 2>/dev/null | tail -n 55 | cut -c1-200 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 filtered log::${filtered:-TRONG}"
+          exit $code
+
+      - name: Upload SHELL-LANDING-001 test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-shell-landing-test-log
+          path: |
+            shell_landing_wiring.log
+            shell_landing_probe.log
+            shell_landing_test.log
+          if-no-files-found: ignore
+
       - name: Wordlist playback and lazy tab regression tests
         run: flutter test test/wordlist_read_sequence_test.dart test/wordlist_playback_service_test.dart test/lazy_indexed_stack_test.dart
 

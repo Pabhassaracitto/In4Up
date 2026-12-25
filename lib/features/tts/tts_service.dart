@@ -29,6 +29,7 @@ import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
+import 'audio_file_convert.dart';
 import 'auto_language_identifier.dart';
 import 'reader_voice_preference.dart';
 import 'tts_candidate_router.dart';
@@ -2488,21 +2489,47 @@ class TtsService extends ChangeNotifier {
     }
   }
 
+  /// Đường dẫn chưa dùng tới (chèn " (2)", " (3)"… trước đuôi) — không ghi
+  /// đè file người dùng đã có khi xuất theo định dạng chủ động chọn (THƯ-43).
+  static String _uniqueAudioPath(String desired) {
+    if (!File(desired).existsSync()) return desired;
+    final dot = desired.lastIndexOf('.');
+    final stem = dot > 0 ? desired.substring(0, dot) : desired;
+    final ext = dot > 0 ? desired.substring(dot) : '';
+    for (var n = 2; n < 1000; n++) {
+      final candidate = '$stem ($n)$ext';
+      if (!File(candidate).existsSync()) return candidate;
+    }
+    return desired;
+  }
+
   /// Tổng hợp văn bản thành FILE âm thanh (không phát) — cho tính năng
   /// "lưu bài đọc thành âm thanh" ở Web Reader: file thu được có thể mở lại
   /// trong tab Nghe để học với tốc độ chậm / A-B loop.
   /// Theo thứ tự phát đã cấu hình, chỉ dùng engine xuất được file.
   /// Trả về đường dẫn file đầy đủ (có extension), null nếu
   /// thất bại. Dùng giọng/tốc độ/cao độ đang cài đặt của user.
+  ///
+  /// [outputExtension] (THƯ-43, 'mp3' | 'wav'): người dùng CHỦ ĐỘNG chọn
+  /// định dạng. Null/chuỗi lạ ⇒ giữ hành vi cũ (định dạng gốc của engine:
+  /// VieNeu/Piper → WAV, Edge → MP3). Khi đã chọn mà engine cho định dạng
+  /// khác (hoặc byte không đúng đầu file khai báo), file được chuyển đổi
+  /// thật qua `audio_file_convert.dart`; chuyển đổi thất bại/thiếu encoder
+  /// thì thử engine kế và cuối cùng trả null — KHÔNG bao giờ trả file WAV
+  /// khi người dùng chọn MP3 (hay ngược lại). MP3 gốc của Edge được chép
+  /// nguyên khi đầu file đúng MP3 (không mã hoá lại vô ích).
   Future<String?> synthesizeToFile(
     String text, {
     required String pathWithoutExtension,
     TtsReader? reader,
     String? language,
+    String? outputExtension,
   }) async {
     await settingsReady;
     final trimmed = speechTextFor(text).trim();
     if (trimmed.isEmpty) return null;
+    final wantExt = outputExtension?.toLowerCase().replaceFirst('.', '');
+    final wanted = (wantExt == 'mp3' || wantExt == 'wav') ? wantExt : null;
     final lang = language == 'auto'
         ? (await AutoLanguageIdentifier.instance.detect(trimmed)).ttsLocale
         : language == null
@@ -2545,9 +2572,41 @@ class TtsService extends ChangeNotifier {
             voiceId: voice);
         final audio = result.audioData;
         if (!result.isSuccess || audio == null || audio.isEmpty) continue;
-        final path = '$pathWithoutExtension.$extension';
-        await File(path).writeAsBytes(audio, flush: true);
-        return path;
+        if (wanted == null) {
+          // Hành vi cũ: định dạng gốc của engine, ghi thẳng.
+          final path = '$pathWithoutExtension.$extension';
+          await File(path).writeAsBytes(audio, flush: true);
+          return path;
+        }
+        // Người dùng đã chọn định dạng chủ động (THƯ-43): chỉ trả file đúng
+        // định dạng đó. Byte gốc đúng đầu file thì chép nguyên (MP3 của Edge
+        // không mã hoá lại); lệch thì chuyển đổi thật qua FFmpeg dùng chung.
+        final nativeMatches = extension == 'mp3'
+            ? hasMp3Header(audio)
+            : hasWavHeader(audio);
+        if (wanted == extension && nativeMatches) {
+          final path = _uniqueAudioPath('$pathWithoutExtension.$extension');
+          await File(path).writeAsBytes(audio, flush: true);
+          return path;
+        }
+        final srcPath = '$pathWithoutExtension.src.$extension';
+        final dstPath = _uniqueAudioPath('$pathWithoutExtension.$wanted');
+        try {
+          await File(srcPath).writeAsBytes(audio, flush: true);
+          final converted = wanted == 'mp3'
+              ? await convertAudioToMp3(
+                  inputPath: srcPath, outputPath: dstPath)
+              : await convertAudioToWav(
+                  inputPath: srcPath, outputPath: dstPath);
+          if (converted != null) return converted;
+        } catch (e) {
+          debugPrint('TTS export convert ($extension->$wanted): $e');
+        } finally {
+          try {
+            await File(srcPath).delete();
+          } catch (_) {}
+        }
+        continue;
       } catch (e) {
         debugPrint('TTS export (${candidate.id}): $e');
       }

@@ -33,7 +33,11 @@
 //     [kVieneuRenderGapMs] lặng giữa các câu, ghi mốc thời gian ⇒ phụ đề khớp.
 //   * Mã hoá bằng FFmpegKit có sẵn trong app (libmp3lame — cùng bộ mã hoá
 //     tính năng Media đang dùng); MP3 hỏng thì thử AAC/M4A; không có FFmpeg
-//     (desktop chưa cài) thì giữ WAV.
+//     (desktop chưa cài) thì giữ WAV. THƯ-43 (TTS-MP3-EXPORT-001): người dùng
+//     CHỦ ĐỘNG chọn MP3/M4A/WAV; kết quả luôn kèm `fallbackNotice` khi định
+//     dạng thật khác định dạng đã chọn (không bao giờ báo "MP3 xong" cho
+//     file M4A/WAV), và MP3 chỉ được nhận khi qua kiểm đầu file MP3 thật
+//     (`audio_file_convert.dart`).
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -46,6 +50,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../screens/listen_mode/models/recent_audio.dart';
 import '../../../screens/listen_mode/services/recent_audio_service.dart';
+import '../audio_file_convert.dart';
 import '../cache/tts_cache.dart';
 import '../engines/piper_tts_engine.dart';
 import '../engines/tts_engine.dart';
@@ -56,8 +61,9 @@ import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
 import 'vieneu_render_timeline.dart';
 
-/// Định dạng file đầu ra.
-enum VieneuRenderFormat { mp3, m4a }
+/// Định dạng file đầu ra — người dùng chọn chủ động (THƯ-43). `wav` không
+/// cần FFmpeg: giữ nguyên bản WAV đã ghép.
+enum VieneuRenderFormat { mp3, m4a, wav }
 
 /// Phần tối đa của TtsCache mà MỘT lần tạo bản đọc được ghi ngược vào.
 ///
@@ -180,6 +186,9 @@ class VieneuRenderOutput {
     required this.durationMs,
     required this.chunkCount,
     required this.format,
+    this.requestedFormat = '',
+    this.fallbackNotice,
+    this.audioBytes = 0,
   });
 
   final String audioPath;
@@ -191,6 +200,19 @@ class VieneuRenderOutput {
 
   /// Phần mở rộng thực tế ('mp3' / 'm4a' / 'wav').
   final String format;
+
+  /// Định dạng người dùng ĐÃ CHỌN ('mp3' / 'm4a' / 'wav') — để đối chiếu với
+  /// [format] thực tế. Trống khi không xác định (đường gọi cũ).
+  final String requestedFormat;
+
+  /// Lý do phải rơi xuống định dạng khác định dạng đã chọn — chuỗi nguồn
+  /// tiếng Việt để UI dịch qua `uiText`; `null` khi đúng định dạng đã chọn.
+  /// THƯ-43 §4: khi có dòng này, màn hình phải nói rõ với người dùng, không
+  /// báo "xuất MP3 thành công" cho file M4A/WAV.
+  final String? fallbackNotice;
+
+  /// Dung lượng file nghe thực tế (byte) — 0 khi chưa xác định.
+  final int audioBytes;
 }
 
 /// Lỗi có [message] là CHUỖI NGUỒN tiếng Việt (UI dịch qua `uiText`) và
@@ -387,16 +409,21 @@ class VieneuRenderService {
       report(VieneuRenderPhase.encoding, chunks.length, chunks.length, reused: reused);
       final encoded = await _encode(wavPath, outputDir.path, baseName, format, cancel);
       if (cancel?.isCancelled ?? false) {
+        // Dọn bản WAV đã ghép dở (đoạn trong thư mục job còn nguyên để làm
+        // tiếp) — không để lại file WAV mồ côi trong thư mục đầu ra.
+        try {
+          await File(wavPath).delete();
+        } catch (_) {}
         throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
       }
-      if (encoded != wavPath) {
+      if (encoded.path != wavPath) {
         try {
           await File(wavPath).delete();
         } catch (_) {}
       }
 
       // ── 4. Phụ đề cạnh file nghe (tab Nghe tự nhận `.lrc` cùng tên) ────
-      final audioBase = p.join(outputDir.path, p.basenameWithoutExtension(encoded));
+      final audioBase = p.join(outputDir.path, p.basenameWithoutExtension(encoded.path));
       final lrcPath = '$audioBase.lrc';
       final srtPath = '$audioBase.srt';
       await File(lrcPath).writeAsString(buildLrc(cues, title: title), flush: true);
@@ -408,14 +435,21 @@ class VieneuRenderService {
       } catch (_) {}
 
       report(VieneuRenderPhase.done, chunks.length, chunks.length, reused: reused);
+      var audioBytes = 0;
+      try {
+        audioBytes = await File(encoded.path).length();
+      } catch (_) {}
       return VieneuRenderOutput(
-        audioPath: encoded,
+        audioPath: encoded.path,
         lrcPath: lrcPath,
         srtPath: srtPath,
         title: title.trim().isEmpty ? baseName : title.trim(),
         durationMs: totalMs,
         chunkCount: chunks.length,
-        format: p.extension(encoded).replaceFirst('.', ''),
+        format: p.extension(encoded.path).replaceFirst('.', ''),
+        requestedFormat: format.name,
+        fallbackNotice: encoded.fallbackNotice,
+        audioBytes: audioBytes,
       );
     } finally {
       _running = false;
@@ -728,18 +762,31 @@ class VieneuRenderService {
     return durations;
   }
 
-  /// Mã hoá [wavPath]; trả đường dẫn file đầu ra (có thể chính là WAV khi
-  /// máy không có FFmpeg hoặc mọi bộ mã hoá đều hỏng).
-  static Future<String> _encode(
+  /// Mã hoá [wavPath] theo định dạng người dùng chọn (THƯ-43).
+  ///
+  /// Trả về đường dẫn file đầu ra kèm `fallbackNotice` (chuỗi nguồn tiếng
+  /// Việt — UI dịch qua `uiText`) khi định dạng THẬT khác định dạng đã chọn:
+  /// chọn MP3 mà máy thiếu `libmp3lame`/lỗi mã hoá ⇒ thử M4A và báo rõ;
+  /// không có FFmpeg hoặc mọi bộ mã hoá đều hỏng ⇒ giữ WAV và báo rõ. Chọn
+  /// WAV chủ động thì giữ WAV, không báo lỗi. MP3 chỉ được nhận khi file
+  /// qua kiểm đầu file MP3 thật (`looksLikeMp3File`) — không chấp nhận file
+  /// do chỉ đổi đuôi hay file cụt.
+  static Future<({String path, String? fallbackNotice})> _encode(
     String wavPath,
     String dir,
     String baseName,
     VieneuRenderFormat format,
     FfmpegCancelToken? cancel,
   ) async {
+    if (format == VieneuRenderFormat.wav) {
+      return (path: wavPath, fallbackNotice: null);
+    }
+    String? wavFallbackNotice() => format == VieneuRenderFormat.wav
+        ? null
+        : 'Không mã hóa được sang định dạng đã chọn nên đã lưu WAV (file lớn hơn).';
     if (!await FfmpegRunner.isAvailable()) {
       debugPrint('ℹ️ Render: không có FFmpeg — giữ WAV');
-      return wavPath;
+      return (path: wavPath, fallbackNotice: wavFallbackNotice());
     }
     final attempts = <(String, List<String>)>[
       if (format == VieneuRenderFormat.mp3)
@@ -747,21 +794,32 @@ class VieneuRenderService {
       ('m4a', ['-c:a', 'aac', '-b:a', '96k']),
     ];
     for (final (ext, codec) in attempts) {
-      if (cancel?.isCancelled ?? false) return wavPath;
+      if (cancel?.isCancelled ?? false) {
+        return (path: wavPath, fallbackNotice: null);
+      }
       final out = p.join(dir, '$baseName.$ext');
       final result = await FfmpegRunner.run(
         ['-y', '-hide_banner', '-i', wavPath, '-vn', ...codec, out],
         token: cancel,
       );
-      if (result.success && await File(out).exists() && await File(out).length() > 0) {
-        return out;
+      final usable = result.success &&
+          await File(out).exists() &&
+          await File(out).length() > 0 &&
+          (ext != 'mp3' || await looksLikeMp3File(out));
+      if (usable) {
+        return (
+          path: out,
+          fallbackNotice: format == VieneuRenderFormat.mp3 && ext != 'mp3'
+              ? 'Đã chọn MP3 nhưng máy không mã hóa được MP3 nên đã lưu M4A.'
+              : null,
+        );
       }
       debugPrint('⚠️ Render: mã hoá $ext thất bại: ${result.output}');
       try {
         await File(out).delete();
       } catch (_) {}
-      if (result.cancelled) return wavPath;
+      if (result.cancelled) return (path: wavPath, fallbackNotice: null);
     }
-    return wavPath;
+    return (path: wavPath, fallbackNotice: wavFallbackNotice());
   }
 }

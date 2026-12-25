@@ -773,13 +773,19 @@ class WebReaderController extends ChangeNotifier {
   /// Xuất văn bản thành file âm thanh (TTS → file, không phát) — dùng cho
   /// "Lưu bài đọc thành âm thanh" ở Web Reader. Trả về đường dẫn file đầy đủ
   /// (có extension), null nếu thất bại. Dùng tốc độ đọc hiện tại của user.
+  /// [outputExtension] ('mp3' | 'wav', THƯ-43): định dạng người dùng chọn
+  /// chủ động; null = định dạng gốc của engine như trước. Khi đã chọn, file
+  /// trả về luôn đúng định dạng đó (chuyển đổi thật khi cần), null khi
+  /// không chuyển được — không trả WAV trá hình MP3.
   Future<String?> synthesizeTextToFile(
     String text, {
     required String pathWithoutExtension,
+    String? outputExtension,
   }) async {
     return _tts.synthesizeToFile(
       text, reader: TtsReader.web, language: 'auto',
       pathWithoutExtension: pathWithoutExtension,
+      outputExtension: outputExtension,
     );
   }
 

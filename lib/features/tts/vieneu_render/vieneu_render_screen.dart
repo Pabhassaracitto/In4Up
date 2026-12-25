@@ -56,6 +56,14 @@ String _formatDuration(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
+/// Dung lượng file nghe cho người dùng đối chiếu định dạng đã chọn
+/// (THƯ-43 §3: báo chất lượng/kích thước khi có). Đơn vị phổ thông.
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
 /// Khoá SharedPreferences: engine dùng lần trước ('vieneu' | 'piper').
 const String kRenderEnginePrefKey = 'read_render_engine_v1';
 
@@ -657,9 +665,11 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                   ),
                   const SizedBox(height: 12),
                   SegmentedButton<VieneuRenderFormat>(
+                    key: const Key('vieneu-render-format-picker'),
                     segments: const [
                       ButtonSegment(value: VieneuRenderFormat.mp3, label: Text('MP3')),
                       ButtonSegment(value: VieneuRenderFormat.m4a, label: Text('M4A')),
+                      ButtonSegment(value: VieneuRenderFormat.wav, label: Text('WAV')),
                     ],
                     selected: <VieneuRenderFormat>{_format},
                     onSelectionChanged: _running
@@ -761,15 +771,18 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                     const SizedBox(height: 4),
                     Text(
                       context
-                          .uiText('Thời lượng {value0} · {value1} câu có phụ đề')
-                          .replaceAll('{value0}', _formatDuration(Duration(milliseconds: output.durationMs)))
-                          .replaceAll('{value1}', '${output.chunkCount}'),
+                              .uiText('Thời lượng {value0} · {value1} câu có phụ đề')
+                              .replaceAll('{value0}', _formatDuration(Duration(milliseconds: output.durationMs)))
+                              .replaceAll('{value1}', '${output.chunkCount}') +
+                          (output.audioBytes > 0
+                              ? ' · ${_formatBytes(output.audioBytes)}'
+                              : ''),
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
-                    if (output.format == 'wav')
+                    if (output.fallbackNotice != null)
                       Text(
-                        context.uiText('Máy chưa có bộ nén âm thanh nên giữ định dạng WAV (file lớn hơn).'),
-                        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        context.uiText(output.fallbackNotice!),
+                        style: const TextStyle(fontSize: 11, color: AppColors.warning),
                       ),
                     const SizedBox(height: 4),
                     Text(

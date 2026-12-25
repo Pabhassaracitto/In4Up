@@ -625,7 +625,8 @@ void _restoreTests() {
       final result = await service.applyConfirmation(ticket);
       expect(result.kind, LocalRestoreOutcomeKind.failed);
       expect(result.rollbackIncomplete, isFalse);
-      expect(result.rolledBackCount, result.appliedCount);
+      expect(result.rolledBackCount, 1);
+      expect(result.appliedCount, 0); // đã rollback toàn bộ phần vừa thêm
       expect(local.store, before);
       expect(
         (await service.recoverInterruptedRestore()).state,

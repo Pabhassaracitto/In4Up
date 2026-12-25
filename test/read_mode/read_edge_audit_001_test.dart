@@ -28,6 +28,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:in4up/features/translation/glossary/translation_glossary.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/tts/tts_settings.dart';
@@ -273,6 +274,8 @@ void registerReadEdgeAudit001Tests() {
       SharedPreferences.setMockInitialValues({});
       translationService = translationTestService(
         google: RecordingTranslationEngine('google_free'),
+        // Không tạo GlossaryStore/Hive ngầm trong mỗi setUp của widget test.
+        glossary: const Glossary(const <GlossaryEntry>[]),
       );
       TranslationService.debugSetInstance(translationService);
     });

@@ -641,6 +641,57 @@ void main() {
       }
     }
   });
+  // READER-EPUB-001 vòng 2: 15 chuỗi UI mới của trình đọc EPUB phải đủ
+  // 8 locale trong pack + file generated (khóa hồi quy i18n, kiểu PSRC-222
+  // trong incoming_file_open_test). Thiếu locale nào thì người dùng ngôn
+  // ngữ đó thấy tiếng Việt nguyên bản ở chỗ đó.
+  test('15 chuỗi giao diện EPUB đủ 8 locale trong pack + file generated', () {
+    final pack =
+        jsonDecode(File('tool/priority_native_pack.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final generated =
+        File('lib/core/language/generated_priority_native_pack.dart')
+            .readAsStringSync();
+    const locales = <String>[
+      'en',
+      'hi',
+      'zh',
+      'zh_TW',
+      'si',
+      'my',
+      'th',
+      'ja',
+    ];
+    const epubUiStrings = <String>[
+      'Chương trước',
+      'Chương sau',
+      'Không còn file EPUB trên máy. Thêm lại từ Thiết bị.',
+      'File EPUB rỗng hoặc tải dở. Chọn lại file khác.',
+      'Không đọc được file EPUB. Kiểm tra lại quyền truy cập.',
+      'Sách EPUB này quá lớn để mở an toàn.',
+      'Đây không phải file EPUB hợp lệ. Chọn lại file .epub.',
+      'File EPUB bị hỏng. Tải lại sách rồi thử lần nữa.',
+      'File EPUB này chứa đường dẫn không an toàn nên đã bị chặn.',
+      'Sách này có khoá bản quyền (DRM). In4Up không hỗ trợ mở sách có khoá.',
+      'Không tìm thấy chương nào đọc được trong sách này.',
+      'Không lưu được sách vào ứng dụng. Kiểm tra dung lượng trống.',
+      'Chương này không có nội dung hiển thị được.',
+      'Không hiển thị được ảnh này.',
+      'Đã chuyển tới liên kết trong sách.',
+    ];
+    for (final source in epubUiStrings) {
+      final entry = pack[source];
+      expect(entry, isNotNull, reason: 'Thiếu key trong pack: $source');
+      for (final locale in locales) {
+        final value = (entry as Map<String, dynamic>)[locale];
+        expect(value, isA<String>(), reason: '$source [$locale]');
+        expect((value as String).trim(), isNotEmpty,
+            reason: '$source [$locale] rỗng');
+      }
+      expect(generated, contains(source),
+          reason: 'Chưa chạy generate_priority_native_pack.py cho: $source');
+    }
+  });
 }
 
 class _Host implements IncomingFileOpenHost {

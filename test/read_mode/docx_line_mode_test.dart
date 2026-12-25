@@ -22,16 +22,7 @@ import 'package:in4up/services/text_source_loader.dart';
 import 'package:in4up/services/text_splitter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../epub_reader/epub_parser_test.dart' as epub_parser;
-import '../epub_reader/epub_reader_flow_test.dart' as epub_reader_flow;
-
 void main() {
-  // READER-EPUB-001 — danh sách test của workflow là cố định và do cổng giữ, nên
-  // bộ EPUB đi nhờ tệp «mở tài liệu ở tab Đọc» này để CI chạy thật. Khi cổng thêm
-  // `test/epub_reader/` vào workflow thì bỏ hai dòng dưới.
-  group('EPUB · gói sách', epub_parser.main);
-  group('EPUB · màn đọc', epub_reader_flow.main);
-
   group('DOCX → chế độ dòng', () {
     test('mỗi đoạn Word là một ranh giới cứng (dòng trống)', () {
       const xml = '''

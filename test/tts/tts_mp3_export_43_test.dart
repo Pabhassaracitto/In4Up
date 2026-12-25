@@ -26,6 +26,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/generated_priority_native_pack.dart';
 import 'package:in4up/features/tts/audio_file_convert.dart';
+import 'package:in4up/features/tts/vieneu_render/vieneu_render_service.dart'
+    show VieneuRenderService;
 import 'package:in4up/features/tts/vieneu_render/vieneu_render_timeline.dart';
 import 'package:in4up/features/tts/vieneu_speed_stats.dart' show wavDurationMs;
 import 'package:in4up/features/web_reader/web_reader_controller.dart'
@@ -268,6 +270,102 @@ void main() {
     });
   });
 
+  group('THƯ-43v3 — đặt chỗ bộ đầu ra «Tạo bản đọc» (audio + sidecar)', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('mp3set'));
+    tearDown(() async => dir.delete(recursive: true));
+
+    test('sentinel WAV/MP3/LRC/SRT có sẵn: nhận stem (2), không chạm file cũ',
+        () async {
+      for (final ext in ['mp3', 'wav', 'lrc', 'srt']) {
+        File('${dir.path}/bai.$ext').writeAsStringSync('GIU NGUYEN $ext');
+      }
+      final r = await VieneuRenderService.reserveRenderOutputs(
+          dir: dir, stem: 'bai', audioExt: 'mp3');
+      expect(r.baseName, 'bai (2)');
+      expect(r.audio.path, '${dir.path}/bai (2).mp3');
+      expect(r.lrc.path, '${dir.path}/bai (2).lrc');
+      expect(r.srt.path, '${dir.path}/bai (2).srt');
+      for (final ext in ['mp3', 'wav', 'lrc', 'srt']) {
+        expect(File('${dir.path}/bai.$ext').readAsStringSync(),
+            'GIU NGUYEN $ext');
+      }
+    });
+
+    test('va chạm một phần (chỉ .lrc lạc): không sót placeholder stem đầu',
+        () async {
+      File('${dir.path}/bai.lrc').writeAsStringSync('GIU NGUYEN');
+      final r = await VieneuRenderService.reserveRenderOutputs(
+          dir: dir, stem: 'bai', audioExt: 'wav');
+      expect(r.baseName, 'bai (2)');
+      expect(File('${dir.path}/bai.wav').existsSync(), isFalse);
+      expect(File('${dir.path}/bai.srt').existsSync(), isFalse);
+      expect(File('${dir.path}/bai.lrc').readAsStringSync(), 'GIU NGUYEN');
+    });
+
+    test('8 lượt đồng thời cùng stem: 8 bộ khác nhau, không bộ nào sót', () async {
+      final results = await Future.wait([
+        for (var i = 0; i < 8; i++)
+          VieneuRenderService.reserveRenderOutputs(
+              dir: dir, stem: 'bai', audioExt: 'mp3'),
+      ]);
+      expect(results.map((r) => r.baseName).toSet(), hasLength(8));
+      for (final r in results) {
+        expect(r.audio.existsSync(), isTrue);
+        expect(r.lrc.existsSync(), isTrue);
+        expect(r.srt.existsSync(), isTrue);
+      }
+    });
+
+    test('hết stem (maxTries) ⇒ FileSystemException', () async {
+      File('${dir.path}/bai.mp3').writeAsStringSync('x');
+      File('${dir.path}/bai (2).mp3').writeAsStringSync('x');
+      await expectLater(
+        VieneuRenderService.reserveRenderOutputs(
+            dir: dir, stem: 'bai', audioExt: 'mp3', maxTries: 2),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+  });
+
+  group('THƯ-43v3 — mức probe tường minh (headerOnly ≠ decoded)', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('mp3lvl'));
+    tearDown(() async => dir.delete(recursive: true));
+
+    test('thiếu decoder (forceHeaderOnly): headerOnly, không nói là decoded',
+        () async {
+      final fake = File('${dir.path}/fake.mp3')
+        ..writeAsBytesSync(_id3OnlyBytes());
+      final level = await probeAudioFileDetailed(fake.path, 'mp3',
+          forceHeaderOnly: true);
+      expect(level, AudioProbeResult.headerOnly);
+      expect(level, isNot(AudioProbeResult.decoded));
+    });
+
+    test('có decoder giả trả thời lượng hợp lệ: decoded', () async {
+      final fake = File('${dir.path}/fake.mp3')
+        ..writeAsBytesSync(_id3OnlyBytes());
+      final level = await probeAudioFileDetailed(
+        fake.path,
+        'mp3',
+        runner: _fakeRunner(_id3OnlyBytes),
+      );
+      expect(level, AudioProbeResult.decoded);
+    });
+
+    test('file không tồn tại / sai đuôi: invalid', () async {
+      expect(await probeAudioFileDetailed('${dir.path}/nope.mp3', 'mp3'),
+          AudioProbeResult.invalid);
+      final wavNamedMp3 = File('${dir.path}/x.mp3')
+        ..writeAsBytesSync(_sineWav());
+      expect(
+          await probeAudioFileDetailed(wavNamedMp3.path, 'mp3',
+              forceHeaderOnly: true),
+          AudioProbeResult.invalid);
+    });
+  });
+
   group('THƯ-43v2 — không cắt ngầm bài dài ở Web Reader', () {
     test('ngắn hơn giới hạn giữ nguyên; dài hơn cắt ở ranh giới câu ≤ giới hạn',
         () {
@@ -306,6 +404,12 @@ void main() {
       expect(service,
           isNot(contains('Đã chọn MP3 nhưng máy không mã hóa được MP3')));
       expect(service, contains('Không ghi được phụ đề cho bản đọc'));
+      // Vòng 3: đặt chỗ độc quyền cả bộ, bản ghép trong thư mục job riêng,
+      // không còn kiểm-tên-trước-ghi-sau (_uniqueBaseName/writeAsString thẳng).
+      expect(service, contains('reserveRenderOutputs('));
+      expect(service, contains('discardReserved'));
+      expect(service, contains("'assembled.wav'"));
+      expect(service, isNot(contains('_uniqueBaseName')));
       // Lỗi phải được ném TRƯỚC khi ghi phụ đề (không sinh kết quả nửa vời).
       expect(service.indexOf('encoded.failMessage'),
           lessThan(service.indexOf("buildLrc(cues")));
@@ -358,6 +462,7 @@ void main() {
         'Bài có {value0} ký tự — vượt giới hạn lưu trực tiếp {value1} ký tự. Chỉ phần đầu của bài sẽ được lưu thành âm thanh.',
         'Lưu phần đầu',
         'Đã lưu một phần bài đọc ({value0})',
+        'Không ghi được file bản đọc — thử lại.',
       ];
       for (final key in keys) {
         final entry = generatedPriorityNativePack[key];

@@ -69,6 +69,7 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-45 | `VIENEU-VOICE-INFO-001` | [Thông tin giới tính, miền và phong cách để chọn giọng đọc](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
 | THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-42 | `WORD-READ-EXPORT-001` | [Đọc Word gần nguyên bản và xuất Word](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) | 📬 CHỜ NHẬN · sau sửa lỗi |

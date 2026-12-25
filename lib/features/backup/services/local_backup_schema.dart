@@ -253,8 +253,8 @@ class LocalBackupPreview {
   final List<LocalBackupConflict> conflicts;
   final int skippedRecords;
 
-  /// Luôn `false` ở bản này: THƯ-33 chỉ cho phép xuất + kiểm tra/xem trước nhập.
-  /// Nút ghi khôi phục chỉ mở sau khi có thiết kế merge/rollback + test được HUB duyệt.
+  /// Luôn `false` ở bước xem trước (read-only). Ghi chỉ mở sau khi người dùng
+  /// xác nhận và tạo vé `LocalRestoreConfirmation` (xem local_backup_restore.dart).
   final bool restoreWriteEnabled;
 
   int get totalRecords =>
@@ -275,8 +275,9 @@ class LocalBackupMergePlan {
   int get deletions => 0;
   int get overwrites => 0;
 
-  /// Bản này KHÔNG áp dụng kế hoạch; chỉ để kiểm chứng bằng test và UI.
-  bool get canApply => false;
+  /// Chỉ áp dụng được khi không có xoá/ghi đè; việc ghi thực sự do
+  /// `LocalBackupService.applyConfirmation` thực hiện với nhật ký rollback.
+  bool get canApply => deletions == 0 && overwrites == 0;
 }
 
 /// Băm FNV-1a 32-bit (web-safe, không phụ thuộc int 64-bit) dùng kèm độ dài

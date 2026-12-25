@@ -18,11 +18,15 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
   tên thêm ` (2)`, không đè tệp cũ); và **kiểm tra / xem trước** tệp nhập
   (đếm bản ghi mới, trùng khớp, xung đột cùng id/nội dung khác, từ chối tệp hỏng
   / phiên bản lạ / quá 8 MiB / chứa khoá bí mật).
-- **CHƯA làm (cố ý)**: **không nối nút ghi khôi phục thật**. Theo THƯ-33, khi
-  chưa chứng minh được merge/rollback cho toàn bộ kho thì chỉ export + preview;
-  cần thiết kế gộp bảo toàn + test được HUB duyệt mới mở bước ghi. Kế hoạch gộp
-  trong `local_backup_schema.dart` (`buildConservativeMergePlan`) hiện trả
-  `canApply = false`, `deletions = 0`, `overwrites = 0`, chỉ liệt kê id MỚI.
+- **Khôi phục thật (đã mở theo yêu cầu HUB 2026-12-25, CHỈ THÊM MỚI)**: sau khi
+  xem trước và bấm xác nhận, `LocalBackupService.applyConfirmation` chỉ ghi các
+  id **chưa tồn tại**, kiểm lại ngay trước khi ghi (không ghi đè), ghi nhật ký
+  `in4up_restore_journal.json` trước khi đụng Hive; lỗi giữa chừng rollback ngược
+  các khoá vừa thêm; restart/gián đoạn do `recoverInterruptedRestore()` dọn dẹp
+  **chỉ những khoá còn đúng nội dung đã tự thêm** (nếu người dùng đã sửa thì giữ
+  nguyên). `deletions = 0`, `overwrites = 0`; bản trùng/xung đột luôn bỏ qua,
+  không tự chọn bản thắng. `LocalBackupPreview.restoreWriteEnabled` vẫn `false`
+  (xem trước là read-only); chỉ vé `LocalRestoreConfirmation` mới cho phép ghi.
 - **Không tải lên mạng**: toàn bộ luồng là tệp cục bộ; không import `package:http`,
   `HttpClient`, Firebase trong `local_backup_service.dart`.
 
@@ -67,7 +71,8 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
 | Dấu vân tay không khớp | Từ chối (`fingerprintMismatch`) — phát hiện tệp bị sửa sau khi xuất |
 | Bản ghi > 64 KiB / quá 50.000 bản ghi | Từ chối (`recordTooLarge` / `tooManyRecords`) |
 | Quyền lưu bị từ chối / hết chỗ / huỷ / lỗi giữa chừng | Trả mã `permissionDenied` / `noSpace` / `cancelled` / `writeFailed`; dữ liệu cũ không bị đụng |
-| Trùng ID + nội dung khác | Hiện số xung đột trong bảng xem trước; **không** tự chọn bản thắng, **không** ghi đè, **không** xoá |
+| Trùng ID + nội dung khác | Hiện số xung đột trong bảng xem trước; **không** tự chọn bản thắng, **không** ghi đè, **không** xoá; khi áp dụng chỉ thêm id mới, bỏ qua toàn bộ trùng/xung đột |
+| Lỗi giữa chừng / restart khi khôi phục | Nhật ký ghi trước khi sửa Hive ⇒ rollback ngược trong phiên; nếu tiến trình chết, lần mở tiếp theo chỉ xoá đúng nội dung mình đã thêm; khoá đã bị người dùng sửa được giữ nguyên |
 
 ## 5. Bằng chứng & phần còn thiếu (nói thật)
 
@@ -82,6 +87,10 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
 - **Chưa có số liệu máy thật**: sandbox không có Flutter/Dart SDK ⇒ chưa chạy
   được `flutter test`, chưa build APK/IPA, chưa QA trên Android/iOS/Windows/Linux
   thật. Đây là oracle CI + QA thiết bị còn thiếu, **không** tuyên bố đã đạt QA thật.
-- **Chưa làm / chờ HUB duyệt**: ghi khôi phục thật (merge + rollback toàn kho),
-  sao lưu SharedPreferences phân tán, tệp ngoài (PDF/audio/ảnh/model/từ điển),
-  đồng bộ cloud. Nút ghi khôi phục cố ý để tắt cho tới khi có ADR + test an toàn.
+- **Chưa làm / cần quyết**: gộp hai chiều cho bản trùng/xung đột (hiện chỉ bỏ qua
+  và hiển thị, không tự chọn bản thắng), sao lưu SharedPreferences phân tán, tệp
+  ngoài (PDF/audio/ảnh/model/từ điển), đồng bộ cloud, QA máy thật. Giới hạn đã
+  biết: rollback dựa trên nhật ký bảo đảm toàn vẹn các khoá do chính phiên khôi
+  phục thêm; nếu hệ thống mất điện ngay giữa lúc ghi nhiều khoá trước khi kịp
+  chạy `recoverInterruptedRestore()`, trạng thái tạm thời có thể còn một phần bản
+  ghi MỚI (không bao giờ xoá/ghi đè dữ liệu cũ) và sẽ được dọn ở lần mở tiếp theo.

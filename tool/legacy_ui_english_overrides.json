@@ -4651,5 +4651,10 @@
   "Trùng khớp: {value0}": "Matching records: {value0}",
   "Trùng id, nội dung khác: {value0}": "Same ID, different content: {value0}",
   "Bản ghi bỏ qua khi xuất: {value0}": "Records skipped on export: {value0}",
-  "Chỉ xem trước — chưa mở ghi khôi phục. Bản trùng/xung đột không tự thay thế dữ liệu hiện có.": "Preview only — restore writing is not enabled. Conflicting records never replace existing data automatically."
+  "Chỉ thêm bản ghi mới sau khi bạn xác nhận; Bản trùng/xung đột không tự thay thế dữ liệu hiện có.": "Only new records are added after confirmation; conflicts never replace existing data.",
+  "Xác nhận khôi phục": "Confirm restore",
+  "Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi.": "Only new records are added. Conflicts are never overwritten or deleted; changes roll back on error.",
+  "Áp dụng bản ghi mới": "Apply new records",
+  "Khôi phục thất bại, đã rollback": "Restore failed; changes rolled back",
+  "Đã thêm các bản ghi mới": "New records added"
 }

@@ -17,6 +17,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/backup/services/local_backup_restore.dart';
 import 'package:in4up/features/backup/services/local_backup_schema.dart';
 
 const String _kSourceSchema =
@@ -38,7 +39,9 @@ Map<String, String> _localSnapshot(LocalBackupEnvelope envelope) {
   return snapshot;
 }
 
-Map<String, String> _localSectionsFromSnapshot(Map<String, String> flat) {
+Map<String, Map<String, String>> _localSectionsFromSnapshot(
+  Map<String, String> flat,
+) {
   final sections = <String, Map<String, String>>{};
   flat.forEach((key, canonical) {
     final sep = key.indexOf(':');
@@ -49,7 +52,9 @@ Map<String, String> _localSectionsFromSnapshot(Map<String, String> flat) {
   return sections;
 }
 
-Map<String, String> _sampleRawSections({String meaning = 'meaning one'}) {
+Map<String, Map<String, String>> _sampleRawSections({
+  String meaning = 'meaning one',
+}) {
   return <String, Map<String, String>>{
     'vocabulary_v2': <String, String>{
       'word-1': jsonEncode(<String, Object?>{
@@ -369,9 +374,261 @@ void main() {
           .toList();
       expect(literals.length, greaterThan(10));
       final missing = literals
-          .where((text) => !text.contains('${') && !overrides.containsKey(text))
+          .where((text) => !text.contains(r'${') && !overrides.containsKey(text))
           .toList();
       expect(missing, isEmpty, reason: 'Thiếu English override: $missing');
+    });
+  });
+  _restoreTests();
+}
+
+/// Bộ nhớ giả cho khôi phục: không đụng Hive thật, mô phỏng được gián đoạn
+/// và khởi động lại giữa chừng.
+class _MemoryTarget implements LocalBackupTarget {
+  final Map<String, Object?> store = <String, Object?>{};
+  String? failOnKey;
+  int flushCount = 0;
+
+  String _key(String section, String id) => '$section:$id';
+
+  @override
+  Future<bool> contains(String section, String id) async =>
+      store.containsKey(_key(section, id));
+
+  @override
+  Future<Object?> read(String section, String id) async =>
+      store[_key(section, id)];
+
+  @override
+  Future<void> put(String section, String id, Object? value) async {
+    final key = _key(section, id);
+    if (key == failOnKey) throw const FileSystemException('simulated failure');
+    store[key] = value;
+  }
+
+  @override
+  Future<void> delete(String section, String id) async {
+    store.remove(_key(section, id));
+  }
+
+  @override
+  Future<void> flush() async {
+    flushCount++;
+  }
+}
+
+void _seedLocal(_MemoryTarget target, Map<String, Map<String, String>> sections) {
+  sections.forEach((section, records) {
+    records.forEach((id, raw) {
+      final decoded = jsonDecode(raw) as Map<String, Object?>;
+      target.store['$section:$id'] = section == 'vocabulary_meta'
+          ? jsonEncode(decoded['values'])
+          : section == 'safe_settings'
+              ? decoded['value']
+              : raw;
+    });
+  });
+}
+
+void _restoreTests() {
+  group('BACKUP-LOCAL-SAFE-001 — khôi phục chỉ thêm mới + rollback', () {
+    late Directory tempDir;
+
+    setUp(() => tempDir = Directory.systemTemp.createTempSync('in4up_backup_'));
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    LocalBackupEnvelope _exportFrom(
+      Map<String, Map<String, String>> sections,
+      Map<String, Object?> settings,
+    ) =>
+        LocalBackupBuilder(now: DateTime.utc(2026, 12, 25)).build(
+          rawSections: sections,
+          rawSettings: settings,
+        );
+
+    LocalBackupEnvelope _decodeOrFail(List<int> bytes) {
+      final decoded = decodeLocalBackup(Uint8List.fromList(bytes));
+      expect(decoded.isOk, isTrue, reason: '${decoded.failure}');
+      return decoded.envelope!;
+    }
+
+    test('round-trip production: xuất → giải mã → preview → áp dụng → idempotent', () async {
+      final local = _MemoryTarget();
+      _seedLocal(local, _sampleRawSections(meaning: 'old meaning'));
+      local.store['settings:font_size'] = 16.0;
+
+      final exported = _exportFrom(
+        <String, Map<String, String>>{
+          ..._sampleRawSections(meaning: 'edited meaning'),
+          'vocabulary_v2': <String, String>{
+            ..._sampleRawSections(meaning: 'edited meaning')['vocabulary_v2']!,
+            'word-3': jsonEncode(<String, Object?>{
+              'id': 'word-3', 'word': 'panna', 'meaning': 'wisdom',
+            }),
+          },
+        },
+        const <String, Object?>{'font_size': 18.0, 'reader_line_height': 1.6, 'api_key': 'MUST_NOT_APPEAR'},
+      );
+      final bytes = utf8.encode(exported.encode());
+      expect(utf8.decode(bytes), isNot(contains('MUST_NOT_APPEAR')));
+
+      final envelope = _decodeOrFail(bytes);
+      final preview = buildLocalBackupPreview(
+        envelope: envelope,
+        localSections: <String, Map<String, String>>{
+          'vocabulary_v2': <String, String>{
+            'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
+            'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
+          },
+          'safe_settings': <String, String>{
+            'font_size': canonicalJsonEncode(<String, Object?>{
+              'key': 'font_size', 'value': 16.0,
+            }),
+          },
+        },
+      );
+      expect(preview.restoreWriteEnabled, isFalse);
+      expect(
+        preview.newIds,
+        containsAll(<String>[
+          'vocabulary_v2:word-3',
+          'safe_settings:reader_line_height',
+        ]),
+      );
+      expect(preview.conflicts.length, 2); // word-1 & font_size bị sửa
+      expect(preview.identicalIds, contains('vocabulary_v2:word-2'));
+
+      final plan = buildConservativeMergePlan(
+        envelope: envelope,
+        localSections: <String, Map<String, String>>{
+          'vocabulary_v2': <String, String>{
+            'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
+            'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
+          },
+        },
+      );
+      expect(plan.canApply, isTrue);
+      expect(plan.deletions, 0);
+      expect(plan.overwrites, 0);
+
+      final service = LocalBackupService(
+        restoreTarget: local,
+        journalDirectory: tempDir,
+      );
+      final ticket = buildRestoreConfirmation(envelope: envelope, preview: preview);
+      final result = await service.applyConfirmation(ticket);
+      expect(result.kind, LocalRestoreOutcomeKind.applied);
+      expect(result.appliedCount, ticket.items.length);
+      // Dữ liệu cũ nguyên vẹn
+      expect(local.store['vocabulary_v2:word-1'],
+          contains('old meaning'));
+      expect(local.store['settings:font_size'], 16.0); // không ghi đè
+      expect(local.store['settings:reader_line_height'], 1.6);
+      expect(local.store.containsKey('settings:api_key'), isFalse);
+      expect(File('${tempDir.path}/in4up_restore_journal.json').existsSync(), isFalse);
+
+      // Áp dụng lại lần 2 ⇒ không ghi đè, không thêm trùng
+      final second = await service.applyConfirmation(buildRestoreConfirmation(
+        envelope: envelope,
+        preview: buildLocalBackupPreview(
+          envelope: envelope,
+          localSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
+              'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
+              'word-3': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-3'] as String) as Map<String, Object?>),
+            },
+            'safe_settings': <String, String>{
+              'font_size': canonicalJsonEncode(<String, Object?>{'key': 'font_size', 'value': 16.0}),
+              'reader_line_height': canonicalJsonEncode(<String, Object?>{'key': 'reader_line_height', 'value': 1.6}),
+            },
+          },
+        ),
+      ));
+      expect(second.appliedCount, 0);
+    });
+
+    test('lỗi giữa chừng: rollback toàn bộ phần vừa ghi, dữ liệu cũ nguyên vẹn', () async {
+      final local = _MemoryTarget();
+      _seedLocal(local, _sampleRawSections());
+      final before = Map<String, Object?>.from(local.store);
+
+      final envelope = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-1': jsonEncode(<String, Object?>{'id': 'word-1', 'word': 'metta', 'meaning': 'NEW'}),
+              'word-3': jsonEncode(<String, Object?>{'id': 'word-3', 'word': 'panna', 'meaning': 'wisdom'}),
+              'word-4': jsonEncode(<String, Object?>{'id': 'word-4', 'word': 'sati', 'meaning': 'mindfulness'}),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final preview = buildLocalBackupPreview(
+        envelope: envelope,
+        localSections: <String, Map<String, String>>{},
+      );
+      final ticket = buildRestoreConfirmation(envelope: envelope, preview: preview);
+      local.failOnKey = 'vocabulary_v2:word-4';
+
+      final service = LocalBackupService(
+        restoreTarget: local,
+        journalDirectory: tempDir,
+      );
+      final result = await service.applyConfirmation(ticket);
+      expect(result.kind, LocalRestoreOutcomeKind.failed);
+      expect(result.rolledBackCount, result.appliedCount);
+      expect(local.store, before);
+      expect(File('${tempDir.path}/in4up_restore_journal.json').existsSync(), isFalse);
+    });
+
+    test('gián đoạn/restart: nhật ký chỉ xoá đúng nội dung mình đã thêm', () async {
+      final local = _MemoryTarget();
+      _seedLocal(local, _sampleRawSections());
+      final before = Map<String, Object?>.from(local.store);
+      final envelope = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              ..._sampleRawSections()['vocabulary_v2']!,
+              'word-3': jsonEncode(<String, Object?>{'id': 'word-3', 'word': 'panna', 'meaning': 'wisdom'}),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = buildRestoreConfirmation(
+        envelope: envelope,
+        preview: buildLocalBackupPreview(
+          envelope: envelope,
+          localSections: <String, Map<String, String>>{},
+        ),
+      );
+
+      // Phiên trước ghi nhật ký rồi chết sau khi thêm item đầu tiên.
+      await LocalRestoreJournal(tempDir).write(ticket.items);
+      await local.put(ticket.items.first.section, ticket.items.first.id,
+          ticket.items.first.storedValue);
+
+      final service = LocalBackupService(
+        restoreTarget: local,
+        journalDirectory: tempDir,
+      );
+      final recovered = await service.recoverInterruptedRestore();
+      expect(recovered, 1);
+      expect(local.store, before);
+
+      // Trường hợp người dùng đã sửa khoá đó sau gián đoạn ⇒ GIỮ NGUYÊN.
+      await LocalRestoreJournal(tempDir).write(ticket.items);
+      await local.put(ticket.items.first.section, ticket.items.first.id,
+          '{"id":"word-3","word":"panna","meaning":"user edited"}');
+      final recovered2 = await service.recoverInterruptedRestore();
+      expect(recovered2, 0);
+      expect(local.store['vocabulary_v2:word-3'],
+          contains('user edited'));
     });
   });
 }

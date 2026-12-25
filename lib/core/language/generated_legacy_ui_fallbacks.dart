@@ -4590,7 +4590,6 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   '🪷 Tiếng Pali (pi)': '🪷 Pali (pi)',
   'Bản ghi bỏ qua khi xuất: {value0}': 'Records skipped on export: {value0}',
   'Bản ghi mới: {value0}': 'New records: {value0}',
-  'Chỉ xem trước — chưa mở ghi khôi phục. Bản trùng/xung đột không tự thay thế dữ liệu hiện có.': 'Preview only — restore writing is not enabled. Conflicting records never replace existing data automatically.',
   'Dữ liệu được xuất': 'Included',
   'Hết dung lượng lưu': 'Not enough storage space',
   'Không có quyền lưu tệp': 'Storage permission denied',
@@ -4608,4 +4607,10 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Xuất dữ liệu học ra máy, không tải lên mạng': 'Export study data to this device, never uploaded',
   'Xuất dữ liệu học ra tệp trên máy bạn; không tải lên mạng.': 'Export your study data to a file on this device; never uploaded.',
   'Xuất sao lưu': 'Export backup',
+  'Chỉ thêm bản ghi mới sau khi bạn xác nhận; Bản trùng/xung đột không tự thay thế dữ liệu hiện có.': 'Only new records are added after confirmation; conflicts never replace existing data.',
+  'Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi.': 'Only new records are added. Conflicts are never overwritten or deleted; changes roll back on error.',
+  'Khôi phục thất bại, đã rollback': 'Restore failed; changes rolled back',
+  'Xác nhận khôi phục': 'Confirm restore',
+  'Áp dụng bản ghi mới': 'Apply new records',
+  'Đã thêm các bản ghi mới': 'New records added',
 };

@@ -3,8 +3,8 @@
 // BACKUP-LOCAL-SAFE-001 · THƯ-33 — Màn hình DUY NHẤT cho sao lưu cục bộ.
 //
 // Tối giản có chủ đích: MỘT hành động chính (Xuất), MỘT hành động phụ
-// (Kiểm tra/xem trước tệp nhập), MỘT màu nhấn (AppColors.jade). Không có nút
-// "Khôi phục/ghi đè" cho tới khi có thiết kế merge/rollback + test được HUB duyệt.
+// (Kiểm tra/xem trước tệp nhập), MỘT màu nhấn (AppColors.jade). Khôi phục chỉ
+// mở sau khi xem trước + xác nhận, CHỈ thêm id mới, có nhật ký rollback.
 //
 // Mọi chuỗi chrome đi qua `localized_material.dart` + `uiText` với bản dịch
 // English (và bản địa T2) trong catalog i18n — Rule #5 AGENTS.md.
@@ -17,6 +17,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 
+import '../services/local_backup_restore.dart';
 import '../services/local_backup_schema.dart';
 import '../services/local_backup_service.dart';
 
@@ -37,6 +38,7 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
 
   ExportDestinationSession? _session;
   LocalBackupPreview? _preview;
+  LocalBackupEnvelope? _envelope;
   String? _inlineError;
   bool _busy = false;
 
@@ -47,6 +49,9 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
   }
 
   Future<void> _loadSession() async {
+    // Dọn phần ghi dở của phiên trước sau gián đoạn / restart (chỉ xoá nội
+    // dung y hệt những gì phiên trước đã tự thêm; không đụng dữ liệu người dùng).
+    await _service.recoverInterruptedRestore();
     final session = await _destinationService.openSession();
     if (!mounted) return;
     setState(() => _session = session);
@@ -103,8 +108,68 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
           : _errorMessage(context, outcome);
       if (outcome.kind == LocalBackupOutcomeKind.preview) {
         _preview = outcome.preview;
+        _envelope = outcome.envelope;
       }
     });
+  }
+
+
+  Future<void> _applyRestore(LocalBackupPreview preview) async {
+    final envelope = _envelope;
+    if (envelope == null || _busy || preview.newIds.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.uiText('Xác nhận khôi phục')),
+        content: Text(
+          context.uiText(
+            'Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.uiText('Đã huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(context.uiText('Áp dụng bản ghi mới')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    final ticket = buildRestoreConfirmation(
+      envelope: envelope,
+      preview: preview,
+    );
+    final result = await _service.applyConfirmation(ticket);
+    if (!mounted) return;
+    final refreshed = buildLocalBackupPreview(
+      envelope: envelope,
+      localSections: _service.collectCanonicalLocalSections(),
+    );
+    setState(() {
+      _busy = false;
+      _preview = refreshed;
+      if (result.kind != LocalRestoreOutcomeKind.applied &&
+          result.kind != LocalRestoreOutcomeKind.recovered) {
+        _inlineError = context.uiText('Khôi phục thất bại, đã rollback');
+      } else {
+        _inlineError = null;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.kind == LocalRestoreOutcomeKind.applied ||
+                  result.kind == LocalRestoreOutcomeKind.recovered
+              ? context.uiText('Đã thêm các bản ghi mới')
+              : context.uiText('Khôi phục thất bại, đã rollback'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -261,7 +326,13 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
               ],
               if (preview != null) ...[
                 const SizedBox(height: 16),
-                _PreviewCard(preview: preview!),
+                _PreviewCard(
+                  preview: preview!,
+                  isApplying: _busy,
+                  onApply: preview!.newIds.isEmpty
+                      ? null
+                      : () => _applyRestore(preview!),
+                ),
               ],
             ],
           ),
@@ -272,9 +343,15 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
 }
 
 class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({required this.preview});
+  const _PreviewCard({
+    required this.preview,
+    required this.isApplying,
+    required this.onApply,
+  });
 
   final LocalBackupPreview preview;
+  final bool isApplying;
+  final VoidCallback? onApply;
 
   @override
   Widget build(BuildContext context) {
@@ -303,8 +380,9 @@ class _PreviewCard extends StatelessWidget {
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           Text(
-            _context
-                .uiText('Trùng id, nội dung khác: ${preview.conflicts.length}'),
+            context.uiText(
+              'Trùng id, nội dung khác: ${preview.conflicts.length}',
+            ),
             style: TextStyle(
               color: preview.conflicts.isEmpty
                   ? Colors.white70
@@ -314,14 +392,15 @@ class _PreviewCard extends StatelessWidget {
           ),
           if (preview.skippedRecords > 0)
             Text(
-              _context
-                  .uiText('Bản ghi bỏ qua khi xuất: ${preview.skippedRecords}'),
+              context.uiText(
+                'Bản ghi bỏ qua khi xuất: ${preview.skippedRecords}',
+              ),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
           const SizedBox(height: 10),
           Text(
             context.uiText(
-              'Chỉ xem trước — chưa mở ghi khôi phục. Bản trùng/xung đột không tự thay thế dữ liệu hiện có.',
+              'Chỉ thêm bản ghi mới sau khi bạn xác nhận; Bản trùng/xung đột không tự thay thế dữ liệu hiện có.',
             ),
             style: const TextStyle(
               color: AppColors.jade,
@@ -329,6 +408,28 @@ class _PreviewCard extends StatelessWidget {
               height: 1.4,
             ),
           ),
+          if (onApply != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: FilledButton.icon(
+                onPressed: isApplying ? null : onApply,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.jade,
+                  foregroundColor: AppColors.bgBase,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.restore_rounded, size: 18),
+                label: Text(
+                  context.uiText('Áp dụng bản ghi mới'),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

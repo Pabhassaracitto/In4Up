@@ -438,7 +438,7 @@ jobs:
           echo "::warning title=SHELL-LANDING-001 tail of log::${last:-TRONG}"
           # Log đã lọc tiếng ồn lặp mỗi lần dựng shell để đọc được chuỗi xử lý
           # share/intent (router, persist, load) ở các ca đỏ.
-          filtered=$(grep -avE 'PlayerProvider restored|VocabularyBridge initialized|Storage: saved|Controller loaded' shell_landing_test.log 2>/dev/null | head -n 300 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          filtered=$(grep -avE 'PlayerProvider restored|VocabularyBridge initialized|Storage: saved|Controller loaded' shell_landing_test.log 2>/dev/null | head -n 130 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::warning title=SHELL-LANDING-001 filtered log::${filtered:-TRONG}"
           exit $code
 

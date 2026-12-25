@@ -399,7 +399,7 @@ void main() {
   Future<void> settleRealIo(WidgetTester tester, {int turns = 14}) async {
     for (var i = 0; i < turns; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
       );
       await tester.pump(const Duration(milliseconds: 60));
     }
@@ -408,7 +408,7 @@ void main() {
     // bấm nhanh) — không có lượt thật sau đó thì IO ấy chưa hoàn tất khi ca
     // kiểm tra (đo: Actual 'listen' thay vì 'home', run 51768236876).
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
     );
     await tester.pump(const Duration(milliseconds: 60));
     await tester.pump(const Duration(milliseconds: 40));
@@ -701,16 +701,17 @@ void main() {
       await pumpShell(tester);
       // Phía shell còn vài chặng IO thật (persistImportedFile/RecentFiles): đảo
       // lượt thật/fake cho tới khi route Đọc dựng xong.
-      await settleRealIo(tester);
+      await settleRealIo(tester, turns: 20);
 
-      // 1. ĐÚNG tab.
-      expect(find.byType(ReadModeScreen), findsOneWidget,
-          reason: 'tab phải là Đọc, không phải tab đã lưu (listen)');
-      expect(find.byType(ListenModeScreen), findsNothing);
-
-      // 2. ĐÚNG route: màn đọc PDF được mở. Không dựng viewer pdfrx trong
+      // 1. ĐÚNG route: màn đọc PDF được mở. Không dựng viewer pdfrx trong
       //    widget test (engine native vắng mặt) — mốc đo là route + tham số.
-      expect(find.byType(PdfReaderScreen), findsOneWidget);
+      //    Kiểm tra route TRƯỚC và đóng nó: (a) route đang phủ lên shell làm
+      //    các màn tab ở dưới thành offstage với finder mặc định; (b)
+      //    `_openIncomingPdf` đang await future của route — không đóng thì
+      //    hàng đợi của IncomingFileRouter kẹt ở trạng thái đang xả
+      //    (_draining) sang các ca share phía sau (đo ở run 51769774831).
+      expect(find.byType(PdfReaderScreen), findsOneWidget,
+          reason: 'share PDF cold start phải mở đúng màn đọc PDF');
       final reader =
           tester.widget<PdfReaderScreen>(find.byType(PdfReaderScreen));
       final reopened = File(reader.pdfPath);
@@ -719,14 +720,17 @@ void main() {
       expect(reopened.path, contains('giao_trinh.pdf'));
       expect(reopened.lengthSync(), _pdfBytes('cold start').length);
 
+      Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 2. ĐÚNG tab sau khi đóng route.
+      expect(find.byType(ReadModeScreen), findsOneWidget,
+          reason: 'tab phải là Đọc, không phải tab đã lưu (listen)');
+      expect(find.byType(ListenModeScreen), findsNothing);
+
       // 3. Preference chuyển sang `read` — lần mở sau đáp ở Đọc.
       await tester.pump(const Duration(milliseconds: 40));
       expect(storedTab(), 'read');
-      // Đóng route PDF trước khi tắt app: `_openIncomingPdf` đang await future
-      // của route; không đóng thì hàng đợi của IncomingFileRouter kẹt ở trạng
-      // thái đang xả (_draining) sang các ca share phía sau.
-      Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
-      await tester.pump(const Duration(milliseconds: 150));
       await closeApp(tester);
     });
 
@@ -735,7 +739,7 @@ void main() {
       await shareFile(tester, 'ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
           mimeType: 'text/plain');
       await pumpShell(tester);
-      await settleRealIo(tester);
+      await settleRealIo(tester, turns: 20);
 
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(find.byType(ListenModeScreen), findsNothing);
@@ -762,7 +766,7 @@ void main() {
       await shareFile(tester, 'bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
       await pumpShell(tester);
-      await settleRealIo(tester);
+      await settleRealIo(tester, turns: 20);
 
       expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
@@ -798,7 +802,7 @@ void main() {
 
       await shareFile(tester, 'sau_khi_mo.pdf', _pdfBytes('sau khi shell dựng'),
           mimeType: 'application/pdf', shellReady: true);
-      await settleRealIo(tester);
+      await settleRealIo(tester, turns: 20);
 
       expect(find.byType(PdfReaderScreen), findsOneWidget);
       final reader =

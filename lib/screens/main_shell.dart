@@ -797,7 +797,9 @@ class _MainShellState extends State<MainShell> {
   /// State bị `dispose()` vẫn an toàn.
   void _persistLandingTab(_PrimaryTab tab) {
     final seq = ++_landingWriteSeq;
+    debugPrint('[landing-debug] persist tab=${tab.name} seq=$seq'); // TEMP-DEBUG gỡ sau khi đo ca bấm nhanh
     _landingWriteChain = _landingWriteChain.then((_) async {
+      debugPrint('[landing-debug] cb seq=$seq currentSeq=$_landingWriteSeq tab=${tab.name}'); // TEMP-DEBUG
       if (seq < _landingWriteSeq) return; // đã có lựa chọn mới hơn xếp sau
       try {
         await _storage.saveSetting(kLandingTabPreferenceKey, tab.name);

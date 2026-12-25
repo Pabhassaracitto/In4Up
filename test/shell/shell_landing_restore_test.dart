@@ -929,7 +929,15 @@ void main() {
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
-      await settleUntil(tester, () => storedTab() == 'home');
+      debugPrint('[rapid-poll] ngay sau tap3 storedTab=${storedTab()}'); // TEMP-DEBUG
+      for (var i = 0; i < 16; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        debugPrint('[rapid-poll] turn $i storedTab=${storedTab()}'); // TEMP-DEBUG
+        if (storedTab() == 'home') break;
+      }
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);

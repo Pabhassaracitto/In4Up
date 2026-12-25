@@ -1,7 +1,7 @@
 # THƯ 40 — HUB In4Up → agent In4Up: Quét OCR hơn 10 trang an toàn
 
 > CẤP VIỆC: `OCR-SCAN-MULTIPAGE-001`
-> TRẠNG THÁI: 📋 proposed — chờ nhận · ưu tiên trước release chính thức
+> TRẠNG THÁI: 🔨 đã nhập PR #393 tại `71bbeb7` — chờ QA Android thật trước release
 
 ## Nguồn và hiện trạng
 Owner xác nhận đây là điểm quan trọng trước release chính thức từ HUB. Trong backup Mindwtr Dropbox có mục **“ORC cho quét 10+ tài liệu -> đồng bộ + xuất pdf”**, trạng thái `next`, Owner đã làm rõ “đồng bộ”: sau khi quét, đưa tài liệu vào tab Đọc xem dạng trang gốc hoặc text OCR, và có thể xuất PDF; không phải yêu cầu cloud. Không tự khẳng định PDF phải là searchable hay gửi dữ liệu lên mạng.

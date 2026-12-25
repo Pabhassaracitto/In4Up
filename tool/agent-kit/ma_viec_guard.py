@@ -67,6 +67,7 @@ VALID_AREAS = {
     # vùng này là danh sách cũ, không phải mã rác. Thiếu nó ⇒ THƯ-22 không nhánh
     # nào xanh được (phép 5 ĐỎ ⇒ job App Analyze dừng trước khi cài Flutter).
     "SHELL",
+    "SHERPA",  # THƯ-44 SHERPA-CLONE-001 do HUB cấp.
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

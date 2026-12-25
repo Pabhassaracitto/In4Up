@@ -38,6 +38,7 @@ import 'package:in4up/providers/text_provider.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/screens/read_mode/read_mode_screen.dart';
 import 'package:in4up/screens/read_mode/controllers/read_mode_controller.dart';
+import 'package:in4up/screens/read_mode/models/playback_recipe.dart';
 import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_view.dart';
@@ -112,6 +113,9 @@ class _Playback extends ChangeNotifier implements PlaybackController {
 
   @override
   bool get isRunning => false;
+
+  @override
+  PlaybackRecipe get recipe => PlaybackRecipe.enOnly;
 
   // `skip` KHÔNG được khai ở đây: thật trả `Future<void>` — khai `void` là
   // override sai kiểu. Các ca này không bấm nút trong ReadFocusView nên
@@ -505,35 +509,35 @@ void registerReadEdgeAudit001Tests() {
       });
       text.setCurrentLine(0);
 
-      final providers = [
-        ChangeNotifierProvider<TextProvider>.value(value: text),
-        ChangeNotifierProvider<PlayerProvider>.value(value: player),
-        ChangeNotifierProvider<PlaybackController>.value(value: playback),
-        ChangeNotifierProvider<ReadModeController>.value(value: readCtrl),
-      ];
+      Widget withProviders(Widget child) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider<TextProvider>.value(value: text),
+              ChangeNotifierProvider<PlayerProvider>.value(value: player),
+              ChangeNotifierProvider<PlaybackController>.value(value: playback),
+              ChangeNotifierProvider<ReadModeController>.value(value: readCtrl),
+            ],
+            child: child,
+          );
       final focus = ReadFocusView(
         bottomChromePresent: bottomChromePresent,
       );
       final body = withInternalChrome
-          ? MultiProvider(
-              providers: providers,
-              child: Column(
-                children: [
-                  Expanded(child: focus),
-                  Container(
-                    key: _shellTestInternalChromeKey,
-                    child: SafeArea(
-                      top: false,
-                      child: const SizedBox(
-                        key: _shellTestInternalChromeContentKey,
-                        height: _shellTestChromeHeight,
-                      ),
+          ? withProviders(Column(
+              children: [
+                Expanded(child: focus),
+                Container(
+                  key: _shellTestInternalChromeKey,
+                  child: SafeArea(
+                    top: false,
+                    child: const SizedBox(
+                      key: _shellTestInternalChromeContentKey,
+                      height: _shellTestChromeHeight,
                     ),
                   ),
-                ],
-              ),
-            )
-          : MultiProvider(providers: providers, child: focus);
+                ),
+              ],
+            ))
+          : withProviders(focus);
 
       await tester.pumpWidget(_shellLike(
         body: body,

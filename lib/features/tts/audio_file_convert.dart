@@ -218,18 +218,26 @@ Future<int?> probeDecodeDurationMs(
   }
 }
 
-/// Kiểm file đầu ra ở mức có thể trên máy hiện tại:
-///   * 'wav': header + thời lượng suy từ header (>0, khớp kỳ vọng nếu có) —
-///     không cần FFmpeg vì PCM đọc trực tiếp được.
-///   * 'mp3'/'m4a': header trước; nếu chạy được FFmpeg thì GIẢI MÃ THỬ và
-///     đối chiếu thời lượng. Không có FFmpeg (desktop chưa cài) thì đành
-///     chấp nhận mức header — trường hợp đó KHÔNG được hiểu là đã chứng
-///     minh file phát được.
-Future<bool> probeAudioFile(
+/// Mức xác minh của một file đầu ra (THƯ-43 vòng 3 — Hub yêu cầu nói rõ
+/// mức kiểm, không để "chỉ header" bị hiểu nhầm là đã chứng minh phát được):
+///   * [decoded]: đã giải mã thử bằng FFmpeg (MP3/M4A) hoặc đã đọc trực tiếp
+///     được PCM + thời lượng khớp (WAV) — tương đương mạnh nhất máy làm được.
+///   * [headerOnly]: thiết bị KHÔNG có FFmpeg nên chỉ kiểm được đầu file +
+///     độ lớn. Mức này CHƯA chứng minh file phát được — lớp gọi muốn chặt
+///     thì tự quyết định dựa trên mức này (và log lại).
+///   * [invalid]: hỏng/thiếu/không khớp thời lượng kỳ vọng.
+enum AudioProbeResult { decoded, headerOnly, invalid }
+
+/// Kiểm file đầu ra và trả MỨC xác minh (xem [AudioProbeResult]).
+///
+/// [forceHeaderOnly] chỉ dùng cho test mô phỏng máy thiếu decoder: ép bỏ
+/// qua bước giải mã thử để pin hành vi "thiếu FFmpeg ⇒ headerOnly".
+Future<AudioProbeResult> probeAudioFileDetailed(
   String path,
   String ext, {
   int? expectedDurationMs,
   AudioConvertRunner? runner,
+  bool forceHeaderOnly = false,
 }) async {
   final okHeader = await _looksLikeAudioFile(
     path,
@@ -239,8 +247,10 @@ Future<bool> probeAudioFile(
             ? hasM4aHeader
             : hasWavHeader,
   );
-  if (!okHeader) return false;
+  if (!okHeader) return AudioProbeResult.invalid;
   if (ext == 'wav') {
+    // PCM đọc trực tiếp được: header + thời lượng suy từ header là toàn bộ
+    // phép kiểm cần thiết (không cần FFmpeg, không qua muxer trung gian).
     try {
       final file = File(path);
       final raf = await file.open();
@@ -251,21 +261,46 @@ Future<bool> probeAudioFile(
         await raf.close();
       }
       final ms = wavDurationMsFromHeader(head, await file.length());
-      if (ms == null || ms <= 0) return false;
-      return expectedDurationMs == null ||
+      if (ms == null || ms <= 0) return AudioProbeResult.invalid;
+      final ok = expectedDurationMs == null ||
           durationWithinTolerance(ms, expectedDurationMs);
+      return ok ? AudioProbeResult.decoded : AudioProbeResult.invalid;
     } catch (_) {
-      return false;
+      return AudioProbeResult.invalid;
     }
   }
-  // mp3/m4a: giải mã thử khi có FFmpeg.
-  final canProbe = runner != null || await FfmpegRunner.isAvailable();
-  if (!canProbe) return true; // chỉ còn mức header — xem ghi chú ở đầu file
+  // mp3/m4a: chỉ giải mã thử mới nói được "phát được".
+  final canProbe =
+      !forceHeaderOnly && (runner != null || await FfmpegRunner.isAvailable());
+  if (!canProbe) {
+    debugPrint('ℹ️ Probe: thiếu FFmpeg nên chỉ kiểm header (chưa xác minh '
+        'giải mã) cho file này — mức headerOnly, không phải decoded.');
+    return AudioProbeResult.headerOnly;
+  }
   final ms = await probeDecodeDurationMs(path, runner: runner);
-  if (ms == null || ms <= 0) return false;
-  return expectedDurationMs == null ||
+  if (ms == null || ms <= 0) return AudioProbeResult.invalid;
+  final ok = expectedDurationMs == null ||
       durationWithinTolerance(ms, expectedDurationMs);
+  return ok ? AudioProbeResult.decoded : AudioProbeResult.invalid;
 }
+
+/// Kiểm file đầu ra ở mức có thể trên máy hiện tại (bọc
+/// [probeAudioFileDetailed]): true trừ khi [AudioProbeResult.invalid].
+/// `true` ở mức [AudioProbeResult.headerOnly] nghĩa là CHƯA xác minh giải
+/// mã — đường gọi cần mức tường minh thì dùng bản detailed.
+Future<bool> probeAudioFile(
+  String path,
+  String ext, {
+  int? expectedDurationMs,
+  AudioConvertRunner? runner,
+}) async =>
+    await probeAudioFileDetailed(
+          path,
+          ext,
+          expectedDurationMs: expectedDurationMs,
+          runner: runner,
+        ) !=
+        AudioProbeResult.invalid;
 
 // ── Đặt chỗ đích độc quyền (không ghi đè, không âm thầm dùng lại tên) ──────
 

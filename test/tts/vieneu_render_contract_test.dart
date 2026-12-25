@@ -98,8 +98,11 @@ void main() {
     });
 
     test('phụ đề .lrc/.srt cùng tên cạnh file nghe; thêm vào tab Nghe', () {
-      expect(service, contains("final lrcPath = '\$audioBase.lrc';"));
-      expect(service, contains("final srtPath = '\$audioBase.srt';"));
+      // THƯ-43 vòng 3: bộ audio+sidecar được đặt chỗ độc quyền cùng stem
+      // (thay cho tên suy từ file đã ghi) — sidecar vẫn cùng tên file nghe.
+      expect(service, contains('reserveRenderOutputs('));
+      expect(service, contains(r"'$base.lrc'"));
+      expect(service, contains(r"'$base.srt'"));
       expect(service, contains('RecentAudioService().addOrUpdate('));
     });
 

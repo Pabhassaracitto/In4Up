@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/painting.dart';
 import 'package:html/dom.dart' as dom;
 
+import '../../../core/theme/app_colors.dart';
 import '../models/dict_info.dart';
 import 'dict_mdd_resources.dart';
 
@@ -286,7 +287,7 @@ _ParsedStyle _parseDeclarations(String css, {int maxLength = 4096}) {
         break;
       case 'color':
         final parsed = _cssColor(value);
-        if (parsed != null) color = _readableOnDark(parsed);
+        if (parsed != null) color = readableOnDarkSurface(parsed);
         break;
       case 'background-color':
         final parsed = _cssColor(value);
@@ -426,9 +427,106 @@ Color? _cssColor(String value) {
   return null;
 }
 
-Color _readableOnDark(Color color) {
-  if (color.computeLuminance() >= 0.35) return color;
-  return Color.lerp(color, const Color(0xffffffff), 0.55) ?? color;
+/// Nền thật của khung "bản gốc" — DICT-002-EUDIC-PARITY: nay là **token**
+/// `AppColors.surfaceModal`, không còn mã `#10151C` tự đặt.
+///
+/// Vì sao đổi: `#10151C` là **tầng nền thứ tư** không có trong hệ ba tầng
+/// (`bgBase` / `surfaceElevated` / `surfaceModal`) — đúng thứ design skill cấm
+/// ("ba bậc, hết"). Khung bản gốc là một màn hình modal nên thuộc tầng 2.
+/// Hàm này và `DictOriginalHtml.build` phải cùng một giá trị; nếu không, mọi
+/// bảo đảm tương phản ở đây đo trên nền khác với nền thật.
+const Color _darkSurfaceColor = AppColors.surfaceModal;
+
+/// Màu chữ mặc định của khung bản gốc — chốt cuối khi mọi cách đều thất bại.
+const Color _defaultDarkTextColor = AppColors.textPrimary;
+
+/// Tương phản tối thiểu theo WCAG AA cho chữ thường.
+const double _minContrastRatio = 4.5;
+
+/// Tỉ lệ tương phản WCAG giữa hai độ sáng tương đối (0..1).
+///
+/// Công thức chuẩn: `(Llight + 0.05) / (Ldark + 0.05)`.
+double contrastRatioOfLuminance(double a, double b) {
+  final hi = a > b ? a : b;
+  final lo = a > b ? b : a;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Tỉ lệ tương phản giữa [foreground] và [background] (cả hai là `Color`).
+double contrastRatio(Color foreground, Color background) =>
+    contrastRatioOfLuminance(foreground.computeLuminance(),
+        background.computeLuminance());
+
+/// Đưa một màu chữ về đủ tương phản trên nền tối mà **giữ nguyên huệ màu**.
+///
+/// Vì sao không pha trắng (bản cũ `lerp(..., 0.55)`):
+///  * Pha trắng làm **mọi** màu tiến về xám ⇒ từ điển mất phân biệt
+///    (đỏ/lam/lục đều thành xám nhạt) — đúng lỗi "màu bị khó nhìn".
+///  * Ngưỡng luminance `0.35` không liên quan tới tương phản thật: màu có
+///    luminance 0.36–0.44 vẫn chìm trên nền `#10151c` vẫn được giữ nguyên.
+///
+/// Cách làm: giữ nguyên hue + saturation, **tăng dần độ sáng** (HSL
+/// lightness) theo bước cho tới khi đạt [_minContrastRatio]. Đạt rồi thì
+/// dừng — màu vốn đã đủ tốt được trả về **nguyên bản**.
+///
+/// Bảo đảm: màu trả về **luôn** đạt >= 4.5 so với nền tối (chốt bằng màu chữ
+/// mặc định sau 10 bước, nên không có nhánh "không đạt").
+Color readableOnDarkSurface(Color color, {Color surface = _darkSurfaceColor}) {
+  final surfaceLuminance = surface.computeLuminance();
+  final original = color.computeLuminance();
+  if (contrastRatioOfLuminance(original, surfaceLuminance) >=
+      _minContrastRatio) {
+    return color;
+  }
+  final hsl = HSLColor.fromColor(color);
+  // Màu gần như vô sắc (xám/đen) không có huệ để giữ ⇒ chỉ cần sáng lên.
+  for (var step = 1; step <= 10; step++) {
+    final lightness = (hsl.lightness + step * 0.08).clamp(0.0, 1.0);
+    final candidate = hsl.withLightness(lightness).toColor();
+    if (contrastRatioOfLuminance(
+            candidate.computeLuminance(), surfaceLuminance) >=
+        _minContrastRatio) {
+      return candidate;
+    }
+  }
+  // Chốt cuối: màu chữ mặc định của khung (luôn đạt trên nền này).
+  return _defaultDarkTextColor;
+}
+
+/// Đưa một màu chữ về đủ tương phản trên nền **SÁNG** mà giữ nguyên huệ màu.
+///
+/// DICT-002-EUDIC-PARITY — cặp đối xứng của [readableOnDarkSurface] cho các bề
+/// mặt trắng (`WordAnalysisSheet`, khung bản gốc ở theme sáng).
+///
+/// Vì sao cần: token của app được thiết kế cho nền tối. Đo trên `#FFFFFF`:
+/// vàng Bodhi **1.57:1**, cam cảnh báo **2.79:1**, lam tab Đọc **2.94:1**, lục
+/// tab Nhớ **2.93:1** — tất cả dưới AA. Dùng lại y nguyên là chữ không đọc
+/// được, còn thêm mã hex mới cho nền sáng là nhân đôi bảng màu.
+///
+/// Cách làm giống hệt bản tối: giữ hue + saturation, HẠ độ sáng HSL theo bước
+/// 0.06 tới khi đạt [min]. Bước cuối là L=0 nên hàm **luôn** trả về một màu
+/// thoả ngưỡng — không có nhánh "không sửa được".
+Color readableOnLightSurface(
+  Color color, {
+  Color surface = const Color(0xFFFFFFFF),
+  double min = 4.5,
+}) {
+  final surfaceLuminance = surface.computeLuminance();
+  if (contrastRatioOfLuminance(color.computeLuminance(), surfaceLuminance) >=
+      min) {
+    return color;
+  }
+  final hsl = HSLColor.fromColor(color);
+  for (var step = 1; step <= 16; step++) {
+    final lightness = (hsl.lightness - step * 0.06).clamp(0.0, 1.0);
+    final candidate = hsl.withLightness(lightness).toColor();
+    if (contrastRatioOfLuminance(
+            candidate.computeLuminance(), surfaceLuminance) >=
+        min) {
+      return candidate;
+    }
+  }
+  return const Color(0xFF111111);
 }
 
 String? _genericFont(String value) {

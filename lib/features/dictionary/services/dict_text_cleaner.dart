@@ -160,6 +160,16 @@ class DictTextCleaner {
   static const int _maxSensesPerPos = 12;
   static const int _maxPosGroups = 12;
 
+  /// Một entry MDX lỗi có thể chứa vài MB HTML (đã gặp ở bộ Lạc Việt cũ).
+  /// Regex dọn HTML trên toàn bộ chuỗi giữ UI ở trạng thái "đang tra" rất lâu;
+  /// cắt tại 256k ký tự vẫn dư cho một entry từ điển thật.
+  static const int maxInputCharacters = 256 * 1024;
+
+  static String _bounded(String raw) =>
+      raw.length <= maxInputCharacters
+          ? raw
+          : raw.substring(0, maxInputCharacters);
+
   // ── Regex dọn HTML ───────────────────────────────────────────────────────
 
   static final RegExp _commentRe = RegExp(r'<!--[\s\S]*?-->');
@@ -566,6 +576,7 @@ class DictTextCleaner {
   /// [headword] (tuỳ chọn): bỏ dòng tiêu đề lặp đúng bằng từ đang tra.
   static String plain(String raw, {String? headword}) {
     if (raw.trim().isEmpty) return '';
+    raw = _bounded(raw);
     final head = (headword ?? '').trim();
     final lines = <String>[
       for (final line in _cleanLines(raw))
@@ -580,6 +591,7 @@ class DictTextCleaner {
     if (raw.trim().isEmpty) {
       return DictDefinition(headword: head, plainText: '');
     }
+    raw = _bounded(raw);
     final lines = _cleanLines(raw);
     final ipa = extractIpa(lines);
     final groups = _groupLines(lines, headword: head);

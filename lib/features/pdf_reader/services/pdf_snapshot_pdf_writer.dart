@@ -74,6 +74,35 @@ Uint8List buildPdfFromSnapshotFrames({
 
 List<int> _ascii(String s) => utf8.encode(s);
 
+/// Trang ảnh đã có sẵn dữ liệu nén. JPEG ([isJpeg]) đi thẳng với DCTDecode, không
+/// giải mã; còn lại [payload] là luồng Flate của RGB/xám 8-bit, từng hàng không lọc.
+/// [matrix] là `cm` đặt ảnh đơn vị 1×1 lên trang [pageWidthPts]×[pageHeightPts].
+final class PdfImagePage {
+  const PdfImagePage({
+    required this.pixelWidth,
+    required this.pixelHeight,
+    required this.components,
+    required this.payload,
+    required this.isJpeg,
+    required this.pageWidthPts,
+    required this.pageHeightPts,
+    required this.matrix,
+  });
+
+  final int pixelWidth;
+  final int pixelHeight;
+
+  /// 1 (xám) hoặc 3 (RGB).
+  final int components;
+  final Uint8List payload;
+  final bool isJpeg;
+  final double pageWidthPts;
+  final double pageHeightPts;
+
+  /// Sáu số của `cm`: a b c d e f.
+  final List<double> matrix;
+}
+
 /// Ghi PDF theo từng trang, KHÔNG giữ cả tài liệu trong RAM.
 ///
 /// [addPage] nén ngay ảnh trang rồi đẩy xuống [write]; sau đó ảnh gốc có thể bỏ.
@@ -170,6 +199,53 @@ final class PdfSnapshotStreamWriter {
         ' /Columns ${frame.pixelWidth} >>'
         ' /Length ${compressed.length} >>',
         compressed,
+        _ascii,
+      ),
+    );
+    _pageObjectNumbers.add(pageNum);
+  }
+
+  /// Thêm một trang ảnh đã mã hoá sẵn (xem [PdfImagePage]).
+  void addImagePage(PdfImagePage page) {
+    _ensureOpen();
+    if (page.components != 1 && page.components != 3) {
+      throw ArgumentError('trang ${pageCount + 1}: chỉ hỗ trợ 1 hoặc 3 kênh');
+    }
+    if (page.pixelWidth <= 0 ||
+        page.pixelHeight <= 0 ||
+        page.pageWidthPts <= 0 ||
+        page.pageHeightPts <= 0) {
+      throw ArgumentError('trang ${pageCount + 1}: kích thước không hợp lệ');
+    }
+    if (page.matrix.length != 6) {
+      throw ArgumentError('trang ${pageCount + 1}: ma trận cm phải có 6 số');
+    }
+    final k = pageCount;
+    final pageNum = 3 + k * 3;
+    final contentNum = 4 + k * 3;
+    final imageNum = 5 + k * 3;
+    _object(
+      pageNum,
+      _ascii(
+        '<< /Type /Page /Parent 2 0 R'
+        ' /MediaBox [0 0 ${_num(page.pageWidthPts)} ${_num(page.pageHeightPts)}]'
+        ' /Resources << /XObject << /Im0 $imageNum 0 R >> >>'
+        ' /Contents $contentNum 0 R >>',
+      ),
+    );
+    final cm = page.matrix.map(_num).join(' ');
+    final content = _ascii('q $cm cm /Im0 Do Q\n');
+    _object(contentNum, _streamObject('<< /Length ${content.length} >>', content, _ascii));
+    final colorSpace = page.components == 1 ? '/DeviceGray' : '/DeviceRGB';
+    final filter = page.isJpeg ? '/DCTDecode' : '/FlateDecode';
+    _object(
+      imageNum,
+      _streamObject(
+        '<< /Type /XObject /Subtype /Image'
+        ' /Width ${page.pixelWidth} /Height ${page.pixelHeight}'
+        ' /ColorSpace $colorSpace /BitsPerComponent 8 /Filter $filter'
+        ' /Length ${page.payload.length} >>',
+        page.payload,
         _ascii,
       ),
     );

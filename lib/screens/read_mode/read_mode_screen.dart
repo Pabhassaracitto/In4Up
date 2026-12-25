@@ -11,6 +11,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../features/grammar/grammar.dart';
 import '../../features/ocr/ocr_flow.dart';
+import '../../features/pdf_reader/widgets/ocr_study_pdf_action.dart';
 import '../../features/tipitaka/services/db_service.dart';
 import '../../features/translation/role_swap_controls.dart';
 import '../../features/translation/translation_toolbar.dart';
@@ -564,15 +565,33 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                       textProvider.currentContextSourceRefType == 'ocrDocument')
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        key: const Key('read-ocr-page-source'),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: () =>
-                            OcrFlow.openCurrentPageSource(context),
-                        icon: const Icon(Icons.image_outlined),
-                        label: Text(context.uiText('Mở nguồn trang')),
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            key: const Key('read-ocr-page-source'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: () =>
+                                OcrFlow.openCurrentPageSource(context),
+                            icon: const Icon(Icons.image_outlined),
+                            label: Text(context.uiText('Mở nguồn trang')),
+                          ),
+                          if (textProvider.currentTextPath != null)
+                            TextButton.icon(
+                              key: const Key('read-ocr-export-pdf'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              onPressed: () => runOcrStudyPdfExport(
+                                context,
+                                textProvider.currentTextPath!,
+                              ),
+                              icon: const Icon(Icons.picture_as_pdf_outlined),
+                              label: Text(context.uiText('Xuất PDF ảnh')),
+                            ),
+                        ],
                       ),
                     ),
                   Expanded(

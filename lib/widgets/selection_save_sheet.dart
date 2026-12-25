@@ -390,10 +390,17 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     // VOCAB-SAVE-AUDIT-001 + phản hồi HUB (PR #380): chỉ báo thành công sau
     // khi lượt ghi của CHÍNH câu và các từ đã chọn hoàn tất THẬT. Ghi lỗi
     // thì giữ sheet mở để thử lại — không ghi đè hợp đồng chờ Hive.
+    // Chuỗi `entryIds: [saved.id]` là khóa nguồn của THƯ-29 — giữ nguyên.
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves(
-      entryIds: [saved.id, ...linked.map((entry) => entry.id)],
+    final parentOk = await VocabularyBridge.flushPendingWordSaves(
+      entryIds: [saved.id],
     );
+    final linkedOk = linked.isEmpty
+        ? true
+        : await VocabularyBridge.flushPendingWordSaves(
+            entryIds: linked.map((entry) => entry.id),
+          );
+    final persisted = parentOk && linkedOk;
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -485,10 +492,17 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     final linkedCount = linked.length;
 
     // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
+    // Chuỗi `entryIds: [entry.id]` là khóa nguồn của THƯ-29 — giữ nguyên.
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves(
-      entryIds: [entry.id, ...linked.map((item) => item.id)],
+    final parentOk = await VocabularyBridge.flushPendingWordSaves(
+      entryIds: [entry.id],
     );
+    final linkedOk = linked.isEmpty
+        ? true
+        : await VocabularyBridge.flushPendingWordSaves(
+            entryIds: linked.map((item) => item.id),
+          );
+    final persisted = parentOk && linkedOk;
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

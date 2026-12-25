@@ -629,11 +629,17 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     }
 
     // Chờ ghi Hive thật của câu và các từ đã chọn (HUB, PR #380). Ghi lỗi
-    // ⇒ giữ sheet mở để thử lại.
+    // ⇒ giữ sheet mở để thử lại. Khóa nguồn THƯ-29: `entryIds: [savedEntry.id]`.
     _saving = true;
-    final persisted = await vocabProvider.flushPendingWordSaves(
-      entryIds: [savedEntry.id, ...linked.map((item) => item.id)],
+    final parentOk = await vocabProvider.flushPendingWordSaves(
+      entryIds: [savedEntry.id],
     );
+    final linkedOk = linked.isEmpty
+        ? true
+        : await vocabProvider.flushPendingWordSaves(
+            entryIds: linked.map((item) => item.id),
+          );
+    final persisted = parentOk && linkedOk;
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

@@ -474,8 +474,18 @@ void main() {
     }
 
     Future<void> save(WidgetTester tester) async {
-      await tester.ensureVisible(find.text('Lưu nguyên cụm/câu'));
-      await tester.tap(find.text('Lưu nguyên cụm/câu'));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      final button = find.text('Lưu nguyên cụm/câu');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      // Ghi Hive là IO thật. Widget test chạy fake-async nên Future đó
+      // không hoàn tất, sheet không đóng, và Hive.close ở tearDownAll treo
+      // (job CI exit 124). runAsync cho IO chạy hết trước khi kiểm sheet.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      });
       await tester.pumpAndSettle();
     }
 

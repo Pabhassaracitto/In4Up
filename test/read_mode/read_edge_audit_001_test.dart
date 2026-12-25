@@ -31,9 +31,12 @@ import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/tts/tts_settings.dart';
 import 'package:in4up/models/playback_state.dart';
+import 'package:in4up/models/read_chrome_layout.dart';
 import 'package:in4up/models/word_analysis.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/screens/read_mode/read_mode_screen.dart';
 import 'package:in4up/screens/read_mode/controllers/read_mode_controller.dart';
 import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
@@ -662,6 +665,140 @@ void registerReadEdgeAudit001Tests() {
       expect(nav.bottom, lessThanOrEqualTo(slot.top + 0.5));
       await tester.tap(find.byKey(ReadFocusSentenceNav.nextKey));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('READ-EDGE-AUDIT-001 — ReadModeScreen runtime', () {
+    Future<void> pumpReadScreen(
+      WidgetTester tester, {
+      required ReadChromeLayout layout,
+      double systemInset = 48,
+      bool focus = false,
+      bool singleLine = false,
+    }) async {
+      await _setSurface(tester, _shellTestSize);
+      final text = _makeDocument();
+      final playback = _Playback();
+      final player = _Player();
+      final vocabulary = VocabularyProvider();
+      addTearDown(() {
+        playback.dispose();
+        player.dispose();
+        vocabulary.dispose();
+        text.dispose();
+      });
+
+      await tester.pumpWidget(_shellLike(
+        systemInset: systemInset,
+        body: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: text),
+            ChangeNotifierProvider<PlayerProvider>.value(value: player),
+            ChangeNotifierProvider<PlaybackController>.value(value: playback),
+            ChangeNotifierProvider<VocabularyProvider>.value(
+              value: vocabulary,
+            ),
+          ],
+          child: ReadModeScreen(
+            chromeLayout: layout,
+            showTopBar: false,
+            showSourcePicker: false,
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull,
+          reason: 'ReadModeScreen thật phải dựng được trong shell harness');
+
+      if (focus || singleLine) {
+        final dock = find.byKey(const Key('read-bottom-dock'));
+        expect(dock, findsOneWidget,
+            reason: 'cần dock đang hiện để lấy controller thật của màn');
+        final controller = tester.element(dock).read<ReadModeController>();
+        if (focus) controller.setFocusMode(true);
+        if (singleLine) controller.setSingleLineMode(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.takeException(), isNull,
+            reason: 'Focus/Một dòng thật không được tràn layout');
+      }
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    Finder readList() => find.descendant(
+          of: find.byType(ReadModeScreen),
+          matching: find.byType(ListView),
+        );
+
+    testWidgets('chrome ẩn: danh sách cộng đúng 48 dp một lần', (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults.copyWith(
+          toolsState: ReadChromeGroupState.hidden,
+        ),
+        systemInset: 48,
+      );
+      final list = tester.widget<ListView>(readList());
+      final padding = list.padding as EdgeInsets;
+      final dockHidden = find.byKey(const Key('read-bottom-dock')).evaluate().isEmpty;
+      await unmount(tester);
+      expect(dockHidden, isTrue);
+      expect(padding.bottom, 16 + 112,
+          reason: '64 dp cụm shell + 48 dp ba nút + 16 dp đệm đọc');
+    });
+
+    testWidgets('chrome hiện: danh sách giữ 16 dp, không cộng đúp', (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults,
+        systemInset: 48,
+      );
+      final list = tester.widget<ListView>(readList());
+      final padding = list.padding as EdgeInsets;
+      final dockVisible = find.byKey(const Key('read-bottom-dock')).evaluate().isNotEmpty;
+      await unmount(tester);
+      expect(dockVisible, isTrue);
+      expect(padding.bottom, 16,
+          reason: 'dock đã SafeArea; danh sách không được cộng inset lần hai');
+    });
+
+    testWidgets('Một dòng + chrome hiện: nút nằm trên dock, không cộng đúp',
+        (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults,
+        systemInset: 48,
+        singleLine: true,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final dock = tester.getRect(find.byKey(const Key('read-bottom-dock')));
+      await unmount(tester);
+      expect(nav.bottom, lessThanOrEqualTo(dock.top + 0.5));
+      expect(dock.top - nav.bottom, closeTo(8, 0.6));
+    });
+
+    testWidgets('Focus + Một dòng + chrome ẩn: nút nằm trên cụm shell',
+        (tester) async {
+      await pumpReadScreen(
+        tester,
+        layout: ReadChromeLayout.defaults,
+        systemInset: 48,
+        focus: true,
+        singleLine: true,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final slot = tester.getRect(find.byKey(_shellTestSlotKey));
+      final focusVisible = find.byType(ReadFocusView).evaluate().isNotEmpty;
+      await unmount(tester);
+      expect(focusVisible, isTrue);
+      expect(nav.height, greaterThanOrEqualTo(48));
+      expect(nav.bottom, lessThanOrEqualTo(slot.top + 0.5));
+      expect(slot.top - nav.bottom, closeTo(8, 0.6));
     });
   });
 

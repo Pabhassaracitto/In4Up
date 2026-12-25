@@ -9,18 +9,30 @@
 //     `synthesizeToFile` chỉ ghi nguyên byte của engine (VieNeu/Piper → WAV,
 //     Edge → MP3) — người dùng không chọn được MP3 khi engine gốc là WAV.
 //   * File này gom đúng MỘT chỗ: tham số codec (`libmp3lame` cho MP3 — cùng
-//     bộ mã hoá tính năng Media đang dùng qua `FfmpegRunner`) và phép kiểm
-//     "đây có thật là MP3 không" trước khi báo thành công. Kiểm này là thứ
-//     bắt lỗi "chỉ đổi đuôi": file WAV đặt tên `.mp3` hoặc file rỗng/cắt cụt
-//     đều bị từ chối, không được tính là xuất MP3 thành công (THƯ-43 §3–4).
+//     bộ mã hoá tính năng Media đang dùng qua `FfmpegRunner`), phép kiểm
+//     file đầu ra, và quy ước đặt chỗ/không-ghi-đè khi xuất file.
+//
+// Nghiêm thu vòng 2 của HUB (điểm 1+4) siết lại hai chuyện:
+//   * KHÔNG ghi đè/xoá dữ liệu người dùng: mọi file tạm nằm trong thư mục
+//     job RIÊNG của từng lượt (`createTemp`, chỉ xoá đúng thư mục đó); file
+//     đích được ĐẶT CHỖ độc quyền trước (`reserveUniqueAudioFile` — tạo
+//     placeholder bằng `exclusive: true`, hết tên thì ném lỗi chứ không
+//     lẳng lặng ghi đè), rồi mới chép kết quả đã kiểm vào chỗ đã đặt.
+//   * Kiểm header chỉ là bước SƠ BỘ (bắt lỗi đổi đuôi/rỗng), KHÔNG phải
+//     chứng nhận MP3 nghe được: `probeAudioFile` còn chạy FFmpeg GIẢI MÃ
+//     thử (muxer `null`) và đối chiếu thời lượng đọc được — file chỉ có thẻ
+//     ID3, file cụt, file decode không ra tiếng đều bị từ chối khi máy có
+//     FFmpeg. Máy không có FFmpeg thì chỉ còn kiểm header (ghi rõ ở từng
+//     hàm), và lớp gọi không được mô tả mức kiểm đó là "đã chứng minh".
 //
 // Không thêm dependency/native binary mới: chạy qua `FfmpegRunner` sẵn có
 // (mobile: FFmpegKit đóng gói sẵn; desktop: binary hệ thống/app tự cài).
-// Máy không có FFmpeg hoặc bản build thiếu `libmp3lame` thì hàm trả null —
-// lớp gọi quyết định báo gì cho người dùng, KHÔNG tự đổi sang định dạng khác
+// Máy không có FFmpeg hoặc bản build thiếu `libmp3lame` thì hàm chuyển đổi
+// trả null — lớp gọi quyết định báo gì, KHÔNG tự đổi sang định dạng khác
 // rồi báo là MP3.
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -51,11 +63,15 @@ const List<String> kMp3VoiceCodecArgs = <String>[
   '4',
 ];
 
-/// Có phải đầu file MP3 thật không (thuần, để test).
+// ── Kiểm đầu file (SƠ BỘ — bắt đổi đuôi/rỗng, không chứng minh decode) ─────
+
+/// Có phải đầu file MP3 đúng dạng không (thuần, để test).
 ///
 /// Chấp nhận: thẻ ID3v2 (`ID3`) ở đầu, hoặc frame MPEG Audio đồng bộ ngay từ
 /// byte đầu (11 bit sync = 1, version không reserved, layer không reserved).
-/// File WAV/MP4/rỗng/trưng cầu đều trả false.
+/// File WAV/MP4/rỗng đều trả false. LƯU Ý: thẻ ID3 tự tạo vài trăm byte giả
+/// cũng qua được hàm này — muốn khẳng định "nghe được" phải qua
+/// `probeAudioFile` (giải mã thử).
 bool hasMp3Header(Uint8List bytes) {
   if (bytes.length >= 3 &&
       bytes[0] == 0x49 && // I
@@ -93,6 +109,19 @@ bool hasM4aHeader(Uint8List bytes) =>
     bytes[6] == 0x79 && // y
     bytes[7] == 0x70; // p
 
+/// Thời lượng WAV (ms) suy từ header + dung lượng file (thuần, để test).
+/// Trả null khi header không đủ dữ kiện (byteRate/dataSize = 0).
+int? wavDurationMsFromHeader(Uint8List head, int fileSize) {
+  if (head.length < 44 || !hasWavHeader(head)) return null;
+  final bd = ByteData.sublistView(head);
+  final byteRate = bd.getUint32(28, Endian.little);
+  final dataSize = bd.getUint32(40, Endian.little);
+  if (byteRate <= 0 || dataSize <= 0) return null;
+  // File cụt (dataSize khai lớn hơn thực có): dùng phần thực có.
+  final actualData = math.min(dataSize, math.max(0, fileSize - 44));
+  return (actualData * 1000) ~/ byteRate;
+}
+
 /// Đọc tối đa [maxBytes] đầu file và kiểm theo [headerCheck]; file phải có
 /// dung lượng tối thiểu [minBytes] (chặn file rỗng/cụt vài trăm byte mà
 /// FFmpeg có thể để lại khi lỗi giữa chừng).
@@ -118,32 +147,192 @@ Future<bool> _looksLikeAudioFile(
   }
 }
 
-/// File tại [path] có phải MP3 mã hoá thật (đầu file đúng + đủ lớn) không?
+/// Kiểm SƠ BỘ: đầu file đúng dạng MP3 + đủ lớn. KHÔNG chứng minh decode được
+/// (xem `probeAudioFile`).
 Future<bool> looksLikeMp3File(String path) =>
     _looksLikeAudioFile(path, hasMp3Header);
 
-/// File tại [path] có phải WAV đúng định dạng không?
+/// Kiểm SƠ BỘ: đầu file đúng dạng WAV + đủ lớn.
 Future<bool> looksLikeWavFile(String path) =>
     _looksLikeAudioFile(path, hasWavHeader);
 
-/// File tại [path] có phải M4A (MP4 container) không?
+/// Kiểm SƠ BỘ: đầu file đúng dạng M4A + đủ lớn.
 Future<bool> looksLikeM4aFile(String path) =>
     _looksLikeAudioFile(path, hasM4aHeader);
+
+// ── Giải mã thử (mạnh hơn header: bắt file giả/cụt không phát được) ────────
+
+/// Mốc `time=HH:MM:SS.xx` CUỐI CÙNG trong output FFmpeg → ms (thuần, để test).
+/// FFmpeg in dòng thống kê tiến trình; dòng cuối là tổng đã giải mã.
+int? parseFfmpegLastTimeMs(String output) {
+  final re = RegExp(r'time=(\d+):(\d+):(\d+(?:\.\d+)?)');
+  final matches = re.allMatches(output).toList(growable: false);
+  if (matches.isEmpty) return null;
+  final m = matches.last;
+  final h = int.parse(m.group(1)!);
+  final min = int.parse(m.group(2)!);
+  final sec = double.parse(m.group(3)!);
+  return (h * 3600000 + min * 60000 + (sec * 1000).round());
+}
+
+/// Thời lượng [actualMs] có khớp [expectedMs] trong dung sai không (thuần):
+/// dung sai = max(2 giây, 5% kỳ vọng) — đủ rộng cho đệm khởi đầu của encoder
+/// MP3 (thường vài chục ms), đủ hẹp để bắt file bị cắt cụt đáng kể.
+bool durationWithinTolerance(int actualMs, int expectedMs) {
+  if (expectedMs <= 0) return actualMs > 0;
+  final tolerance = math.max(2000, (expectedMs * 0.05).round());
+  return (actualMs - expectedMs).abs() <= tolerance;
+}
+
+/// Giải mã thử file bằng FFmpeg (muxer `null`, không ghi ra đĩa) và đọc
+/// thời lượng đã giải mã từ output. Null khi chạy lỗi/không đọc được mốc.
+Future<int?> probeDecodeDurationMs(
+  String path, {
+  AudioConvertRunner? runner,
+  FfmpegCancelToken? token,
+}) async {
+  try {
+    if (runner == null) {
+      // Đường thật: callback tiến trình của FfmpegRunner (kit: Statistics;
+      // desktop: `-progress pipe:2`) — mốc cuối = thời lượng đã giải mã,
+      // không phụ thuộc chữ `time=` có nằm trong log tail hay không.
+      int? elapsedMs;
+      final result = await FfmpegRunner.run(
+        ['-hide_banner', '-nostdin', '-i', path, '-vn', '-f', 'null', '-'],
+        token: token,
+        onElapsed: (ms) => elapsedMs = ms,
+      );
+      if (!result.success) return null;
+      if (elapsedMs != null && elapsedMs! > 0) return elapsedMs;
+      return parseFfmpegLastTimeMs(result.output);
+    }
+    // Runner tiêm vào (test): không có callback tiến trình — parse output.
+    final result = await runner(
+      ['-hide_banner', '-nostdin', '-i', path, '-vn', '-f', 'null', '-'],
+      token: token,
+    );
+    if (!result.success) return null;
+    return parseFfmpegLastTimeMs(result.output);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Kiểm file đầu ra ở mức có thể trên máy hiện tại:
+///   * 'wav': header + thời lượng suy từ header (>0, khớp kỳ vọng nếu có) —
+///     không cần FFmpeg vì PCM đọc trực tiếp được.
+///   * 'mp3'/'m4a': header trước; nếu chạy được FFmpeg thì GIẢI MÃ THỬ và
+///     đối chiếu thời lượng. Không có FFmpeg (desktop chưa cài) thì đành
+///     chấp nhận mức header — trường hợp đó KHÔNG được hiểu là đã chứng
+///     minh file phát được.
+Future<bool> probeAudioFile(
+  String path,
+  String ext, {
+  int? expectedDurationMs,
+  AudioConvertRunner? runner,
+}) async {
+  final okHeader = await _looksLikeAudioFile(
+    path,
+    ext == 'mp3'
+        ? hasMp3Header
+        : ext == 'm4a'
+            ? hasM4aHeader
+            : hasWavHeader,
+  );
+  if (!okHeader) return false;
+  if (ext == 'wav') {
+    try {
+      final file = File(path);
+      final raf = await file.open();
+      Uint8List head;
+      try {
+        head = await raf.read(64);
+      } finally {
+        await raf.close();
+      }
+      final ms = wavDurationMsFromHeader(head, await file.length());
+      if (ms == null || ms <= 0) return false;
+      return expectedDurationMs == null ||
+          durationWithinTolerance(ms, expectedDurationMs);
+    } catch (_) {
+      return false;
+    }
+  }
+  // mp3/m4a: giải mã thử khi có FFmpeg.
+  final canProbe = runner != null || await FfmpegRunner.isAvailable();
+  if (!canProbe) return true; // chỉ còn mức header — xem ghi chú ở đầu file
+  final ms = await probeDecodeDurationMs(path, runner: runner);
+  if (ms == null || ms <= 0) return false;
+  return expectedDurationMs == null ||
+      durationWithinTolerance(ms, expectedDurationMs);
+}
+
+// ── Đặt chỗ đích độc quyền (không ghi đè, không âm thầm dùng lại tên) ──────
+
+/// Đặt chỗ một đường dẫn chưa có người dùng tới cho file xuất: thử
+/// [desiredPath], rồi chèn " (2)", " (3)"… — mỗi ứng viên được TẠO ĐỘC QUYỀN
+/// (`exclusive: true`, placeholder rỗng) nên hai lượt chạy đồng thời không
+/// bao giờ chọn trùng một tên, và file người dùng đã có không bao giờ bị
+/// chạm. Hết [maxTries] tên thì ném [FileSystemException] — lớp gọi phải báo
+/// lỗi rõ ràng, không ghi đè.
+Future<File> reserveUniqueAudioFile(
+  String desiredPath, {
+  int maxTries = 1000,
+}) async {
+  final dot = desiredPath.lastIndexOf('.');
+  final slash = math.max(desiredPath.lastIndexOf('/'),
+      desiredPath.lastIndexOf(Platform.pathSeparator));
+  final hasExt = dot > slash + 1;
+  final stem = hasExt ? desiredPath.substring(0, dot) : desiredPath;
+  final ext = hasExt ? desiredPath.substring(dot) : '';
+  for (var n = 1; n <= maxTries; n++) {
+    final candidate = n == 1 ? desiredPath : '$stem ($n)$ext';
+    try {
+      return await File(candidate).create(exclusive: true);
+    } on FileSystemException {
+      continue; // đã có người giữ tên này — thử tên kế tiếp
+    }
+  }
+  throw FileSystemException(
+      'Không đặt được tên file trống (đã thử $maxTries tên)', desiredPath);
+}
+
+/// Chép file tạm [tempPath] (do chính job này tạo trong thư mục job) vào
+/// placeholder [reserved] đã đặt chỗ độc quyền. Thất bại ⇒ xoá placeholder
+/// (file job sở hữu) và trả false — không để lại file rỗng/hỏng làm kết quả.
+Future<bool> publishAudioToReserved({
+  required File reserved,
+  required String tempPath,
+}) async {
+  try {
+    await File(tempPath).copy(reserved.path);
+    return true;
+  } catch (e) {
+    debugPrint('⚠️ Không ghi được file xuất: $e');
+    try {
+      await reserved.delete();
+    } catch (_) {}
+    return false;
+  }
+}
+
+// ── Chuyển đổi ─────────────────────────────────────────────────────────────
 
 /// Ước lượng dung lượng MP3 (byte) cho [durationMs] ở [kbps] — để báo trước
 /// cho người dùng khi có điều kiện (THƯ-43 §3). Chỉ là ước lượng VBR.
 int estimateMp3Bytes(int durationMs, {int kbps = 165}) =>
-    (durationMs * kbps * 1000 / 8 / 1000).round();
+    (durationMs * kbps / 8).round();
 
-/// Mã hoá [inputPath] thành MP3 tại [outputPath] bằng `libmp3lame`.
+/// Mã hoá [inputPath] thành MP3 tại [outputPath] bằng `libmp3lame`, rồi GIẢI
+/// MÃ THỬ đầu ra (và đối chiếu [expectedDurationMs] khi có).
 ///
-/// Trả về [outputPath] chỉ khi FFmpeg báo thành công VÀ file đầu ra qua
-/// `looksLikeMp3File` (đầu file MP3 thật + độ lớn hợp lý). Mọi trường hợp
-/// còn lại (không có FFmpeg, thiếu encoder, lỗi, huỷ, file hỏng) đều trả
-/// null và dọn file dở dang — lớp gọi KHÔNG được suy ra "MP3 xong" từ đuôi.
+/// Trả về [outputPath] chỉ khi mọi bước qua. Còn lại trả null và dọn file đầu
+/// ra (file tạm do job sở hữu) — lớp gọi KHÔNG được suy ra "MP3 xong" từ
+/// đuôi file. [outputPath] phải nằm trong thư mục job riêng của lớp gọi.
 Future<String?> convertAudioToMp3({
   required String inputPath,
   required String outputPath,
+  int? expectedDurationMs,
   FfmpegCancelToken? token,
   AudioConvertRunner? runner,
 }) async {
@@ -161,7 +350,14 @@ Future<String?> convertAudioToMp3({
       ],
       token: token,
     );
-    if (result.success && await looksLikeMp3File(outputPath)) {
+    if (result.success &&
+        await looksLikeMp3File(outputPath) &&
+        await probeAudioFile(
+          outputPath,
+          'mp3',
+          expectedDurationMs: expectedDurationMs,
+          runner: runner,
+        )) {
       return outputPath;
     }
     debugPrint(
@@ -175,12 +371,14 @@ Future<String?> convertAudioToMp3({
   return null;
 }
 
-/// Chuyển [inputPath] (MP3/M4A/…) thành WAV PCM 16-bit tại [outputPath].
-/// Đối xứng với [convertAudioToMp3] cho trường hợp người dùng chủ động chọn
-/// WAV khi engine gốc chỉ xuất MP3 (Edge).
+/// Chuyển [inputPath] (MP3/M4A/…) thành WAV PCM 16-bit tại [outputPath],
+/// đối xứng với [convertAudioToMp3] cho trường hợp người dùng chủ động chọn
+/// WAV khi engine gốc chỉ xuất MP3 (Edge). Đầu ra được kiểm header + thời
+/// lượng suy từ header (khớp [expectedDurationMs] khi có).
 Future<String?> convertAudioToWav({
   required String inputPath,
   required String outputPath,
+  int? expectedDurationMs,
   FfmpegCancelToken? token,
   AudioConvertRunner? runner,
 }) async {
@@ -199,7 +397,13 @@ Future<String?> convertAudioToWav({
       ],
       token: token,
     );
-    if (result.success && await looksLikeWavFile(outputPath)) {
+    if (result.success &&
+        await probeAudioFile(
+          outputPath,
+          'wav',
+          expectedDurationMs: expectedDurationMs,
+          runner: runner,
+        )) {
       return outputPath;
     }
     debugPrint(

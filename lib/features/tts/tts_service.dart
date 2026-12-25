@@ -2489,19 +2489,9 @@ class TtsService extends ChangeNotifier {
     }
   }
 
-  /// Đường dẫn chưa dùng tới (chèn " (2)", " (3)"… trước đuôi) — không ghi
-  /// đè file người dùng đã có khi xuất theo định dạng chủ động chọn (THƯ-43).
-  static String _uniqueAudioPath(String desired) {
-    if (!File(desired).existsSync()) return desired;
-    final dot = desired.lastIndexOf('.');
-    final stem = dot > 0 ? desired.substring(0, dot) : desired;
-    final ext = dot > 0 ? desired.substring(dot) : '';
-    for (var n = 2; n < 1000; n++) {
-      final candidate = '$stem ($n)$ext';
-      if (!File(candidate).existsSync()) return candidate;
-    }
-    return desired;
-  }
+  // (THƯ-43 vòng 2) Tên đích không còn đặt theo kiểu "kiểm tra rồi ghi"
+  // (dễ trùng khi chạy đồng thời): `reserveUniqueAudioFile` giữ độc quyền
+  // từng tên — xem `audio_file_convert.dart`.
 
   /// Tổng hợp văn bản thành FILE âm thanh (không phát) — cho tính năng
   /// "lưu bài đọc thành âm thanh" ở Web Reader: file thu được có thể mở lại
@@ -2511,13 +2501,14 @@ class TtsService extends ChangeNotifier {
   /// thất bại. Dùng giọng/tốc độ/cao độ đang cài đặt của user.
   ///
   /// [outputExtension] (THƯ-43, 'mp3' | 'wav'): người dùng CHỦ ĐỘNG chọn
-  /// định dạng. Null/chuỗi lạ ⇒ giữ hành vi cũ (định dạng gốc của engine:
-  /// VieNeu/Piper → WAV, Edge → MP3). Khi đã chọn mà engine cho định dạng
-  /// khác (hoặc byte không đúng đầu file khai báo), file được chuyển đổi
-  /// thật qua `audio_file_convert.dart`; chuyển đổi thất bại/thiếu encoder
-  /// thì thử engine kế và cuối cùng trả null — KHÔNG bao giờ trả file WAV
-  /// khi người dùng chọn MP3 (hay ngược lại). MP3 gốc của Edge được chép
-  /// nguyên khi đầu file đúng MP3 (không mã hoá lại vô ích).
+  /// định dạng. Null/chuỗi lạ ⇒ định dạng gốc của engine (VieNeu/Piper →
+  /// WAV, Edge → MP3). Khi đã chọn mà engine cho định dạng khác (hoặc byte
+  /// không qua được probe), file được chuyển đổi thật qua
+  /// `audio_file_convert.dart`; chuyển đổi thất bại/thiếu encoder thì thử
+  /// engine kế và cuối cùng trả null — KHÔNG bao giờ trả file WAV khi người
+  /// dùng chọn MP3 (hay ngược lại). Mọi đầu ra đều qua thư mục tạm riêng
+  /// của lượt + đặt chỗ độc quyền + probe (giải mã thử khi có FFmpeg);
+  /// MP3 gốc của Edge chép nguyên khi qua probe (không mã hoá lại vô ích).
   Future<String?> synthesizeToFile(
     String text, {
     required String pathWithoutExtension,
@@ -2572,39 +2563,70 @@ class TtsService extends ChangeNotifier {
             voiceId: voice);
         final audio = result.audioData;
         if (!result.isSuccess || audio == null || audio.isEmpty) continue;
-        if (wanted == null) {
-          // Hành vi cũ: định dạng gốc của engine, ghi thẳng.
-          final path = '$pathWithoutExtension.$extension';
-          await File(path).writeAsBytes(audio, flush: true);
-          return path;
-        }
-        // Người dùng đã chọn định dạng chủ động (THƯ-43): chỉ trả file đúng
-        // định dạng đó. Byte gốc đúng đầu file thì chép nguyên (MP3 của Edge
-        // không mã hoá lại); lệch thì chuyển đổi thật qua FFmpeg dùng chung.
-        final nativeMatches = extension == 'mp3'
-            ? hasMp3Header(audio)
-            : hasWavHeader(audio);
-        if (wanted == extension && nativeMatches) {
-          final path = _uniqueAudioPath('$pathWithoutExtension.$extension');
-          await File(path).writeAsBytes(audio, flush: true);
-          return path;
-        }
-        final srcPath = '$pathWithoutExtension.src.$extension';
-        final dstPath = _uniqueAudioPath('$pathWithoutExtension.$wanted');
+        // THƯ-43 vòng 2 (Hub nghiệm thu): file tạm nằm trong thư mục job
+        // RIÊNG của lượt này (không tên cố định cạnh file người dùng), đích
+        // được đặt chỗ độc quyền trước khi chép vào — không ghi đè, không
+        // xoá nhầm file của lượt khác. Đầu ra phải qua `probeAudioFile`
+        // (giải mã thử khi có FFmpeg) mới được phát hành.
+        final targetExt = wanted ?? extension;
+        Directory? jobDir;
+        File? reserved;
         try {
+          jobDir = await Directory.systemTemp.createTemp('tts_export_');
+          final srcPath = '${jobDir.path}/src.$extension';
           await File(srcPath).writeAsBytes(audio, flush: true);
-          final converted = wanted == 'mp3'
-              ? await convertAudioToMp3(
-                  inputPath: srcPath, outputPath: dstPath)
-              : await convertAudioToWav(
-                  inputPath: srcPath, outputPath: dstPath);
-          if (converted != null) return converted;
+
+          String? producedTemp;
+          if (wanted == null || wanted == extension) {
+            // Chép nguyên byte engine (MP3 của Edge không mã hoá lại vô ích)
+            // — nhưng vẫn phải qua probe như mọi đầu ra khác.
+            if (await probeAudioFile(srcPath, extension)) {
+              producedTemp = srcPath;
+            }
+          }
+          if (producedTemp == null) {
+            final expectedMs = extension == 'wav'
+                ? wavDurationMsFromHeader(
+                    audio.length > 64 ? audio.sublist(0, 64) : audio,
+                    audio.length,
+                  )
+                : null;
+            final dstPath = '${jobDir.path}/out.$targetExt';
+            producedTemp = targetExt == 'mp3'
+                ? await convertAudioToMp3(
+                    inputPath: srcPath,
+                    outputPath: dstPath,
+                    expectedDurationMs: expectedMs,
+                  )
+                : await convertAudioToWav(
+                    inputPath: srcPath,
+                    outputPath: dstPath,
+                    expectedDurationMs: expectedMs,
+                  );
+          }
+          if (producedTemp == null) continue;
+          reserved = await reserveUniqueAudioFile(
+              '$pathWithoutExtension.$targetExt');
+          if (await publishAudioToReserved(
+              reserved: reserved, tempPath: producedTemp)) {
+            final published = reserved.path;
+            reserved = null; // finally không được xoá file vừa phát hành
+            return published;
+          }
+          reserved = null; // publish đã dọn placeholder khi hỏng
         } catch (e) {
-          debugPrint('TTS export convert ($extension->$wanted): $e');
+          debugPrint('TTS export (${candidate.id}): $e');
         } finally {
-          try {
-            await File(srcPath).delete();
-          } catch (_) {}
+          if (reserved != null) {
+            try {
+              await reserved.delete();
+            } catch (_) {}
+          }
+          if (jobDir != null) {
+            try {
+              await jobDir.delete(recursive: true);
+            } catch (_) {}
+          }
         }
         continue;
       } catch (e) {

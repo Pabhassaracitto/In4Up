@@ -31,6 +31,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:provider/provider.dart';
 
+import '../../../models/read_background.dart';
 import '../../../models/word_analysis.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
@@ -56,7 +57,10 @@ class WordTapPlainText extends StatefulWidget {
     /// READ-FONT-001 — `null` = font hệ thống.
     this.fontFamily,
     this.lineHeight = 1.6,
+    this.textColor = Colors.white,
     this.wordIpa = const {},
+    this.readingPalette,
+    this.readingSurface,
     this.textAlign = TextAlign.left,
     this.lineStartOffset,
   });
@@ -77,9 +81,12 @@ class WordTapPlainText extends StatefulWidget {
 
   /// Reader spacing shared by the paragraph and source words with inline IPA.
   final double lineHeight;
+  final Color textColor;
 
   final TextStyle Function(int wordIndex, bool selected) wordStyle;
   final Map<int, InlineSpan> wordIpa;
+  final ReadBackgroundPalette? readingPalette;
+  final Color? readingSurface;
 
   final TextAlign textAlign;
 
@@ -189,7 +196,7 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
       fontSize: widget.fontSize,
       // READ-FONT-001 — `null` = để Flutter dùng font hệ thống (mặc định).
       fontFamily: widget.fontFamily,
-      color: Colors.white,
+      color: widget.textColor,
       height: widget.lineHeight,
     );
 
@@ -253,7 +260,12 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
                 textAlign: TextAlign.center,
                 textScaler: TextScaler.noScaling,
               ),
-              ReadWordIpa(span: ipa, inline: true),
+              ReadWordIpa(
+                span: ipa,
+                inline: true,
+                palette: widget.readingPalette,
+                surface: widget.readingSurface,
+              ),
             ],
           ),
         ));

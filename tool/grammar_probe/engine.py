@@ -156,6 +156,23 @@ S_BASE_VERBS = set("""like love want need help work study learn play watch call 
     wake walk want warm warn wash waste watch wave wear weigh welcome win wind wish wonder
     worry wrap write yell""".split())
 
+def _prev_core(toks, i):
+    """Từ đứng TRƯỚC tok i, NHÌN XUYÊN qua trạng từ / phủ định.
+
+    READ-GRAM-001 P2 — ca F05 holdout2: "They had already left". Token liền
+    trước 'left' là 'already' (ADV) nên luật perfect ("prev in have/has/had")
+    không thấy 'had', 'left' bị gán vbd, và aspect ra 'simple' thay vì
+    'perfect'. Trạng từ chen giữa rất phổ biến trong tiếng Anh thật
+    (already / just / never / ever / also / only / not ...) nên phải nhìn qua.
+    Chỉ nhìn qua ADV và NEG — KHÔNG nhìn qua NOUN/PREP/... để khỏi gán sai
+    phân từ cho danh từ đứng sau trạng từ.
+    """
+    j = i - 1
+    while j >= 0 and toks[j]["tag"] in ("ADV", "NEG"):
+        j -= 1
+    return toks[j]["l"] if j >= 0 else ""
+
+
 IRREGULAR = {
     "be": ("was", "been"), "have": ("had", "had"), "do": ("did", "done"),
     "go": ("went", "gone"), "say": ("said", "said"), "get": ("got", "gotten"),
@@ -183,6 +200,11 @@ IRREGULAR = {
     "catch": ("caught", "caught"), "cost": ("cost", "cost"), "hurt": ("hurt", "hurt"),
     "hit": ("hit", "hit"), "quit": ("quit", "quit"), "shut": ("shut", "shut"),
     "strike": ("struck", "struck"), "stick": ("stuck", "stuck"),
+    # (D) READ-GRAM-001 P2 — thiếu từ vựng. 'born' là V-ned của 'bear' nhưng
+    # KHÔNG có dạng 'beared' nào trong tiếng Anh hiện đại ⇒ nếu chỉ dựa vào
+    # PAST_FORMS/PP_FORMS thì 'born' bị gán NOUN và "was born" bị chấm là NP
+    # (ca F09 holdout2). Thêm đúng một mục, không nới luật nào.
+    "bear": ("bore", "born"),
 }
 PAST_FORMS = {v[0]: k for k, v in IRREGULAR.items()}
 PP_FORMS = {v[1]: k for k, v in IRREGULAR.items()}
@@ -325,6 +347,12 @@ def tag_tokens(toks):
         w = tk["l"]
         prev = toks[i - 1]["l"] if i else ""
         nxt = toks[i + 1]["l"] if i + 1 < n else ""
+        # prev_core: như prev nhưng nhìn xuyên ADV/NEG (xem _prev_core)
+        _j = i - 1
+        while _j >= 0 and toks[_j]["tag"] in ("ADV", "NEG"):
+            _j -= 1
+        prev_core = toks[_j]["l"] if _j >= 0 else ""
+        prev_tag = toks[_j]["tag"] if _j >= 0 else ""
         tag, form, lemma = "UNK", "", w
 
         if w in PUNCT or (len(w) == 1 and not w.isalnum()):
@@ -389,10 +417,10 @@ def tag_tokens(toks):
             tag = "SUB"
         elif w in NUMBER_WORDS or re.fullmatch(r"\d+(?:[.,]\d+)*", w):
             tag = "NUM"
-        elif prev in ("have", "has", "had") and (w in PP_FORMS or w.endswith("ed")
-                                                 or w.endswith("en")):
+        elif prev_core in ("have", "has", "had") and (w in PP_FORMS or w.endswith("ed")
+                                                     or w.endswith("en")):
             tag, form, lemma = "VERB", "vbn", PP_FORMS.get(w, lemma_of(w, "vbn"))
-        elif prev in ("be", "is", "are", "was", "were", "been", "being", "am") and \
+        elif prev_core in ("be", "is", "are", "was", "were", "been", "being", "am") and \
                 (w in PP_FORMS or (w.endswith("ed") and w not in DET)):
             tag, form, lemma = "VERB", "vbn", PP_FORMS.get(w, lemma_of(w, "vbn"))
         elif w in PP_FORMS and prev in ("to",):
@@ -415,6 +443,26 @@ def tag_tokens(toks):
             tag, form, lemma = "VERB", "vbz", w[:-1]
         elif w in PHRASAL_FORMS or w in S_BASE_VERBS or w.endswith(VERB_SUFFIX):
             tag, form, lemma = "VERB", "vb", lemma_of(w, "vb")
+        # (D2) READ-GRAM-001 P2 — sau MODAL hoặc 'to' thì từ kế tiếp là ĐỘNG
+        # TỪ nguyên mẫu. Ca F17 holdout2: "we will cancel the trip" — 'cancel'
+        # không có trong từ điển động từ nên rơi xuống mặc định NOUN, khiến
+        # "will cancel" bị chấm là NP.
+        #
+        # VỊ TRÍ RẤT QUAN TRỌNG: phải nằm SAU mọi nhánh hình thái (have+VBN,
+        # be+VBN, PAST_FORMS, -ing, -ed) và phải đứng ngay trước nhánh tra từ
+        # loại. Bản đầu đặt trước nhánh phân từ ⇒ "must be finished",
+        # "was written", "has eaten", "are staying" đều bị gán vb và làm SAI
+        # 10/25 ca holdout2 + 18/65 ca corpus chính. Đây là điểm chốt.
+        #
+        # Chỉ nhận MODAL/TO, KHÔNG nhận AUX: sau AUX phần lớn là phân từ hoặc
+        # tính từ ("He is very good", "was written") — nhận AUX sẽ phá SVC và
+        # thể bị động. Vẫn phải loại trừ tính từ để "will be happy" không
+        # thành động từ.
+        elif prev_tag in ("MODAL", "TO") and w not in DET and w not in PRON \
+                and w not in SIMPLE_PREP and w not in ADJ_WORDS \
+                and not _adj_suffix_ok(w) and w not in PP_FORMS \
+                and w not in PAST_FORMS:
+            tag, form, lemma = "VERB", "vb", w
         elif w in PLAIN_ADV:
             tag = "ADV"
         elif w.endswith("ly") and w not in ADV_EXC:
@@ -581,6 +629,16 @@ def verb_chain_at(toks, i, limit=None):
             while k2 >= 0 and toks[k2]["tag"] in ("AUX", "MODAL", "NEG"):
                 idx.insert(0, k2)
                 k2 -= 1
+    # (B) READ-GRAM-001 P2 — semi-modal "would rather / had better / would
+    # sooner". 'rather' bị gán ADV và KHÔNG nằm trong _CHAIN_ADV nên vòng mở
+    # rộng trái bỏ qua nó ⇒ cụm chỉ còn 'stay' rồi bị chấm là NP thay vì VP
+    # (ca F21 của holdout2). Quy tắc: [MODAL|AUX] + rather|sooner + VERB ⇒ một
+    # nhóm. Chỉ nhận đúng hai từ này, không mở rộng sang ADV bất kỳ — mở rộng
+    # rộng sẽ nuốt trạng từ thật và làm sai các ca khác.
+    k = idx[0] - 1
+    if k >= 1 and toks[k]["l"] in ("rather", "sooner") \
+            and toks[k - 1]["tag"] in ("MODAL", "AUX"):
+        idx = [k - 1, k] + idx
     if not idx:
         return None
     parts = []
@@ -1041,6 +1099,24 @@ def modifier_spans(toks, limit):
             end = _modifier_end(toks, i, limit, allow_finite=0)
             if end > i:
                 spans.append((i, end))
+        # (C) READ-GRAM-001 P2 — mệnh đề quan hệ KHÔNG có đại từ ("zero
+        # relative"): "The book [I borrowed from the library] was interesting"
+        # và "The man [you met yesterday] is here". Đại từ quan hệ bị lược bỏ
+        # nên không có WH/that nào để bám, `modifier_spans` bỏ sót ⇒ mệnh đề
+        # phụ bị tính là mệnh đề chính và clause_role ra None (ca F14).
+        #
+        # Nhận dạng: NOUN/NUM + PRON(chủ ngữ) + ĐỘNG TỪ CHIA (vbd/vbz/vb).
+        # Chỉ nhận chủ ngữ là PRON để không nhầm "the book the author wrote"
+        # (danh từ + danh từ) hay "the plan we discussed" với liệt kê.
+        elif tk["tag"] == "PRON" and tk["l"] in ("i", "you", "we", "they", "he", "she", "it") \
+                and prev["tag"] in ("NOUN", "NUM"):
+            j = i + 1
+            if j < limit and toks[j]["tag"] == "ADV":
+                j += 1
+            if j < limit and toks[j]["tag"] == "VERB" and toks[j]["form"] in ("vbd", "vbz", "vb"):
+                end = _modifier_end(toks, j, limit, allow_finite=1)
+                if end > j:
+                    spans.append((i, end))
     return spans
 
 
@@ -1101,6 +1177,47 @@ def pick_chunk(cands, anchor):
             continue
         if outer is None or len(c["idx"]) > len(outer["idx"]):
             outer = c
+
+    # (A) READ-GRAM-001 P2 — PP ĐI SAU cụm danh từ.
+    #
+    # "a cat under the bed": PP ['under','the','bed'] KHÔNG chứa anchor 'cat'
+    # nên vòng trên loại nó, và `outer.span` ra None (ca F01 holdout2).
+    # Sửa: nếu cụm chính là NP và có PP bắt đầu NGAY sau token cuối của NP
+    # thì PP đó là cụm BAO NGOÀI. Ràng buộc để không nuốt oan trạng từ:
+    #   - chỉ xét kind == "PP"
+    #   - PP phải bắt đầu ngay sau NP (liền kề, không cách từ nào khác)
+    #   - PP phải đứng TRƯỚC dấu câu kết câu (trong cùng mệnh đề)
+    #   - không vượt quá 6 token (cùng giới hạn với nhánh trên)
+    # (A2) cùng lý do, cho cụm V-ing / V-en / to-V đứng đầu câu:
+    # "Walking in the rain makes me happy" — cụm GerP chỉ có ['walking'], PP
+    # ['in','the','rain'] nằm ngoài nên phrase.span ra 'Walking' thay vì
+    # 'Walking in the rain' (ca F15 holdout2).
+    if best["kind"] in ("GerP", "PartP", "InfP", "NP") and outer is None:
+        sau_np = best["idx"][-1] + 1
+        ung_vien = [
+            c for c in cands
+            if c["kind"] == "PP"
+            and c["idx"]
+            and c["idx"][0] == sau_np
+            and len(c["idx"]) <= len(best["idx"]) + 6
+        ]
+        if ung_vien:
+            ung_vien.sort(key=lambda c: len(c["idx"]), reverse=True)
+            outer = ung_vien[0]
+    # Với cụm V-ing / V-en / to-V, PP đi ngay sau là BỔ NGỮ của cụm ⇒ phải
+    # GỘP vào chính cụm, không để riêng ở `outer` (F15 cần phrase.span =
+    # 'Walking in the rain'). Khác NP: ở NP, PP là định ngữ ngoài cụm nên giữ
+    # ở `outer` (F01 cần outer.span = 'under the bed').
+    #
+    # PHẢI đứng SAU vòng tìm PP ở trên — bản đầu đặt trước nên `outer` còn
+    # None, điều kiện không bao giờ đúng và F15 không đổi.
+    if best["kind"] in ("GerP", "PartP", "InfP") and outer is not None \
+            and outer["kind"] == "PP" and outer["idx"] and \
+            outer["idx"][0] == best["idx"][-1] + 1:
+        best = dict(best)
+        best["idx"] = list(best["idx"]) + list(outer["idx"])
+        best["parts"] = [(best["idx"][0], best["idx"][-1])]
+        outer = None
     return best, outer
 
 

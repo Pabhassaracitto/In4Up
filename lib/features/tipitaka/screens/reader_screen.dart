@@ -34,6 +34,8 @@ import 'package:in4up/features/tipitaka/services/tipitaka_learn_by_heart_service
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_coverage.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_karaoke.dart';
+import 'package:in4up/features/tipitaka/services/dpd_dictionary_service.dart';
+import 'package:in4up/features/tipitaka/widgets/dpd_word_lookup_sheet.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
 import 'package:in4up/screens/read_mode/services/read_auto_scroll_policy.dart';
@@ -1199,7 +1201,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   ) async {
     _selectionSheetOpen = true;
     try {
-      final isWord = !selectedText.trim().contains(RegExp(r'\s'));
+      final isWord = normalizeDpdQuery(selectedText).isNotEmpty;
       final action = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppSurfaceTone.modal,
@@ -1216,6 +1218,13 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                 subtitle: Text(selectedText),
                 onTap: () => Navigator.pop(context, 'save'),
               ),
+              if (isWord)
+                ListTile(
+                  leading: const Icon(Icons.search),
+                  title: Text(context.uiText('Look up in the Pāḷi dictionary')),
+                  subtitle: Text(selectedText),
+                  onTap: () => Navigator.pop(context, 'dpd'),
+                ),
               ListTile(
                 leading: const Icon(Icons.copy),
                 title: Text(context.uiText('Sao chép kèm trích dẫn')),
@@ -1236,6 +1245,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         ),
       );
       if (!mounted || action == null) return;
+      if (action == 'dpd') {
+        await _showDpdWordLookup(trimBoundaryPunct(selectedText));
+        return;
+      }
       if (action == 'copy') {
         await Clipboard.setData(ClipboardData(
           text: '$selectedText\n— ${_citation(segment)} (In4Up Tipiṭaka)',
@@ -1262,6 +1275,21 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     } finally {
       _selectionSheetOpen = false;
     }
+  }
+
+  Future<void> _showDpdWordLookup(String word) {
+    final query = normalizeDpdQuery(word);
+    if (query.isEmpty) return Future<void>.value();
+    return showAppGlassModalSheet<void>(
+      context: context,
+      backgroundColor: AppSurfaceTone.modal,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: DpdWordLookupSheet(query: query),
+      ),
+    );
   }
 
   String _citation(TipitakaSegment segment) {

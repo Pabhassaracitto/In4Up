@@ -5,6 +5,8 @@ import '../../../models/color_mode.dart';
 import '../web_reader_controller.dart';
 import '../../../core/theme/tab_palette.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../utils/system_insets.dart';
+
 class WebReaderToolbar extends StatefulWidget {
   final WebReaderController controller;
   final VoidCallback onExit;
@@ -104,7 +106,7 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
       // status-bar inset here so the browser still respects mobile safe areas.
       padding: EdgeInsets.fromLTRB(
         6,
-        MediaQuery.of(context).padding.top + 2,
+        systemTopInset(context) + 2,
         6,
         4,
       ),

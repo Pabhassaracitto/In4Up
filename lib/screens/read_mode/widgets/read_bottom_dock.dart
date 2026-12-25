@@ -48,6 +48,7 @@ import '../sheets/read_voice_settings_page.dart';
 import '../sheets/read_word_stats_sheet.dart';
 import '../sheets/segments_list_sheet.dart';
 import 'read_display_controls.dart';
+import 'read_background_picker.dart';
 import 'read_line_hint.dart';
 import 'read_text_action_hooks.dart';
 import 'read_top_bar.dart';
@@ -729,6 +730,25 @@ class _AudioPanel extends StatelessWidget {
             value: controller.autoSyncEnabled,
             onChanged: (_) => controller.toggleAutoSync(),
           ),
+        // READ-RESUME-002 — mặc định TẮT: bấm phát là phát tiếp ngay (kèm
+        // SnackBar «Từ đầu»). Bật ⇒ quay lại hộp thoại hỏi như bản cũ.
+        SwitchListTile(
+          key: const Key('read-resume-ask-toggle'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            context.uiText('Hỏi lại khi phát tiếp'),
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          subtitle: Text(
+            context.uiText(
+              'Tắt: bấm phát là phát tiếp ngay, có nút «Từ đầu» để quay lại.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          value: controller.resumeAskEnabled,
+          onChanged: controller.setResumeAskEnabled,
+        ),
         SmartPlaybackBar(
           showMainRow: false,
           forceExpanded: true,
@@ -1220,6 +1240,8 @@ class _DisplayPanel extends StatelessWidget {
         // READ-FONT-001 — chọn font vùng đọc. Chỉ 2 lựa chọn vì app chỉ đóng
         // gói 2 font; một lựa chọn "chết" trong menu còn tệ hơn không có menu.
         const _ReadFontFamilyPicker(),
+        const SizedBox(height: 8),
+        const ReadBackgroundPicker(),
         const SizedBox(height: 8),
         _ReadLayoutQuickChips(controller: controller),
         const SizedBox(height: 8),

@@ -1,0 +1,153 @@
+{
+  "_doc": "READ-GRAM-001 P2 — ca CHUNG MINH cho 4 nguyen nhan goc A-D. Tach rieng khoi corpus.json vi test golden cua Dart (test/sentence_structure_golden_test.dart) doc thang corpus.json; neu nhet cac ca nay vao do thi CI Dart se do o moi ca ma ban Dart chua kiem chung duoc (sandbox khong co Flutter SDK). Chay: python3 tool/grammar_probe/run_probe.py --corpus tool/grammar_probe/corpus_p2.json",
+  "conventions": {
+    "phrase.span": "Chuỗi con LIÊN TỤC của câu (đúng như trong nguồn) ứng với cụm NHỎ NHẤT chứa anchor.",
+    "cau_hoi_span_verb_group": "Trong câu hỏi, nhóm động từ bị chủ ngữ chen giữa vẫn lấy span liền mạch gồm cả chủ ngữ (vd 'Did you have') — UI sẽ làm mờ phần chủ ngữ.",
+    "VP": "Nhóm động từ hữu hạn (trợ động từ + phủ định + trạng từ chen + động từ chính + tiểu từ) — KHÔNG gồm tân ngữ.",
+    "PHRASAL_V": "Động từ + tiểu từ của cụm động từ cố định (+ đại từ chen giữa nếu có).",
+    "sentence": "Chỉ so các trường ĐƯỢC KHAI BÁO; trường không khai báo = ngoài phạm vi case đó.",
+    "clause_fields": "type/question/polarity/tense/aspect/voice/pattern LUÔN tính trên MỆNH ĐỀ CHÍNH; vai trò mệnh đề chứa anchor ghi ở clause_role.",
+    "tense": "present | past | future | modal | none",
+    "aspect": "simple | continuous | perfect | perfect_continuous | none",
+    "pattern": "SV | SVO | SVC | SVOO | SVOC | SVOA | SVA | There+V+S | IT-CLEFT | VO | V",
+    "tag_question": "Quyết định người sở hữu 2026-09-24: câu hỏi đuôi ⇒ type=declarative + question=tag (hiển thị 'Khẳng định + hỏi đuôi'), polarity theo MỆNH ĐỀ CHÍNH."
+  },
+  "cases": [
+    {
+      "id": "P2A1",
+      "text": "There is a cat under the bed.",
+      "anchor": "cat",
+      "expect": {
+        "phrase": {
+          "kind": "NP",
+          "span": "a cat"
+        },
+        "outer": {
+          "kind": "PP",
+          "span": "under the bed"
+        }
+      }
+    },
+    {
+      "id": "P2A2",
+      "text": "She left her keys on the kitchen table.",
+      "anchor": "keys",
+      "expect": {
+        "phrase": {
+          "kind": "NP",
+          "span": "her keys"
+        },
+        "outer": {
+          "kind": "PP",
+          "span": "on the kitchen table"
+        }
+      }
+    },
+    {
+      "id": "P2A3",
+      "text": "Walking in the rain makes me happy.",
+      "anchor": "Walking",
+      "expect": {
+        "phrase": {
+          "kind": "GerP",
+          "span": "Walking in the rain"
+        }
+      }
+    },
+    {
+      "id": "P2A4",
+      "text": "Swimming in the sea is fun.",
+      "anchor": "Swimming",
+      "expect": {
+        "phrase": {
+          "kind": "GerP",
+          "span": "Swimming in the sea"
+        }
+      }
+    },
+    {
+      "id": "P2B1",
+      "text": "I would rather stay at home tonight.",
+      "anchor": "stay",
+      "expect": {
+        "phrase": {
+          "kind": "VP",
+          "span": "would rather stay"
+        },
+        "sentence": {
+          "tense": "modal",
+          "polarity": "affirmative"
+        }
+      }
+    },
+    {
+      "id": "P2B2",
+      "text": "You had better call your mother now.",
+      "anchor": "call",
+      "expect": {
+        "phrase": {
+          "kind": "VP",
+          "span": "had better call"
+        }
+      }
+    },
+    {
+      "id": "P2C1",
+      "text": "The book I borrowed from the library was interesting.",
+      "anchor": "borrowed",
+      "expect": {
+        "clause_role": "relative"
+      }
+    },
+    {
+      "id": "P2C2",
+      "text": "The man you met yesterday is my uncle.",
+      "anchor": "met",
+      "expect": {
+        "clause_role": "relative"
+      }
+    },
+    {
+      "id": "P2D1",
+      "text": "This is the house where I was born.",
+      "anchor": "born",
+      "expect": {
+        "phrase": {
+          "kind": "VP",
+          "span": "was born"
+        }
+      }
+    },
+    {
+      "id": "P2D2",
+      "text": "If it rains tomorrow, we will cancel the trip.",
+      "anchor": "cancel",
+      "expect": {
+        "phrase": {
+          "kind": "VP",
+          "span": "will cancel"
+        }
+      }
+    },
+    {
+      "id": "P2D3",
+      "text": "They had already left when we arrived.",
+      "anchor": "left",
+      "expect": {
+        "sentence": {
+          "aspect": "perfect"
+        }
+      }
+    },
+    {
+      "id": "P2D4",
+      "text": "She has never seen the ocean.",
+      "anchor": "seen",
+      "expect": {
+        "sentence": {
+          "aspect": "perfect"
+        }
+      }
+    }
+  ]
+}

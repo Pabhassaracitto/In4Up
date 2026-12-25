@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
@@ -24,6 +25,8 @@ import '../../../services/text_library_service.dart';
 import '../../../services/text_source_loader.dart';
 import '../../../features/ocr/ocr_flow.dart';
 import '../../../features/ocr/ocr_service.dart';
+import '../../../features/ocr/ocr_study_document.dart';
+import '../../../features/ocr/ocr_study_store.dart';
 import '../../../features/youtube/youtube_explorer_screen.dart';
 import '../../../screens/text_library/text_entry_dialog.dart';
 import '../../../services/text_library_service.dart';
@@ -34,6 +37,7 @@ import 'cloud_picker_sheet.dart';
 import 'library_add_sheet.dart';
 import 'recent_file_card.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../widgets/cloud_load_error.dart';
 // ═══════════════════════════════════════════════════════════
 // MAIN SCREEN
 // ═══════════════════════════════════════════════════════════
@@ -226,7 +230,33 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
           );
           return;
         }
-        path = await _persistLocalText(path, preferredName: file.title);
+        if (OcrStudyDocument.isManifest(path)) {
+          // OCR manifests resolve images relative to their immutable directory.
+          // Copying only the JSON to in4up_texts would orphan those sources.
+          try {
+            final study = await OcrStudyStore.instance.load(path);
+            if (!mounted) return;
+            if (study.content.isEmpty) {
+              final opened = await OcrFlow.reopenDocument(context, path);
+              if (!mounted || !opened) return;
+              if (tp.currentTextPath != path && tp.hasLyrics) {
+                _popIfPushedRoute();
+              } else {
+                await _service.addOrUpdate(
+                  file.copyWith(lastOpened: DateTime.now()),
+                );
+              }
+              return;
+            }
+          } catch (_) {
+            if (mounted) {
+              _showOpenError(context.uiText('Không tìm thấy bản quét đã lưu.'));
+            }
+            return;
+          }
+        } else {
+          path = await _persistLocalText(path, preferredName: file.title);
+        }
         final loaded = await tp.loadTextFile(path, title: file.title);
         if (!mounted) return;
         if (!loaded || !tp.hasLyrics) {
@@ -670,8 +700,11 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: Padding(
+          // SAFE-EDGE-001: `max(nav, bàn phím)` — trước đây chỉ cộng bàn phím,
+          // nên máy KHÔNG có bàn phím mở (dán tay, bấm từ clipboard) thì đáy
+          // sheet sát gesture bar; cộng cả hai thì lại hở khi bàn phím mở.
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            bottom: keyboardAwareBottomOffset(sheetCtx, 0),
             left: 20,
             right: 20,
             top: 20,
@@ -863,25 +896,31 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(),
-          if (showBack) _buildActiveReadingBanner(),
-          _buildTabBar(),
-          // Search bar — hiện khi _isSearching = true
-          if (_isSearching) _buildSearchBar(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabCtrl,
-              children: [
-                _buildRecentTab(),
-                _buildCloudTab(),
-                _buildDeviceTab(),
-              ],
+      // SAFE-EDGE-001: màn Thư viện văn bản không có `AppBar` (header tự dựng)
+      // và mở như route toàn màn hình ⇒ không có gì chừa status bar: tiêu đề +
+      // nút Quay lại nằm dưới vùng giờ/pin. Chừa đúng MỘT lần ở đây.
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(),
+            if (showBack) _buildActiveReadingBanner(),
+            _buildTabBar(),
+            // Search bar — hiện khi _isSearching = true
+            if (_isSearching) _buildSearchBar(),
+            Expanded(
+              child: TabBarView(
+                controller: _tabCtrl,
+                children: [
+                  _buildRecentTab(),
+                  _buildCloudTab(),
+                  _buildDeviceTab(),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: ScaleTransition(
         scale: _fabScale,
@@ -1355,6 +1394,13 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
               color: TabPalette.read.color,
               strokeWidth: 2,
             ),
+          );
+        }
+
+        if (snap.hasError) {
+          return CloudLoadError(
+            error: snap.error,
+            onRetry: () => setState(() {}),
           );
         }
 

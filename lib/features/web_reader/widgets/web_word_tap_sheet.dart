@@ -1,6 +1,7 @@
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/utils/system_insets.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../models/word_analysis.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
+import '../../../models/vocabulary_type.dart';
 import '../../../screens/read_mode/sheets/read_selection_sheets.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
 import '../../../widgets/vocab_entry_meta.dart';
@@ -34,6 +36,7 @@ class WebWordTapSheet extends StatelessWidget {
     String? existingMeaning,
     String? existingPhonetic,
     String? existingExample,
+    VocabularyType? existingType,
   ) async {
     final sourceContext = controller.suggestedExampleForWord();
     final details = await VocabQuickSaveSheet.show(
@@ -49,6 +52,7 @@ class WebWordTapSheet extends StatelessWidget {
           ? existingExample!.trim()
           : analyzed?.example ?? sourceContext,
       sourceContext: sourceContext,
+      initialType: existingType,
     );
     if (details == null || !context.mounted) return;
 
@@ -60,6 +64,10 @@ class WebWordTapSheet extends StatelessWidget {
       phoneticOverride: details.phonetic,
       exampleOverride: details.example,
       canonicalText: details.canonicalText,
+      forceType: details.type,
+      applyTypeToExisting: details.applyTypeToExisting,
+      forceIndependent: details.type != VocabularyType.word,
+      imageUrl: details.imageUrl,
     );
     final message = context.uiText(added
         ? '📚 Đã thêm "$cleanWord" vào WordList'
@@ -109,7 +117,10 @@ class WebWordTapSheet extends StatelessWidget {
             left: 20,
             right: 20,
             top: 16,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
+            // SAFE-EDGE-001: `max(nav, bàn phím)` — sheet có ô nhập nghĩa;
+            // đọc mỗi `padding.bottom` thì khi bàn phím mở nội dung cuối bị che,
+            // còn khi bàn phím đóng lại thiếu chỗ cho gesture bar.
+            bottom: keyboardAwareBottomOffset(context, 16),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -552,6 +563,7 @@ class WebWordTapSheet extends StatelessWidget {
                 existing?.meaning,
                 existing?.phonetic,
                 existing?.example,
+                existing?.vocabType,
               ),
               icon: const Icon(Icons.edit_note, size: 17),
               label: Text(context.uiText(existing == null

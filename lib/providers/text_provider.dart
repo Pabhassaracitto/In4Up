@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 
@@ -24,7 +25,9 @@ import '../features/ocr/ocr_study_store.dart';
 import '../models/color_mode.dart';
 import '../models/ipa_color_visibility.dart';
 import '../models/read_chrome_layout.dart';
+import '../models/read_background.dart';
 import '../models/ipa_display_mode.dart';
+import '../models/sentence_structure_display_mode.dart';
 import '../models/text_item.dart';
 import '../models/text_segment.dart';
 import '../models/vocab_context.dart';
@@ -69,7 +72,7 @@ enum TextSourceType {
 }
 
 class TextProvider extends ChangeNotifier with TranslationMixin {
-  final TtsService _ttsService = TtsService();
+  final TtsService _ttsService;
   final StorageService _storage = StorageService();
   Future<int> _startExclusiveTtsSession(
     TtsPlaybackOwner owner, {
@@ -102,20 +105,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     return _ttsSessionId == sessionId && _ttsOwner == owner;
   }
 
-  void _finishTtsSession(
-    int sessionId,
-    TtsPlaybackOwner owner, {
-    bool clearReadingCursor = false,
-  }) {
+  // Finishing speech ends the TTS state, not the user's reading position.
+  void _finishTtsSession(int sessionId, TtsPlaybackOwner owner) {
     if (!_isActiveSession(sessionId, owner)) return;
 
     _ttsOwner = TtsPlaybackOwner.none;
 
     if (owner == TtsPlaybackOwner.allLines) {
       _isSpeaking = false;
-      if (clearReadingCursor) {
-        _currentLineIndex = -1;
-      }
     }
     // Đọc 1 dòng / 1 từ xong ⇒ bỏ highlight dòng đang đọc.
     _ttsSpokenLineIndex = -1;
@@ -130,8 +127,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-  //take over broadcasting rights
-  Future<void> _stopAllTts({bool clearReadingCursor = true}) async {
+  // Invalidate speech-specific state while retaining `_currentLineIndex` as
+  // the reading anchor for the next action and focus-mode rendering.
+  Future<void> _stopAllTts() async {
     _ttsSessionId++; // invalidate mọi session cũ
 
     _ttsOwner = TtsPlaybackOwner.none;
@@ -140,10 +138,6 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     _currentPlayingSegment = null;
     _currentRepeatIndex = 0;
     _ttsSpokenLineIndex = -1;
-
-    if (clearReadingCursor) {
-      _currentLineIndex = -1;
-    }
 
     await _ttsService.stop();
     notifyListeners();
@@ -173,6 +167,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   List<List<AnalyzedWord>> _analyzedLines = [];
   ColorMode _colorMode = ColorMode.difficulty;
   IpaDisplayMode _ipaDisplayMode = IpaDisplayMode.hidden;
+  // READ-GRAM-001 P2 — nhãn cấu trúc câu (mặc định TẮT, owner chốt).
+  SentenceStructureDisplayMode _sentenceStructureMode =
+      SentenceStructureDisplayMode.hidden;
   bool _ipaColorByType = false; // READ-IPA-004: tô màu phoneme (default OFF)
   bool _ipaFadeKnown = false; // READ-IPA-004: mờ IPA từ đã thuộc (OFF)
   bool _phonemeEngineLoading = false;
@@ -212,6 +209,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ==================== DISPLAY SETTINGS ====================
   double _fontSize = 18.0;
+
+  // Null means the reader predates this setting and keeps its old appearance.
+  ReadBackground? _readBackground;
+  ReadBackground? get readBackground => _readBackground;
 
   /// READ-FONT-001 / #15 — font của vùng đọc. `serif` (có chân) là mặc định;
   /// người dùng vẫn đổi sang `sans` bất cứ lúc nào.
@@ -380,7 +381,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   Listenable? _vocabularyNotifier;
 
-  TextProvider() {
+  /// The TTS seam keeps playback lifecycle tests deterministic; production uses
+  /// the shared service so all reader surfaces still serialize speech globally.
+  TextProvider({@visibleForTesting TtsService? ttsService})
+      : _ttsService = ttsService ?? TtsService() {
     VocabularyBridge.addReadyListener(_attachVocabularySignals);
     _restoreFromStorage();
     unawaited(_restoreGrammarPresetLibrary());
@@ -412,12 +416,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     try {
       _fontSize = _storage.getFontSize();
+      _readBackground = ReadBackground.fromStorage(_storage.getReadBackground());
       _readerLineHeight = _storage.getReaderLineHeight();
       _readFontFamily = ReadFontFamily.fromStorage(
         _storage.getReadFontFamily(),
       );
       restoreBlurTranslations();
       restoreMixed8020Inverse();
+      restoreMixed8020Replace();
 
       // Đảm bảo tốc độ mặc định là 1.0 nếu chưa có cấu hình hoặc cấu hình cũ là 1.75
       final savedSpeed = _storage.getTtsSpeed();
@@ -444,6 +450,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       _ipaDisplayMode = IpaDisplayMode.values.firstWhere(
         (m) => m.name == savedIpaMode,
         orElse: () => IpaDisplayMode.hidden,
+      );
+      // READ-GRAM-001 P2 — nhãn cấu trúc câu. Mặc định `hidden`: owner đã chốt
+      // nhãn cấp dòng OFF, bật bằng nút nhanh trên thanh công cụ đáy.
+      final savedStructureMode = _storage.getSentenceStructureMode();
+      _sentenceStructureMode =
+          SentenceStructureDisplayMode.values.firstWhere(
+        (m) => m.name == savedStructureMode,
+        orElse: () => SentenceStructureDisplayMode.hidden,
       );
       _ipaColorByType = _storage.getIpaColorByType();
       _ipaFadeKnown = _storage.getIpaFadeKnown();
@@ -1001,6 +1015,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// Các dòng sắp bị thay bằng nội dung khác ⇒ bỏ trạng thái đổi vai trong
   /// bộ nhớ (dấu đã lưu của tài liệu cũ được giữ).
   void _dropRoleSwapForNewLines() {
+    // XLAT-CACHE-AUDIT-001: các đường này không qua
+    // `resetTranslationForNewDocument` ⇒ lượt dịch cũ còn chạy sẽ ghi câu của
+    // tài liệu trước vào dòng mới.
+    abandonTranslationRun();
     dropRoleSwapState();
     _fullTextBeforeRoleSwap = null;
   }
@@ -1292,6 +1310,34 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     notifyListeners();
   }
+
+  // ============ SENTENCE STRUCTURE (READ-GRAM-001 P2) ============
+
+  /// Chế độ hiển thị nhãn cấu trúc câu (mặc định `hidden`).
+  SentenceStructureDisplayMode get sentenceStructureMode =>
+      _sentenceStructureMode;
+
+  /// Đặt chế độ + persist. Không làm gì nếu trùng chế độ hiện tại
+  /// (tránh rebuild vô ích — cùng quy ước với [setIpaDisplayMode]).
+  void setSentenceStructureMode(SentenceStructureDisplayMode mode) {
+    if (_sentenceStructureMode == mode) return;
+    _sentenceStructureMode = mode;
+    _storage.saveSentenceStructureMode(mode.name);
+    notifyListeners();
+  }
+
+  /// Cycle: Tắt → Dòng hiện tại → Toàn văn bản → Tắt …
+  void cycleSentenceStructureMode() {
+    setSentenceStructureMode(_sentenceStructureMode.next);
+  }
+
+  /// Dòng [lineIndex] có được vẽ nhãn không, theo chế độ hiện tại và
+  /// dòng đang đọc [activeLineIndex]. Hàm thuần ⇒ test được không cần widget.
+  bool shouldShowStructureFor(
+    int lineIndex, {
+    required int activeLineIndex,
+  }) =>
+      _sentenceStructureMode.showsLine(lineIndex, activeLineIndex);
 
   // ==================== IPA DISPLAY (READ-IPA-001) ====================
 
@@ -1737,11 +1783,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.allLines)) break;
     }
 
-    _finishTtsSession(
-      sessionId,
-      TtsPlaybackOwner.allLines,
-      clearReadingCursor: true,
-    );
+    _finishTtsSession(sessionId, TtsPlaybackOwner.allLines);
   }
 
   Future<void> speakCurrentLine() async {
@@ -1776,7 +1818,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> stopSpeaking() async {
-    await _stopAllTts(clearReadingCursor: true);
+    // Stop the voice without clearing the reader's current line. The selected
+    // line remains the reading anchor (and focus-mode line) after stop.
+    await _stopAllTts();
   }
 
   Future<void> setTtsSpeed(double speed) async {
@@ -1843,7 +1887,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> stopSegmentPlayback() async {
-    await _stopAllTts(clearReadingCursor: false);
+    await _stopAllTts();
   }
 
   double _calculateNewMastery(TextSegment segment) {
@@ -2038,6 +2082,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // ★ THÊM: Persist
     _storage.saveFontSize(_fontSize);
 
+    notifyListeners();
+  }
+
+  /// Stores the reader's choice separately from the Tipiṭaka reader.
+  void setReadBackground(ReadBackground? background) {
+    if (_readBackground == background) return;
+    _readBackground = background;
+    unawaited(_storage.saveReadBackground(background?.name));
     notifyListeners();
   }
 

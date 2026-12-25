@@ -35,6 +35,13 @@ void main() {
       'Câu có thể tiếp tục ở dòng dưới',
       'Chưa đủ tin cậy để phân tích',
       'Chưa hỗ trợ phân tích cấu trúc cho ngôn ngữ này',
+      // READ-GRAM-001 P2 — nhãn 3 trạng thái của nút bật/tắt trên thanh công
+      // cụ dưới (SentenceStructureDisplayMode.label). Trước đây test cổng bỏ
+      // sót đúng ba chuỗi này nên chế độ 'Tắt' có thể hiện tiếng Việt ở
+      // locale khác mà không ai bắt được.
+      'Tắt',
+      'Dòng hiện tại',
+      'Toàn văn bản',
     ];
     const locales = ['en', 'hi', 'zh', 'zh_TW', 'si'];
 

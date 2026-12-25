@@ -245,7 +245,16 @@ void main() {
       // Dòng đang đọc có nền + viền riêng (tím ứng dụng).
       final idx = textLine.indexOf('Widget _buildLineContainer');
       expect(idx, greaterThan(0));
-      final block = textLine.substring(idx, idx + 2600);
+      // Cắt theo RANH GIỚI HÀM, không theo số ký tự. Bản cũ dùng
+      // `substring(idx, idx + 2600)` — con số tuỳ tiện: chỉ cần thêm chú thích
+      // (READ-FOCUS-003 thêm 3 dòng giải thích nền 0.22) là `TabPalette.read`
+      // rơi ra ngoài cửa sổ và test đỏ dù code KHÔNG đổi hành vi.
+      // Bài học: cửa sổ ký tự cố định = test mỏng manh giả.
+      final endIdx = textLine.indexOf('\n  Widget ', idx + 10);
+      final block = textLine.substring(
+        idx,
+        endIdx > idx ? endIdx : textLine.length,
+      );
       expect(block.contains('data.isSpeaking'), isTrue);
       // GLASS-TAB-002: không còn hex cứng — dòng đang đọc lấy màu accent của
       // TAB ĐỌC qua token, nên đổi bảng màu không làm vỡ test. Vẫn kiểm đúng

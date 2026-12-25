@@ -8,6 +8,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../features/translation/translation_display_mode.dart';
 import '../../../models/ipa_display_mode.dart';
+import '../../../models/sentence_structure_display_mode.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/text_provider.dart';
 import '../../../widgets/pulsing_icon.dart';
@@ -103,6 +104,27 @@ class ReadBottomBar extends StatelessWidget {
                   ),
                   SizedBox(width: isSmall ? 6 : 12),
 
+                  // READ-GRAM-001 P2 — nhãn cấu trúc câu. Owner đã chốt
+                  // 2026-09-24 §10.3: nhãn cấp dòng mặc định OFF **kèm nút
+                  // bật/tắt nhanh trên thanh công cụ đáy** (KHÔNG bắt vào
+                  // Cài đặt). Xoay đúng khuôn IPA: Tắt → Dòng hiện tại →
+                  // Toàn văn bản.
+                  _BarAction(
+                    icon: tp.sentenceStructureMode
+                        .icon,
+                    tooltip: context.uiText('Cấu trúc câu'),
+                    isActive: tp.sentenceStructureMode !=
+                        SentenceStructureDisplayMode.hidden,
+                    activeThumbColor: TabPalette.read.color,
+                    compact: isSmall,
+                    onTap: () {
+                      tp.cycleSentenceStructureMode();
+                      _showSentenceStructureModeHint(
+                          context, tp.sentenceStructureMode);
+                    },
+                  ),
+                  SizedBox(width: isSmall ? 6 : 12),
+
                   // TTS current line — AUDIT-2026-10-20 (mục 6):
                   // dùng `isTtsActive` (MỌI phiên TTS) chứ không phải
                   // `isSpeaking` (chỉ TRUE khi đọc CẢ BÀI) ⇒ trước đây bấm
@@ -184,6 +206,23 @@ class ReadBottomBar extends StatelessWidget {
         duration: const Duration(milliseconds: 1400),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 72),
+      ),
+    );
+  }
+
+  /// READ-GRAM-001 P2 — nhắc chế độ cấu trúc câu sau khi bấm (cùng kiểu IPA).
+  void _showSentenceStructureModeHint(
+    BuildContext context,
+    SentenceStructureDisplayMode mode,
+  ) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${context.uiText('Cấu trúc câu')}: ${context.uiText(mode.label)}',
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

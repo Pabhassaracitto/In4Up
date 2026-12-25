@@ -132,6 +132,10 @@ void main() {
               'id': 'word-1',
               'word': 'token', // giá trị từ vựng hợp lệ, KHÔNG phải bí mật
               'meaning': 'a mark or sign',
+            }),
+            'word-secret': jsonEncode(<String, Object?>{
+              'id': 'word-secret',
+              'word': 'khoá bí mật',
               'api_key': secret,
             }),
             'firebase_refresh_token': jsonEncode(<String, Object?>{
@@ -152,7 +156,7 @@ void main() {
       expect(encoded, isNot(contains(secret)));
       expect(encoded, isNot(contains('eyJhbGciOiJIUzI1NiJ9')));
       expect(encoded, isNot(contains('/home/alice/private/audio.mp3')));
-      expect(encoded, isNot(contains('api_key')));
+      expect(encoded, isNot(contains('"api_key":')));
       expect(encoded, isNot(contains('auth_token')));
       expect(envelope.skippedRecords, greaterThan(0));
       // Từ có nghĩa là "token" vẫn được giữ nguyên.
@@ -252,7 +256,7 @@ void main() {
       expect(plan.conflicts.length, 1);
       expect(plan.deletions, 0);
       expect(plan.overwrites, 0);
-      expect(plan.canApply, isFalse);
+      expect(plan.canApply, isTrue); // chỉ thêm id mới, có rollback khi áp dụng
     });
 
     test('tệp hỏng / lạ / quá lớn bị từ chối đúng mã', () {

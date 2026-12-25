@@ -22,6 +22,8 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up_stt/tts/vieneu_tts_paths.dart'
+    show kVieneuDefaultVoiceId, kVieneuDefaultVoiceName;
 import 'package:in4up_stt/tts/vieneu_voice_metadata.dart';
 
 import 'engines/tts_engine.dart' show TtsVoice;
@@ -185,6 +187,26 @@ String? voiceUsageHintText(BuildContext context, TtsVoice voice) =>
 
 String voiceSecondaryLine(BuildContext context, TtsVoice voice) =>
     voiceSecondaryLineFor(voice, context.uiText);
+
+/// Tên hiển thị của một ID giọng ĐÃ LƯU, khi chưa tra được catalog.
+///
+/// Vì sao cần: người dùng đọc thấy `minh_quan_pro` / `preset_Trúc Ly` trong
+/// thanh chọn giọng nhanh và dòng «Ghi đè theo nơi đọc» — ID lưu trữ lộ ra UI.
+/// Với VieNeu ta biết chính xác luật ID (`minh_quan_pro` = «Hải Đăng»,
+/// `preset_<tên>` = `<tên>`), nên quy đổi được mà KHÔNG cần đọc đĩa.
+/// Engine khác: ID thường trùng tên (Piper) hoặc cần catalog (Edge) ⇒ trả
+/// nguyên ID, không đoán.
+String storedVoiceDisplayName(String engineId, String? voiceId) {
+  final raw = voiceId?.trim() ?? '';
+  if (raw.isEmpty) return '';
+  if (engineId != 'vieneu_tts') return raw;
+  if (raw == kVieneuDefaultVoiceId) return kVieneuDefaultVoiceName;
+  const presetPrefix = 'preset_';
+  if (raw.startsWith(presetPrefix) && raw.length > presetPrefix.length) {
+    return raw.substring(presetPrefix.length);
+  }
+  return raw;
+}
 
 /// Dấu giới tính CHỈ khi nguồn khai. Bản cũ dùng `gender == 'male' ? ♂ : ♀`
 /// nên mọi giọng thiếu dữ liệu bị gắn ♀ — đó là bịa thông tin.

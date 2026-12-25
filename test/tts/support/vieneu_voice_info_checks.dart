@@ -682,6 +682,24 @@ void registerVieneuVoiceInfoChecks() {
       // Không có style ⇒ không bịa gợi ý.
       expect(voiceSecondaryLineFor(_voice(language: 'en-US'), vi), 'en-US · neural');
     });
+
+    test('ID lưu trữ trên thanh chọn nhanh đổi thành TÊN, không lộ mã', () {
+      // VieNeu: luật ID đã biết ⇒ quy đổi được mà không cần đọc đĩa.
+      expect(storedVoiceDisplayName('vieneu_tts', 'minh_quan_pro'), 'Hải Đăng');
+      expect(storedVoiceDisplayName('vieneu_tts', 'preset_Trúc Ly'), 'Trúc Ly');
+      expect(storedVoiceDisplayName('vieneu_tts', ' preset_Quang Sơn '), 'Quang Sơn');
+      // Engine khác: ID thường đã là tên (Piper) ⇒ giữ nguyên, không cắt bừa.
+      expect(storedVoiceDisplayName('piper_tts', 'vi_VN-vais1000-medium'),
+          'vi_VN-vais1000-medium');
+      expect(storedVoiceDisplayName('edge_tts', 'vi-VN-HoaiMyNeural'),
+          'vi-VN-HoaiMyNeural');
+      // Rỗng/khoảng trắng ⇒ rỗng để UI tự quyết định «Mặc định».
+      expect(storedVoiceDisplayName('vieneu_tts', null), '');
+      expect(storedVoiceDisplayName('vieneu_tts', '   '), '');
+      // ID lạ không khớp luật nào ⇒ trả nguyên, không đoán tên.
+      expect(storedVoiceDisplayName('vieneu_tts', 'my_clone_01'), 'my_clone_01');
+      expect(storedVoiceDisplayName('vieneu_tts', 'preset_'), 'preset_');
+    });
   });
 
   group('THƯ-45 · i18n: 8 locale, không rơi về tiếng Việt', () {

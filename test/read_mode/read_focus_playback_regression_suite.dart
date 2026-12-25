@@ -733,9 +733,12 @@ void registerReadFocusPlaybackRegressionTests() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('READ-FOCUS-FIX-001 playback regression', () {
-    // Nằm TRONG group này vì workflow lọc bằng --plain-name; nếu đăng ký ngoài
-    // group, job xanh nhưng audit geometry bị filter loại.
-    read_edge_audit.registerReadEdgeAudit001Tests();
     registerReadFocusPlaybackRegressionTests();
+  });
+  // Tiền tố giống group Focus để --plain-name vẫn chọn audit, nhưng KHÔNG nằm
+  // trong group có setUp/tearDown của playback suite. Hai group riêng giúp
+  // translation service và Hive của mỗi suite không ảnh hưởng lẫn nhau.
+  group('READ-FOCUS-FIX-001 playback regression / READ-EDGE-AUDIT-001', () {
+    read_edge_audit.registerReadEdgeAudit001Tests();
   });
 }

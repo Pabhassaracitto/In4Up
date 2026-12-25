@@ -394,11 +394,36 @@ class VieneuRenderService {
             remaining: remaining, reused: reused);
       }
 
-      // ── 2. Ghép thành một WAV + mốc thời gian ─────────────────────────
+      // ── 2. Đặt chỗ bộ đầu ra + ghép WAV trong thư mục job ─────────────
+      // THƯ-43 vòng 3: đặt chỗ ĐỘC QUYỀN cả bộ audio+.lrc+.srt trước khi ghi
+      // gì ra thư mục đích; bản ghép nằm trong thư mục job riêng. Kiểm-trước-
+      // ghi-sau và ghi thẳng bằng `-y`/`writeAsString` lên tên chưa đặt chỗ
+      // đều có thể ghi đè/xoá file người dùng khác đã tạo ở giữa chừng.
       report(VieneuRenderPhase.assembling, chunks.length, chunks.length, reused: reused);
       await outputDir.create(recursive: true);
-      final baseName = await _uniqueBaseName(outputDir, sanitizeRenderTitle(title));
-      final wavPath = p.join(outputDir.path, '$baseName.wav');
+      final ({String baseName, File audio, File lrc, File srt}) reserved;
+      try {
+        reserved = await reserveRenderOutputs(
+          dir: outputDir,
+          stem: sanitizeRenderTitle(title),
+          audioExt: format.name,
+        );
+      } on FileSystemException {
+        throw const VieneuRenderException(
+            'Không ghi được file bản đọc — thử lại.');
+      }
+      final baseName = reserved.baseName;
+      Future<void> discardReserved() async {
+        // Chỉ xoá đúng các placeholder do lượt này đặt chỗ (kể cả khi đã
+        // được chép đầy đủ ở bước phát hành hỏng giữa chừng bên dưới).
+        for (final f in [reserved.audio, reserved.lrc, reserved.srt]) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
+
+      final wavPath = p.join(jobDir.path, 'assembled.wav');
       final durations = await assembleRenderWav(chunkPaths, wavPath);
       final cues = buildRenderCues(chunks, durations);
       final totalMs = durations.fold<int>(0, (a, d) => a + d) +
@@ -406,61 +431,68 @@ class VieneuRenderService {
 
       // ── 3. Mã hoá ĐÚNG định dạng đã chọn (THƯ-43 vòng 2) ──────────────
       // Không có đường rơi định dạng: thiếu FFmpeg/encoder hỏng ⇒ ném lỗi
-      // phân biệt nguyên nhân bên dưới, giữ bản WAV đã ghép tại [wavPath]
-      // và thư mục job — người dùng chọn M4A/WAV (hoặc cài FFmpeg) rồi bấm
-      // tạo lại sẽ đi tiếp từ các đoạn đã có, không mất công tổng hợp.
+      // phân biệt nguyên nhân bên dưới, giữ bản WAV đã ghép trong thư mục
+      // job — người dùng chọn M4A/WAV (hoặc cài FFmpeg) rồi bấm tạo lại sẽ
+      // đi tiếp từ các đoạn đã có, không mất công tổng hợp. File mã hoá nằm
+      // trong thư mục job (`_encode` dùng `-y` chỉ lên file job sở hữu).
       report(VieneuRenderPhase.encoding, chunks.length, chunks.length, reused: reused);
       final encoded = await _encode(
-          wavPath, outputDir.path, baseName, format, cancel, totalMs);
+          wavPath, jobDir.path, 'encoded', format, cancel, totalMs);
       if (encoded.cancelled) {
+        await discardReserved();
         throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
       }
       if (encoded.failMessage != null) {
+        await discardReserved();
         throw VieneuRenderException(encoded.failMessage!,
-            detail: p.basename(wavPath));
+            detail: reserved.audio.path);
       }
       if (cancel?.isCancelled ?? false) {
-        // Huỷ đến đúng lúc mã hoá xong: dọn file do job vừa tạo, giữ WAV ghép.
+        // Huỷ đến đúng lúc mã hoá xong: dọn file tạm do job vừa tạo + bộ
+        // đặt chỗ, giữ WAV ghép trong thư mục job.
         if (encoded.path != null && encoded.path != wavPath) {
           try {
             await File(encoded.path!).delete();
           } catch (_) {}
         }
+        await discardReserved();
         throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
       }
-      final audioPath = encoded.path!;
+      final encodedTemp = encoded.path!;
 
-      // ── 4. Phụ đề cạnh file nghe (tab Nghe tự nhận `.lrc` cùng tên) ────
-      final audioBase = p.join(outputDir.path, p.basenameWithoutExtension(audioPath));
-      final lrcPath = '$audioBase.lrc';
-      final srtPath = '$audioBase.srt';
+      // ── 4. Phát hành: chép audio + phụ đề vào chỗ đã đặt chỗ ──────────
+      // (tab Nghe tự nhận `.lrc` cùng tên cạnh file nghe). Hỏng ở bất kỳ
+      // bước nào ⇒ thu hồi TOÀN BỘ bộ đã đặt chỗ, giữ WAV ghép + jobDir.
+      final audioPath = reserved.audio.path;
+      final lrcPath = reserved.lrc.path;
+      final srtPath = reserved.srt.path;
+      if (!await publishAudioToReserved(
+          reserved: reserved.audio, tempPath: encodedTemp)) {
+        await discardReserved();
+        throw const VieneuRenderException(
+            'Không ghi được file bản đọc — thử lại.');
+      }
       try {
-        await File(lrcPath).writeAsString(buildLrc(cues, title: title), flush: true);
-        await File(srtPath).writeAsString(buildSrt(cues), flush: true);
-      } catch (e) {
-        // Ghi phụ đề hỏng ⇒ thu hồi file nghe job vừa tạo + sidecar dở dang,
-        // giữ WAV ghép + jobDir — không để lại kết quả nửa vời.
-        if (audioPath != wavPath) {
-          try {
-            await File(audioPath).delete();
-          } catch (_) {}
+        final lrcTemp = File(p.join(jobDir.path, 'sidecar.lrc'));
+        final srtTemp = File(p.join(jobDir.path, 'sidecar.srt'));
+        await lrcTemp.writeAsString(buildLrc(cues, title: title), flush: true);
+        await srtTemp.writeAsString(buildSrt(cues), flush: true);
+        final lrcOk = await publishAudioToReserved(
+            reserved: reserved.lrc, tempPath: lrcTemp.path);
+        final srtOk = lrcOk &&
+            await publishAudioToReserved(
+                reserved: reserved.srt, tempPath: srtTemp.path);
+        if (!lrcOk || !srtOk) {
+          throw StateError('publish sidecar failed');
         }
-        try {
-          await File(lrcPath).delete();
-        } catch (_) {}
-        try {
-          await File(srtPath).delete();
-        } catch (_) {}
+      } catch (e) {
+        await discardReserved();
         throw VieneuRenderException('Không ghi được phụ đề cho bản đọc — thử lại.',
             detail: e.toString());
       }
 
-      // Xong hẳn ⇒ dọn WAV trung gian + thư mục job (đoạn đã nằm trong file nghe).
-      if (audioPath != wavPath) {
-        try {
-          await File(wavPath).delete();
-        } catch (_) {}
-      }
+      // Xong hẳn ⇒ dọn thư mục job (đoạn + bản ghép + file tạm đã nằm trong
+      // bộ đầu ra đã phát hành).
       try {
         await jobDir.delete(recursive: true);
       } catch (_) {}
@@ -713,16 +745,47 @@ class VieneuRenderService {
     }
   }
 
-  static Future<String> _uniqueBaseName(Directory dir, String base) async {
-    var candidate = base;
-    var n = 2;
-    bool taken(String name) => const ['mp3', 'm4a', 'wav']
-        .any((ext) => File(p.join(dir.path, '$name.$ext')).existsSync());
-    while (taken(candidate)) {
-      candidate = '$base ($n)';
-      n++;
+  /// Đặt chỗ ĐỘC QUYỀN toàn bộ đầu ra của một bản đọc (audio + `.lrc` +
+  /// `.srt` cùng stem) trong [dir] (THƯ-43 vòng 3).
+  ///
+  /// Thay cách cũ "kiểm tên trống rồi ghi thẳng": ứng viên stem được thử
+  /// bằng cách TẠO ĐỘC QUYỀN cả ba placeholder (`exclusive: true`); va chạm
+  /// ở bất kỳ file nào ⇒ dọn đúng các placeholder lượt này vừa tạo rồi thử
+  /// stem kế tiếp (`<stem> (2)`, `(3)`…). File người dùng đã có (kể cả chỉ
+  /// một sidecar `.lrc` lạc) không bao giờ bị ghi đè hay xoá. Hết [maxTries]
+  /// stem ⇒ ném [FileSystemException].
+  @visibleForTesting
+  static Future<({String baseName, File audio, File lrc, File srt})>
+      reserveRenderOutputs({
+    required Directory dir,
+    required String stem,
+    required String audioExt,
+    int maxTries = 1000,
+  }) async {
+    for (var n = 1; n <= maxTries; n++) {
+      final base = n == 1 ? stem : '$stem ($n)';
+      final created = <File>[];
+      try {
+        final audio = await File(p.join(dir.path, '$base.$audioExt'))
+            .create(exclusive: true);
+        created.add(audio);
+        final lrc =
+            await File(p.join(dir.path, '$base.lrc')).create(exclusive: true);
+        created.add(lrc);
+        final srt =
+            await File(p.join(dir.path, '$base.srt')).create(exclusive: true);
+        created.add(srt);
+        return (baseName: base, audio: audio, lrc: lrc, srt: srt);
+      } on FileSystemException {
+        for (final f in created) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
     }
-    return candidate;
+    throw FileSystemException(
+        'Không đặt được bộ tên file trống (đã thử $maxTries tên)', dir.path);
   }
 
   /// Ghép các WAV đoạn thành [outPath] (ghi tuần tự, không giữ cả bài trong

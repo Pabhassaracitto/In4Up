@@ -319,6 +319,7 @@ void main() {
         nowEpochMs: 1764064800000,
       );
 
+      expect(snapshot.labels.spotlightHeader, 'TỪ VỰNG NỔI BẬT');
       final encoded = snapshot.toEncodedJson();
       final utf8Bytes = utf8.encode(encoded);
       expect(utf8Bytes.length, lessThanOrEqualTo(WidgetSnapshot.maxEncodedBytes));

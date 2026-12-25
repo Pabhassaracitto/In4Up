@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/utils/system_bars.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:in4up/l10n/app_localizations.dart';
@@ -27,6 +28,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/surface_tone.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
+import 'features/pdf_reader/diagnostics/pdf_diagnostics.dart';
 import 'features/mascot/mascot_proactive_service.dart';
 import 'features/shadowing/providers/shadowing_provider.dart';
 import 'firebase_options.dart';
@@ -53,6 +55,8 @@ import 'services/firebase_rest_auth.dart';
 import 'services/linux_media_backends.dart';
 import 'screens/read_mode/services/tts_service_impl.dart';
 import 'services/reader_display_settings.dart';
+import 'services/sync_account_guard.dart';
+import 'widgets/sync_account_notice.dart';
 import 'services/whisper_service.dart';
 
 // IN4-17 (XLAT-SCR-003): thư viện entrypoint của ENGINE NỀN
@@ -138,6 +142,7 @@ final Map<WhisperModelLevel, List<String>> _acceptedModelNames = {
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  PdfDiagnostics.install();
 
   // P1-1 (OPT-001) — khởi động chia phase (lazy-init):
   //  * Phase 0 (blocking, trước runApp): binding, media backend, Firebase,
@@ -174,6 +179,12 @@ Future<void> main(List<String> args) async {
   if (!Hive.isBoxOpen('vocab_sync_pending')) {
     await Hive.openBox<String>('vocab_sync_pending');
   }
+
+  // Issue #391: chưa biết dữ liệu trên máy thuộc tài khoản nào thì đồng bộ tạm
+  // dừng và hỏi. Phải nối TRƯỚC khi các provider nghe auth và bắt đầu đồng bộ.
+  installSyncAccountPrompt(DictDeepLinkRouter.instance.navigatorKey);
+  await SyncAccountGuard.instance
+      .noteRestoredSession(AuthService().currentUserInfo?.uid);
 
   // Linux: FlutterFire không có plugin native → khôi phục phiên đăng nhập qua
   // REST fallback (chạy nền, không block startup; authStateChanges sẽ phát
@@ -687,7 +698,8 @@ class _GlassFlagNotifier extends ChangeNotifier {
 }
 
 Widget _appBuilder(BuildContext context, Widget? child) {
-  return _clampedMediaQuery(context, child!);
+  applySystemBarsStyle();
+  return PdfDiagnosticOverlay(child: _clampedMediaQuery(context, child!));
 }
 
 Widget _clampedMediaQuery(BuildContext context, Widget? child) {

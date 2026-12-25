@@ -1,10 +1,236 @@
 import 'translation_ui_labels.dart';
 import 'design2_ui_labels.dart';
+import 'vieneu_voice_folder_ui_labels.dart';
 
 /// High-quality native strings for priority locales (en, hi, zh, zh_TW, si).
 /// Merged first in [AppUITranslations.translate] so Home/settings labels
 /// do not stay Vietnamese when the catalog is incomplete.
 const Map<String, Map<String, String>> priorityUiOverrides = {
+  ...vieneuVoiceFolderUiLabels,
+  'Xem yêu cầu xác nhận': {'en': 'Review confirmation', 'hi': 'पुष्टि का अनुरोध देखें', 'zh': '查看确认请求', 'zh_TW': '查看確認請求', 'si': 'තහවුරු කිරීමේ ඉල්ලීම බලන්න'},
+  'Chat': {'en': 'Chat', 'hi': 'चैट', 'zh': '聊天', 'zh_TW': '聊天', 'si': 'කතාබහ'},
+  'Cả hai': {'en': 'Both', 'hi': 'दोनों', 'zh': '两者', 'zh_TW': '兩者', 'si': 'දෙකම'},
+  'Nhân vật': {'en': 'Character', 'hi': 'पात्र', 'zh': '角色', 'zh_TW': '角色', 'si': 'චරිතය'},
+  'Đổi nhân vật': {'en': 'Change character', 'hi': 'पात्र बदलें', 'zh': '切换角色', 'zh_TW': '切換角色', 'si': 'චරිතය වෙනස් කරන්න'},
+  'Đầu chính diện · chuyển động thử nghiệm': {
+    'en': 'Front-facing head · experimental animation',
+    'hi': 'सामने से सिर · प्रयोगात्मक गति',
+    'zh': '正面头部 · 实验性动画',
+    'zh_TW': '正面頭部 · 實驗性動畫',
+    'si': 'ඉදිරිපස හිස · පරීක්ෂණ චලනය',
+  },
+  'Sen ngọc–nước': {
+    'en': 'Jade–water lotus',
+    'hi': 'जेड–जल कमल',
+    'zh': '翡翠水莲',
+    'zh_TW': '翡翠水蓮',
+    'si': 'ජේඩ්–දිය නෙළුම',
+  },
+  'Thử nghiệm': {
+    'en': 'Experimental',
+    'hi': 'प्रयोगात्मक',
+    'zh': '实验性',
+    'zh_TW': '實驗性',
+    'si': 'පර්යේෂණාත්මක',
+  },
+  'Chuyển động thử nghiệm · cần kiểm tra': {
+    'en': 'Experimental animation · needs review',
+    'hi': 'प्रयोगात्मक गति · जाँच आवश्यक',
+    'zh': '实验性动画 · 需检查',
+    'zh_TW': '實驗性動畫 · 需檢查',
+    'si': 'පරීක්ෂණ චලනය · පරීක්ෂා කළ යුතුයි',
+  },
+  'Chuyển động thử nghiệm · chưa kiểm tra trên thiết bị': {
+    'en': 'Experimental animation · not device-tested',
+    'hi': 'प्रयोगात्मक गति · डिवाइस पर जाँच नहीं हुई',
+    'zh': '实验性动画 · 尚未在设备上检查',
+    'zh_TW': '實驗性動畫 · 尚未在裝置上檢查',
+    'si': 'පරීක්ෂණ චලනය · උපාංගයේ පරීක්ෂා කර නැත',
+  },
+  'Gia sư trong preview': {
+    'en': 'Preview tutors',
+    'hi': 'पूर्वावलोकन के शिक्षक',
+    'zh': '预览中的导师',
+    'zh_TW': '預覽中的導師',
+    'si': 'පෙරදසුනේ ගුරුවරු',
+  },
+  'Linh vật trong preview': {
+    'en': 'Preview mascots',
+    'hi': 'पूर्वावलोकन के शुभंकर',
+    'zh': '预览中的吉祥物',
+    'zh_TW': '預覽中的吉祥物',
+    'si': 'පෙරදසුනේ සුරතල් චරිත',
+  },
+  'Dáng cá In4Up': {
+    'en': 'In4Up fish versions',
+    'hi': 'In4Up मछली के रूप',
+    'zh': 'In4Up 鱼造型',
+    'zh_TW': 'In4Up 魚造型',
+    'si': 'In4Up මාළු හැඩ',
+  },
+  'Ảnh cũ để đối chiếu · chưa xác nhận chính xác là bản không đuôi': {
+    'en': 'Older comparison image · not confirmed to be the tailless version',
+    'hi': 'तुलना के लिए पुरानी तस्वीर · बिना पूँछ वाला संस्करण होने की पुष्टि नहीं',
+    'zh': '旧图仅供比较 · 尚未确认是否为无尾版本',
+    'zh_TW': '舊圖僅供比較 · 尚未確認是否為無尾版本',
+    'si': 'සැසඳීමට පැරණි රූපය · වලිගය නැති අනුවාදය බව තහවුරු කර නැත',
+  },
+  'Ảnh tĩnh': {
+    'en': 'Static image',
+    'hi': 'स्थिर चित्र',
+    'zh': '静态图像',
+    'zh_TW': '靜態圖像',
+    'si': 'නිශ්චල රූපය',
+  },
+  'Chưa hiệu chỉnh chuyển động miệng': {
+    'en': 'Mouth animation not calibrated',
+    'hi': 'मुँह की गति अभी समायोजित नहीं है',
+    'zh': '嘴部动画尚未校准',
+    'zh_TW': '嘴部動畫尚未校準',
+    'si': 'මුඛ චලනය තවම සකසා නැත',
+  },
+  'Ảnh tĩnh · chưa hiệu chỉnh chuyển động miệng': {
+    'en': 'Static image · mouth animation not calibrated',
+    'hi': 'स्थिर चित्र · मुँह की गति अभी समायोजित नहीं है',
+    'zh': '静态图像 · 嘴部动画尚未校准',
+    'zh_TW': '靜態圖像 · 嘴部動畫尚未校準',
+    'si': 'නිශ්චල රූපය · මුඛ චලනය තවම සකසා නැත',
+  },
+  'Khung chân dung': {
+    'en': 'Portrait framing',
+    'hi': 'पोर्ट्रेट फ़्रेम',
+    'zh': '肖像构图',
+    'zh_TW': '肖像構圖',
+    'si': 'ආලේඛ්‍ය රාමුව',
+  },
+  'Chỉ đầu': {
+    'en': 'Head only',
+    'hi': 'केवल सिर',
+    'zh': '仅头部',
+    'zh_TW': '僅頭部',
+    'si': 'හිස පමණයි',
+  },
+  'Đầu & cổ': {
+    'en': 'Head and neck',
+    'hi': 'सिर और गर्दन',
+    'zh': '头部和颈部',
+    'zh_TW': '頭部和頸部',
+    'si': 'හිස සහ බෙල්ල',
+  },
+  'Đầu & ngực': {
+    'en': 'Head and bust',
+    'hi': 'सिर और ऊपरी धड़',
+    'zh': '头部和胸像',
+    'zh_TW': '頭部和胸像',
+    'si': 'හිස සහ උඩුකය',
+  },
+  'Khung thu phóng minh họa; cần kiểm tra từng chân dung.': {
+    'en': 'Illustrative zoom; each portrait needs visual review.',
+    'hi': 'यह केवल उदाहरणात्मक ज़ूम है; हर पोर्ट्रेट की जाँच ज़रूरी है।',
+    'zh': '缩放仅供示意；每张肖像都需检查。',
+    'zh_TW': '縮放僅供示意；每張肖像都需檢查。',
+    'si': 'විශාලනය නිදර්ශනයක් පමණි; එක් එක් රූපය පරීක්ෂා කළ යුතුයි.',
+  },
+  'Phiên bản sen': {
+    'en': 'Lotus versions',
+    'hi': 'कमल के संस्करण',
+    'zh': '莲花版本',
+    'zh_TW': '蓮花版本',
+    'si': 'නෙළුම් අනුවාද',
+  },
+  'Sen ngọc cũ': {
+    'en': 'Original jade lotus',
+    'hi': 'मूल जेड कमल',
+    'zh': '原版翡翠莲花',
+    'zh_TW': '原版翡翠蓮花',
+    'si': 'මුල් ජේඩ් නෙළුම',
+  },
+  'Sen nước cũ': {
+    'en': 'Original water lotus',
+    'hi': 'मूल जल कमल',
+    'zh': '原版水莲花',
+    'zh_TW': '原版水蓮花',
+    'si': 'මුල් දිය නෙළුම',
+  },
+  'Phiên bản cũ': {
+    'en': 'Earlier version',
+    'hi': 'पुराना संस्करण',
+    'zh': '旧版本',
+    'zh_TW': '舊版本',
+    'si': 'පෙර අනුවාදය',
+  },
+  'Bản ngọc trước dung hợp': {
+    'en': 'Jade version before fusion',
+    'hi': 'संयुक्त रूप से पहले का जेड संस्करण',
+    'zh': '融合前的翡翠版本',
+    'zh_TW': '融合前的翡翠版本',
+    'si': 'එක් කිරීමට පෙර ජේඩ් අනුවාදය',
+  },
+  'Bản nước trước dung hợp': {
+    'en': 'Water version before fusion',
+    'hi': 'संयुक्त रूप से पहले का जल संस्करण',
+    'zh': '融合前的水版本',
+    'zh_TW': '融合前的水版本',
+    'si': 'එක් කිරීමට පෙර ජල අනුවාදය',
+  },
+  'Trò chuyện mặt đối mặt': {
+    'en': 'Face-to-face conversation',
+    'hi': 'आमने-सामने बातचीत',
+    'zh': '面对面聊天',
+    'zh_TW': '面對面聊天',
+    'si': 'මුහුණට මුහුණ කතාබහ',
+  },
+  'Trở về chat thường': {
+    'en': 'Return to chat',
+    'hi': 'सामान्य चैट पर लौटें',
+    'zh': '返回普通聊天',
+    'zh_TW': '返回一般聊天',
+    'si': 'සාමාන්‍ය කතාබහට ආපසු යන්න',
+  },
+  'Thu chat': {
+    'en': 'Hide chat',
+    'hi': 'चैट छिपाएँ',
+    'zh': '收起聊天',
+    'zh_TW': '收合聊天',
+    'si': 'කතාබහ සඟවන්න',
+  },
+  'Mở chat': {
+    'en': 'Show chat',
+    'hi': 'चैट दिखाएँ',
+    'zh': '显示聊天',
+    'zh_TW': '顯示聊天',
+    'si': 'කතාබහ පෙන්වන්න',
+  },
+  'Giao diện cũ': {
+    'en': 'Previous appearance',
+    'hi': 'पुराना रूप',
+    'zh': '旧版外观',
+    'zh_TW': '舊版外觀',
+    'si': 'පෙර පෙනුම',
+    'my': 'ယခင်ပုံစံ',
+    'th': 'รูปแบบเดิม',
+    'ja': '以前の表示',
+  },
+  'Loại mục (gợi ý theo vùng chữ; có thể đổi)': {
+    'en': 'Entry type (suggested from selection; changeable)',
+    'hi': 'चयन के आधार पर सुझाया प्रकार (बदल सकते हैं)',
+    'zh': '根据所选文本建议的类型（可更改）',
+    'zh_TW': '依所選文字建議的類型（可變更）',
+    'si': 'තෝරාගත් පෙළ අනුව යෝජිත වර්ගය (වෙනස් කළ හැක)',
+    'my': 'ရွေးထားသောစာသားအလိုက် အကြံပြုအမျိုးအစား (ပြောင်းနိုင်သည်)',
+    'th': 'ประเภทที่แนะนำจากข้อความที่เลือก (เปลี่ยนได้)',
+    'ja': '選択範囲からの候補（変更できます）',
+  },
+  'Cụm/câu được lưu và ôn như mục riêng; không đổi đánh giá từng từ.': {
+    'en': 'Phrases and sentences are saved and reviewed separately; word ratings stay unchanged.',
+    'hi': 'वाक्यांश और वाक्य अलग सहेजे व दोहराए जाते हैं; शब्दों की रेटिंग नहीं बदलती।',
+    'zh': '短语和句子会单独保存与复习；不会更改单词评分。',
+    'zh_TW': '片語和句子會個別儲存與複習；不會更改单字評分。',
+    'si': 'වාක්‍ය ඛණ්ඩ සහ වාක්‍ය වෙන වෙනම සුරකිමින් පුහුණු වේ; වචන ලකුණු වෙනස් නොවේ.',
+    'my': 'စကားစုနှင့်ဝါကျများကို သီးခြားသိမ်းဆည်းလေ့ကျင့်ပြီး စကားလုံးအမှတ်များ မပြောင်းပါ။',
+    'th': 'บันทึกและทบทวนวลีหรือประโยคแยกกัน โดยไม่เปลี่ยนคะแนนของแต่ละคำ',
+    'ja': '句や文は個別に保存・復習され、単語の評価は変わりません。',
+  },
   ...translationUiOverrides,
   ...design2UiLabels,
   // PSRC-22: Memory Garden ratings and review feedback.
@@ -433,13 +659,6 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '下载音色',
     'zh_TW': '下載音色',
     'si': 'හඬ බාගන්න',
-  },
-  'Sẵn sàng': {
-    'en': 'Ready',
-    'hi': 'तैयार',
-    'zh': '就绪',
-    'zh_TW': '就緒',
-    'si': 'සූදානම්',
   },
   'Chưa tải': {
     'en': 'Not downloaded',
@@ -958,18 +1177,26 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '收起其他語言',
     'si': 'අමතර භාෂා සඟවන්න',
   },
-  'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.':
-      {
+  // PIPER-SRC-001 — Sinhala ĐÃ có giọng thật trên piper-voices (kiểm
+  // 2026-12-09: `si_LK-google-medium`). Chuỗi cũ "Sinhala is not in this
+  // catalog yet" là SAI và đã được thay; đủ en + 7 locale ưu tiên.
+  'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).': {
     'en':
-        'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.',
-    'hi':
-        'प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। और भाषाएँ नीचे। स्रोत: HuggingFace rhasspy/piper-voices। सिंहला अभी कैटलॉग में नहीं।',
+        'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).',
     'zh':
-        '优先：越南语、英语、中文、印地语。更多语言在下方。来源：HuggingFace rhasspy/piper-voices（先试 k2-fsa）。僧伽罗语暂未收录。',
+        '优先：越南语、英语、中文、印地语。更多语言见下方。来源：HuggingFace rhasspy/piper-voices（优先 k2-fsa 整合包）。僧伽罗语（si_LK）现已收录——在“更多语言”中展开僧伽罗语即可下载 si_LK-google-medium（约 77 MB）。',
     'zh_TW':
-        '優先：越南語、英語、中文、印地語。更多語言在下方。來源：HuggingFace rhasspy/piper-voices（先試 k2-fsa）。僧伽羅語暫未收錄。',
+        '優先：越南語、英語、中文、印地語。更多語言見下方。來源：HuggingFace rhasspy/piper-voices（優先 k2-fsa 整合包）。僧伽羅語（si_LK）現已收錄——在「更多語言」中展開僧伽羅語即可下載 si_LK-google-medium（約 77 MB）。',
+    'hi':
+        'प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। नीचे और भाषाएँ। स्रोत: HuggingFace rhasspy/piper-voices (पहले k2-fsa bundle)। सिंहली (si_LK) अब इस सूची में है — “और भाषाएँ” में सिंहली खोलकर si_LK-google-medium (~77 MB) डाउनलोड करें।',
     'si':
-        'ප්‍රමුඛතාව: වියට්නාම, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහත. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices. සිංහල තවම නැත.',
+        'ප්‍රමුඛතාව: වියට්නාම්, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහළින්. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices (k2-fsa bundle මුලින්). සිංහල (si_LK) දැන් මෙම නාමාවලියේ ඇත — “තවත් භාෂා” යටතේ සිංහල විවෘත කර si_LK-google-medium (~77 MB) බාගන්න.',
+    'my':
+        'ဦးစားပေး − ဗီယက်နမ်၊ အင်္ဂလိပ်၊ တရုတ်၊ ဟိန္ဒီ။ နောက်ထပ် ဘာသာစကားများ အောက်တွင်။ ရင်းမြစ် − HuggingFace rhasspy/piper-voices (k2-fsa bundle အရင်)။ သီဟိုဠ် (si_LK) ယခု ဤစာရင်းတွင် ပါပြီ — “ဘာသာစကား ပိုမို” အောက်တွင် သီဟိုဠ်ကို ဖွင့်၍ si_LK-google-medium (~77 MB) ဒေါင်းလုဒ်လုပ်ပါ။',
+    'th':
+        'ลำดับความสำคัญ: เวียดนาม อังกฤษ จีน ฮินดี ภาษาอื่นด้านล่าง แหล่งที่มา: HuggingFace rhasspy/piper-voices (ใช้ชุด k2-fsa ก่อน) ตอนนี้มีภาษาสิงหล (si_LK) ในแคตตาล็อกแล้ว — เปิดสิงหลใน “ภาษาเพิ่มเติม” เพื่อดาวน์โหลด si_LK-google-medium (~77 MB)',
+    'ja':
+        '優先: ベトナム語・英語・中国語・ヒンディー語。他の言語は下に。出典: HuggingFace rhasspy/piper-voices（k2-fsaバンドル優先）。シンハラ語（si_LK）を収録しました — 「その他の言語」でシンハラ語を開き、si_LK-google-medium（約 77MB）をダウンロードできます。',
   },
   'en_US-libritts_r-medium (Anh, nữ)': {
     'en': 'en_US-libritts_r-medium (English, female)',
@@ -6673,6 +6900,18 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     "zh_TW": "Piper 暫無這些語言的母語語音",
     "si": "මෙම භාෂා සඳහා Piper ස්වදේශීය හඬක් නැත",
   },
+  // PIPER-SRC-001 — ghi chú cuối sheet tải giọng: ngày kiểm phải khớp
+  // `PiperVoiceCatalog` (2026-12-09); Sinhala KHÔNG còn trong danh sách này.
+  'Piper chưa có giọng bản xứ cho các ngôn ngữ dưới đây (khảo sát rhasspy/piper-voices 2026-12-09). Hãy dùng Edge TTS/giọng hệ thống, hoặc tự import model tương thích — đừng tải nhầm giọng của ngôn ngữ khác.': {
+    'en': 'Piper has no native voice for the languages below (surveyed rhasspy/piper-voices 2026-12-09). Use Edge TTS/a system voice, or import a compatible model yourself — do not download a voice in another language by mistake.',
+    'zh': 'Piper 暂无下列语言的母语语音（2026-12-09 复查 rhasspy/piper-voices）。请改用 Edge TTS/系统语音，或自行导入兼容模型——切勿误下其他语言的语音。',
+    'zh_TW': 'Piper 暫無下列語言的母語語音（2026-12-09 複查 rhasspy/piper-voices）。請改用 Edge TTS/系統語音，或自行匯入相容模型——切勿誤下其他語言的語音。',
+    'hi': 'नीचे दी गई भाषाओं के लिए Piper का मूल स्वर नहीं है (rhasspy/piper-voices की 2026-12-09 को जाँच)। Edge TTS/सिस्टम आवाज़ इस्तेमाल करें, या खुद संगत मॉडल आयात करें — किसी दूसरी भाषा की आवाज़ गलती से डाउनलोड न करें।',
+    'si': 'පහත භාෂා සඳහා Piper ස්වදේශීය හඬක් නැත (rhasspy/piper-voices 2026-12-09 නැවත පරීක්ෂාව). Edge TTS/පද්ධති හඬ භාවිත කරන්න, නැතහොත් ගැළපෙන මාදිලියක් ඔබම ආනයනය කරන්න — වෙනත් භාෂාවක හඬක් වැරදීමෙන් බාගන්න එපා.',
+    'my': 'အောက်ပါ ဘာသာစကားများအတွက် Piper ၏ မူရင်းအသံ မရှိပါ (rhasspy/piper-voices ကို 2026-12-09 တွင် ပြန်စစ်သည်)။ Edge TTS/စနစ်အသံ သုံးပါ၊ သို့မဟုတ် ကိုက်ညီသော မော်ဒယ်ကို ကိုယ်တိုင်တင်သွင်းပါ — အခြားဘာသာစကား အသံကို မှားယွင်းမဒေါင်းလုဒ်ပါနှင့်။',
+    'th': 'Piper ยังไม่มีเสียงเจ้าของภาษาสำหรับภาษาด้านล่าง (ตรวจ rhasspy/piper-voices อีกครั้ง 2026-12-09) ใช้ Edge TTS/เสียงของระบบ หรือนำเข้าโมเดลที่เข้ากันเอง — อย่าดาวน์โหลดเสียงภาษาอื่นโดยพลาด',
+    'ja': '以下の言語には Piper のネイティブ音声がありません（rhasspy/piper-voices を 2026-12-09 に再確認）。Edge TTS やシステム音声を使うか、互換モデルを自分でインポートしてください — 別言語の音声を誤ってダウンロードしないでください。',
+  },
   // PSRC-275 — báo khi bấm "Lặp câu tiếp" ở câu cuối của bài.
   "Đây là câu cuối của bài — không còn câu tiếp theo để lặp.": {
     "en": "This is the last sentence — there is no next sentence to repeat.",
@@ -10826,5 +11065,140 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '撤回分享的副本',
     'zh_TW': '撤回分享的副本',
     'si': 'බෙදාගත් පිටපත ආපසු ගන්න',
+  },
+  // ICONIZE-001d — toggle "Icon hóa" + sheet mật độ trong panel dịch Tab Đọc.
+  'Icon hóa — nhấn giữ để chỉnh mật độ': {
+    'en': 'Iconize — long-press to adjust density',
+    'hi': 'आइकन मोड — घनत्व बदलने के लिए देर तक दबाएँ',
+    'zh': '图标化 — 长按调整密度',
+    'zh_TW': '圖示化 — 長按調整密度',
+    'si': 'අයිකන මාදිලිය — ඝනත්වය වෙනස් කිරීමට දිගට ඔබන්න',
+  },
+  'Icon hóa tạm tắt do lỗi dữ liệu': {
+    'en': 'Iconize is temporarily off due to a data error',
+    'hi': 'डेटा त्रुटि के कारण आइकन मोड अस्थायी रूप से बंद है',
+    'zh': '因数据错误，图标化已暂时关闭',
+    'zh_TW': '因資料錯誤，圖示化已暫時關閉',
+    'si': 'දත්ත දෝෂයක් නිසා අයිකන මාදිලිය තාවකාලිකව අක්‍රියයි',
+  },
+  'Mật độ icon': {
+    'en': 'Icon density',
+    'hi': 'आइकन घनत्व',
+    'zh': '图标密度',
+    'zh_TW': '圖示密度',
+    'si': 'අයිකන ඝනත්වය',
+  },
+  'Thấp — khoảng 18% từ': {
+    'en': 'Low — about 18% of words',
+    'hi': 'कम — लगभग 18% शब्द',
+    'zh': '低 — 约 18% 的词',
+    'zh_TW': '低 — 約 18% 的詞',
+    'si': 'අඩු — වචනවලින් 18%ක් පමණ',
+  },
+  'Vừa — khoảng 32% từ': {
+    'en': 'Medium — about 32% of words',
+    'hi': 'मध्यम — लगभग 32% शब्द',
+    'zh': '中 — 约 32% 的词',
+    'zh_TW': '中 — 約 32% 的詞',
+    'si': 'මධ්‍යම — වචනවලින් 32%ක් පමණ',
+  },
+  'Cao — khoảng 48% từ': {
+    'en': 'High — about 48% of words',
+    'hi': 'अधिक — लगभग 48% शब्द',
+    'zh': '高 — 约 48% 的词',
+    'zh_TW': '高 — 約 48% 的詞',
+    'si': 'වැඩි — වචනවලින් 48%ක් පමණ',
+  },
+  'Icon hóa cả bản dịch': {
+    'en': 'Iconize the translation too',
+    'hi': 'अनुवाद को भी आइकन में बदलें',
+    'zh': '同时图标化译文',
+    'zh_TW': '同時圖示化譯文',
+    'si': 'පරිවර්තනයද අයිකන බවට හරවන්න',
+  },
+  'Mặc định tắt — bản dịch là chỗ dựa nghĩa.': {
+    'en': 'Off by default — the translation is your anchor for meaning.',
+    'hi': 'डिफ़ॉल्ट रूप से बंद — अनुवाद ही अर्थ का सहारा है।',
+    'zh': '默认关闭 — 译文是理解意思的依靠。',
+    'zh_TW': '預設關閉 — 譯文是理解意思的依靠。',
+    'si': 'පෙරනිමියෙන් අක්‍රියයි — අරුත සඳහා පරිවර්තනය ඔබේ ආධාරකයයි.',
+  },
+  'Chỉ từ cụ thể, dễ hình dung mới được thay bằng icon — không chắc thì giữ chữ. Chạm icon để xem lại từ gốc.': {
+    'en': 'Only concrete, easy-to-picture words are replaced with icons — when unsure, the text stays. Tap an icon to see the original word.',
+    'hi': 'केवल ठोस, कल्पना में आसान शब्द ही आइकन से बदले जाते हैं — संदेह होने पर शब्द ही रहता है। मूल शब्द देखने के लिए आइकन पर टैप करें।',
+    'zh': '只有具体、易于想象的词才会被替换为图标 — 不确定时保留文字。点按图标可查看原词。',
+    'zh_TW': '只有具體、易於想像的詞才會被替換為圖示 — 不確定時保留文字。點按圖示可查看原詞。',
+    'si': 'සංයුක්ත, සිතින් මැවීමට පහසු වචන පමණක් අයිකනවලින් ආදේශ වේ — අවිනිශ්චිත නම් අකුරු රැඳේ. මුල් වචනය බැලීමට අයිකනය තට්ටු කරන්න.',
+  },
+  // ICONIZE-001 (nghiệm thu HUB #355 mục 3) — ghi công trong app.
+  'Nguồn icon & giấy phép (Twemoji CC-BY 4.0)': {
+    'en': 'Icon sources & licenses (Twemoji CC-BY 4.0)',
+    'hi': 'आइकन स्रोत और लाइसेंस (Twemoji CC-BY 4.0)',
+    'zh': '图标来源与许可（Twemoji CC-BY 4.0）',
+    'zh_TW': '圖示來源與授權（Twemoji CC-BY 4.0）',
+    'si': 'අයිකන මූලාශ්‍ර සහ බලපත්‍ර (Twemoji CC-BY 4.0)',
+  },
+  'Ghi công — Icon hóa': {
+    'en': 'Credits — Iconize',
+    'hi': 'श्रेय — आइकन रूपांतरण',
+    'zh': '致谢 — 图标化',
+    'zh_TW': '致謝 — 圖示化',
+    'si': 'ස්තූතිය — අයිකනකරණය',
+  },
+  'Icon cảm xúc: Twemoji — © 2020 Twitter, Inc và cộng đồng đóng góp, duy trì bởi Jdecked; đồ họa phát hành theo giấy phép CC-BY 4.0.': {
+    'en': 'Emoji artwork: Twemoji — © 2020 Twitter, Inc and other contributors, maintained by Jdecked; graphics released under the CC-BY 4.0 license.',
+    'hi': 'इमोजी कला: Twemoji — © 2020 Twitter, Inc और अन्य योगदानकर्ता, Jdecked द्वारा अनुरक्षित; ग्राफ़िक्स CC-BY 4.0 लाइसेंस के अंतर्गत जारी।',
+    'zh': '表情图标：Twemoji — © 2020 Twitter, Inc 及其他贡献者，由 Jdecked 维护；图形依 CC-BY 4.0 许可发布。',
+    'zh_TW': '表情圖示：Twemoji — © 2020 Twitter, Inc 及其他貢獻者，由 Jdecked 維護；圖形依 CC-BY 4.0 授權發布。',
+    'si': 'ඉමෝජි චිත්‍ර: Twemoji — © 2020 Twitter, Inc සහ වෙනත් දායකයින්, Jdecked විසින් නඩත්තු කෙරේ; චිත්‍ර CC-BY 4.0 බලපත්‍රය යටතේ නිකුත් කර ඇත.',
+  },
+  'Độ cụ thể từ vựng: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, giấy phép CC-BY 4.0; từ loại từ Princeton WordNet 3.0.': {
+    'en': 'Word concreteness: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 licence; part-of-speech from Princeton WordNet 3.0.',
+    'hi': 'शब्द मूर्तता: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 लाइसेंस; शब्द-भेद Princeton WordNet 3.0 से।',
+    'zh': '词汇具体度：Lancaster Sensorimotor Norms——Lynott、Connell、Brysbaert、Brand 与 Carney（2020），Behavior Research Methods 52，CC-BY 4.0 许可；词性来自 Princeton WordNet 3.0。',
+    'zh_TW': '詞彙具體度：Lancaster Sensorimotor Norms——Lynott、Connell、Brysbaert、Brand 與 Carney（2020），Behavior Research Methods 52，CC-BY 4.0 授權；詞性來自 Princeton WordNet 3.0。',
+    'si': 'වචන සංයුක්තතාව: Lancaster Sensorimotor Norms — Lynott, Connell, Brysbaert, Brand & Carney (2020), Behavior Research Methods 52, CC-BY 4.0 බලපත්‍රය; පද වර්ග Princeton WordNet 3.0 වෙතින්.',
+  },
+  'Map từ sang emoji dẫn xuất lúc build từ Unicode CLDR (Unicode License v3) — dữ liệu CLDR không đóng gói trong app.': {
+    'en': 'Word-to-emoji mapping derived at build time from Unicode CLDR (Unicode License v3) — CLDR data is not bundled in the app.',
+    'hi': 'शब्द-से-इमोजी मैपिंग बिल्ड के समय Unicode CLDR (Unicode License v3) से व्युत्पन्न — CLDR डेटा ऐप में बंडल नहीं है।',
+    'zh': '词到 emoji 的映射在构建时派生自 Unicode CLDR（Unicode License v3）— CLDR 数据不打包进应用。',
+    'zh_TW': '詞到 emoji 的對應在建置時衍生自 Unicode CLDR（Unicode License v3）— CLDR 資料不打包進應用程式。',
+    'si': 'වචනයෙන් ඉමෝජියට සිතියම්ගත කිරීම build අවස්ථාවේ Unicode CLDR (Unicode License v3) වෙතින් ව්‍යුත්පන්නයි — CLDR දත්ත යෙදුමේ ඇසුරුම් නොකෙරේ.',
+  },
+  'Ảnh bạn tự gán cho từ vựng là của riêng bạn, chỉ lưu trên máy.': {
+    'en': 'Images you assign to vocabulary words are your own, stored on-device only.',
+    'hi': 'शब्दों के लिए आपकी जोड़ी गई छवियाँ आपकी अपनी हैं, केवल डिवाइस पर संग्रहीत।',
+    'zh': '你为词汇指定的图片属于你自己，仅保存在设备上。',
+    'zh_TW': '你為詞彙指定的圖片屬於你自己，僅保存在裝置上。',
+    'si': 'ඔබ වචනවලට පැවරූ රූප ඔබගේම ය, උපාංගයේ පමණක් ගබඩා වේ.',
+  },
+  'Trang Twemoji': {
+    'en': 'Twemoji page',
+    'hi': 'Twemoji पृष्ठ',
+    'zh': 'Twemoji 页面',
+    'zh_TW': 'Twemoji 頁面',
+    'si': 'Twemoji පිටුව',
+  },
+  'Giấy phép CC-BY 4.0': {
+    'en': 'CC-BY 4.0 license',
+    'hi': 'CC-BY 4.0 लाइसेंस',
+    'zh': 'CC-BY 4.0 许可',
+    'zh_TW': 'CC-BY 4.0 授權',
+    'si': 'CC-BY 4.0 බලපත්‍රය',
+  },
+  'Không mở được liên kết.': {
+    'en': 'Could not open the link.',
+    'hi': 'लिंक नहीं खोला जा सका।',
+    'zh': '无法打开链接。',
+    'zh_TW': '無法開啟連結。',
+    'si': 'සබැඳිය විවෘත කළ නොහැකි විය.',
+  },
+  'Mở cài đặt mật độ icon hóa': {
+    'en': 'Open iconize density settings',
+    'hi': 'आइकन घनत्व सेटिंग खोलें',
+    'zh': '打开图标化密度设置',
+    'zh_TW': '開啟圖示化密度設定',
+    'si': 'අයිකන ඝනත්ව සැකසුම් විවෘත කරන්න',
   },
 };

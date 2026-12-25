@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **338** dòng; **154** xong, **119** đang làm, **58** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1172** file Dart; **488.908** dòng trong `lib/`; **632** file `*_test.dart`.
-- **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
-- **32** module nghiệp vụ; **700 file** trong features; **7.822** dòng native; 30 workflow.
+- **1184** file Dart; **492.306** dòng trong `lib/`; **634** file `*_test.dart`.
+- **128** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
+- **33** module nghiệp vụ; **712 file** trong features; **7.822** dòng native; 30 workflow.
 - Lộ trình: **119** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -87,9 +87,9 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **338** dòng — ✅ **154** xong · 🔨 **119** đang làm · 📋 **58** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.41.0+53` (`versionCode 53` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
-| Quyết định kiến trúc | **127** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
+| Quyết định kiến trúc | **128** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1172** file Dart · **488.908** dòng trong `lib/` · **632** file `*_test.dart` |
+| Quy mô mã nguồn | **1184** file Dart · **492.306** dòng trong `lib/` · **634** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (20 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release), `pr_identity.yml` (danh tính mã việc + nhánh cho từng PR), `nam_cham.yml` (file nam châm: agent không được sửa README/KANBAN/workflow/chính các cổng) |
@@ -449,8 +449,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **127** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **632** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **128** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **634** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

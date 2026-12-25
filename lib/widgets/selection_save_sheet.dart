@@ -217,15 +217,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           _selectedRelated.contains(VocabContextLink.selectionKey(span)))
       .toList();
 
-  void _linkChosen(
+  List<WordEntry> _linkChosen(
     VocabularyProvider provider,
     WordEntry saved,
     String text,
     VocabContext? parentContext,
   ) {
     final selected = _chosenRelated;
-    if (selected.isEmpty) return;
-    provider.linkSelectedRelatedWords(
+    if (selected.isEmpty) return const [];
+    return provider.linkSelectedRelatedWords(
       parentId: saved.id,
       sentence: text,
       selected: selected,
@@ -374,9 +374,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (_imageUrl != null && _imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(saved.id, _imageUrl);
     }
-    final linkedCount = _chosenRelated.length;
+    final List<WordEntry> linked;
     try {
-      _linkChosen(
+      linked = _linkChosen(
         context.read<VocabularyProvider>(),
         saved,
         text,
@@ -386,12 +386,14 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       _showSaveFailed();
       return;
     }
-    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e: `addContextual` trả đồng bộ
-    // chỉ chứng minh entry đã vào bộ nhớ. Chỉ báo thành công sau khi các
-    // lượt ghi Hive hoàn tất THẬT; ghi lỗi thì giữ sheet mở + báo lỗi
-    // (entry vẫn còn trong bộ nhớ phiên này, ghi lại khi có dịp).
+    final linkedCount = linked.length;
+    // VOCAB-SAVE-AUDIT-001 + phản hồi HUB (PR #380): chỉ báo thành công sau
+    // khi lượt ghi của CHÍNH câu và các từ đã chọn hoàn tất THẬT. Ghi lỗi
+    // thì giữ sheet mở để thử lại — không ghi đè hợp đồng chờ Hive.
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+      entryIds: [saved.id, ...linked.map((entry) => entry.id)],
+    );
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -468,9 +470,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (details.imageUrl != null && details.imageUrl!.isNotEmpty) {
       context.read<VocabularyProvider>().updateImageUrl(entry.id, details.imageUrl);
     }
-    final linkedCount = _chosenRelated.length;
+    final List<WordEntry> linked;
     try {
-      _linkChosen(
+      linked = _linkChosen(
         context.read<VocabularyProvider>(),
         entry,
         text,
@@ -480,10 +482,13 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       _showSaveFailed();
       return;
     }
+    final linkedCount = linked.length;
 
     // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+      entryIds: [entry.id, ...linked.map((item) => item.id)],
+    );
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -532,7 +537,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     );
     // Chờ ghi Hive thật trước khi báo thành công (xem _saveWholeSelection).
     _saving = true;
-    final persisted = await VocabularyBridge.flushPendingWordSaves();
+    final persisted = await VocabularyBridge.flushPendingWordSaves(
+        entryIds: result.entryIds);
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

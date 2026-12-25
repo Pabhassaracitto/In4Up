@@ -1015,6 +1015,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// Các dòng sắp bị thay bằng nội dung khác ⇒ bỏ trạng thái đổi vai trong
   /// bộ nhớ (dấu đã lưu của tài liệu cũ được giữ).
   void _dropRoleSwapForNewLines() {
+    // XLAT-CACHE-AUDIT-001: các đường này không qua
+    // `resetTranslationForNewDocument` ⇒ lượt dịch cũ còn chạy sẽ ghi câu của
+    // tài liệu trước vào dòng mới.
+    abandonTranslationRun();
     dropRoleSwapState();
     _fullTextBeforeRoleSwap = null;
   }

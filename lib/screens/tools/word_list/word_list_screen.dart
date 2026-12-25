@@ -1744,7 +1744,7 @@ class _WordListScreenState extends State<WordListScreen> {
                             .where((span) => selected
                                 .contains(VocabContextLink.selectionKey(span)))
                             .toList();
-                        p.linkSelectedRelatedWords(
+                        final linked = p.linkSelectedRelatedWords(
                           parentId: parent.id,
                           sentence: parent.word,
                           selected: chosen,
@@ -1752,7 +1752,9 @@ class _WordListScreenState extends State<WordListScreen> {
                           language: parent.language,
                           topic: parent.topic,
                         );
-                        final ok = await p.flushPendingWordSaves();
+                        final ok = await p.flushPendingWordSaves(
+                          entryIds: [parent.id, ...linked.map((item) => item.id)],
+                        );
                         if (!ctx.mounted) return;
                         if (!ok) {
                           ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(

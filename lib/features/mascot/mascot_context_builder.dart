@@ -19,7 +19,12 @@ const int kMascotExcerptMaxChars = 500;
 /// sách hành động — nội dung AI, dài ~2k) + khối ngữ cảnh. Trần này chỉ là
 /// cầu an toàn: nếu prompt một mình đã vượt trần thì giữ nguyên prompt và bỏ
 /// khối ngữ cảnh (persona quan trọng hơn dữ liệu).
-const int kMascotOneShotMaxChars = 3600;
+///
+/// SARA-CHAT-AUDIT-001: registry lớn dần làm prompt tới ~3500 ký tự, trần cũ
+/// 3600 chỉ còn chỗ cho dòng tiêu đề ngữ cảnh. Trần này phải chứa được
+/// prompt + khối gia sư + [kMascotContextMaxChars]; engine native tự cắt theo
+/// ngân sách riêng ở `ChatContextPolicy.composePrompt`.
+const int kMascotOneShotMaxChars = 6000;
 
 /// Dữ liệu ngữ cảnh một phiên chat với Sara — caller thu từ provider thật,
 /// không hardcode (PLAN-053 §6.1).

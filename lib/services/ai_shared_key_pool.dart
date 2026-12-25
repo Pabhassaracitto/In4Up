@@ -51,6 +51,7 @@ import 'package:flutter/foundation.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 
 import 'auth_service.dart';
+import 'cloud_sync_queue.dart';
 import 'firestore_rest_client.dart';
 
 /// Email admin mặc định (ghi đè bằng `--dart-define=AI_ADMIN_EMAILS=`).
@@ -298,7 +299,10 @@ class AiSharedKeyPool extends ChangeNotifier {
     try {
       Map<String, dynamic>? raw;
       if (_hasPlugin()) {
-        final snap = await FirebaseFirestore.instance.doc(docPath).get();
+        final snap = await FirebaseFirestore.instance
+            .doc(docPath)
+            .get()
+            .timeout(kCloudRequestTimeout);
         raw = snap.exists ? snap.data() : null;
       } else {
         raw = await FirestoreRestClient().getDocument(docPath);
@@ -379,7 +383,8 @@ class AiSharedKeyPool extends ChangeNotifier {
       if (_hasPlugin()) {
         await FirebaseFirestore.instance
             .doc(docPath)
-            .set(data, SetOptions(merge: true));
+            .set(data, SetOptions(merge: true))
+            .timeout(kCloudRequestTimeout);
       } else {
         await FirestoreRestClient().commitWrites([
           FirestoreRestClient().updateWrite(docPath, data),
@@ -410,7 +415,10 @@ class AiSharedKeyPool extends ChangeNotifier {
     notifyListeners();
     try {
       if (_hasPlugin()) {
-        await FirebaseFirestore.instance.doc(docPath).delete();
+        await FirebaseFirestore.instance
+            .doc(docPath)
+            .delete()
+            .timeout(kCloudRequestTimeout);
       } else {
         await FirestoreRestClient().commitWrites([
           FirestoreRestClient().deleteWrite(docPath),

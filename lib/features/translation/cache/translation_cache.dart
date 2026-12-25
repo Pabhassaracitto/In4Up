@@ -64,18 +64,25 @@ class TranslationCache {
   }) async {
     final key = _makeKey(text, sourceLang, targetLang, engine: engine);
 
-    // Memory cache
-    if (_memoryCache.length >= _maxMemoryEntries) {
-      _memoryCache.remove(_memoryCache.keys.first); // Xóa cũ nhất
-    }
-    _memoryCache[key] = translation;
+    _remember(key, translation);
 
     // Disk cache
     await init();
     await _prefs?.setString('$_diskPrefix$key', translation);
   }
 
+  void _remember(String key, String translation) {
+    if (!_memoryCache.containsKey(key) &&
+        _memoryCache.length >= _maxMemoryEntries) {
+      _memoryCache.remove(_memoryCache.keys.first); // Xóa cũ nhất
+    }
+    _memoryCache[key] = translation;
+  }
+
   /// Lấy bản dịch từ cache.
+  ///
+  /// XLAT-CACHE-AUDIT-001: không in câu nào ra log ở đây — trước đây mỗi lần
+  /// trúng in 30 ký tự đầu của văn bản người dùng đang đọc.
   ///
   /// Khi [engine] được chỉ định: CHỈ trả key của engine đó — không fallback
   /// sang Hy-MT cũ / `any` / legacy. Đổi engine hoặc tắt offline-only phải
@@ -95,16 +102,11 @@ class TranslationCache {
 
     await init();
     for (final key in keys) {
-      if (_memoryCache.containsKey(key)) {
-        debugPrint(
-            '💾 Cache HIT (memory): ${text.substring(0, text.length.clamp(0, 30))}...');
-        return _memoryCache[key];
-      }
+      final inMemory = _memoryCache[key];
+      if (inMemory != null) return inMemory;
       final diskResult = _prefs?.getString('$_diskPrefix$key');
       if (diskResult != null) {
-        _memoryCache[key] = diskResult;
-        debugPrint(
-            '💾 Cache HIT (disk): ${text.substring(0, text.length.clamp(0, 30))}...');
+        _remember(key, diskResult);
         return diskResult;
       }
     }

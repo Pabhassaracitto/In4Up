@@ -9,11 +9,11 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **334** dòng; **154** xong, **117** đang làm, **56** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1168** file Dart; **485.996** dòng trong `lib/`; **613** file `*_test.dart`.
-- **126** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
-- **32** module nghiệp vụ; **697 file** trong features; **7.822** dòng native; 30 workflow.
-- Lộ trình: **117** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Kanban: **338** dòng; **154** xong, **119** đang làm, **58** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
+- **1172** file Dart; **488.908** dòng trong `lib/`; **632** file `*_test.dart`.
+- **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
+- **32** module nghiệp vụ; **700 file** trong features; **7.822** dòng native; 30 workflow.
+- Lộ trình: **119** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto ngôn ngữ đã code/CI xanh; còn QA thiết bị và các đợt OCR kế tiếp.
@@ -26,7 +26,7 @@ Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) �
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.40.7%2B52-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.41.0%2B53-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -84,12 +84,12 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **334** dòng — ✅ **154** xong · 🔨 **117** đang làm · 📋 **56** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
+| Thẻ việc trên bảng | **338** dòng — ✅ **154** xong · 🔨 **119** đang làm · 📋 **58** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| Phiên bản trong `pubspec.yaml` | `1.40.7+52` (`versionCode 52` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
-| Quyết định kiến trúc | **126** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
+| Phiên bản trong `pubspec.yaml` | `1.41.0+53` (`versionCode 53` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
+| Quyết định kiến trúc | **127** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1168** file Dart · **485.996** dòng trong `lib/` · **613** file `*_test.dart` |
+| Quy mô mã nguồn | **1172** file Dart · **488.908** dòng trong `lib/` · **632** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (20 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release), `pr_identity.yml` (danh tính mã việc + nhánh cho từng PR), `nam_cham.yml` (file nam châm: agent không được sửa README/KANBAN/workflow/chính các cổng) |
@@ -449,8 +449,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **126** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **613** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **127** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **632** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 
@@ -587,7 +587,7 @@ In4Up không phát hành qua các chợ ứng dụng.
 
 ## Lộ trình
 
-Theo dõi trực tiếp trên bảng Kanban (**117** thẻ đang làm, **29** đề xuất, **101** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
+Theo dõi trực tiếp trên bảng Kanban (**119** thẻ đang làm, **29** đề xuất, **101** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
 
 **Đang làm (code thường đã xanh — chờ nghiệm thu máy hoặc chủ dự án review)**
 

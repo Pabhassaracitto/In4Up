@@ -19,6 +19,7 @@ import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 
 import '../../../models/vocabulary_type.dart';
+import '../../../services/vocab_sync_service.dart' show SyncStatus;
 import '../../../widgets/sync_status_badge.dart';
 import '../../../core/theme/tab_palette.dart';
 import 'word_list_models.dart' hide WordEntry;
@@ -388,19 +389,25 @@ class SettingsSheetState extends State<SettingsSheet> {
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  context.read<VocabularyProvider>().syncNow(forceAll: true);
-                },
-                icon: const Icon(Icons.sync, size: 18),
-                label: const Text('Đồng bộ ngay bây giờ',
-                    style: TextStyle(fontSize: 13)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: TabPalette.read.color,
-                  side: BorderSide(color: TabPalette.read.color, width: 1.2),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+              child: ValueListenableBuilder<SyncStatus>(
+                valueListenable:
+                    context.read<VocabularyProvider>().syncStatusNotifier,
+                builder: (context, status, _) => OutlinedButton.icon(
+                  onPressed: status == SyncStatus.syncing
+                      ? null
+                      : () => context
+                          .read<VocabularyProvider>()
+                          .syncNow(forceAll: true),
+                  icon: const Icon(Icons.sync, size: 18),
+                  label: const Text('Đồng bộ ngay bây giờ',
+                      style: TextStyle(fontSize: 13)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TabPalette.read.color,
+                    side: BorderSide(color: TabPalette.read.color, width: 1.2),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
                 ),
               ),
             ),
@@ -1067,13 +1074,13 @@ class DecomposeChip extends StatelessWidget {
                       color: active
                           ? color
                           : exists
-                              ? const Color(0xFFFFB74D)
+                              ? AppColors.warning
                               : Colors.white.withValues(alpha: 0.24))),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (active)
                   Icon(Icons.check_circle, size: 14, color: color)
                 else if (exists)
-                  const Icon(Icons.link, size: 14, color: Color(0xFFFFB74D)),
+                  const Icon(Icons.link, size: 14, color: AppColors.warning),
                 if (active || exists) const SizedBox(width: 4),
                 material.Text(word,
                     style: TextStyle(

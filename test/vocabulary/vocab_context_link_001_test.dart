@@ -158,6 +158,27 @@ void main() {
       expect(src.contains('http'), isFalse);
       expect(src.contains('DictionaryService'), isFalse);
     });
+
+    test('PDF, Web and Read save sheets still pass a real source builder', () {
+      const callers = <String, String>{
+        'lib/features/pdf_reader/pdf_reader_screen.dart': 'VocabContext.fromPdf',
+        'lib/features/web_reader/web_reader_screen.dart': 'buildSelectionContext',
+        'lib/screens/read_mode/sheets/word_actions_sheet.dart': 'VocabContext.fromStory',
+      };
+      for (final entry in callers.entries) {
+        final src = File(entry.key).readAsStringSync();
+        expect(src.contains('SelectionSaveSheet.show'), isTrue, reason: entry.key);
+        expect(src.contains('contextBuilder:'), isTrue, reason: entry.key);
+        expect(src.contains(entry.value), isTrue, reason: entry.key);
+      }
+      final floating = File('lib/screens/read_mode/widgets/floating_text_actions.dart')
+          .readAsStringSync();
+      final quick = floating.split('Future<bool> _saveQuick').last.split('void _saveFull').first;
+      expect(quick.contains('linkSelectedRelatedWords'), isFalse,
+          reason: 'lưu nhanh không tự lưu từ liên quan');
+      expect(floating.contains('linkSelectedRelatedWords'), isTrue,
+          reason: 'lưu đủ phải cho chọn từ liên quan');
+    });
   });
 
   group('VOCAB-CONTEXT-LINK-001 store', () {
@@ -285,6 +306,68 @@ void main() {
       expect(parentAgain.childIds, contains(existing.id));
       expect(again.contexts.any((ctx) => ctx.surroundingText == sentence), isTrue);
       expect(reloaded.allWords.where((word) => word.word == sentence), hasLength(1));
+      reloaded.dispose();
+    });
+
+    test('PDF, Web and story contexts keep source and drop missing offsets', () async {
+      final pdf = VocabContext.fromPdf(
+        fileName: 'Book.pdf',
+        page: 3,
+        surroundingText: sentence,
+        pdfPath: '/tmp/missing-book.pdf',
+        anchorText: sentence,
+      );
+      final web = VocabContext.fromWeb(
+        url: 'https://example.org/lesson',
+        pageTitle: 'Lesson',
+        surroundingText: sentence,
+        anchorText: sentence,
+      );
+      final story = VocabContext.fromStory(
+        storyTitle: 'Read',
+        lineIndex: 4,
+        surroundingText: sentence,
+        sourceRef: '/tmp/read.txt',
+        sourceRefType: 'localText',
+        anchorText: sentence,
+        textStartOffset: 4,
+        textEndOffset: 4 + sentence.length,
+      );
+      for (final parentContext in [pdf, web, story]) {
+        final parent = provider.addWithAutoClassify(
+          text: '${parentContext.sourceType}:$sentence',
+          forceType: VocabularyType.sentence,
+          forceIndependent: true,
+          context: parentContext,
+        );
+        final linked = provider.linkSelectedRelatedWords(
+          parentId: parent.id,
+          sentence: sentence,
+          selected: [spanNamed('planted')],
+          parentContext: parentContext,
+          language: 'en',
+        );
+        expect(await provider.flushPendingWordSaves(entryIds: [
+          parent.id,
+          ...linked.map((item) => item.id),
+        ]), isTrue);
+        final planted = linked.single;
+        expect(planted.contexts.last.surroundingText, sentence);
+        expect(planted.contexts.last.sourceType, parentContext.sourceType);
+        expect(planted.meaning, isEmpty);
+        if (parentContext.hasTextRangeHint) {
+          expect(planted.contexts.last.textStartOffset, isNotNull);
+        } else {
+          expect(planted.contexts.last.textStartOffset, isNull);
+          expect(planted.contexts.last.textEndOffset, isNull);
+        }
+      }
+      final reloaded = VocabularyProvider();
+      await reloaded.loadData();
+      expect(reloaded.allWords.where((word) => word.word == 'planted'), hasLength(1));
+      final saved = reloaded.allWords.singleWhere((word) => word.word == 'planted');
+      expect(saved.contexts.map((ctx) => ctx.sourceType).toSet(), {'pdf', 'web', 'story'});
+      expect(saved.contexts.every((ctx) => ctx.surroundingText == sentence), isTrue);
       reloaded.dispose();
     });
 

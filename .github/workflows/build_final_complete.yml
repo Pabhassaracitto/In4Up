@@ -30,6 +30,11 @@ on:
         required: true
         type: string
         default: '1.4.0'
+      hold_release_draft:
+        description: 'Giữ release bản nháp để kiểm đủ tệp, checksum và chữ ký trước khi phát hành'
+        required: true
+        type: boolean
+        default: false
       face_to_face_beta:
         description: 'Bật Sara mặt đối mặt (chỉ cho Android beta thử nghiệm)'
         required: true
@@ -401,7 +406,7 @@ jobs:
       # Do not publish a beta as an in-place update based on version alone.
       # Compare the *actual output APK* against the last published beta.
       - name: Verify Android beta can update prior beta
-        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') || inputs.hold_release_draft == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -409,9 +414,9 @@ jobs:
           set -euo pipefail
           [ -s android/key.properties ] || { echo '::error::Release keystore absent; debug-signed beta cannot be published as an update.'; exit 1; }
           mkdir -p "$RUNNER_TEMP/previous-beta"
-          gh release download 1.40.5-beta-diagnostic --pattern 'in4up-Android-arm64-v8a-1.40.5-beta-diagnostic-d46cb.apk' --dir "$RUNNER_TEMP/previous-beta"
-          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.5-beta-diagnostic-d46cb.apk"
-          echo 'f2fa1756e0af648e5276996ac5ecd811e178d9766e5c8474abef7e934684cf14  '"$old" | sha256sum -c -
+          gh release download 1.40.7-beta --pattern 'in4up-Android-arm64-v8a-1.40.7-beta-c9076.apk' --dir "$RUNNER_TEMP/previous-beta"
+          old="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.40.7-beta-c9076.apk"
+          echo 'b3b76eb6cb5220d1220b040f14d2a7e980b2d2c93695791456a0e492ee788684  '"$old" | sha256sum -c -
           shopt -s nullglob
           apks=(build/app/outputs/flutter-apk/in4up-Android-*.apk)
           [ "${#apks[@]}" -eq 1 ] || { echo '::error::Expected exactly one Android beta APK.'; exit 1; }
@@ -448,7 +453,7 @@ jobs:
           path: build/app/outputs/flutter-apk/in4up-Android-*.apk
 
       - name: Require passing CI for exact beta commit
-        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+        if: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') || inputs.hold_release_draft == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -473,6 +478,8 @@ jobs:
           allowUpdates: true
           # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
           # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          # Giữ bản nháp cho đến khi HUB kiểm đủ artifact và chữ ký.
+          draft: ${{ inputs.hold_release_draft == true }}
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -588,10 +595,13 @@ jobs:
         with:
           artifacts: "in4up-Linux-*.tar.gz"
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          commit: ${{ github.sha }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
           # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
           # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          # Giữ bản nháp cho đến khi HUB kiểm đủ artifact và chữ ký.
+          draft: ${{ inputs.hold_release_draft == true }}
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -761,10 +771,13 @@ jobs:
         with:
           artifacts: "in4up-Windows-*.zip"
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          commit: ${{ github.sha }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
           # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
           # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          # Giữ bản nháp cho đến khi HUB kiểm đủ artifact và chữ ký.
+          draft: ${{ inputs.hold_release_draft == true }}
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -904,10 +917,13 @@ jobs:
         with:
           artifacts: "in4up-iOS-*.ipa"
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          commit: ${{ github.sha }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
           # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
           # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          # Giữ bản nháp cho đến khi HUB kiểm đủ artifact và chữ ký.
+          draft: ${{ inputs.hold_release_draft == true }}
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -969,9 +985,12 @@ jobs:
         with:
           artifacts: "checksums/SHA256SUMS.txt"
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          commit: ${{ github.sha }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
           omitBodyDuringUpdate: true
           omitNameDuringUpdate: true
+          # Giữ bản nháp cho đến khi HUB kiểm đủ artifact và chữ ký.
+          draft: ${{ inputs.hold_release_draft == true }}
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}

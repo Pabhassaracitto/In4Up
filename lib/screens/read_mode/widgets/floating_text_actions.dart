@@ -151,8 +151,9 @@ class _FloatingBarState extends State<_FloatingBar> {
       textEndOffset: endOffset,
     );
 
+    final WordEntry savedEntry;
     try {
-      vocabProvider.addWithAutoClassify(
+      savedEntry = vocabProvider.addWithAutoClassify(
         text: word,
         meaning: '',
         context: ctx,
@@ -169,11 +170,11 @@ class _FloatingBarState extends State<_FloatingBar> {
       return false;
     }
 
-    // Chờ ghi Hive thật (HUB 251e): addWithAutoClassify đã thêm vào bộ
-    // nhớ là chưa đủ bằng chứng đã lưu bền. Context thuộc OverlayEntry
-    // sắp bị gỡ khi lưu thành công — nắm messenger trước khi await.
+    // Lưu nhanh chỉ lưu đúng đoạn đang chọn — không tự lưu từ liên quan.
+    // Chờ ghi Hive thật theo chính entry (HUB, PR #380).
     final messenger = ScaffoldMessenger.of(context);
-    final persisted = await vocabProvider.flushPendingWordSaves();
+    final persisted = await vocabProvider.flushPendingWordSaves(
+        entryIds: [savedEntry.id]);
     if (!context.mounted) return false;
     if (!persisted) {
       messenger.showSnackBar(
@@ -584,9 +585,10 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     // entry mới → ghi tag; entry cũ → BỔ SUNG tag, không ghi đè nghĩa cũ
     // (smart-fill của addWithAutoClassify). Ghi lỗi ⇒ báo rõ và giữ sheet
     // để thử lại, thay vì đóng như đã lưu xong.
-    WordEntry? saved;
+    final WordEntry savedEntry;
+    List<WordEntry> linked = const [];
     try {
-      saved = vocabProvider.addWithAutoClassify(
+      savedEntry = vocabProvider.addWithAutoClassify(
         text: text,
         meaning: meaning,
         context: ctx,
@@ -598,8 +600,8 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               _selectedLinkKeys.contains(VocabContextLink.selectionKey(span)))
           .toList();
       if (selected.isNotEmpty) {
-        vocabProvider.linkSelectedRelatedWords(
-          parentId: saved.id,
+        linked = vocabProvider.linkSelectedRelatedWords(
+          parentId: savedEntry.id,
           sentence: text,
           selected: selected,
           parentContext: ctx,
@@ -626,11 +628,12 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       }
     }
 
-    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB 251e):
-    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ. Ghi lỗi ⇒ giữ
-    // sheet mở + báo lỗi để người dùng thử lại.
+    // Chờ ghi Hive thật của câu và các từ đã chọn (HUB, PR #380). Ghi lỗi
+    // ⇒ giữ sheet mở để thử lại.
     _saving = true;
-    final persisted = await vocabProvider.flushPendingWordSaves();
+    final persisted = await vocabProvider.flushPendingWordSaves(
+      entryIds: [savedEntry.id, ...linked.map((item) => item.id)],
+    );
     _saving = false;
     if (!mounted) return;
     if (!persisted) {

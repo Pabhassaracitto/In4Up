@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/vocabulary_type.dart';
 import '../services/vocabulary/vocab_context_link.dart';
@@ -110,12 +111,12 @@ class _RelatedChip extends StatelessWidget {
         showCheckmark: true,
         selected: selected,
         onSelected: (_) => onToggle(),
-        selectedColor: const Color(0xFF1E5F3A),
+        selectedColor: AppColors.success.withValues(alpha: 0.28),
         backgroundColor: Colors.white.withValues(alpha: 0.06),
-        checkmarkColor: Colors.white,
+        checkmarkColor: AppColors.textPrimary,
         side: BorderSide(
           color: selected
-              ? const Color(0xFF81C784)
+              ? AppColors.success
               : Colors.white.withValues(alpha: 0.24),
         ),
         label: ConstrainedBox(
@@ -140,7 +141,7 @@ class _RelatedChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: material.TextOverflow.ellipsis,
                 style: const material.TextStyle(
-                  color: material.Color(0xFFFFE0B2),
+                  color: AppColors.textSecondary,
                   fontSize: 12,
                 ),
               ),

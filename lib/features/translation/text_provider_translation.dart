@@ -1,18 +1,54 @@
 // ignore_for_file: unintended_html_in_doc_comment
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
 import '../../core/language/app_language.dart';
 import '../../models/text_item.dart';
 import '../../services/storage_service.dart';
-import 'cache/translation_cache.dart';
 import 'engines/translation_engine.dart';
 import 'line_role_swap.dart';
 import 'mixed_language_segmenter.dart';
 import 'translation_display_mode.dart';
 import 'translation_service.dart';
 import 'translation_source_choice.dart';
+
+/// Một dòng chờ dịch, kèm đúng nội dung lúc bắt đầu lượt. Kết quả chỉ được
+/// ghi khi dòng đó VẪN là câu này (XLAT-CACHE-AUDIT-001).
+typedef _PendingLine = ({int index, String content, AppLanguage? source});
+
+/// Nhịp vẽ khi tô hàng loạt từ bản đệm: nhóm đầu hiện ngay, sau đó không vẽ
+/// lại dày hơn ~8 lần/giây, và cứ vài chục dòng lại nhường UI một nhịp.
+class _CachePaintPacer {
+  _CachePaintPacer(this._paint);
+
+  static const int _yieldEvery = 20;
+  static const Duration _minGap = Duration(milliseconds: 120);
+
+  final void Function() _paint;
+  final Stopwatch _sincePaint = Stopwatch();
+  int _checked = 0;
+  bool _dirty = false;
+
+  /// Báo đã tra xong một dòng. Có thể nhường event loop, nên người gọi phải
+  /// kiểm lại lượt của mình sau khi chờ.
+  Future<void> checked({required bool painted}) async {
+    _dirty = _dirty || painted;
+    if (++_checked % _yieldEvery != 0) return;
+    if (!_sincePaint.isRunning || _sincePaint.elapsed >= _minGap) flush();
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  void flush() {
+    if (!_dirty) return;
+    _dirty = false;
+    _sincePaint
+      ..reset()
+      ..start();
+    _paint();
+  }
+}
 
 enum TranslationRunStatus {
   idle,
@@ -156,6 +192,10 @@ mixin TranslationMixin on ChangeNotifier {
   String _currentEngine = '';
   int _translationRunId = 0;
   String? _appliedPipelineTag;
+
+  /// Lượt gần nhất có phải do người dùng bấm «Dịch lại tất cả» không — để
+  /// «Thử lại» sau lỗi lặp lại đúng ý định đó.
+  bool _lastRunSkippedCache = false;
 
   /// Nguồn dịch EXPLICIT user đã gắn (translation code, vd 'EN');
   /// null = chế độ AUTO (nhận diện tự động).
@@ -490,7 +530,9 @@ mixin TranslationMixin on ChangeNotifier {
     if (retranslateExisting &&
         hadTranslations &&
         !translationPairUsesSameLanguage) {
-      unawaited(translateAll(forceRetranslate: true));
+      // Dòng đã được xoá bản dịch ở trên nên lượt này tự chọn lại hết; KHÔNG
+      // ép dịch lại để cặp ngôn ngữ từng dịch được lấy từ bản đệm.
+      unawaited(translateAll());
     }
     return true;
   }
@@ -588,7 +630,9 @@ mixin TranslationMixin on ChangeNotifier {
         retranslateExisting &&
         hadTranslations &&
         !translationPairUsesSameLanguage) {
-      unawaited(translateAll(forceRetranslate: true));
+      // Dòng đã được xoá bản dịch ở trên nên lượt này tự chọn lại hết; KHÔNG
+      // ép dịch lại để cặp ngôn ngữ từng dịch được lấy từ bản đệm.
+      unawaited(translateAll());
     }
     return changed;
   }
@@ -644,7 +688,9 @@ mixin TranslationMixin on ChangeNotifier {
     if (retranslateExisting &&
         hadTranslations &&
         !translationPairUsesSameLanguage) {
-      unawaited(translateAll(forceRetranslate: true));
+      // Dòng đã được xoá bản dịch ở trên nên lượt này tự chọn lại hết; KHÔNG
+      // ép dịch lại để cặp ngôn ngữ từng dịch được lấy từ bản đệm.
+      unawaited(translateAll());
     }
     return true;
   }
@@ -729,11 +775,14 @@ mixin TranslationMixin on ChangeNotifier {
     required AppLanguage lineSource,
     required String targetCode,
     required bool skipCache,
+    AppLanguage? identifiedSource,
   }) async {
     final run = _translationRunId;
-    var appliedSource = translationSourceIsPinned
-        ? documentSource
-        : await service.identifySourceLanguage(content, fallback: lineSource);
+    var appliedSource = identifiedSource ??
+        (translationSourceIsPinned
+            ? documentSource
+            : await service.identifySourceLanguage(
+                content, fallback: lineSource));
     if (run != _translationRunId) {
       return (TranslationResult.failure(
         original: content,
@@ -766,6 +815,26 @@ mixin TranslationMixin on ChangeNotifier {
       }
     }
     return (result, appliedSource);
+  }
+
+  /// Ghi bản dịch lên dòng [index] nếu dòng đó vẫn là câu đã đem đi dịch.
+  ///
+  /// XLAT-CACHE-AUDIT-001: đọc lại dòng HIỆN TẠI sau khi chờ, không ghi đè
+  /// bằng bản chụp cũ — bản chụp có thể thuộc tài liệu vừa đóng.
+  bool _applyTranslation(
+    int index,
+    String content,
+    TranslationResult result, {
+    required AppLanguage source,
+    required String targetCode,
+  }) {
+    if (index >= lines.length || lines[index].content != content) return false;
+    lines[index] = lines[index].copyWith(
+      translation: result.translatedText,
+      sourceLanguageCode: result.detectedLang ?? source.translationCode,
+      translationLanguageCode: targetCode,
+    );
+    return true;
   }
 
   /// Lỗi dịch có cấu trúc: khi model của NGUỒN thiếu, phân biệt "nguồn tự
@@ -817,6 +886,7 @@ mixin TranslationMixin on ChangeNotifier {
       return;
     }
     final runId = ++_translationRunId;
+    _lastRunSkippedCache = false;
     _startTranslation();
     try {
       await service.settingsReady;
@@ -837,13 +907,19 @@ mixin TranslationMixin on ChangeNotifier {
         return;
       }
 
+      if (lines[index].content != line.content) {
+        _translationStatus = TranslationRunStatus.cancelled;
+        return;
+      }
+
       _lastTranslationResult = result;
       if (result.isSuccess && result.translatedText.trim().isNotEmpty) {
-        lines[index] = line.copyWith(
-          translation: result.translatedText,
-          sourceLanguageCode:
-              result.detectedLang ?? appliedSource.translationCode,
-          translationLanguageCode: target.translationCode,
+        _applyTranslation(
+          index,
+          line.content,
+          result,
+          source: appliedSource,
+          targetCode: target.translationCode,
         );
         _currentEngine = result.engineName;
         _appliedPipelineTag = pipelineTag;
@@ -870,6 +946,21 @@ mixin TranslationMixin on ChangeNotifier {
     }
   }
 
+  /// «Thử lại» sau một lượt lỗi: chỉ gọi engine cho dòng còn thiếu, trừ khi
+  /// lượt vừa hỏng là «Dịch lại tất cả».
+  Future<void> retryTranslation() =>
+      translateAll(forceRetranslate: _lastRunSkippedCache);
+
+  /// Dịch cả tài liệu.
+  ///
+  /// XLAT-CACHE-AUDIT-001 — thứ tự làm việc:
+  ///   1. Tra bản đệm cho mọi dòng cần dịch và tô ngay dòng nào đã có.
+  ///   2. Chỉ dòng còn thiếu mới xếp hàng gọi engine, lần lượt, cách nhau
+  ///      200 ms để giữ quota.
+  ///
+  /// Chỉ [forceRetranslate] («Dịch lại tất cả») mới bỏ qua bản đệm. Đổi engine
+  /// hay ngôn ngữ chỉ khiến dòng được CHỌN LẠI: khoá bản đệm đã gồm nguồn,
+  /// đích và pipeline nên không thể lấy nhầm bản dịch cũ.
   Future<void> translateAll({bool forceRetranslate = false}) async {
     if (isTranslating) return;
     // PSRC-237: đang đổi vai ⇒ dòng dịch là văn bản GỐC, không dịch đè lên.
@@ -910,8 +1001,9 @@ mixin TranslationMixin on ChangeNotifier {
     final pipelineTag = service.pipelineTag;
     final pipelineChanged =
         _appliedPipelineTag != null && _appliedPipelineTag != pipelineTag;
-    final force = forceRetranslate || pipelineChanged;
-    final toTranslate = <int>[];
+    final reselect = forceRetranslate || pipelineChanged;
+    _lastRunSkippedCache = forceRetranslate;
+    final toTranslate = <_PendingLine>[];
     for (var index = 0; index < lines.length; index++) {
       final line = lines[index];
       if (line.content.trim().isEmpty) continue;
@@ -923,7 +1015,7 @@ mixin TranslationMixin on ChangeNotifier {
       final hasCurrentTranslation = line.translation != null &&
           line.translation!.trim().isNotEmpty &&
           existingTarget == targetCode;
-      if (!force && hasCurrentTranslation) continue;
+      if (!reselect && hasCurrentTranslation) continue;
       if (sameAsTarget &&
           !_lineNeedsTranslation(
             line.content,
@@ -935,7 +1027,7 @@ mixin TranslationMixin on ChangeNotifier {
         // ghi bản dịch trùng nguyên văn.
         continue;
       }
-      toTranslate.add(index);
+      toTranslate.add((index: index, content: line.content, source: null));
     }
 
     if (toTranslate.isEmpty) {
@@ -954,80 +1046,152 @@ mixin TranslationMixin on ChangeNotifier {
       return;
     }
 
+    final total = toTranslate.length;
+    final misses = Queue<_PendingLine>();
+    var scanned = 0;
     var consecutiveErrors = 0;
     var doneCount = 0;
     var targetChanged = false;
-    const notifyEvery = 5;
+    if (forceRetranslate) {
+      misses.addAll(toTranslate);
+      scanned = total;
+    }
+
+    // Kiểm sau MỌI lần chờ: hủy, tài liệu mới, hay màn hình khác đổi đích.
+    bool stopped() {
+      if (!_isTranslating || runId != _translationRunId) return true;
+      targetChanged = service.targetLang != targetCode;
+      return targetChanged;
+    }
+
+    void markDone() {
+      doneCount++;
+      _translationProgress = doneCount / total;
+    }
+
+    // Tra tiếp bản đệm trong [budget] rồi dừng: nhận diện ngôn ngữ từng dòng
+    // (chế độ AUTO) có thể tốn vài ms/dòng, tài liệu dài không được bắt câu
+    // chưa có bản dịch chờ tra xong cả nghìn dòng.
+    Future<void> paintCached(Duration budget) async {
+      final clock = Stopwatch()..start();
+      final pacer = _CachePaintPacer(notifyListeners);
+      while (scanned < total && clock.elapsed < budget) {
+        final item = toTranslate[scanned];
+        final lineSource = translationSourceIsPinned
+            ? source
+            : await service.identifySourceLanguage(
+                item.content,
+                fallback: _lineSourceFor(item.content, source),
+              );
+        if (stopped()) return;
+        final cached = await service.lookupCachedTranslation(
+          item.content,
+          sourceLang: lineSource.translationCode,
+          targetLang: targetCode,
+        );
+        if (stopped()) return;
+        scanned++;
+        var painted = false;
+        if (cached == null) {
+          misses.add((
+            index: item.index,
+            content: item.content,
+            source: lineSource,
+          ));
+        } else {
+          painted = _applyTranslation(
+            item.index,
+            item.content,
+            cached,
+            source: lineSource,
+            targetCode: targetCode,
+          );
+          if (painted) {
+            _lastTranslationResult = cached;
+            _currentEngine = cached.engineName;
+            _successfulTranslations++;
+          }
+          markDone();
+        }
+        await pacer.checked(painted: painted);
+        if (stopped()) return;
+      }
+      pacer.flush();
+    }
 
     try {
-      for (var position = 0; position < toTranslate.length; position++) {
-        if (!_isTranslating || runId != _translationRunId) break;
-        if (service.targetLang != targetCode) {
-          targetChanged = true;
-          break;
+      final clock = Stopwatch()..start();
+      await paintCached(const Duration(seconds: 1));
+      if (!stopped()) {
+        // Số đo cho QA máy thật — chỉ đếm dòng, không in nội dung.
+        debugPrint('[Translation] cache: $doneCount/$total lines after '
+            '${clock.elapsedMilliseconds} ms, ${misses.length} need an engine');
+      }
+
+      var engineJustUsed = false;
+      while (scanned < total || misses.isNotEmpty) {
+        if (stopped()) break;
+        if (scanned < total) {
+          await paintCached(const Duration(milliseconds: 250));
+          if (stopped()) break;
+          if (misses.isEmpty) continue;
         }
 
-        final lineIndex = toTranslate[position];
-        if (lineIndex >= lines.length) continue;
-        final line = lines[lineIndex];
-        final lineSource = _lineSourceFor(line.content, source);
+        final item = misses.first;
+        if (item.index >= lines.length ||
+            lines[item.index].content != item.content) {
+          misses.removeFirst();
+          markDone();
+          continue;
+        }
+        if (engineJustUsed) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          engineJustUsed = false;
+          continue; // kiểm lại lượt và dòng sau khi chờ
+        }
+        misses.removeFirst();
+        final lineSource =
+            item.source ?? _lineSourceFor(item.content, source);
         final (result, appliedSource) = await _translateLineContent(
           service,
-          content: line.content,
+          content: item.content,
           documentSource: source,
           lineSource: lineSource,
           targetCode: targetCode,
-          skipCache: force,
+          skipCache: forceRetranslate,
+          identifiedSource: item.source,
         );
+        if (stopped()) break;
+        engineJustUsed = result.usedEngine;
 
-        if (runId != _translationRunId) break;
-        if (service.targetLang != targetCode) {
-          targetChanged = true;
-          break;
-        }
         _lastTranslationResult = result;
-        final succeeded =
-            result.isSuccess && result.translatedText.trim().isNotEmpty;
-        if (lineIndex < lines.length) {
-          if (succeeded) {
-            lines[lineIndex] = line.copyWith(
-              translation: result.translatedText,
-              sourceLanguageCode:
-                  result.detectedLang ?? appliedSource.translationCode,
-              translationLanguageCode: targetCode,
-            );
+        if (result.isSuccess && result.translatedText.trim().isNotEmpty) {
+          consecutiveErrors = 0;
+          if (_applyTranslation(
+            item.index,
+            item.content,
+            result,
+            source: appliedSource,
+            targetCode: targetCode,
+          )) {
             _currentEngine = result.engineName;
             _successfulTranslations++;
-            consecutiveErrors = 0;
-          } else {
-            _translationError = _translationErrorFor(
-              result,
-              lineSource: lineSource,
-            );
-            consecutiveErrors++;
-            _failedTranslations++;
-            if (consecutiveErrors >= 5) {
-              // Keep the actual model/engine error, not an invented network
-              // diagnosis. Count the failed attempt even when stopping early.
-              doneCount++;
-              break;
-            }
           }
+        } else {
+          _translationError = _translationErrorFor(
+            result,
+            lineSource: lineSource,
+          );
+          consecutiveErrors++;
+          _failedTranslations++;
         }
-
-        doneCount++;
-        _translationProgress = doneCount / toTranslate.length;
-        final isLast = position == toTranslate.length - 1;
-        if (doneCount == 1 ||
-            (succeeded && _successfulTranslations == 1) ||
-            isLast ||
-            doneCount % notifyEvery == 0) {
-          notifyListeners();
-        }
-
-        if (!isLast) {
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-        }
+        markDone();
+        // Mỗi câu engine trả về được hiện ngay: engine chậm (offline) mà gom
+        // 5 câu mới vẽ thì người đọc chờ cả phút trước một nhóm chữ.
+        notifyListeners();
+        // Keep the actual model/engine error, not an invented network
+        // diagnosis. The failed attempt is already counted above.
+        if (consecutiveErrors >= 5) break;
       }
 
       if (runId != _translationRunId) return;
@@ -1050,7 +1214,10 @@ mixin TranslationMixin on ChangeNotifier {
     } finally {
       if (runId == _translationRunId) {
         _isTranslating = false;
-        if (targetChanged) {
+        if (targetChanged ||
+            (_successfulTranslations == 0 && _failedTranslations == 0)) {
+          // Đích đổi giữa chừng, hoặc mọi dòng đã bị thay ⇒ không có kết quả
+          // nào của lượt này để báo «xong».
           _translationError = null;
           _translationStatus = TranslationRunStatus.cancelled;
         } else {
@@ -1060,7 +1227,7 @@ mixin TranslationMixin on ChangeNotifier {
                   ? TranslationRunStatus.partial
                   : TranslationRunStatus.failed;
         }
-        _translationProgress = doneCount / toTranslate.length;
+        _translationProgress = doneCount / total;
         _appliedPipelineTag = pipelineTag;
         notifyListeners();
       }
@@ -1094,6 +1261,21 @@ mixin TranslationMixin on ChangeNotifier {
     _resetTranslationOutcome();
     _appliedPipelineTag = null;
     notifyListeners();
+  }
+
+  /// Các dòng sắp bị thay mà KHÔNG qua [resetTranslationForNewDocument]
+  /// (.lrc, .srt, kết quả STT, tách lại dòng, xoá văn bản): lượt dịch và lượt
+  /// tô bản đệm đang chạy phải thôi, không để kết quả muộn ghi vào dòng mới.
+  @protected
+  void abandonTranslationRun() {
+    _translationDocumentRevision++;
+    _translationRunId++;
+    _isTranslating = false;
+    _translationProgress = 0;
+    _translationError = null;
+    _currentEngine = '';
+    _resetTranslationOutcome();
+    _appliedPipelineTag = null;
   }
 
   /// Handover fix cho issue 1 & 2: khi load tài liệu mới (AI -> Cloud) phải reset
@@ -1132,50 +1314,73 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   /// After reopen: paint saved translations onto lines (no network).
+  ///
+  /// Không gọi bộ nhận diện native ở đây (ADR-0074: chỉ khi người dùng bấm
+  /// Dịch). Dòng nào được nhận diện khác lúc đó sẽ được tô khi bấm Dịch.
   Future<int> rehydrateTranslationsFromCache() async {
     if (lines.isEmpty) return 0;
     // PSRC-237: đang đổi vai ⇒ dòng thiếu «bản dịch» là dòng chưa từng dịch;
     // không tô gì lên đó.
     if (_roleSwap != null) return 0;
     final revision = _translationDocumentRevision;
-    final cache = TranslationCache();
+    final runId = _translationRunId;
+    final service = _translationService;
     final target = translationTargetLanguage.translationCode;
+    final contents = [for (final line in lines) line.content];
+
+    // Khoá bản đệm gồm engine/pipeline đã lưu. Tra trước khi nạp xong cấu
+    // hình là tra bằng khoá mặc định ⇒ trượt hết ngay sau khi mở app.
+    await service.settingsReady;
+    await service.refreshRoutingPolicy();
+    bool superseded() =>
+        revision != _translationDocumentRevision ||
+        runId != _translationRunId ||
+        _roleSwap != null ||
+        service.targetLang != target;
+    if (superseded()) return 0;
+
     var hits = 0;
-    for (var i = 0; i < lines.length; i++) {
+    final documentSource = translationSourceLanguage;
+    final pacer = _CachePaintPacer(notifyListeners);
+    for (var i = 0; i < contents.length && i < lines.length; i++) {
+      final content = contents[i];
       final line = lines[i];
-      if (line.content.trim().isEmpty) continue;
+      if (content.trim().isEmpty || line.content != content) continue;
       if (line.translation != null && line.translation!.trim().isNotEmpty) {
         continue;
       }
-      final source = _lineSourceFor(line.content, translationSourceLanguage);
-      final cached = await cache.get(
-        text: line.content,
+      final source = _lineSourceFor(content, documentSource);
+      final cached = await service.lookupCachedTranslation(
+        content,
         sourceLang: source.translationCode,
         targetLang: target,
-        engine: _translationService.pipelineTag,
+        recordActivity: false,
       );
-      if (cached == null || cached.trim().isEmpty) continue;
-      lines[i] = line.copyWith(
-        translation: cached,
-        sourceLanguageCode: source.translationCode,
-        translationLanguageCode: target,
-      );
-      hits++;
-    }
-    if (hits > 0) {
-      _appliedPipelineTag = _translationService.pipelineTag;
-      if (_translationDisplayMode == TranslationDisplayMode.hidden) {
-        _translationDisplayMode = TranslationDisplayMode.stackedBelow;
+      if (superseded()) return hits;
+      final painted = cached != null &&
+          _applyTranslation(
+            i,
+            content,
+            cached,
+            source: source,
+            targetCode: target,
+          );
+      if (painted) {
+        if (hits == 0) {
+          _appliedPipelineTag = service.pipelineTag;
+          _revealTranslationResult();
+        }
+        hits++;
       }
-      notifyListeners();
+      await pacer.checked(painted: painted);
+      if (superseded()) return hits;
     }
+    pacer.flush();
     debugPrint(
         '[Translation] rehydrated $hits/${lines.length} lines from cache');
     // PSRC-237: tài liệu này lần trước đọc ở dạng đổi vai ⇒ đổi vai lại
     // (chỉ khi vẫn là tài liệu đó và bản dịch đã về đủ).
-    if (hits > 0 && revision == _translationDocumentRevision) {
-      restoreSavedRoleSwap();
-    }
+    if (hits > 0) restoreSavedRoleSwap();
     return hits;
   }
 

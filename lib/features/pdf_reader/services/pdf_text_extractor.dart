@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,29 @@ import '../../../models/color_mode.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../models/pdf_sentence_cue.dart';
 import '../models/pdf_word_info.dart';
+import 'pdf_geometry.dart';
+
+/// Nạp chữ một trang cho TTS THẤT BẠI (quá hạn `loadText` hoặc `loadText`
+/// ném lỗi) — phân biệt hẳn với trang rỗng thật / trang scan không lớp chữ.
+///
+/// Trước đây `extractSentences` bắt TimeoutException rồi trả `[]` và CACHE
+/// `[]` đó luôn: một trang chỉ chậm quá 12 giây bị coi là không có chữ, bị
+/// bỏ đọc âm thầm cho tới khi cache bị xoá (phản hồi HUB trên PR #377,
+/// PDF-SPEECH-AUDIT-001). Nay lỗi được ném ra (`isTimeout` tách bạch hai
+/// nguyên nhân) và KHÔNG ghi cache, để vòng đọc hiện lỗi + cho thử lại.
+class PdfSentenceLoadException implements Exception {
+  PdfSentenceLoadException(this.pageIndex, this.cause, {required this.isTimeout});
+
+  final int pageIndex;
+  final Object cause;
+
+  /// `true` = quá hạn chờ `loadText`; `false` = `loadText` ném lỗi khác.
+  final bool isTimeout;
+
+  @override
+  String toString() =>
+      'PdfSentenceLoadException(page $pageIndex, timeout: $isTimeout): $cause';
+}
 
 /// Trích chữ + toạ độ từ một trang PDF.
 ///
@@ -146,69 +170,153 @@ class PdfTextExtractor {
   ///  - rect tô sáng khớp hình dạng câu (không phải một khối chữ nhật khổng lồ
   ///    phủ cả khoảng trắng cuối dòng),
   ///  - offset vẫn neo trên text thô → reopened đúng `VocabContext`.
+  /// Tách câu của một trang. Ném [PdfSentenceLoadException] khi nạp chữ
+  /// thất bại — KHÔNG trả `[]` và KHÔNG cache thất bại (xem
+  /// [extractSentencesFromLoader]). Trang rỗng thật / không lớp chữ vẫn
+  /// trả `[]` bình thường (và có cache).
   Future<List<PdfSentenceCue>> extractSentences(
     PdfPage page,
     int pageIndex,
-  ) async {
+  ) {
+    return extractSentencesFromLoader(pageIndex, () async {
+      final textPage = await page.loadText();
+      if (textPage == null) return null;
+      return (fullText: textPage.fullText, charRects: textPage.charRects);
+    });
+  }
+
+  /// Seam nạp chữ có tiêm [loader] — lõi của [extractSentences], tách ra để
+  /// test được hành vi timeout/lỗi/cache mà không cần pdfrx (test giả lập
+  /// loader treo, loader ném lỗi, loader trả kết quả về muộn sau timeout).
+  ///
+  /// Hợp đồng (PDF-SPEECH-AUDIT-001, phản hồi HUB):
+  ///  - loader quá hạn ([timeout], mặc định 12s — `page.loadText()` có thể
+  ///    treo với PDF hỏng/lớn) hoặc ném lỗi → ném [PdfSentenceLoadException],
+  ///    KHÔNG ghi `_sentenceCache`: lần gọi sau nạp lại từ đầu, không mất
+  ///    trang âm thầm. Kết quả của loader về muộn sau timeout bị bỏ qua
+  ///    (không ghi cache) vì `await` đã ném lỗi trước khi tới dòng cache.
+  ///  - loader trả `null` (trang không có lớp chữ) hoặc chữ rỗng → cache
+  ///    `[]` như cũ: đó là đáp án xác định "trang này không có chữ để đọc".
+  ///  - loader thành công → cache theo [pageIndex] như cũ.
+  ///
+  /// Lưu ý giới hạn: `.timeout()` không huỷ được future nền tảng. Nếu người
+  /// dùng bấm Stop trong lúc đang chờ, loader nền vẫn chạy tới khi xong
+  /// (tối đa [timeout] ở phía caller này) nhưng vòng đọc tự bỏ kết quả qua
+  /// session guard; cache chỉ được ghi khi loader về đích đúng hạn.
+  Future<List<PdfSentenceCue>> extractSentencesFromLoader(
+    int pageIndex,
+    Future<({String fullText, List<PdfRect> charRects})?> Function() loader, {
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
     final cached = _sentenceCache[pageIndex];
     if (cached != null) return cached;
 
-    final cues = <PdfSentenceCue>[];
+    final ({String fullText, List<PdfRect> charRects})? textPage;
     try {
-      final textPage = await page.loadText();
-      if (textPage != null) {
-        final fullText = textPage.fullText;
-        final charRects = textPage.charRects;
-
-        final lineStarts = <int>[];
-        final lineEnds = <int>[];
-        var cursor = 0;
-        for (final raw in fullText.split('\n')) {
-          if (raw.trim().isNotEmpty) {
-            lineStarts.add(cursor);
-            lineEnds.add(cursor + raw.length);
-          }
-          cursor += raw.length + 1;
-        }
-
-        final buffer = StringBuffer();
-        var firstLine = -1;
-        for (int i = 0; i < lineStarts.length; i++) {
-          final line = fullText.substring(lineStarts[i], lineEnds[i]).trim();
-          if (firstLine < 0) firstLine = i;
-          if (buffer.isNotEmpty) buffer.write(' ');
-          buffer.write(line);
-
-          final accumulated = buffer.toString().trim();
-          final endsWithPunctuation = sentenceEndPattern.hasMatch(line);
-          final isShortHeading = line.length <= 42 && !endsWithPunctuation;
-          final tooLong = accumulated.length >= 300;
-
-          if (endsWithPunctuation ||
-              isShortHeading ||
-              tooLong ||
-              i == lineStarts.length - 1) {
-            final speak = cleanExtractedText(accumulated);
-            if (speak.replaceAll(RegExp(r'[^\w]'), '').length >= 2) {
-              cues.add(PdfSentenceCue(
-                pageIndex: pageIndex,
-                startOffset: lineStarts[firstLine],
-                endOffset: lineEnds[i],
-                speakText: speak,
-                lineRects: _lineRectsFor(charRects, lineStarts, lineEnds,
-                    firstLine, i),
-                rectHintSourceText: accumulated,
-              ));
-            }
-            buffer.clear();
-            firstLine = -1;
-          }
-        }
-      }
+      textPage = await loader().timeout(timeout);
+    } on TimeoutException catch (e) {
+      debugPrint(
+          'PdfTextExtractor: loadText quá hạn trang $pageIndex — không cache, báo lỗi để thử lại');
+      throw PdfSentenceLoadException(pageIndex, e, isTimeout: true);
     } catch (e) {
-      debugPrint('PdfTextExtractor: sentence error page $pageIndex: $e');
+      debugPrint(
+          'PdfTextExtractor: loadText lỗi trang $pageIndex: $e — không cache, báo lỗi để thử lại');
+      throw PdfSentenceLoadException(pageIndex, e, isTimeout: false);
     }
+
+    if (textPage == null) {
+      _sentenceCache[pageIndex] = const [];
+      return const [];
+    }
+    final cues = buildSentencesFromText(
+      textPage.fullText,
+      textPage.charRects,
+      pageIndex,
+    );
     _sentenceCache[pageIndex] = cues;
+    return cues;
+  }
+
+  /// Hàm tách câu THUẦN (không chạm `page.loadText`) — seam để test trực tiếp
+  /// không cần pdfrx (PDF-SPEECH-AUDIT-001: kiểm tách câu tiếng Việt/Anh, xuống
+  /// dòng không dấu chấm, đoạn ngắn/dài, thứ tự/offset).
+  ///
+  /// Quy tắc gộp/dứt câu:
+  ///  - dòng kết thúc bằng dấu chấm câu (`sentenceEndPattern`) → dứt câu;
+  ///  - đoạn gộp đạt ≥ 300 ký tự (`tooLong`) → dứt để không thành một câu quá
+  ///    dài (tránh quá hạn tổng hợp);
+  ///  - dòng CUỐI → dứt (không bỏ sót câu chưa có dấu chấm);
+  ///  - dòng NGẮN không dấu chấm CHỈ tách thành câu riêng khi nó ĐỨNG RIÊNG
+  ///    (có một dòng trống phía sau — ngắt đoạn thật, ví dụ tiêu đề). Dòng bẻ
+  ///    gãy giữa câu (không ngắt đoạn) phải được GỘP tiếp → không khựng khi gặp
+  ///    xuống dòng không dấu chấm (báo lỗi Owner 1.40.7+52).
+  List<PdfSentenceCue> buildSentencesFromText(
+    String fullText, [
+    List<PdfRect> charRects = const [],
+    int pageIndex = 0,
+  ]) {
+    final cues = <PdfSentenceCue>[];
+    final lineStarts = <int>[];
+    final lineEnds = <int>[];
+    var cursor = 0;
+    for (final raw in fullText.split('\n')) {
+      if (raw.trim().isNotEmpty) {
+        lineStarts.add(cursor);
+        lineEnds.add(cursor + raw.length);
+      }
+      cursor += raw.length + 1;
+    }
+    if (lineStarts.isEmpty) return cues;
+
+    // blankAfter[i] = giữa dòng i và dòng không-rỗng kế có ≥1 dòng trống
+    // (ngắt đoạn thật). Dùng để PHÂN BIỆT tiêu đề đứng riêng (có ngắt đoạn)
+    // với dòng cuối bị bẻ gãy giữa câu (không ngắt đoạn).
+    final blankAfter = List<bool>.filled(lineStarts.length, false);
+    for (int i = 0; i < lineStarts.length; i++) {
+      if (i == lineStarts.length - 1) {
+        blankAfter[i] = true; // dòng cuối = biên câu
+        continue;
+      }
+      final gap = fullText.substring(lineEnds[i], lineStarts[i + 1]);
+      // ≥2 ký tự '\n' giữa hai dòng = có ít nhất một dòng trống ở giữa
+      // (kể cả dòng trống chứa toàn khoảng trắng, không chỉ '\n\n' nguyên văn).
+      blankAfter[i] = '\n'.allMatches(gap).length >= 2;
+    }
+
+    final buffer = StringBuffer();
+    var firstLine = -1;
+    for (int i = 0; i < lineStarts.length; i++) {
+      final line = fullText.substring(lineStarts[i], lineEnds[i]).trim();
+      if (firstLine < 0) firstLine = i;
+      if (buffer.isNotEmpty) buffer.write(' ');
+      buffer.write(line);
+
+      final accumulated = buffer.toString().trim();
+      final endsWithPunctuation = sentenceEndPattern.hasMatch(line);
+      final isShortHeading =
+          line.length <= 42 && !endsWithPunctuation && blankAfter[i];
+      final tooLong = accumulated.length >= 300;
+
+      if (endsWithPunctuation ||
+          isShortHeading ||
+          tooLong ||
+          i == lineStarts.length - 1) {
+        final speak = cleanExtractedText(accumulated);
+        if (speak.replaceAll(RegExp(r'[^\w]'), '').length >= 2) {
+          cues.add(PdfSentenceCue(
+            pageIndex: pageIndex,
+            startOffset: lineStarts[firstLine],
+            endOffset: lineEnds[i],
+            speakText: speak,
+            lineRects: _lineRectsFor(charRects, lineStarts, lineEnds,
+                firstLine, i),
+            rectHintSourceText: accumulated,
+          ));
+        }
+        buffer.clear();
+        firstLine = -1;
+      }
+    }
     return cues;
   }
 
@@ -239,7 +347,12 @@ class PdfTextExtractor {
     final e = end.clamp(s, charRects.length);
     for (int i = s; i < e; i++) {
       final r = _pdfRectToRect(charRects[i]);
-      if (r.width <= 0 || r.height <= 0) continue;
+      // Rect PDF có top > bottom (gốc dưới-trái) nên `r.height` ÂM với mọi
+      // PDF thật: phép lọc `height <= 0` cũ loại sạch mọi ô chữ, khiến
+      // `lineRects` luôn rỗng (karaoke không tô/không tự cuộn — lane THƯ-31
+      // đã đo bằng PDFium thật ở PR #379). Dùng bộ kiểm không gian PDF của
+      // repo (`pdf_geometry.dart`): chiều cao đúng nghĩa là top - bottom.
+      if (!isPaintablePdfRect(r)) continue;
       boxes.add(r);
     }
     if (boxes.isEmpty) return const [];
@@ -255,7 +368,10 @@ class PdfTextExtractor {
     var current = boxes.first;
     for (int i = 1; i < boxes.length; i++) {
       final next = boxes[i];
-      final height = current.height > 0 ? current.height : next.height;
+      // Chiều cao PDF dương (top - bottom): `current.height` âm nên ngưỡng
+      // sameLine cũ luôn âm → mọi ô bị tách riêng lẻ. Ô đã qua
+      // `isPaintablePdfRect` nên chiều cao này > 0.
+      final height = pdfRectHeight(current);
       final sameLine = (next.top - current.top).abs() < height * 0.6;
       if (next.left - current.right > gapLimit || !sameLine) {
         out.add(current);
@@ -278,7 +394,10 @@ class PdfTextExtractor {
     Rect? out;
     for (int i = s; i < e; i++) {
       final r = _pdfRectToRect(charRects[i]);
-      if (r.width <= 0 && r.height <= 0) continue;
+      // Cùng bộ kiểm không gian PDF như `_rectPartsFromCharRects` (trước đây
+      // `&&` nên rect lật ngược vô tình được giữ — nay nói rõ bằng
+      // `isPaintablePdfRect` thay vì may rủi theo dấu của `height`).
+      if (!isPaintablePdfRect(r)) continue;
       out = (out == null) ? r : out.expandToInclude(r);
     }
     return out ?? Rect.zero;

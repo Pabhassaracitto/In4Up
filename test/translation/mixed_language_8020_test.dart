@@ -147,17 +147,19 @@ void main() {
   group('buildMixed8020 — replace: thay thế theo nghĩa (không đoán vị trí)', () {
     test('VI nền ⇒ EN: chỉ thay cặp tương ứng đáng tin cậy, kết quả đầy đủ',
         () {
-      // Từ điển cặp: câu hỏi→question, cần→must, trả lời→answer(ed),
-      // đúng→correct(ly). «này→this» KHÔNG thay vì «this» bị lọc trợ từ
-      // ở phía insert ⇒ giữ nguyên — không đoán theo vị trí.
+      // Từ điển cặp: câu hỏi→question, này→this, cần→must, trả
+      // lời→answer(ed), đúng→correct(ly). Alignment theo vị trí
+      // (monotonic): các cặp được giữ theo thứ tự xuất hiện trong cả
+      // nền lẫn insert. Tỷ lệ 20% (8 từ ⇒ 2 thay) chọn đều: «this» và
+      // «answered». Các từ không có tương đương giữ nguyên.
       final result = buildMixed8020(
         'câu hỏi này cần được trả lời đúng',
         'question this must be answered correctly',
         replace: true,
       );
-      expect(result.text, 'câu hỏi này must được trả lời correctly');
+      expect(result.text, 'câu hỏi this cần được answered đúng');
       expect(result.keywords.map((s) => s.word).toSet(),
-          {'must', 'correctly'});
+          {'this', 'answered'});
     });
 
     test('EN nền ⇒ VI: thay cặp tương ứng, kết quả đầy đủ', () {
@@ -166,10 +168,12 @@ void main() {
         'bảy câu hỏi phải được trả lời đúng',
         replace: true,
       );
-      // 6 từ × 20% ⇒ 1 thay thế. Cặp được chọn đều trong các cặp tìm
-      // được: «must→phải». Các từ khác giữ nguyên.
-      expect(result.text, 'seven questions phải be answered correctly');
-      expect(result.keywords.single.word, 'phải');
+      // 6 từ × 20% ⇒ 1 thay thế. Các cặp align-monotonic: câu
+      // hỏi→câu hỏi, must→phải, answered→trả lời, correctly→đúng.
+      // Chọn đều ⇒ «trả lời» (vị trí aligned của «answered»). Các từ
+      // khác giữ nguyên — không đoán theo vị trí.
+      expect(result.text, 'seven questions must be trả lời correctly');
+      expect(result.keywords.single.word, 'trả lời');
     });
 
     test('EN nền ⇒ VI: tỷ lệ 50% thay nhiều cặp, cụm đa âm tiết giữ nguyên',
@@ -180,11 +184,12 @@ void main() {
         ratio: 0.5,
         replace: true,
       );
-      // 6 từ × 50% ⇒ 3 thay thế: bảy / phải / trả lời (cụm đa âm tiết
-      // «trả lời» thay nguyên cụm, không tách âm tiết).
-      expect(result.text, 'bảy questions phải be trả lời correctly');
+      // 6 từ × 50% ⇒ 3 thay thế, chọn đều: câu hỏi / trả lời / đúng.
+      // Cụm đa âm tiết «câu hỏi» và «trả lời» thay nguyên cụm, không
+      // tách âm tiết. «bảy» KHÔNG có cặp trong từ điển ⇒ không đổi.
+      expect(result.text, 'seven câu hỏi must be trả lời đúng');
       expect(result.keywords.map((s) => s.word).toSet(),
-          {'bảy', 'phải', 'trả lời'});
+          {'câu hỏi', 'trả lời', 'đúng'});
     });
 
     test('tỷ lệ 20%: nền 20 từ ⇒ đúng 4 từ được thay (20% tổng)', () {
@@ -202,14 +207,17 @@ void main() {
 
     test('cụm đa âm tiết: «trả lời» thay nguyên cụm, không tách âm tiết', () {
       final result = buildMixed8020(
-        'anh ấy trả lời câu hỏi này',
-        'he answers the question this',
+        'trả lời câu hỏi',
+        'answers the question',
+        ratio: 1.0,
         replace: true,
       );
-      // «anh ấy→he» và «trả lời→answers» là cặp đáng tin cậy; «câu
-      // hỏi/này» không có tương đương trong insert (the/this bị lọc) ⇒
-      // giữ nguyên. 7 từ × 20% ⇒ 1 thay thế (chọn đều: «answers»).
-      expect(result.text, 'anh ấy answers câu hỏi này');
+      // Thay TẤT CẢ các cặp align-monotonic: «trả lời»→«answers»
+      // nguyên cụm (không tách thành «answer»/«ans»), «câu hỏi»→
+      // «question» nguyên cụm. «the» không có cặp ⇒ giữ nguyên.
+      expect(result.text, 'answers question');
+      expect(result.keywords.map((s) => s.word).toSet(),
+          {'answers', 'question'});
     });
 
     test('giữ đúng dấu câu và khoảng trắng khi thay thế', () {
@@ -227,10 +235,14 @@ void main() {
       final result = buildMixed8020(
         'Câu hỏi này',
         'question this',
+        ratio: 1.0,
         replace: true,
       );
-      expect(result.text, 'Question này');
-      expect(result.keywords.single.word, 'Question');
+      // Thay cả hai cặp: «Câu hỏi»→«Question» (lên hoa đầu câu),
+      // «này»→«this» (giữ thường vì không ở đầu câu).
+      expect(result.text, 'Question this');
+      expect(result.keywords.map((s) => s.word).toSet(),
+          {'Question', 'this'});
     });
 
     test('không có cặp tương ứng đáng tin cậy ⇒ giữ nguyên nền (fallback)',

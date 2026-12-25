@@ -10,6 +10,7 @@ import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../features/grammar/grammar.dart';
+import '../../features/ocr/ocr_flow.dart';
 import '../../features/tipitaka/services/db_service.dart';
 import '../../features/translation/role_swap_controls.dart';
 import '../../features/translation/translation_toolbar.dart';
@@ -559,6 +560,21 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                   // trên văn bản không phải tiếng Anh. Tự ẩn khi không có
                   // gì để nói; không phụ thuộc bố cục dock / thanh trên.
                   if (!isFocusMode) const RoleSwapStatusStrip(),
+                  if (!isFocusMode &&
+                      textProvider.currentContextSourceRefType == 'ocrDocument')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('read-ocr-page-source'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () =>
+                            OcrFlow.openCurrentPageSource(context),
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(context.uiText('Mở nguồn trang')),
+                      ),
+                    ),
                   Expanded(
                     child: _showWordlistPanel
                         ? _buildSplitView(textProvider)

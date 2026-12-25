@@ -62,6 +62,10 @@ class FakeQueueAudio implements AudioPlaybackPort {
   final failures = <String>{};
   final waits = <String, Completer<void>>{};
   final entered = <String, Completer<void>>{};
+  // One-shot gate for the NEXT seek() call (LISTEN-AB-CONTEXT-001 gap-race
+  // tests): arm it, trigger a seek that must hang, then complete it later
+  // (possibly after a newer seek) to control completion order deterministically.
+  Completer<void>? seekGate;
   String? currentPath;
   bool disposed = false;
   int stops = 0;
@@ -122,6 +126,9 @@ class FakeQueueAudio implements AudioPlaybackPort {
   @override
   Future<void> seek(Duration position) async {
     seeks.add(position);
+    final gate = seekGate;
+    seekGate = null;
+    if (gate != null) await gate.future;
     emit(_state.copyWith(position: position));
   }
   @override

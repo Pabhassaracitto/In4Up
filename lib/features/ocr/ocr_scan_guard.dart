@@ -30,6 +30,9 @@ enum OcrScanSignal {
 
   /// Vết crash native ở lane quét đã được bắt (xem `ocr_native_bridge.dart`).
   nativeCrash,
+
+  /// Plugin never replied (for example RESULT_OK with null intent).
+  timedOut,
 }
 
 /// Một lần hỏi trạng thái: tín hiệu + vết crash (nếu có).
@@ -58,17 +61,22 @@ class OcrScanWatch<T> {
 
   /// Bị cắt ngang bởi tín hiệu native — giá trị của máy quét (nếu về sau) bị bỏ.
   OcrScanWatch.aborted(OcrScanSignal signal, {String? crashTrace})
-      : this._(signal, null, crashTrace);
+    : this._(signal, null, crashTrace);
 
   bool get isCompleted => signal == OcrScanSignal.none;
   bool get isInterrupted => signal == OcrScanSignal.interrupted;
   bool get isNativeCrash => signal == OcrScanSignal.nativeCrash;
+  bool get isTimedOut => signal == OcrScanSignal.timedOut;
   bool get isAborted => !isCompleted;
 }
 
 /// Nhịp hỏi mặc định. 800 ms: đủ nhanh để người dùng không thấy "đứng im",
 /// đủ thưa để không spam MethodChannel trong lúc máy quét mở hàng phút.
 const Duration kOcrScanPollInterval = Duration(milliseconds: 800);
+
+/// The native UI is manual; give each bounded round ample time, but never wait
+/// forever if the pinned plugin silently fails to answer RESULT_OK.
+const Duration kOcrScanTimeout = Duration(minutes: 30);
 
 /// Diễn giải một lỗi thô từ plugin máy quét thành thông báo có ích.
 class OcrScanErrorInfo {
@@ -108,10 +116,7 @@ OcrScanErrorInfo classifyOcrScannerError(Object error) {
   final isMissingPlugin = text.contains('MissingPluginException');
 
   if (isDocumentScannerChannel && text.contains('Operation cancelled')) {
-    return const OcrScanErrorInfo(
-      isCancellation: true,
-      message: '',
-    );
+    return const OcrScanErrorInfo(isCancellation: true, message: '');
   }
 
   if (isMissingPlugin) {
@@ -136,8 +141,7 @@ OcrScanErrorInfo classifyOcrScannerError(Object error) {
   if (isDocumentScannerChannel && text.contains('Invalid options')) {
     return const OcrScanErrorInfo(
       isCancellation: false,
-      message:
-          'Cấu hình máy quét không hợp lệ — hãy chọn ảnh có sẵn thay thế.',
+      message: 'Cấu hình máy quét không hợp lệ — hãy chọn ảnh có sẵn thay thế.',
     );
   }
 
@@ -162,9 +166,11 @@ Future<OcrScanWatch<T>> watchOcrScan<T>({
   required Future<T> Function() scan,
   required Future<OcrScanSnapshot> Function() poll,
   Duration interval = kOcrScanPollInterval,
+  Duration? timeout,
 }) {
   final completer = Completer<OcrScanWatch<T>>();
   Timer? timer;
+  Timer? deadline;
   var polling = false;
   var stopped = false;
 
@@ -173,9 +179,16 @@ Future<OcrScanWatch<T>> watchOcrScan<T>({
     if (stopped) return;
     stopped = true;
     timer?.cancel();
+    deadline?.cancel();
     completer.complete(watch);
   }
 
+  if (timeout != null) {
+    deadline = Timer(
+      timeout,
+      () => finish(OcrScanWatch<T>.aborted(OcrScanSignal.timedOut)),
+    );
+  }
   timer = Timer.periodic(interval, (_) async {
     if (stopped || completer.isCompleted || polling) return;
     polling = true;
@@ -200,9 +213,11 @@ Future<OcrScanWatch<T>> watchOcrScan<T>({
   Future<T>(scan).then(
     (value) => finish(OcrScanWatch<T>.completed(value)),
     onError: (Object error, StackTrace stack) {
-      if (completer.isCompleted || stopped) return; // đã bỏ cuộc — nuốt có chủ đích
+      if (completer.isCompleted || stopped)
+        return; // đã bỏ cuộc — nuốt có chủ đích
       stopped = true;
       timer?.cancel();
+      deadline?.cancel();
       completer.completeError(error, stack);
     },
   );

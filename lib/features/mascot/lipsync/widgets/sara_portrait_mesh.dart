@@ -28,6 +28,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../mascot_skin_preference.dart';
+import '../../mascot_conversation_view.dart' show kMascotFaceToFaceBeta;
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
 
@@ -74,7 +75,7 @@ class MascotPortraitImageCache extends ChangeNotifier {
     if (_images.containsKey(skin) || _streams.containsKey(skin)) return;
     try {
       final provider = AssetImage(
-        skin.assetPath,
+        skin.portraitAssetPath,
         bundle: DefaultAssetBundle.of(context),
       );
       final stream = provider.resolve(createLocalImageConfiguration(context));
@@ -268,7 +269,8 @@ class SaraPortraitMeshGeometry {
     // Chỉ vén nhẹ môi trên khi bè khóe (/iː, e/); ở /f, v/ giữ môi trên tự nhiên
     // (không cong/hếch môi trên).
     final smileUpperLift = mWidth *
-        (0.092 * rig.lipSpread + 0.015 * rig.lipBite) *
+        ((kMascotFaceToFaceBeta ? 0.065 : 0.092) * rig.lipSpread +
+            0.015 * rig.lipBite) *
         (1.0 - rig.lipRound);
     final openBlend =
         ((effectiveOpen + 0.35 * rig.lipSpread) * 3.0).clamp(0.0, 1.0);
@@ -286,12 +288,12 @@ class SaraPortraitMeshGeometry {
 
     // Điều tiết độ nhếch khóe môi (chỉ ở hàng 8..11):
     //   - Chu tròn '/uː/' hạ mạnh khóe cười (0.82) để xóa dáng môi bẹt ngang;
-    //   - Bè khóe '/iː/' nâng nhẹ khóe (-0.24) tạo nét căng ngang tươi tắn.
+    //   - Bè khóe '/iː/' nâng rất nhẹ khóe (-0.14), tránh nét cười gắt.
     final cornerRelaxNorm = skin.mouthCornerLiftY *
         (0.82 * rig.lipRound +
                 0.34 * effectiveOpen +
                 0.40 * pressAmount -
-                0.24 * rig.lipSpread)
+                (kMascotFaceToFaceBeta ? 0.14 : 0.24) * rig.lipSpread)
             .clamp(-0.22, 0.92);
 
     final eyeCy = skin.eyeCenterY;
@@ -388,7 +390,10 @@ class SaraPortraitMeshGeometry {
 
       // Đưa mép môi dưới nâng nhẹ chạm vào rìa răng cửa hàm trên ở /f, v/ (lipBite)
       // một cách tự nhiên, không hở răng nhiều hay cong môi gượng.
-      final biteTuck = mWidth * 0.068 * rig.lipBite;
+      // Beta's softer spread lift also affects /f/; keep a narrow opening
+      // without changing the established non-beta mouth geometry.
+      final biteTuck = mWidth *
+          (kMascotFaceToFaceBeta ? 0.064 : 0.068) * rig.lipBite;
       final dyPressSeam = mWidth * 0.022 * pressAmount * envLower;
 
       final dyUpperSeam =

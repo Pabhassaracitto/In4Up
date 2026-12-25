@@ -8,6 +8,7 @@ class OcrStudyPage {
     this.pdfPath,
     this.pdfIdentity,
     this.pdfPageIndex,
+    this.recognitionFailed = false,
   });
 
   final String text;
@@ -15,6 +16,7 @@ class OcrStudyPage {
   final String? pdfPath;
   final String? pdfIdentity;
   final int? pdfPageIndex;
+  final bool recognitionFailed;
 
   OcrStudyPage withText(String value) => OcrStudyPage(
     text: value,
@@ -22,6 +24,8 @@ class OcrStudyPage {
     pdfPath: pdfPath,
     pdfIdentity: pdfIdentity,
     pdfPageIndex: pdfPageIndex,
+    recognitionFailed:
+        recognitionFailed && (value.trim().isEmpty || value == text),
   );
 }
 
@@ -46,6 +50,10 @@ class OcrStudyDocument {
   final OcrScript script;
   final bool partial;
   final int plannedPages;
+  bool get isPartial =>
+      partial ||
+      plannedPages > pages.length ||
+      pages.any((page) => page.recognitionFailed);
   String get content => pages
       .map((page) => page.text.trim())
       .where((text) => text.isNotEmpty)

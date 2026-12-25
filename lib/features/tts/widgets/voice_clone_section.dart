@@ -6,7 +6,8 @@
 // Kiến trúc chuẩn hoá & tạo giọng (TTS-001-VOICE-FOLDER):
 //   1. Chuẩn hoá mẫu TRƯỚC khi đưa xuống native (cho cả thu âm trực tiếp lẫn
 //      chọn file/thư mục):
-//      - Đưa về mono, resample sinc cửa sổ Hann về 16000 Hz, PCM 16-bit LE.
+//      - Đưa về mono, resample sinc cửa sổ Hann về 48000 Hz (tốc độ codec
+//        tham chiếu), PCM 16-bit LE.
 //      - Cắt khoảng lặng đầu/cuối mỗi file (-45 dBFS, cửa sổ 20 ms, đệm 100 ms).
 //      - Ưu tiên đoạn nói liên tục dài nhất, ghép tối đa 8.0 s (`kVieneuMaxReferenceSeconds`).
 //      - Chuẩn hoá biên độ đỉnh (peak normalize) 1 lần trên buffer đã ghép về -3 dBFS.
@@ -39,6 +40,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
+import '../cache/tts_cache.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../services/saf_model_folder_service.dart';
 import '../tts_service.dart';
@@ -378,15 +380,42 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       'sample_${DateTime.now().millisecondsSinceEpoch}.wav',
     );
 
-    const config = RecordConfig(
-      encoder: AudioEncoder.wav,
-      sampleRate: kVieneuTargetSampleRate,
-      numChannels: kVieneuTargetChannels,
-      bitRate: 256000,
-    );
+    // ⚠️ 2026-12-13 — GHI Ở [kVieneuCaptureSampleRate] (48 kHz), ĐÚNG tốc độ
+    // codec tham chiếu.
+    //
+    // Bản 1.40.1 ghi thẳng 16 kHz, mà codec tham chiếu của model chạy ở 48 kHz
+    // (`moss_audio_tokenizer_nano_config()`). Native CÓ resample đúng chuẩn
+    // (sinc Hann) — nhưng từ 16 kHz lên thì không có gì để phục hồi: toàn bộ dải
+    // 8–24 kHz đã mất, tức phụ âm xát/bật và hơi thở biến mất khỏi tham chiếu.
+    // Hệ quả đo được: phụ âm xát/bật và hơi thở KHÔNG có trong tham chiếu.
+    // ⚠️ Việc đó đóng góp bao nhiêu vào triệu chứng "ngắt quãng" owner nghe là
+    // GIẢ THUYẾT có cơ sở, chưa nghe thử để xác nhận — nên bản sửa này làm cả
+    // việc giữ dải, sửa mối nối và sửa độ dài DSP, không đặt cược một giả thuyết.
+    //
+    // Ghi 48 kHz ⇒ KHÔNG resample lần nào. Nếu thiết bị từ chối 48 kHz thì hạ
+    // xuống 44,1 kHz (vẫn đủ dải tới 22 kHz) chứ không báo lỗi — chuẩn hoá sẽ tự
+    // nâng lên 48 kHz bằng sinc.
+    const int primaryRate = kVieneuCaptureSampleRate;
+    const int fallbackRate = 44100;
+    Future<void> startAt(int rate) => _audioRecorder.start(
+          RecordConfig(
+            encoder: AudioEncoder.wav,
+            sampleRate: rate,
+            numChannels: kVieneuTargetChannels,
+            bitRate: 256000,
+          ),
+          path: path,
+        );
 
     try {
-      await _audioRecorder.start(config, path: path);
+      try {
+        await startAt(primaryRate);
+      } on Object catch (e) {
+        // Không phải mọi máy/mọi bản OS đều cho 48 kHz, và một số plugin báo
+        // lỗi thay vì tự hạ cấp. Thử 44,1 kHz trước khi bỏ cuộc.
+        debugPrint('Voice sample: không ghi được $primaryRate Hz ($e), thử $fallbackRate Hz');
+        await startAt(fallbackRate);
+      }
       if (!mounted) return;
       setState(() {
         _isRecording = true;
@@ -750,7 +779,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
         case VieneuFolderVoiceWarning.tooShort:
           warningTexts.add(ctx.uiText('Mẫu ngắn (< 2s)'));
         case VieneuFolderVoiceWarning.willResampleTo16k:
-          warningTexts.add(ctx.uiText('Sẽ chuyển về 16 kHz'));
+          warningTexts.add(ctx.uiText('Sẽ chuyển về 48 kHz'));
         case VieneuFolderVoiceWarning.ignoredNonWavFiles:
           warningTexts.add(ctx.uiText('Bỏ qua file khác .wav'));
         case VieneuFolderVoiceWarning.sanitizedName:
@@ -914,6 +943,8 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       });
 
       try {
+        // Disable persistent cache before changing any voice files.
+        await TtsCache().beginVoiceChange(candidate.voiceId);
         final voiceSamplesDir = Directory(
           p.join(_clonedVoicesDir, candidate.voiceId, 'samples'),
         );
@@ -926,6 +957,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
           voiceId: candidate.voiceId,
           samplesDir: voiceSamplesDir.path,
         );
+        await TtsCache().finishVoiceChange(candidate.voiceId);
         createdCount++;
         lastCreatedId = candidate.voiceId;
         lastRefCodesPath = refCodesPath;
@@ -981,7 +1013,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
   }
 
   /// Chuẩn hoá tất cả mẫu WAV từ vùng tạm vào `<voiceId>/samples/` TRƯỚC khi
-  /// gọi native clone: chuyển về 16 kHz mono PCM16, cắt lặng -45 dBFS, ưu tiên
+  /// gọi native clone: chuyển về 48 kHz mono PCM16, cắt lặng -45 dBFS, ưu tiên
   /// tiếng nói liên tục <= 8.0 s, chuẩn hoá đỉnh -3 dBFS, và chặn trộn nhiều người nói.
   Future<PreparedVieneuVoiceSamples> _prepareSamplesForVoice(
     String voiceId,
@@ -1088,6 +1120,8 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
 
     try {
       await _stopSamplePreview();
+      // The marker must reach disk before existing samples can be changed.
+      await TtsCache().beginVoiceChange(voiceId);
       await _prepareSamplesForVoice(voiceId);
       final samplesDir = p.join(_clonedVoicesDir, voiceId, 'samples');
 
@@ -1096,6 +1130,8 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
         voiceId: voiceId,
         samplesDir: samplesDir,
       );
+
+      await TtsCache().finishVoiceChange(voiceId);
 
       // Chỉ dọn vùng tạm SAU KHI đã có ref codes; thất bại ở trên giữ nguyên
       // mẫu để người dùng bấm lại mà không phải thu âm lại.
@@ -1354,7 +1390,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
           child: material.Text(
             context
                 .uiText(
-                  'Tần số gốc {value0} Hz — sẽ được chuyển về 16 kHz tự động khi tạo giọng.',
+                  'Tần số gốc {value0} Hz — sẽ được chuyển về 48 kHz tự động khi tạo giọng.',
                 )
                 .replaceAll('{value0}', resampledRates.join(', ')),
             style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
@@ -1501,7 +1537,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
           const SizedBox(height: 4),
           Text(
             context.uiText(
-              'Mẫu lý tưởng: 1 file WAV · 16 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).',
+              'Mẫu lý tưởng: 1 file WAV · 48 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).',
             ),
             style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),

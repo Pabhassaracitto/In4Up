@@ -37,6 +37,29 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _customTopicsKey = 'custom_topics';
 
   final List<WordEntry> _words = [];
+
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): các lượt ghi Hive
+  /// đang bay của `_saveWord`. Trước đây `_box.put(...)` bị bỏ qua Future
+  /// trong try/catch đồng bộ — lỗi ghi bất đồng bộ (đầy đĩa, box đóng)
+  /// thành lỗi async không ai bắt, caller đồng bộ (`addWithAutoClassify`)
+  /// luôn tưởng đã lưu bền. Nay mọi lượt ghi được theo dõi ở đây và
+  /// [flushPendingWordSaves] chờ chúng hoàn tất thật.
+  final Set<Future<bool>> _pendingWordSaves = <Future<bool>>{};
+
+  /// Kết quả lượt ghi MỚI NHẤT theo từng entry (phản hồi HUB, PR #380):
+  /// một lượt ghi lỗi đã complete và rời khỏi [_pendingWordSaves] vẫn còn
+  /// vết ở đây — `flushPendingWordSaves(entryIds: ...)` đối chiếu chính
+  /// entry đó thay vì chỉ nhìn các future còn đang bay, nên flush sau
+  /// không thể trả `true` giả cho entry vừa ghi lỗi. Retry cùng entry ghi
+  /// đè kết quả mới; ghi đồng thời thì lượt có số thứ tự lớn hơn thắng.
+  final Map<String, bool> _saveResultByEntry = <String, bool>{};
+  final Map<String, int> _saveSeqByEntry = <String, int>{};
+  int _wordSaveSeq = 0;
+
+  /// Lỗi ghi gần nhất của `_persistWord` (null = chưa lỗi / đã ghi lại được).
+  Object? _lastWordSaveError;
+  Object? get lastWordSaveError => _lastWordSaveError;
+
   VocabularyFormIndex? _formIndex;
   VocabularyFormIndex get formIndex => _formIndex ??= VocabularyFormIndex(_words);
 
@@ -428,8 +451,11 @@ class VocabularyProvider extends ChangeNotifier {
   final StorageService _storage = StorageService();
   bool _isSyncEnabled = false;
   StreamSubscription<AppUser?>? _authSub;
-  bool _isEnablingSync = false;
   String? _syncUid;
+
+  /// Đổi mỗi lần bật/tắt đồng bộ: lượt bật cũ về muộn không được đụng vào
+  /// trạng thái của phiên hiện tại.
+  int _syncSession = 0;
 
   // ─── Getters ─────────────────────────────────────────────
   List<WordEntry> get allWords => _words;
@@ -501,6 +527,9 @@ class VocabularyProvider extends ChangeNotifier {
       if (pulledCount > 0) {
         await _reloadFromHive();
       }
+      // Chưa kéo được thì chưa đẩy: giữ thứ tự Pull before Push, và không giao
+      // thêm lệnh ghi cho SDK khi mạng đang hỏng. Hàng đợi chờ lần thử lại.
+      if (_sync.needsPull) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ syncNow error: $e\n$stack');
@@ -726,23 +755,21 @@ class VocabularyProvider extends ChangeNotifier {
   Box<String> get _conceptBox => Hive.box<String>(_conceptBoxName);
 
   Future<void> enableSync(String uid) async {
-    if (_isEnablingSync) return;
     if (_isSyncEnabled && _syncUid == uid) return;
 
-    _isEnablingSync = true;
+    // Bật NGAY, trước khi chờ mạng: sửa đổi trong lúc chờ vẫn phải vào hàng
+    // đợi, và mạng hỏng thì người dùng còn thấy trạng thái lỗi để thử lại.
+    final session = ++_syncSession;
+    _isSyncEnabled = true;
+    _syncUid = uid;
+    _sync.localRevision
+      ..removeListener(_onSyncRevision)
+      ..addListener(_onSyncRevision);
+    notifyListeners();
     try {
-      await _sync.initialize(uid);
-
       // ★ CHIẾN LƯỢC: Pull before Push
-      final isLocalEmpty = _box.isEmpty;
-      final pulledCount = await _sync.pullFromFirestore(forceAll: isLocalEmpty);
-
-      if (isLocalEmpty && pulledCount > 0) {
-        debugPrint('🔄 Local rỗng, đã kéo $pulledCount từ vựng từ Firebase.');
-      }
-
-      _isSyncEnabled = true;
-      _syncUid = uid;
+      final pulledCount = await _sync.initialize(uid);
+      if (session != _syncSession) return;
 
       // Reload lại list để hiển thị dữ liệu mới kéo về
       if (pulledCount > 0) {
@@ -750,21 +777,25 @@ class VocabularyProvider extends ChangeNotifier {
       }
 
       // Sau khi đã Pull an toàn, mới xử lý các thay đổi đang chờ (nếu có)
-      await _sync.flushPending();
+      if (!_sync.needsPull) await _sync.flushPending();
     } catch (e, stack) {
-      _isSyncEnabled = false;
-      _syncUid = null;
       debugPrint('❌ enableSync error: $e\n$stack');
+      if (session == _syncSession) {
+        _isSyncEnabled = false;
+        _syncUid = null;
+      }
     } finally {
-      _isEnablingSync = false;
-      notifyListeners();
+      if (session == _syncSession) notifyListeners();
     }
   }
 
+  void _onSyncRevision() => unawaited(_reloadFromHive());
+
   void disableSync() {
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _isSyncEnabled = false;
     _syncUid = null;
-    _isEnablingSync = false;
     _sync.dispose();
     notifyListeners();
   }
@@ -828,17 +859,79 @@ class VocabularyProvider extends ChangeNotifier {
   /// (tổng đã lưu cục bộ) khi người dùng thấy danh sách "ít hơn mong đợi".
   int get displayedCount => displayedWords.length;
 
-  Future<void> _saveWord(WordEntry w) async {
+  /// Ghi một entry xuống Hive, theo dõi trong [_pendingWordSaves] để
+  /// [flushPendingWordSaves] chờ được. Trả future KHÔNG BAO GIỜ lỗi (lỗi
+  /// được gói thành `false` + [lastWordSaveError]) nên mọi caller cũ bỏ
+  /// qua kết quả vẫn an toàn — caller mới cần bằng chứng ghi bền thì
+  /// `await flushPendingWordSaves()`.
+  Future<bool> _saveWord(WordEntry w) {
+    final seq = ++_wordSaveSeq;
+    final future = _persistWord(w, seq);
+    _pendingWordSaves.add(future);
+    unawaited(future.whenComplete(() => _pendingWordSaves.remove(future)));
+    return future;
+  }
+
+  Future<bool> _persistWord(WordEntry w, int seq) async {
     try {
-      _box.put(w.id, jsonEncode(w.toJson()));
+      // TRƯỚC ĐÂY: `_box.put(...)` không await — Future lỗi (đầy đĩa/box
+      // đóng) thoát khỏi try/catch đồng bộ thành lỗi async bị nuốt.
+      await _box.put(w.id, jsonEncode(w.toJson()));
       if (_isSyncEnabled) _sync.markDirty(w.id);
       // Đồng bộ MỘT CHIỀU → glossary dịch: WordEntry Pali/Phật học +
       // meaning có giá trị → entry domain=user (không ghi đè entry có sẵn).
       // Best-effort: không bao giờ làm hỏng việc lưu từ vựng.
       unawaited(_syncGlossary(w));
+      _lastWordSaveError = null;
+      _recordSaveResult(w.id, seq, true);
+      return true;
     } catch (e) {
+      _lastWordSaveError = e;
       debugPrint('VocabularyProvider._saveWord error: $e');
+      _recordSaveResult(w.id, seq, false);
+      return false;
     }
+  }
+
+  /// Ghi kết quả theo entry — lượt cũ hoàn tất muộn không ghi đè lượt mới.
+  void _recordSaveResult(String entryId, int seq, bool ok) {
+    if (seq >= (_saveSeqByEntry[entryId] ?? -1)) {
+      _saveSeqByEntry[entryId] = seq;
+      _saveResultByEntry[entryId] = ok;
+    }
+  }
+
+  /// Chờ các lượt ghi Hive hoàn tất THẬT rồi đối chiếu kết quả theo chính
+  /// entry (phản hồi HUB, PR #380):
+  ///  * Lượt ghi lỗi ĐÃ complete trước khi gọi flush vẫn tính `false` —
+  ///    không suy từ "không còn future nào đang bay".
+  ///  * Retry cùng entry: kết quả mới nhất quyết định.
+  ///  * Ghi đồng thời nhiều entry: chờ tất cả, đánh giá từng entry.
+  ///
+  /// Truyền [entryIds] để chỉ khẳng định các entry đó (đường sheet đơn
+  /// lẻ). Không truyền = mọi entry từng được ghi trong phiên này.
+  /// Entry CHƯA có lượt ghi nào trong phiên này là trung lập: không có
+  /// lượt ghi để thất bại — entry có sẵn từ bản ghi trên đĩa và lần lưu
+  /// này không đổi gì (`addWithAutoClassify` không gọi `_saveWord` khi
+  /// không có thay đổi) thì vẫn bền theo bản ghi cũ. Chỉ lượt ghi đã
+  /// THỬ và lỗi mới tính `false`, và nó còn vết theo entry kể cả sau khi
+  /// future đã complete. Đây là bằng chứng ghi bền thay cho việc suy từ
+  /// "addWithAutoClassify không ném lỗi" (nó chỉ chứng minh đã thêm vào
+  /// bộ nhớ).
+  Future<bool> flushPendingWordSaves({Iterable<String>? entryIds}) async {
+    var ok = true;
+    // Chỉ CHỜ các lượt đang bay hoàn tất (kết quả của chúng đã được ghi
+    // vào map theo entry trước khi future complete) — không lấy kết quả
+    // thô của lượt khác làm bẩn entry không liên quan khi flush có phạm vi.
+    while (_pendingWordSaves.isNotEmpty) {
+      await Future.wait(_pendingWordSaves.toList());
+    }
+    final ids = entryIds?.toSet();
+    final recorded = ids == null
+        ? _saveResultByEntry.values
+        : ids.map((id) => _saveResultByEntry[id]);
+    if (recorded.contains(false)) ok = false;
+    return ok;
   }
 
   Future<void> _syncGlossary(WordEntry w) async {
@@ -1889,6 +1982,8 @@ class VocabularyProvider extends ChangeNotifier {
   void dispose() {
     VocabularyBridge.detach(this);
     _authSub?.cancel();
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _sync.dispose();
     super.dispose();
   }

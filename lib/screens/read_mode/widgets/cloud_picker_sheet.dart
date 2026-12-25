@@ -17,6 +17,7 @@ import '../../../services/text_library_service.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../widgets/cloud_load_error.dart';
 class CloudPickerSheet extends StatefulWidget {
   const CloudPickerSheet({super.key});
 
@@ -289,6 +290,13 @@ class _CloudPickerSheetState extends State<CloudPickerSheet> {
               color: TabPalette.read.color,
               strokeWidth: 2,
             ),
+          );
+        }
+
+        if (snap.hasError) {
+          return CloudLoadError(
+            error: snap.error,
+            onRetry: () => setState(() {}),
           );
         }
 

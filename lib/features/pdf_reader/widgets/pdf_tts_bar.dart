@@ -18,20 +18,58 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 import '../../mascot/mascot_bubble_visibility.dart';
 import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
-import '../../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
 import 'pdf_ocr_sheet.dart';
 import '../../../core/theme/tab_palette.dart';
+
+/// Giá trị cho `LinearProgressIndicator` của thanh đọc to (PDF-SPEECH-AUDIT-001,
+/// triệu chứng 1 — Owner 1.40.7+52: "đường thẳng cứ chạy ánh sáng xanh liên tục
+/// như đang tải mãi; chỉ khi bấm phát âm thanh thì nó mới ngưng load").
+///
+/// `null` ở `LinearProgressIndicator` = indeterminate: đoạn sáng quét đi quét
+/// lại vô hạn. Trước đây idle cũng rơi vào `null` (điều kiện cũ chỉ cho giá trị
+/// khi `active && totalCues > 0`) ⇒ chưa bấm gì, đường tiến độ đã "đang tải"
+/// mãi mãi. Hợp đồng mới:
+///  - chưa mở phiên (`!active`) → `0.0` determinate (rỗng, đứng yên);
+///  - phiên đang nạp mà chưa trích được câu nào (`totalCues == 0`) → `null`
+///    (indeterminate hợp lệ trong chốc lát; `extractSentences` đã có timeout
+///    12s nên không quay vô hạn được nữa);
+///  - đang phát/tạm dừng → phân số `(readingCueIndex + 1) / totalCues`,
+///    kẹp trong [0, 1].
+double? pdfTtsProgressValue({
+  required bool active,
+  required int totalCues,
+  required int readingCueIndex,
+}) {
+  if (!active) return 0.0;
+  if (totalCues <= 0) return null;
+  final value = (readingCueIndex + 1) / totalCues;
+  if (value < 0) return 0.0;
+  if (value > 1) return 1.0;
+  return value;
+}
+
 class PdfTtsBar extends StatelessWidget {
   final PdfReaderController controller;
   final VoidCallback? onUserInteraction;
   final bool showWordlistPanel;
   final VoidCallback? onToggleWordlist;
+
+  /// SAFE-EDGE-001 — [insetBottom]: thanh tự chừa vùng thanh điều hướng hệ
+  /// thống hay không.
+  ///
+  /// Dock ở `pdf_reader_screen.dart` đã bọc `BottomSafeArea` (SAFE-INSET-001);
+  /// thanh cộng thêm `padding.bottom` lần nữa là **cộng đúp** ⇒ một dải trống
+  /// đúng bằng chiều cao gesture bar dưới thanh TTS, đẩy nội dung đọc lên.
+  /// Mặc định `true` giữ nguyên hành vi cho nơi dùng thanh này độc lập (không
+  /// có SafeArea bọc ngoài), dock truyền `false`.
+  final bool insetBottom;
 
   const PdfTtsBar({
     super.key,
@@ -39,6 +77,7 @@ class PdfTtsBar extends StatelessWidget {
     this.onUserInteraction,
     this.showWordlistPanel = false,
     this.onToggleWordlist,
+    this.insetBottom = true,
   });
 
   @override
@@ -54,7 +93,10 @@ class PdfTtsBar extends StatelessWidget {
         left: 12,
         right: 12,
         top: 8,
-        bottom: MediaQuery.of(context).padding.bottom + 8,
+        // SAFE-EDGE-001: chỉ cộng inset hệ thống khi KHÔNG có `BottomSafeArea`
+        // bọc ngoài (dock PDF đã bọc) — nếu không sẽ cộng đúp và hở một dải
+        // đúng bằng chiều cao thanh điều hướng.
+        bottom: (insetBottom ? systemBottomInset(context) : 0) + 8,
       ),
       decoration: BoxDecoration(
         color: AppSurfaceTone.elevated,
@@ -82,7 +124,6 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
-          const SaraInlineDockedSlot(),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,10 +136,13 @@ class PdfTtsBar extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
-                    value: active && controller.totalCues > 0
-                        ? ((controller.readingCueIndex + 1) /
-                            controller.totalCues)
-                        : null,
+                    // PDF-SPEECH-AUDIT-001: idle phải là 0.0 determinate chứ
+                    // không phải null (null = quét sáng vô hạn như đang tải).
+                    value: pdfTtsProgressValue(
+                      active: active,
+                      totalCues: controller.totalCues,
+                      readingCueIndex: controller.readingCueIndex,
+                    ),
                     minHeight: 3,
                     backgroundColor: Colors.white12,
                     valueColor:
@@ -356,6 +400,12 @@ class PdfTtsBar extends StatelessWidget {
       ];
       return parts.where((p) => p.isNotEmpty).join(' · ');
     }
+    if (controller.ttsLoadFailed) {
+      // Nạp chữ của trang thất bại (quá hạn/lỗi loadText) — khác trang rỗng.
+      // Nút Phát bấm lại sẽ thử nạp lại vì trang không bị cache rỗng
+      // (PDF-SPEECH-AUDIT-001). Chuỗi đã có trong catalog, không bịa chuỗi mới.
+      return context.uiText('Có lỗi khi xử lý. Vui lòng thử lại.');
+    }
     if (controller.pageHasNoTextLayer || controller.isScannedDocument) {
       return context.uiText('Trang này là ảnh, không có chữ để đọc');
     }
@@ -472,7 +522,9 @@ class TtsSpeedPickerSheet {
                   );
                 }).toList(),
               ),
-              SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
+              // SAFE-EDGE-001: sheet này đã bọc `SafeArea` ⇒ không cộng
+              // `padding.bottom` lần nữa (cộng đúp = dải trống dưới đáy).
+              SizedBox(height: 8),
             ],
           ),
         ),

@@ -18,6 +18,7 @@ import '../sheets/auto_split_sheet.dart';
 import '../sheets/read_word_stats_sheet.dart';
 import '../sheets/read_settings_sheet.dart';
 import 'read_display_controls.dart';
+import 'read_background_picker.dart';
 import 'read_line_hint.dart';
 import 'quick_library_sheet.dart'; // ← THÊM
 import '../../../core/theme/tab_palette.dart';
@@ -298,6 +299,8 @@ class ReadTopBar extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 16),
+                ReadBackgroundPicker(textProvider: tp),
+                const SizedBox(height: 8),
                 Text(context.uiText('Bản dịch')),
                 Wrap(spacing: 8, children: [
                   for (final entry in {

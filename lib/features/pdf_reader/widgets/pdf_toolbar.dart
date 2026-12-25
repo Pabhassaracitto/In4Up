@@ -17,6 +17,8 @@ import '../../../services/storage_service.dart';
 import '../services/pdf_reader_theme.dart';
 import '../services/pdf_tts_language.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../utils/system_insets.dart';
+
 class PdfToolbar extends StatelessWidget {
   final PdfReaderController controller;
   final String title;
@@ -69,7 +71,7 @@ class PdfToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 4,
+        top: systemTopInset(context) + 4,
         left: 8,
         right: 8,
         bottom: 8,
@@ -97,101 +99,111 @@ class PdfToolbar extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 100,
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.uiText('Tìm trong file'),
+                        onPressed: () {
+                          onUserInteraction?.call();
+                          onSearch?.call();
+                        },
+                        icon: const Icon(Icons.search, size: 20, color: Colors.white70),
+                      ),
+                      IconButton(
+                        tooltip: context.uiText('Mục lục'),
+                        onPressed: () {
+                          onUserInteraction?.call();
+                          onShowToc?.call();
+                        },
+                        icon: const Icon(
+                          Icons.list_alt,
+                          size: 20,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      // Nhãn trang là NÚT: đọc sách dài thì "tới trang 187" nhanh hơn
+                      // vuốt 187 lần, và đây là lối vào duy nhất khi không có mục lục.
+                      InkWell(
+                        onTap: onJumpToPage == null
+                            ? null
+                            : () {
+                                onUserInteraction?.call();
+                                onJumpToPage!();
+                              },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            context.uiText('${controller.currentPage + 1} / ${controller.totalPages}'),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white60,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      _ColorModeButton(
+                        controller: controller,
+                        onUserInteraction: onUserInteraction,
+                      ),
+                      const SizedBox(width: 4),
+                      _RecallMarkersButton(
+                        controller: controller,
+                        onUserInteraction: onUserInteraction,
+                      ),
+                      const SizedBox(width: 4),
+                      // Dịch màn hình (PLAN-035 · XLAT-SCR-001): chỉ có nghĩa ở chế độ
+                      // xem trang — Text Mode đã có đường "Mở trong Read Mode" với
+                      // translateAll đầy đủ.
+                      if (controller.viewMode == PdfViewMode.pdfView) ...[
+                        _TranslatePageButton(
+                          controller: controller,
+                          onUserInteraction: onUserInteraction,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      _ViewModeButton(
+                        controller: controller,
+                        onUserInteraction: onUserInteraction,
+                      ),
+                      const SizedBox(width: 4),
+                      _MoreButton(
+                        controller: controller,
+                        onUserInteraction: onUserInteraction,
+                        onShowAnnotations: onShowAnnotations,
+                        onOpenGrammarSettings: onOpenGrammarSettings,
+                        onShowShortcuts: onShowShortcuts,
+                        onAskSara: onAskSara,
+                        onShowReaderTheme: onShowReaderTheme,
+                        readerThemeState: readerThemeState,
+                        onBatchSavePage: onBatchSavePage,
+                        onOpenOcrSheet: onOpenOcrSheet,
+                      ),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              IconButton(
-                tooltip: context.uiText('Tìm trong file'),
-                onPressed: () {
-                  onUserInteraction?.call();
-                  onSearch?.call();
-                },
-                icon: const Icon(Icons.search, size: 20, color: Colors.white70),
-              ),
-              IconButton(
-                tooltip: context.uiText('Mục lục'),
-                onPressed: () {
-                  onUserInteraction?.call();
-                  onShowToc?.call();
-                },
-                icon: const Icon(
-                  Icons.list_alt,
-                  size: 20,
-                  color: Colors.white70,
-                ),
-              ),
-              // Nhãn trang là NÚT: đọc sách dài thì "tới trang 187" nhanh hơn
-              // vuốt 187 lần, và đây là lối vào duy nhất khi không có mục lục.
-              InkWell(
-                onTap: onJumpToPage == null
-                    ? null
-                    : () {
-                        onUserInteraction?.call();
-                        onJumpToPage!();
-                      },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    context.uiText('${controller.currentPage + 1} / ${controller.totalPages}'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.white60,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _ColorModeButton(
-                controller: controller,
-                onUserInteraction: onUserInteraction,
-              ),
-              const SizedBox(width: 4),
-              _RecallMarkersButton(
-                controller: controller,
-                onUserInteraction: onUserInteraction,
-              ),
-              const SizedBox(width: 4),
-              // Dịch màn hình (PLAN-035 · XLAT-SCR-001): chỉ có nghĩa ở chế độ
-              // xem trang — Text Mode đã có đường "Mở trong Read Mode" với
-              // translateAll đầy đủ.
-              if (controller.viewMode == PdfViewMode.pdfView) ...[
-                _TranslatePageButton(
-                  controller: controller,
-                  onUserInteraction: onUserInteraction,
-                ),
-                const SizedBox(width: 4),
-              ],
-              _ViewModeButton(
-                controller: controller,
-                onUserInteraction: onUserInteraction,
-              ),
-              const SizedBox(width: 4),
-              _MoreButton(
-                controller: controller,
-                onUserInteraction: onUserInteraction,
-                onShowAnnotations: onShowAnnotations,
-                onOpenGrammarSettings: onOpenGrammarSettings,
-                onShowShortcuts: onShowShortcuts,
-                onAskSara: onAskSara,
-                onShowReaderTheme: onShowReaderTheme,
-                readerThemeState: readerThemeState,
-                onBatchSavePage: onBatchSavePage,
-                onOpenOcrSheet: onOpenOcrSheet,
               ),
             ],
           ),

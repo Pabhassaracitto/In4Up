@@ -11,6 +11,7 @@ import '../../../features/grammar/models/grammar_highlight_settings.dart';
 import '../../../features/grammar/models/grammar_palette.dart';
 import '../../../features/grammar/services/grammar_style_mapper.dart';
 import '../../../models/color_mode.dart';
+import '../../../models/read_background.dart';
 import '../../../models/word_analysis.dart';
 import '../../../models/word_color_style.dart';
 import '../../../providers/text_provider.dart';
@@ -47,6 +48,8 @@ class ColoredTextWidget extends StatefulWidget {
   /// AUDIT v1.30.1 (mục 4) — giãn dòng do người dùng chỉnh (TextStyle.height).
   final double lineHeight;
   final ColorMode colorMode;
+  final ReadBackgroundPalette? readingPalette;
+  final Color? readingSurface;
   final int lineIndex;
 
   /// Offset ký tự đầu của dòng trong toàn tài liệu. Truyền từ tầng dòng
@@ -67,6 +70,8 @@ class ColoredTextWidget extends StatefulWidget {
     this.fontFamily,
     this.lineHeight = 1.6,
     required this.colorMode,
+    this.readingPalette,
+    this.readingSurface,
     required this.lineIndex,
     this.lineStartOffset,
     this.textAlign = TextAlign.left,
@@ -231,6 +236,8 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
       fontFamily: widget.fontFamily,
       lineHeight: widget.lineHeight,
       colorMode: widget.colorMode,
+      readingPalette: widget.readingPalette,
+      readingSurface: widget.readingSurface,
       // READ-WORDSTYLE-001: nền màu / chỉ màu chữ / gạch chân.
       colorStyle: colorStyle,
       selected: selected,
@@ -510,6 +517,8 @@ class _ColoredWord extends StatelessWidget {
   final String? fontFamily;
   final double lineHeight;
   final ColorMode colorMode;
+  final ReadBackgroundPalette? readingPalette;
+  final Color? readingSurface;
 
   /// READ-WORDSTYLE-001 — kiểu hiển thị màu của từ.
   final WordColorStyle colorStyle;
@@ -534,6 +543,8 @@ class _ColoredWord extends StatelessWidget {
     this.fontFamily,
     this.lineHeight = 1.6,
     required this.colorMode,
+    this.readingPalette,
+    this.readingSurface,
     this.colorStyle = WordColorStyle.textOnly,
     required this.selected,
     required this.isAnchor,
@@ -597,8 +608,16 @@ class _ColoredWord extends StatelessWidget {
     final bgColor = selected
         ? TabPalette.read.color.withValues(alpha: isAnchor ? 0.45 : 0.30)
         : Colors.transparent;
-    final textColor =
+    final fill = colorStyle == WordColorStyle.fill
+        ? (grammarResolved?.background ?? word.getBackgroundColor(colorMode))
+        : Colors.transparent;
+    final effectiveSurface = readingSurface == null
+        ? null
+        : Color.alphaBlend(bgColor, Color.alphaBlend(fill, readingSurface!));
+    final legacyTextColor =
         selected && grammarResolved == null ? Colors.white : baseForeground;
+    final textColor = readingPalette?.readable(legacyTextColor, on: effectiveSurface) ??
+        legacyTextColor;
     final decoration = !selected && (underlined || hasNestedUnderline)
         ? TextDecoration.underline
         : null;
@@ -650,7 +669,8 @@ class _ColoredWord extends StatelessWidget {
                 height: lineHeight,
               ),
             ),
-            if (ipa != null) ReadWordIpa(span: ipa!),
+            if (ipa != null)
+              ReadWordIpa(span: ipa!, palette: readingPalette, surface: effectiveSurface),
             if (showModeDetails &&
                 colorMode != ColorMode.none &&
                 _colorModeDetailLabel(word, colorMode).isNotEmpty)
@@ -663,7 +683,9 @@ class _ColoredWord extends StatelessWidget {
                   style: TextStyle(
                     fontSize: (fontSize * 0.48).clamp(11.0, 24.0).toDouble(),
                     height: 1,
-                    color: baseForeground.withValues(alpha: 0.9),
+                    color: readingPalette?.readable(
+                          baseForeground.withValues(alpha: 0.9), on: effectiveSurface) ??
+                        baseForeground.withValues(alpha: 0.9),
                     fontWeight: FontWeight.w700,
                   ),
                 ),

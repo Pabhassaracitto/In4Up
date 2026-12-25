@@ -42,7 +42,13 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'vieneu_tts_paths.dart' show kVieneuDefaultVoiceId, kVieneuDefaultVoiceName;
+import 'vieneu_tts_paths.dart'
+    show
+        VieneuNativeLibraryIssue,
+        classifyVieneuLibraryOpenError,
+        kVieneuDefaultVoiceId,
+        kVieneuDefaultVoiceName,
+        vieneuNativeLibraryIssueDetail;
 
 /// Một giọng đọc preset được đóng gói kèm model GGUF.
 class VieneuTtsVoice {
@@ -238,6 +244,21 @@ class VieneuTtsCore {
   /// Kết quả dò thư viện native (không đổi trong suốt một lần chạy app).
   static bool? _nativeLibraryProbe;
 
+  /// Phân loại lần dò thất bại gần nhất (THƯ-32) — `null` nếu dò được hoặc
+  /// chưa dò. Xem [VieneuNativeLibraryIssue]: thiếu file / thiếu phụ thuộc /
+  /// sai kiến trúc / thiếu export / lỗi khác.
+  static VieneuNativeLibraryIssue? _nativeLibraryIssue;
+
+  /// Câu chi tiết tương ứng ([vieneuNativeLibraryIssueDetail]) — chuỗi thuần
+  /// cho log/hiển thị kèm câu dịch, không qua khóa i18n.
+  static String? _nativeLibraryIssueDetail;
+
+  /// Lỗi nạp thư viện đã phân loại của lần dò gần nhất (null nếu load được).
+  static VieneuNativeLibraryIssue? get nativeLibraryIssue => _nativeLibraryIssue;
+
+  /// Câu chi tiết cho [nativeLibraryIssue] (null nếu load được / chưa dò).
+  static String? get nativeLibraryIssueDetail => _nativeLibraryIssueDetail;
+
   /// Có thư viện native load được trên platform này?
   ///
   /// Chỉ tra symbol — KHÔNG nạp model, nhanh, an toàn gọi từ UI thread
@@ -246,6 +267,10 @@ class VieneuTtsCore {
   /// PSRC-187 (audit 1.27.0): kết quả được NHỚ — hàm này được hỏi ở mỗi câu
   /// đọc; và khi thư viện không có trong bản cài thì [init] dừng ngay, không
   /// spawn isolate nào.
+  ///
+  /// THƯ-32: khi trả `false`, [nativeLibraryIssue] +
+  /// [nativeLibraryIssueDetail] nói rõ THIẾU GÌ (file / phụ thuộc / kiến
+  /// trúc / export) thay vì mỗi câu chung "bản cài thiếu engine".
   static Future<bool> isNativeLibraryAvailable() async {
     final cached = _nativeLibraryProbe;
     if (cached != null) return cached;
@@ -255,9 +280,13 @@ class VieneuTtsCore {
   }
 
   /// Chỉ dùng cho test: ép (hoặc xoá, với `null`) kết quả dò thư viện native.
+  /// Giá trị ép không mang thông tin phân loại ⇒ xoá luôn chi tiết (không
+  /// bịa lý do cho kết quả bị ép).
   @visibleForTesting
   static void debugSetNativeLibraryProbe(bool? value) {
     _nativeLibraryProbe = value;
+    _nativeLibraryIssue = null;
+    _nativeLibraryIssueDetail = null;
   }
 
   static bool _probeNativeLibrary() {
@@ -267,24 +296,61 @@ class VieneuTtsCore {
     if (Platform.isLinux || Platform.isMacOS) {
       candidates.add('libvieneu_tts.so');
     }
+    if (candidates.isEmpty) return false;
 
+    // THƯ-32: thử ĐÚNG như cũ (tên trần — thứ tự tìm của OS) trước, rồi
+    // thử cạnh file thực thi (Linux: `dlopen` tên trần KHÔNG tìm cạnh exe;
+    // Windows: cả hai cùng trỏ một nơi khi DLL nằm cạnh in4up.exe).
+    final exeDir = p.dirname(Platform.resolvedExecutable);
+    String? lastError;
+    var fileExists = false;
     for (final name in candidates) {
-      try {
-        final lib = DynamicLibrary.open(name);
+      final besideExe = p.join(exeDir, name);
+      final exists =
+          File(besideExe).existsSync() || File(name).existsSync();
+      fileExists = fileExists || exists;
+      final attempts = exists ? <String>[name, besideExe] : <String>[name];
+      for (final path in attempts) {
         try {
-          lib.lookupFunction<
-              Pointer<Void> Function(
-                  Pointer<Utf8>,
-                  Pointer<Utf8>,
-                  Pointer<Utf8>,
-                  Int32),
-              Pointer<Void> Function(
-                  Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int)>(
-              'vieneu_tts_create');
-          return true;
-        } catch (_) {}
-      } catch (_) {}
+          final lib = DynamicLibrary.open(path);
+          try {
+            lib.lookupFunction<
+                Pointer<Void> Function(
+                    Pointer<Utf8>,
+                    Pointer<Utf8>,
+                    Pointer<Utf8>,
+                    Int32),
+                Pointer<Void> Function(
+                    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int)>(
+                'vieneu_tts_create');
+            _nativeLibraryIssue = null;
+            _nativeLibraryIssueDetail = null;
+            return true;
+          } catch (_) {
+            // File nạp được nhưng thiếu export FFI — lớp lỗi riêng.
+            _nativeLibraryIssue = VieneuNativeLibraryIssue.missingExport;
+            _nativeLibraryIssueDetail = vieneuNativeLibraryIssueDetail(
+              VieneuNativeLibraryIssue.missingExport,
+              libraryName: name,
+            );
+            return false;
+          }
+        } catch (e) {
+          lastError = e.toString();
+        }
+      }
     }
+    if (lastError == null) return false;
+    final issue = classifyVieneuLibraryOpenError(
+      fileExists: fileExists,
+      osError: lastError,
+    );
+    _nativeLibraryIssue = issue;
+    _nativeLibraryIssueDetail = vieneuNativeLibraryIssueDetail(
+      issue,
+      libraryName: candidates.last,
+      osError: lastError,
+    );
     return false;
   }
 
@@ -353,10 +419,13 @@ class VieneuTtsCore {
     // PSRC-187 (audit 1.27.0): bản cài không có thư viện native ⇒ dừng TRƯỚC
     // khi spawn. Thiếu chốt này, mỗi lần thử (mỗi câu đọc) spawn một isolate
     // chỉ để nghe worker báo "Không load được thư viện native".
+    // THƯ-32: kèm chi tiết đã phân loại (thiếu file / phụ thuộc / kiến trúc)
+    // để log và UI nói được ĐÚNG việc cần làm.
     if (!await isNativeLibraryAvailable()) {
+      final detail = _nativeLibraryIssueDetail;
       throw StateError(
         'VieNeu-TTS native library (libvieneu_tts) is not bundled in this '
-        'build',
+        'build${detail == null ? '' : ' — $detail'}',
       );
     }
 
@@ -473,9 +542,9 @@ class VieneuTtsCore {
   /// TTS-CLONE-001 / PSRC-171 — Tạo giọng đọc từ các file mẫu WAV.
   ///
   /// [voiceId] — mã giọng mới (tên thư mục trong `cloned_voices/`).
-  /// [samplesDir] — thư mục chứa các file WAV mẫu (app ghi 16 kHz mono; mẫu
-  /// import có thể là 44,1/48 kHz — native tự trộn kênh và audio.cpp tự
-  /// resample).
+  /// [samplesDir] — thư mục chứa các file WAV mẫu (app ghi 48 kHz mono — đúng
+  /// tốc độ codec tham chiếu; mẫu import có thể là 44,1/32/22,05 kHz — native
+  /// tự trộn kênh và audio.cpp tự resample bằng sinc).
   ///
   /// Trả về đường dẫn **`ref_codes.txt`** đã tạo, hoặc ném exception nếu thất
   /// bại. PSRC-171: trước 1.29 native ghi `speaker.emb.txt` gồm 256 số 0
@@ -646,9 +715,14 @@ void vieneuTtsWorkerEntry(List<SendPort> ports) {
           }
           _native = _VieneuTtsNative.load();
           if (_native == null || !_native!.available) {
+            // THƯ-32: kèm lớp lỗi đã phân loại (thiếu file / phụ thuộc /
+            // kiến trúc / export) — câu chung trước đây không phân biệt
+            // được nguyên nhân ⇒ UI đổ mọi thứ vào "bản cài thiếu engine".
+            final detail = _VieneuTtsNative.lastIssueDetail;
             _reply(_respond(
                 ok: false,
-                error: 'Không load được thư viện native libvieneu_tts',
+                error: 'Không load được thư viện native libvieneu_tts'
+                    '${detail == null ? '' : ': $detail'}',
                 seq: seq));
             break;
           }
@@ -886,30 +960,69 @@ Uint8List encodeWav16MonoFloat(Float32List samples, int sampleRate) {
 
 /// Bindings FFI vào libvieneu_tts.so — chỉ tồn tại bên trong worker isolate.
 class _VieneuTtsNative {
-  _VieneuTtsNative(this._library);
+  _VieneuTtsNative(this._library, {required this.loadedName});
 
   final DynamicLibrary _library;
+
+  /// Tên file đã nạp được (dùng cho câu chi tiết lỗi).
+  final String loadedName;
+
+  /// Phân loại lần [load] thất bại trong isolate này (THƯ-32).
+  static VieneuNativeLibraryIssue? lastIssue;
+  static String? lastIssueDetail;
+
   bool get available {
     try {
       _create;
       _synthesize;
       return true;
-    } catch (_) {
+    } catch (e) {
+      // Nạp được file nhưng thiếu export FFI — lớp lỗi riêng, không gộp
+      // vào "thiếu file" (file vẫn nằm trong bản cài).
+      lastIssue = VieneuNativeLibraryIssue.missingExport;
+      lastIssueDetail = vieneuNativeLibraryIssueDetail(
+        VieneuNativeLibraryIssue.missingExport,
+        libraryName: loadedName,
+        osError: e.toString(),
+      );
       return false;
     }
   }
 
   static _VieneuTtsNative? load() {
+    lastIssue = null;
+    lastIssueDetail = null;
     final names = Platform.isAndroid
         ? const ['libvieneu_tts.so']
         : Platform.isWindows
             ? const ['vieneu_tts.dll']
             : const ['libvieneu_tts.so'];
+    final exeDir = p.dirname(Platform.resolvedExecutable);
+    String? lastError;
+    var fileExists = false;
     for (final name in names) {
-      try {
-        final lib = DynamicLibrary.open(name);
-        return _VieneuTtsNative(lib);
-      } catch (_) {}
+      final besideExe = p.join(exeDir, name);
+      final exists = File(besideExe).existsSync() || File(name).existsSync();
+      fileExists = fileExists || exists;
+      final attempts = exists ? <String>[name, besideExe] : <String>[name];
+      for (final path in attempts) {
+        try {
+          return _VieneuTtsNative(DynamicLibrary.open(path), loadedName: name);
+        } catch (e) {
+          lastError = e.toString();
+        }
+      }
+    }
+    if (lastError != null) {
+      lastIssue = classifyVieneuLibraryOpenError(
+        fileExists: fileExists,
+        osError: lastError,
+      );
+      lastIssueDetail = vieneuNativeLibraryIssueDetail(
+        lastIssue!,
+        libraryName: names.last,
+        osError: lastError,
+      );
     }
     return null;
   }

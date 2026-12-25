@@ -27,7 +27,7 @@ double _distance(SagittalPoint a, SagittalPoint b) =>
 
 void main() {
   test('front mesh crosses the former /f/ bite threshold without a jump', () {
-    for (final skin in MascotSkin.values) {
+    for (final skin in MascotSkin.calibratedValues) {
       SaraPortraitMeshGeometry mesh(double bite) =>
           SaraPortraitMeshGeometry.build(
             skin: skin,

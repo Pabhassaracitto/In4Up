@@ -197,6 +197,45 @@ jobs:
           fi
           exit $code
 
+      # Test the opt-in build separately and surface failures as annotations:
+      # artifact/log hosts are not reachable from every review environment.
+      - name: "SARA face-to-face beta — opt-in regression tests"
+        run: |
+          set +e
+          flutter test --dart-define=IN4UP_FACE_TO_FACE_BETA=true -r expanded \
+            test/mascot/mascot_conversation_view_test.dart \
+            test/mascot/mascot_face_to_face_layout_test.dart \
+            test/mascot/mascot_skin_preference_test.dart \
+            test/mascot/lipsync/sara_portrait_mesh_test.dart > sara_beta_test.log 2>&1
+          code=$?
+          tail -n 120 sara_beta_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py sara_beta_test.log "SARA beta test" 8
+          fi
+          exit $code
+
+      - name: "VOCAB-EXP-001 — memory strength regression"
+        run: |
+          set +e
+          flutter test test/srs/memory_item_strength_test.dart -r expanded > memory_strength_test.log 2>&1
+          code=$?
+          cat memory_strength_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py memory_strength_test.log "Memory strength" 6
+          fi
+          exit $code
+
+      - name: "LHB-OCR-QUICK-002 — saved script regression"
+        run: |
+          set +e
+          flutter test test/ocr/ocr_script_preferences_test.dart -r expanded > ocr_preference_test.log 2>&1
+          code=$?
+          cat ocr_preference_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py ocr_preference_test.log "OCR script preference" 6
+          fi
+          exit $code
+
       - name: Upload analyze log
         if: always()
         uses: actions/upload-artifact@v4
@@ -1164,6 +1203,8 @@ jobs:
       # Word, trọng tài timeout/cancel của OCR, máy trạng thái TTS của PDF.
       # PLAN-035 (PDF-OCR-002 + XLAT-SCR-001): thêm batch OCR PDF + dịch
       # trang (cùng họ thuần logic — recognizer/translator tiêm vào).
+      # PDF-SPEECH-AUDIT-001 (THƯ-26): seam tách câu thuần + engine giả
+      # kiểm hợp đồng không quay vô hạn của máy đọc PDF.
       # Thuần logic (không plugin, không mạng) nên chạy được trên CI.
       - name: "Agent F tests — line mode / OCR guard / PDF TTS + batch OCR + page translate"
         id: agent-f-tests
@@ -1185,7 +1226,10 @@ jobs:
                    test/pdf_reader/reader_follow_policy_test.dart \
                    test/pdf_reader/reader_speed_test.dart \
                    test/pdf_reader/pdf_batch_ocr_test.dart \
-                   test/pdf_reader/pdf_page_translate_test.dart; do
+                   test/pdf_reader/pdf_page_translate_test.dart \
+                   test/pdf_reader/pdf_sentence_splitting_test.dart \
+                   test/pdf_reader/pdf_tts_reading_seam_test.dart \
+                   test/pdf_reader/pdf_tts_bar_progress_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -1286,10 +1330,18 @@ jobs:
           # PSRC-221 (L8): + worker "in4up làm giọng đọc hệ thống Android"
           # (WAV→PCM, danh mục giọng, chia đoạn, huỷ) và hợp đồng với phần
           # native (manifest + chuỗi giao thức Kotlin, đọc từ file nguồn).
+          #
+          # TTS-001-CLONE-ARTIFACT: HAI file cache dưới đây KHÔNG được để ngoài
+          # làn — chính vì trước đó test cache chỉ quét chuỗi mã nguồn nên race
+          # "audio cũ bị gắn bộ sinh mới" lọt qua CI xanh. `voice_invalidation`
+          # kiểm trạng thái cache thật; `race_production` chạy qua đúng
+          # `_localChunkAudio` của production.
           for f in test/edge_tts_engine_test.dart \
                    test/edge_voice_prefs_test.dart \
                    test/tts_candidate_router_test.dart \
                    test/tts_cache_key_test.dart \
+                   test/tts_cache_voice_invalidation_test.dart \
+                   test/tts_cache_race_production_test.dart \
                    test/tts/language_voice_routing_test.dart \
                    test/tts_api_wp4_test.dart \
                    test/tts_settings_edge_and_api_test.dart \

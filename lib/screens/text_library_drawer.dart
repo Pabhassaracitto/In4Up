@@ -20,6 +20,7 @@ import '../features/ocr/ocr_service.dart';
 import '../features/youtube/youtube_explorer_screen.dart';
 import '../providers/text_provider.dart';
 import '../services/text_library_service.dart';
+import '../widgets/cloud_load_error.dart';
 import 'read_mode/models/recent_file.dart';
 import 'read_mode/services/recent_files_service.dart';
 import 'read_mode/services/unified_read_import_service.dart';
@@ -490,6 +491,12 @@ class _LocalTab extends StatelessWidget {
             const SnackBar(content: Text('Đã nạp văn bản và lưu lên cloud')),
           );
         }
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lưu thất bại. Kiểm tra kết nối mạng.'),
+          ),
+        );
       }
     }
 
@@ -630,6 +637,14 @@ class _LocalTab extends StatelessWidget {
 
     final entries = await TextLibraryService().fetchAll();
     if (!context.mounted) return;
+    if (entries == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lỗi mạng — kiểm tra kết nối rồi thử lại'),
+        ),
+      );
+      return;
+    }
     if (entries.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Cloud chưa có file nào để cập nhật')),
@@ -899,8 +914,16 @@ class _CloudTabState extends State<_CloudTab> {
     );
 
     if (confirmed == true) {
-      await _svc.delete(entry.id);
-      HapticFeedback.heavyImpact();
+      final deleted = await _svc.delete(entry.id);
+      if (deleted) {
+        HapticFeedback.heavyImpact();
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lỗi mạng — kiểm tra kết nối rồi thử lại'),
+          ),
+        );
+      }
     }
   }
 
@@ -997,6 +1020,13 @@ class _CloudTabState extends State<_CloudTab> {
                     color: AppColors.jade,
                     strokeWidth: 2,
                   ),
+                );
+              }
+
+              if (snap.hasError) {
+                return CloudLoadError(
+                  error: snap.error,
+                  onRetry: () => setState(() {}),
                 );
               }
 

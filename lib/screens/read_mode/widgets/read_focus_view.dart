@@ -5,15 +5,15 @@
 // Khác biệt so với bản cũ (đo được, xem services/read_focus_policy.dart):
 //   1. dòng đang đọc: 1.6× cỡ chữ, nền alpha 0.22, viền 0.55 dày 2 — trước là
 //      0.08 / 0.25;
-//   2. dòng khác: mờ 0.35 nhưng VẪN hiện (giữ ngữ cảnh câu trước/sau; chạm
-//      vào vẫn nhảy tới dòng đó như danh sách thường);
+//   2. dòng phụ giữ cỡ thường, không làm mờ (opacity 1.0) để chữ đủ tương phản
+//      trên nền đọc; vẫn giữ ngữ cảnh câu trước/sau và chạm để nhảy như danh sách;
 //   3. dòng đang đọc luôn được đưa về GIỮA vùng đọc (alignment 0.5) — trước
 //      đây chế độ này không có danh sách để cuộn nên dòng nằm sát trên;
 //   4. nút chuyển câu xuống ĐÁY vùng đọc, cao 56 dp (xem
 //      read_focus_sentence_nav.dart).
 //
-// Chọn «mờ» thay vì «ẩn hẳn»: ẩn hết thì người đọc mất chỗ dựa ngữ cảnh và
-// phải thoát chế độ tập trung chỉ để xem lại câu trước.
+// Dùng chênh lệch cỡ chữ + nền/viền của dòng chính thay cho alpha toàn hàng:
+// giữ chữ phụ ở độ tương phản AA sau khi palette nền đã chọn màu đọc được.
 //
 // Chọn «dải nút ở đáy» thay vì «vuốt dọc để chuyển câu»: vùng đọc đã dùng
 // vuốt dọc để CUỘN và giữ-kéo để CHỌN NHIỀU TỪ (READ-SELECT-002) — thêm một
@@ -27,6 +27,7 @@ import '../../../core/theme/surface_tone.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
+import '../services/read_background_resolver.dart';
 import 'read_focus_sentence_nav.dart';
 import 'text_line_widget.dart';
 
@@ -106,7 +107,7 @@ class _ReadFocusViewState extends State<ReadFocusView> {
         _scheduleCenter(index);
 
         return ColoredBox(
-          color: AppSurfaceTone.base,
+          color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
           child: Column(
             children: [
               Expanded(

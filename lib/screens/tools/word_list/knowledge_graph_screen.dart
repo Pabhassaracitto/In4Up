@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/navigation/shell_navigation_request.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
@@ -751,8 +752,13 @@ class _WordDetailSheet extends StatelessWidget {
                   color: AppColors.success,
                   onTap: () {
                     Navigator.pop(context);
-                    // Navigate to ReviewTab
-                    Navigator.pushNamed(context, '/review');
+                    // THU-30 (MEMORY-REVIEW-AUDIT-001, quan sát 2): route tên
+                    // '/review' không hề được đăng ký (MaterialApp chính không
+                    // có `routes`/`onGenerateRoute`) nên `pushNamed` cũ chỉ
+                    // đóng sheet rồi im lặng — bấm «Ôn tập» không mở gì cả.
+                    // Dùng đúng cầu shell hiện có: `_handleTool('review')`
+                    // đẩy `ReviewTab` lên trên màn graph.
+                    ShellNavigationRequest.openTool('review');
                   },
                 ),
               ),

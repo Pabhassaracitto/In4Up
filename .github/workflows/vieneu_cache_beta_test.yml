@@ -1,0 +1,31 @@
+name: VieNeu clone cache beta safety
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths:
+      - 'lib/features/tts/**'
+      - 'packages/in4up_stt/**'
+      - 'test/tts_cache*'
+      - 'test/tts/**'
+      - '.github/workflows/vieneu_cache_beta_test.yml'
+permissions:
+  contents: read
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Cache transaction and clone behavior
+        run: >-
+          flutter test --concurrency=1 -r expanded
+          test/tts_cache_voice_invalidation_test.dart
+          test/tts_cache_race_production_test.dart
+          test/tts/vieneu_state_contract_test.dart

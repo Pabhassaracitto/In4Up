@@ -24,11 +24,14 @@ import 'dart:ui' as ui;
 import '../../../../core/language/localized_material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../mascot_skin_preference.dart';
+import '../../mascot_conversation_view.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sagittal_oral_geometry.dart';
+import '../domain/sagittal_tongue_contour.dart';
 import '../domain/sara_expressive_rig.dart';
 import '../domain/viseme_event.dart';
 import 'sara_portrait_mesh.dart';
+import 'sara_tail_motion.dart';
 
 /// Góc nhìn của renderer R0.
 enum SaraArticulatoryMode {
@@ -1587,11 +1590,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     final tipDraw = tipP;
     final postDorsum = rootP.lerpTo(dorsumDraw, 0.46);
     final preBlade = dorsumDraw.lerpTo(bladeP, 0.52);
-    final apexFront = SagittalPoint(
-      math.max(tipDraw.x, subTipP.x) + 0.006,
-      tipDraw.y * 0.62 + subTipP.y * 0.38,
-    );
-    final organicTonguePts = pts(<SagittalPoint>[
+    final outline = <SagittalPoint>[
       pharynxRoot,
       rootP,
       postDorsum,
@@ -1599,14 +1598,20 @@ class SaraArticulatoryPainter extends CustomPainter {
       preBlade,
       bladeP,
       tipDraw,
-      apexFront,
       subTipP,
       subMidP,
       baseLowP,
       hyoidBase,
-    ]);
-
-    final tongueLoop = smoothClosed(organicTonguePts);
+    ];
+    final tongueLoop = Path()
+      ..moveTo(px(outline.first).dx, px(outline.first).dy);
+    for (final segment in roundedTongueContour(outline, tipIndex: 6)) {
+      final c1 = px(segment.control1),
+          c2 = px(segment.control2),
+          end = px(segment.end);
+      tongueLoop.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+    }
+    tongueLoop.close();
     final tongueBounds = Rect.fromLTWH(w * 0.24, h * 0.28, w * 0.60, h * 0.48);
     canvas.drawPath(
       tongueLoop,
@@ -1901,13 +1906,21 @@ class SaraArticulatoryView extends StatelessWidget {
           painter: SaraArticulatoryPainter(
             rig: rig,
             mode: SaraArticulatoryMode.sagittal,
-            skin: skin,
+            skin: skin.isStaticPreview ? MascotSkin.originLotusBoy : skin,
             pose: effectivePose,
             viseme: viseme,
             articulation: articulation,
             geometry: geometry,
           ),
         ),
+      );
+    } else if (skin.isStaticPreview) {
+      // No mouth, eye or jaw overlay is safe until this image is calibrated.
+      inner = Image.asset(
+        skin.assetPath,
+        key: ValueKey<String>(skin.id),
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
       );
     } else {
       MascotPortraitImageCache.instance.ensureLoaded(skin, context);
@@ -1921,6 +1934,12 @@ class SaraArticulatoryView extends StatelessWidget {
           Widget headStack = Stack(
             fit: StackFit.expand,
             children: [
+              if (skin.tailAssetPath != null)
+                SaraTailMotion(
+                  key: ValueKey('tail-${skin.id}'),
+                  assetPath: skin.tailAssetPath!,
+                  enabled: !busy && !speaking && !dimmed && size >= 48,
+                ),
               // Giữ widget Image trong cây để AnimatedSwitcher đổi diện mạo mượt
               // và tương thích kiểm thử widget; khi lưới GPU Live2D đang vẽ thì
               // đặt opacity = 0.0 để không vẽ đè bóng cằm tĩnh phía sau!
@@ -1930,7 +1949,7 @@ class SaraArticulatoryView extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
                   child: Image.asset(
-                    skin.assetPath,
+                    skin.portraitAssetPath,
                     key: ValueKey<String>(skin.id),
                     width: size,
                     height: size,
@@ -2015,6 +2034,35 @@ class SaraArticulatoryView extends StatelessWidget {
     // Khi `dimmed == true` (tự thu nhỏ lúc nghỉ), hạ nhẹ độ rõ xuống 0.52 để
     // chữ phía sau luôn thoáng mắt.
     if (mode == SaraArticulatoryMode.front) {
+      final frame = MascotSkinPreference.instance.frame;
+      final scale = !kMascotFaceToFaceBeta || !skin.isHumanPortrait ? 1.0 : switch (frame) {
+        MascotPortraitFrame.head => 1.35,
+        MascotPortraitFrame.neck => 1.16,
+        MascotPortraitFrame.bust => 1.0,
+      };
+      Widget portrait = scale == 1.0 ? inner : ClipRect(
+        child: Transform.scale(
+          scale: scale,
+          // Anchor at the top: centering the zoom clipped hair in tall busts.
+          alignment: Alignment.topCenter,
+          child: inner,
+        ),
+      );
+      if (kMascotFaceToFaceBeta && skin.isHumanPortrait && frame == MascotPortraitFrame.bust) {
+        // Horizontal shared lower edge with a short fade, not a circular badge.
+        // The source portrait/rig remains untouched; mascot forms are exempt.
+        portrait = ShaderMask(
+          key: const Key('mascot-bust-soft-edge'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.885, 0.915],
+          ).createShader(bounds),
+          child: portrait,
+        );
+      }
       return AnimatedOpacity(
         duration: const Duration(milliseconds: 220),
         opacity: dimmed ? 0.52 : 1.0,
@@ -2044,10 +2092,10 @@ class SaraArticulatoryView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    inner,
+                    portrait,
                   ],
                 )
-              : inner,
+              : portrait,
         ),
       );
     }

@@ -562,7 +562,6 @@ class _MascotBubbleState extends State<MascotBubble> {
         accessibleNav;
     final canToggleSagittal = widget.showSagittalToggle ||
         _camArticulatoryMode == SaraArticulatoryMode.sagittal;
-    final alignEnd = !stagePref.corner.isLeft;
 
     // Nhân vật nổi trực tiếp không khung hộp; hàng điều khiển giữ nguyên vùng
     // chạm ≥ 48×48 logical px (tự xuống dòng qua Wrap trên màn siêu hẹp thay vì
@@ -573,8 +572,7 @@ class _MascotBubbleState extends State<MascotBubble> {
       constraints: BoxConstraints(maxWidth: maxPanelW),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment:
-            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // ── Nhân vật 2.5D nổi tự do không khung ────────────────────────
           AnimatedOpacity(
@@ -700,10 +698,24 @@ class _MascotBubbleState extends State<MascotBubble> {
           ),
 
           // ── Nhãn LIVE & âm vị đang đọc (co giãn an toàn tới 200% cỡ chữ) ──
-          if (_isSpeaking) ...[
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxPanelW),
+          // SARA-CHAT-AUDIT-001: luôn chừa chỗ cho nhãn. Dock neo mép đáy, nên
+          // chèn/bỏ hàng này theo từng câu sẽ làm cả nhân vật nhô lên/xuống.
+          const SizedBox(height: 4),
+          Visibility(
+            key: const Key('mascot-cam-live-slot'),
+            visible: _isSpeaking,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: ConstrainedBox(
+              // Không rộng hơn khung (avatar / hàng 3 nút) để từ dài không đẩy
+              // nhân vật sang ngang khi dock neo mép phải.
+              constraints: BoxConstraints(
+                maxWidth: math.min(
+                  maxPanelW,
+                  math.max(avatarSize, MascotBubble.kMinHitTarget * 3),
+                ),
+              ),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -757,7 +769,7 @@ class _MascotBubbleState extends State<MascotBubble> {
                 ),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

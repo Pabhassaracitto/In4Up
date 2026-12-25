@@ -38,6 +38,9 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
 
+  /// Lưu lại sau khi mất mạng vẫn là CÙNG một tài liệu, kể cả đã sửa nội dung.
+  late final String? _newEntryId = TextLibraryService().newEntryId();
+
   bool get _isEditing => widget.entry != null;
 
   @override
@@ -137,6 +140,7 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
         title: _titleCtrl.text,
         content: _contentCtrl.text,
         category: _categoryCtrl.text.isEmpty ? null : _categoryCtrl.text,
+        id: _newEntryId,
       );
     }
 

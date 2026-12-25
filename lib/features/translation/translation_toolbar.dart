@@ -105,10 +105,9 @@ class TranslationToolbar extends StatelessWidget {
                             translateAfter: true,
                           );
                         } else {
-                          await textProvider.translateAll(
-                            forceRetranslate:
-                                textProvider.translationPipelineStale,
-                          );
+                          // Engine vừa đổi thì translateAll tự chọn lại mọi
+                          // dòng; bản đệm của engine mới vẫn được dùng.
+                          await textProvider.translateAll();
                         }
                       },
                       onLongPress: () =>
@@ -167,6 +166,12 @@ class TranslationToolbar extends StatelessWidget {
                             TranslationDisplayMode.mixed8020
                         ? Mixed8020DirectionButton(primaryColor: primaryColor)
                         : null;
+                    // I4U-20-80: chế độ trộn — chèn hay thay thế (chỉ hiện khi
+                    // đang ở chế độ Trộn 80/20).
+                    final mixedReplaceButton = displayMode ==
+                            TranslationDisplayMode.mixed8020
+                        ? Mixed8020ReplaceButton(primaryColor: primaryColor)
+                        : null;
 
                     if (constraints.maxWidth < 560) {
                       return Column(
@@ -192,6 +197,10 @@ class TranslationToolbar extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     mixedDirectionButton!,
                                   ],
+                                  if (mixedReplaceButton != null) ...[
+                                    const SizedBox(width: 4),
+                                    mixedReplaceButton!,
+                                  ],
                                   blurButton,
                                   roleSwapButton,
                                 ],
@@ -214,6 +223,10 @@ class TranslationToolbar extends StatelessWidget {
                             const SizedBox(width: 4),
                             mixedDirectionButton!,
                           ],
+                          if (mixedReplaceButton != null) ...[
+                            const SizedBox(width: 4),
+                            mixedReplaceButton!,
+                          ],
                           blurButton,
                           roleSwapButton,
                         ] else
@@ -233,7 +246,7 @@ class TranslationToolbar extends StatelessWidget {
                   document: textProvider,
                   onRetry: isTranslating || textProvider.rolesSwapped
                       ? null
-                      : () => textProvider.translateAll(forceRetranslate: true),
+                      : textProvider.retryTranslation,
                 ),
                 if (isTranslating) ...[
                   const SizedBox(height: 4),
@@ -354,9 +367,7 @@ class TranslationToolbar extends StatelessWidget {
       );
     }
     if (translateAfter && !textProvider.translationPairUsesSameLanguage) {
-      await textProvider.translateAll(
-        forceRetranslate: textProvider.translationPipelineStale,
-      );
+      await textProvider.translateAll();
     }
   }
 
@@ -1746,6 +1757,29 @@ class Mixed8020DirectionButton extends StatelessWidget {
   }
 }
 
+/// I4U-20-80 — nút chọn chế độ trộn: chèn (chèn từ mới cạnh từ nền) ↔ thay
+/// thế (từ mới ghi đè từ nền tại vị trí tương ứng). Chỉ hiện khi đang ở
+/// chế độ Trộn 80/20 (xem [_LayoutSelector]).
+class Mixed8020ReplaceButton extends StatelessWidget {
+  final Color primaryColor;
+
+  const Mixed8020ReplaceButton({super.key, required this.primaryColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    return IconButton(
+      key: const Key('translation-mixed-8020-replace-button'),
+      tooltip: context.uiText('Trộn: thay thế từ hay chèn từ'),
+      isSelected: tp.mixed8020Replace,
+      onPressed: () => tp.setMixed8020Replace(!tp.mixed8020Replace),
+      icon: const Icon(Icons.format_size),
+      color: tp.mixed8020Replace ? primaryColor : Colors.grey,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
 class _ModeChip extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -1802,8 +1836,15 @@ class TranslationLineDisplay extends StatelessWidget {
   /// gốc, chèn từ bản dịch; true = nền là bản dịch, chèn từ văn bản gốc).
   final bool mixed8020Inverse;
 
+  /// I4U-20-80 — chế độ trộn: chèn từ mới cạnh từ nền (false) hay thay
+  /// thế từ nền bằng từ mới tại vị trí tương ứng (true).
+  final bool mixed8020Replace;
+
   /// Màu tô các từ khóa đã chèn trong chế độ Trộn 80/20 (mặc định jade).
   final Color? mixedKeywordColor;
+
+  /// Foreground of the surrounding reader surface; null keeps legacy white.
+  final Color? mixedBaseColor;
 
   const TranslationLineDisplay({
     super.key,
@@ -1816,7 +1857,9 @@ class TranslationLineDisplay extends StatelessWidget {
     this.blurTranslation = false,
     this.targetLanguage,
     this.mixed8020Inverse = false,
+    this.mixed8020Replace = false,
     this.mixedKeywordColor,
+    this.mixedBaseColor,
   });
 
   @override
@@ -1831,9 +1874,11 @@ class TranslationLineDisplay extends StatelessWidget {
         originalText: originalText,
         translatedText: translatedText,
         inverse: mixed8020Inverse,
+        replace: mixed8020Replace,
         blurTranslation: blurTranslation,
         originalWidget: originalWidget,
         keywordColor: mixedKeywordColor ?? AppColors.jade,
+        baseColor: mixedBaseColor,
         translationStyle: translationStyle,
         textAlign: textAlign,
         targetLanguage: targetLanguage,
@@ -1989,9 +2034,14 @@ class _MixedTranslationText extends StatefulWidget {
   final String originalText;
   final String? translatedText;
   final bool inverse;
+
+  /// true = từ mới thay thế (ghi đè) từ nền tại vị trí tương ứng;
+  /// false = chèn từ mới cạnh từ nền.
+  final bool replace;
   final bool blurTranslation;
   final Widget originalWidget;
   final Color keywordColor;
+  final Color? baseColor;
   final TextStyle? translationStyle;
   final TextAlign? textAlign;
   final AppLanguage targetLanguage;
@@ -2000,9 +2050,11 @@ class _MixedTranslationText extends StatefulWidget {
     required this.originalText,
     required this.translatedText,
     required this.inverse,
+    required this.replace,
     required this.blurTranslation,
     required this.originalWidget,
     required this.keywordColor,
+    this.baseColor,
     this.translationStyle,
     this.textAlign,
     required this.targetLanguage,
@@ -2021,7 +2073,8 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
     // Thay đổi nguồn hoặc chiều ⇒ bỏ trạng thái bật đã cũ.
     if (oldWidget.originalText != widget.originalText ||
         oldWidget.translatedText != widget.translatedText ||
-        oldWidget.inverse != widget.inverse) {
+        oldWidget.inverse != widget.inverse ||
+        oldWidget.replace != widget.replace) {
       _revealed = false;
     }
   }
@@ -2042,12 +2095,12 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
     // phủ (độ dài bất thường, ký tự đặc biệt, span lệch) ⇒ bọc toàn bộ
     // dựng dòng trộn trong try/catch + KIỂM TRA span: có gì sai ⇒ FALLBACK
     // về nguyên bản (widget đã biết tốt) thay vì phá hỏng cây build.
-    final result = _buildMixedSafely(bg, ins);
+    final result = _buildMixedSafely(bg, ins, replace: widget.replace);
     if (result == null || !result.hasKeywords) return widget.originalWidget;
 
     final baseStyle = TextStyle(
       fontSize: 15,
-      color: Colors.white,
+      color: widget.baseColor ?? Colors.white,
       height: 1.5,
     );
     final keywordStyle = baseStyle.copyWith(
@@ -2144,10 +2197,14 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
   /// rìa: độ dài bất thường / ký tự đặc biệt / span lệch vị trí) ⇒ trả null
   /// để caller FALLBACK về `widget.originalWidget`, không để exception phá
   /// hỏng cây build (release mode hiện frame trắng — ANDROID-1.37.0-TRỘN-TRẮNG).
-  MixedLanguage8020Result? _buildMixedSafely(String bg, String ins) {
+  MixedLanguage8020Result? _buildMixedSafely(
+    String bg,
+    String ins, {
+    bool replace = false,
+  }) {
     MixedLanguage8020Result? result;
     try {
-      result = buildMixed8020(bg, ins);
+      result = buildMixed8020(bg, ins, replace: replace);
     } catch (_) {
       return null;
     }

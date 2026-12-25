@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/utils/system_insets.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
@@ -89,9 +90,10 @@ class _AnnotationSheetState extends State<_AnnotationSheet> {
         left: 20,
         right: 20,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom +
-            MediaQuery.of(context).padding.bottom +
-            16,
+        // SAFE-EDGE-001: sheet đã bọc `SafeArea` (bottom) ở chỗ `show*` ⇒
+        // cộng thêm `padding.bottom` là cộng ĐÚP (một dải trống bằng thanh
+        // điều hướng). Bàn phím dùng `max(nav, keyboard)` để không cộng dồn.
+        bottom: keyboardAwareBottomOffset(context, 16),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -304,9 +306,10 @@ class _AddAnnotationSheetState extends State<_AddAnnotationSheet> {
         left: 20,
         right: 20,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom +
-            MediaQuery.of(context).padding.bottom +
-            16,
+        // SAFE-EDGE-001: sheet thêm ghi chú ĐÃ được bọc `SafeArea(bottom)` ở
+        // `showAdd` ⇒ cộng thêm `padding.bottom` là cộng ĐÚP. Bàn phím dùng
+        // `max(nav, keyboard)`, không cộng dồn hai nguồn.
+        bottom: keyboardAwareBottomOffset(context, 16),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

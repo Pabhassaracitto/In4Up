@@ -6,15 +6,15 @@
 // `lib/l10n/app_*.arb` hoặc `lib/core/language/generated_*` (file khoá của cổng).
 
 const Map<String, Map<String, String>> vieneuVoiceFolderUiLabels = {
-  'Mẫu lý tưởng: 1 file WAV · 16 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).': {
-    'en': 'Ideal sample: 1 WAV file · 16 kHz · mono · 6–10s continuous speech (the model uses up to 8s of clean speech).',
-    'hi': 'आदर्श नमूना: 1 WAV फ़ाइल · 16 kHz · मोनो · 6–10 सेकंड निरंतर वाणी (मॉडल अधिकतम 8 सेकंड साफ़ आवाज़ लेता है)।',
-    'zh': '理想样本：1 个 WAV 文件 · 16 kHz · 单声道 · 6–10 秒连续语音（模型最多使用 8 秒清晰语音）。',
-    'zh_TW': '理想樣本：1 個 WAV 檔案 · 16 kHz · 單聲道 · 6–10 秒連續語音（模型最多使用 8 秒清晰語音）。',
-    'si': 'සුදුසුම සාම්පලය: WAV ගොනු 1ක් · 16 kHz · mono · තත්පර 6–10ක අඛණ්ඩ කථනය (ආකෘතිය පිරිසිදු තත්පර 8ක් දක්වා භාවිත කරයි).',
-    'my': 'အကောင်းဆုံးနမူနာ - WAV ဖိုင် ၁ ခု · 16 kHz · mono · ၆–၁၀ စက္ကန့် ဆက်တိုက်ပြောသံ (မော်ဒယ်သည် အသံကြည် ၈ စက္ကန့်အထိ သုံးသည်)။',
-    'th': 'ตัวอย่างที่เหมาะสม: ไฟล์ WAV 1 ไฟล์ · 16 kHz · โมโน · พูดต่อเนื่อง 6–10 วินาที (โมเดลใช้เสียงสะอาดสูงสุด 8 วินาที)',
-    'ja': '理想的なサンプル: WAV 1ファイル · 16 kHz · モノラル · 6〜10秒の連続発話（モデルは最大8秒の明瞭な音声を使用）。',
+  'Mẫu lý tưởng: 1 file WAV · 48 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).': {
+    'en': 'Ideal sample: 1 WAV file · 48 kHz · mono · 6–10s continuous speech (the model uses up to 8s of clean speech).',
+    'hi': 'आदर्श नमूना: 1 WAV फ़ाइल · 48 kHz · मोनो · 6–10 सेकंड निरंतर वाणी (मॉडल अधिकतम 8 सेकंड साफ़ आवाज़ लेता है)।',
+    'zh': '理想样本：1 个 WAV 文件 · 48 kHz · 单声道 · 6–10 秒连续语音（模型最多使用 8 秒清晰语音）。',
+    'zh_TW': '理想樣本：1 個 WAV 檔案 · 48 kHz · 單聲道 · 6–10 秒連續語音（模型最多使用 8 秒清晰語音）。',
+    'si': 'සුදුසුම සාම්පලය: WAV ගොනු 1ක් · 48 kHz · mono · තත්පර 6–10ක අඛණ්ඩ කථනය (ආකෘතිය පිරිසිදු තත්පර 8ක් දක්වා භාවිත කරයි).',
+    'my': 'အကောင်းဆုံးနမူနာ - WAV ဖိုင် ၁ ခု · 48 kHz · mono · ၆–၁၀ စက္ကန့် ဆက်တိုက်ပြောသံ (မော်ဒယ်သည် အသံကြည် ၈ စက္ကန့်အထိ သုံးသည်)။',
+    'th': 'ตัวอย่างที่เหมาะสม: ไฟล์ WAV 1 ไฟล์ · 48 kHz · โมโน · พูดต่อเนื่อง 6–10 วินาที (โมเดลใช้เสียงสะอาดสูงสุด 8 วินาที)',
+    'ja': '理想的なサンプル: WAV 1ファイル · 48 kHz · モノラル · 6〜10秒の連続発話（モデルは最大8秒の明瞭な音声を使用）。',
   },
   'Quy tắc tên giọng: tối đa 64 ký tự; các ký tự / \\ : * ? " < > | tự động đổi thành "_".': {
     'en': 'Naming rules: up to 64 characters; / \\ : * ? " < > | are automatically replaced with "_".',
@@ -86,15 +86,15 @@ const Map<String, Map<String, String>> vieneuVoiceFolderUiLabels = {
     'th': 'ตัวอย่างสั้นเกินไป (เสียงพูดน้อยกว่า 2 วินาที) — ควรบันทึก 6–10 วินาที',
     'ja': 'サンプルが短すぎます（発話2秒未満）— 6〜10秒の録音を推奨します。',
   },
-  'Tần số gốc {value0} Hz — sẽ được chuyển về 16 kHz tự động khi tạo giọng.': {
-    'en': 'Source rate {value0} Hz — will be automatically converted to 16 kHz when creating the voice.',
-    'hi': 'मूल दर {value0} Hz — आवाज़ बनाते समय स्वतः 16 kHz में बदला जाएगा।',
-    'zh': '原始采样率 {value0} Hz —— 创建语音时将自动转换为 16 kHz。',
-    'zh_TW': '原始取樣率 {value0} Hz —— 建立語音時將自動轉換為 16 kHz。',
-    'si': 'මුල් සංඛ්‍යාතය {value0} Hz — හඬ සාදන විට ස්වයංක්‍රීයව 16 kHz වෙත හැරවේ.',
-    'my': 'မူရင်းနှုန်း {value0} Hz — အသံဖန်တီးချိန်တွင် 16 kHz သို့ အလိုအလျောက် ပြောင်းပေးမည်။',
-    'th': 'อัตราสุ่มต้นฉบับ {value0} Hz — จะแปลงเป็น 16 kHz อัตโนมัติเมื่อสร้างเสียง',
-    'ja': '元のサンプリング周波数 {value0} Hz — 音声作成時に自動で 16 kHz に変換されます。',
+  'Tần số gốc {value0} Hz — sẽ được chuyển về 48 kHz tự động khi tạo giọng.': {
+    'en': 'Source rate {value0} Hz — will be automatically converted to 48 kHz when creating the voice.',
+    'hi': 'मूल दर {value0} Hz — आवाज़ बनाते समय स्वतः 48 kHz में बदला जाएगा।',
+    'zh': '原始采样率 {value0} Hz —— 创建语音时将自动转换为 48 kHz。',
+    'zh_TW': '原始取樣率 {value0} Hz —— 建立語音時將自動轉換為 48 kHz。',
+    'si': 'මුල් සංඛ්‍යාතය {value0} Hz — හඬ සාදන විට ස්වයංක්‍රීයව 48 kHz වෙත හැරවේ.',
+    'my': 'မူရင်းနှုန်း {value0} Hz — အသံဖန်တီးချိန်တွင် 48 kHz သို့ အလိုအလျောက် ပြောင်းပေးမည်။',
+    'th': 'อัตราสุ่มต้นฉบับ {value0} Hz — จะแปลงเป็น 48 kHz อัตโนมัติเมื่อสร้างเสียง',
+    'ja': '元のサンプリング周波数 {value0} Hz — 音声作成時に自動で 48 kHz に変換されます。',
   },
   'Mẫu không có tiếng nói rõ (toàn im lặng) — hãy xoá hoặc thu lại.': {
     'en': 'No audible speech detected (silent audio) — remove or record again.',
@@ -286,15 +286,15 @@ const Map<String, Map<String, String>> vieneuVoiceFolderUiLabels = {
     'th': 'สั้น (< 2วิ)',
     'ja': '短い (< 2秒)',
   },
-  'Sẽ chuyển về 16 kHz': {
-    'en': 'Will convert to 16 kHz',
-    'hi': '16 kHz में बदलेगा',
-    'zh': '将转为 16 kHz',
-    'zh_TW': '將轉為 16 kHz',
-    'si': '16 kHz වෙත හැරවේ',
-    'my': '16 kHz သို့ ပြောင်းမည်',
-    'th': 'จะแปลงเป็น 16 kHz',
-    'ja': '16 kHzへ変換',
+  'Sẽ chuyển về 48 kHz': {
+    'en': 'Will convert to 48 kHz',
+    'hi': '48 kHz में बदलेगा',
+    'zh': '将转为 48 kHz',
+    'zh_TW': '將轉為 48 kHz',
+    'si': '48 kHz වෙත හැරවේ',
+    'my': '48 kHz သို့ ပြောင်းမည်',
+    'th': 'จะแปลงเป็น 48 kHz',
+    'ja': '48 kHzへ変換',
   },
   'Bỏ qua file khác .wav': {
     'en': 'Non-WAV ignored',

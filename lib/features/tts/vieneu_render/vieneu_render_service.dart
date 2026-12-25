@@ -317,6 +317,12 @@ class VieneuRenderService {
             bytes = fromCache;
             reused++;
           } else {
+            // RACE-NGHIỆM-THU: chụp bộ sinh TRƯỚC khi tổng hợp. Đây là đường
+            // ghi cache VieNeu thứ hai (tạo bản đọc) — nếu truyền thiếu capture
+            // thì audio sinh từ tham chiếu cũ sẽ bị đóng dấu bộ sinh mới lúc
+            // `put` đọc bộ sinh hiện hành.
+            final capture =
+                await _cache.captureVoiceGeneration(setup.voiceId);
             synthWatch.start();
             final result = await setup.synthesize(chunk);
             synthWatch.stop();
@@ -339,6 +345,7 @@ class VieneuRenderService {
                   modelVariant: setup.modelVariant,
                   speed: kLocalTtsCacheSpeed,
                   pitch: kLocalTtsCachePitch,
+                  capture: capture,
                 );
                 writtenBackBytes += audio.length;
               } catch (e) {

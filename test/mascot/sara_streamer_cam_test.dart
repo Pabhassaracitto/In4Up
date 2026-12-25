@@ -381,6 +381,14 @@ void main() {
           hudRects.add(rect);
         }
 
+        final avatarRect = tester.getRect(
+          find.byKey(const Key('mascot-cam-avatar-btn')),
+        );
+        final hudRect = tester.getRect(
+          find.byKey(const Key('mascot-cam-hud-opacity')),
+        );
+        expect(avatarRect.center.dx, closeTo(hudRect.center.dx, 0.5));
+
         // Trạng thái toggled của Semantics phản ánh đúng trạng thái bật/tắt.
         expect(
           tester

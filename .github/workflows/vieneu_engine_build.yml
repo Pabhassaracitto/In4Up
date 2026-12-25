@@ -63,6 +63,11 @@ jobs:
           git -C third_party/audio.cpp log -1 --format='audio.cpp %h %s'
           git -C third_party/sea-g2p  log -1 --format='sea-g2p  %h %s'
 
+      # Contract test uses the real wrapper with a fake inference backend.
+      # It verifies voice/text routing, not audible quality or real inference.
+      - name: Native VieNeu voice request routing
+        run: python3 scripts/test_vieneu_native.py
+
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:

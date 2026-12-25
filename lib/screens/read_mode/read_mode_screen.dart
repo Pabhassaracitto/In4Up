@@ -10,6 +10,7 @@ import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../features/grammar/grammar.dart';
+import '../../features/ocr/ocr_flow.dart';
 import '../../features/tipitaka/services/db_service.dart';
 import '../../features/translation/role_swap_controls.dart';
 import '../../features/translation/translation_toolbar.dart';
@@ -29,6 +30,7 @@ import 'models/recent_file.dart';
 import 'services/read_line_hint_service.dart';
 import 'services/playback_controller.dart';
 import 'services/read_auto_scroll_policy.dart';
+import 'services/read_background_resolver.dart';
 import 'services/recent_files_service.dart';
 import 'services/word_range_selection.dart';
 import 'widgets/read_line_hint.dart';
@@ -45,6 +47,7 @@ import 'widgets/smart_playback_bar.dart';
 import 'widgets/text_line_widget.dart';
 import 'widgets/word_mini_pop.dart';
 import '../../core/theme/tab_palette.dart';
+import '../../utils/system_insets.dart';
 class ReadModeScreen extends StatefulWidget {
   final RecentFile? currentFile;
 
@@ -557,6 +560,21 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                   // trên văn bản không phải tiếng Anh. Tự ẩn khi không có
                   // gì để nói; không phụ thuộc bố cục dock / thanh trên.
                   if (!isFocusMode) const RoleSwapStatusStrip(),
+                  if (!isFocusMode &&
+                      textProvider.currentContextSourceRefType == 'ocrDocument')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('read-ocr-page-source'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () =>
+                            OcrFlow.openCurrentPageSource(context),
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(context.uiText('Mở nguồn trang')),
+                      ),
+                    ),
                   Expanded(
                     child: _showWordlistPanel
                         ? _buildSplitView(textProvider)
@@ -640,7 +658,11 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
               // Focus mode exit FAB (≥44×44dp WCAG 2.2 / Apple HIG)
               if (isFocusMode)
                 Positioned(
-                  bottom: 24,
+                  // SAFE-EDGE-001: chip "Thoát Focus" là vùng CHẠM ở mép đáy.
+                  // Số cứng 24 nằm dưới thanh điều hướng/gesture bar trên máy
+                  // có nav bar ⇒ nút bấm không được (hoặc chạm nhầm ra ngoài
+                  // app). Cộng inset thật của từng thiết bị.
+                  bottom: keyboardAwareBottomOffset(context, 24),
                   right: 16,
                   child: GestureDetector(
                     key: const Key('read-focus-exit-button'),
@@ -755,7 +777,9 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
               // Focus entry pill for small screens
               if (isSmallScreen && !isFocusMode && _readerChromeVisible)
                 Positioned(
-                  bottom: 98,
+                  // SAFE-EDGE-001: pill "Focus" neo theo dock đáy ⇒ cộng inset
+                  // thật; số cứng 98 chỉ đúng trên máy không có nav bar.
+                  bottom: keyboardAwareBottomOffset(context, 98),
                   right: 16,
                   child: GestureDetector(
                     onTap: () {
@@ -818,8 +842,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
   Widget _buildTextList(TextProvider textProvider, bool isFocusMode) {
     if (_controller.singleLineMode) {
       // READ-FOCUS-003 — «Một dòng» nay là chế độ TẬP TRUNG thật: dòng đang
-      // đọc 1.6× + nền/viền đậm, các dòng khác mờ 0.35, dòng chính luôn ở
-      // giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
+      // đọc 1.6× + nền/viền đậm; dòng phụ giữ tương phản (không phủ alpha);
+      // dòng chính luôn ở giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
       // chỉ dựng đúng một dòng kèm hai IconButton ở TRÊN — không khác gì
       // danh sách thường ngoài việc ngừng tự cuộn.
       return const ReadFocusView();
@@ -860,7 +884,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         return false;
       },
       child: Container(
-        color: AppSurfaceTone.base,
+        color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.all(16),

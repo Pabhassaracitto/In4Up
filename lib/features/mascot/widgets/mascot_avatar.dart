@@ -1,7 +1,7 @@
 // lib/features/mascot/widgets/mascot_avatar.dart
 //
 // Widget chân dung tròn dùng chung cho linh vật Sara / I4U AI Chat, hợp nhất
-// diện mạo 2 mẫu Cậu bé tóc sen với hệ thống khẩu hình 7 kênh (`PLAN-062`):
+// diện mạo các linh vật và gia sư với hệ thống khẩu hình 7 kênh (`PLAN-062`):
 //   - Tự đồng bộ theo `MascotSkinPreference.instance` (hoặc nhận `skinOverride`
 //     khi hiển thị song song 2 mẫu trong bảng chọn diện mạo).
 //   - Khi `TtsLipSyncCoordinator` đang phát giọng đọc thật: lái trực tiếp
@@ -31,6 +31,7 @@ import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
 import '../lipsync/widgets/sara_idle_blink_driver.dart';
 import '../mascot_skin_preference.dart';
+import '../mascot_conversation_view.dart';
 
 /// Avatar tròn (hoặc khung Streamer) của linh vật chatbot I4U / Sara.
 class MascotAvatar extends StatefulWidget {
@@ -383,8 +384,10 @@ class MascotSkinSelectorCard extends StatelessWidget {
     super.key,
     this.compact = false,
     this.onSelected,
+    this.enableBetaSkins = kMascotFaceToFaceBeta,
   });
 
+  final bool enableBetaSkins;
   final bool compact;
   final ValueChanged<MascotSkin>? onSelected;
 
@@ -427,7 +430,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             context.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
+                              'Đổi diện mạo linh vật',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -448,7 +451,9 @@ class MascotSkinSelectorCard extends StatelessWidget {
                     child: _SkinOptionTile(
                       key: const Key('mascot-skin-origin'),
                       skin: MascotSkin.originLotusBoy,
-                      selected: current == MascotSkin.originLotusBoy,
+                      selected: current == MascotSkin.originLotusBoy ||
+                          current == MascotSkin.legacyLotusJade ||
+                          current == MascotSkin.legacyLotusWater,
                       avatarSize: 48,
                       onTap: () => _select(MascotSkin.originLotusBoy),
                     ),
@@ -456,22 +461,62 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _SkinOptionTile(
-                      key: const Key('mascot-skin-water'),
-                      skin: MascotSkin.waterLotusBoy,
-                      selected: current == MascotSkin.waterLotusBoy,
-                      avatarSize: 48,
-                      onTap: () => _select(MascotSkin.waterLotusBoy),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
                       key: const Key('mascot-skin-in4up'),
                       skin: MascotSkin.in4upSignature,
-                      selected: current == MascotSkin.in4upSignature,
+                      selected: current == MascotSkin.in4upSignature || current == MascotSkin.fishHead,
                       avatarSize: 48,
                       onTap: () => _select(MascotSkin.in4upSignature),
                     ),
+                  ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-fish-variants'),
+                initiallyExpanded: current == MascotSkin.fishHead,
+                title: Text(context.uiText('Dáng cá In4Up')),
+                children: [
+                  _SkinOptionTile(
+                    key: const Key('mascot-fish-head'),
+                    skin: MascotSkin.fishHead,
+                    selected: current == MascotSkin.fishHead,
+                    avatarSize: 44,
+                    onTap: () => _select(MascotSkin.fishHead),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(context.uiText('Đầu chính diện · chuyển động thử nghiệm'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-lotus-variants'),
+                initiallyExpanded: current == MascotSkin.legacyLotusJade ||
+                    current == MascotSkin.legacyLotusWater,
+                title: Text(context.uiText('Phiên bản sen')),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SkinOptionTile(
+                          key: const Key('mascot-lotus-legacy-jade'),
+                          skin: MascotSkin.legacyLotusJade,
+                          selected: current == MascotSkin.legacyLotusJade,
+                          avatarSize: 44,
+                          onTap: () => _select(MascotSkin.legacyLotusJade),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SkinOptionTile(
+                          key: const Key('mascot-lotus-legacy-water'),
+                          skin: MascotSkin.legacyLotusWater,
+                          selected: current == MascotSkin.legacyLotusWater,
+                          avatarSize: 44,
+                          onTap: () => _select(MascotSkin.legacyLotusWater),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -489,11 +534,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Bốn mẫu ấm giữ NGUYÊN một hàng. Thử lưới 2×2 cho chữ rộng hơn thì
-              // thẻ cao thêm 121 dp và tràn khung 62 dp (CI bắt được:
-              // RenderFlex overflowed by 62 pixels). Thẻ chỉ còn ~59 dp dư nên
-              // không gánh nổi hàng thứ hai; hạ ảnh 48→44 để bốn ô thở hơn
-              // theo chiều ngang mà chiều cao lại giảm nhẹ.
+              // Hai nhân vật người dùng chung tỷ lệ và hàng chọn.
               Row(
                 children: [
                   Expanded(
@@ -515,24 +556,106 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       onTap: () => _select(MascotSkin.mittaBodhiBoy),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
-                      key: const Key('mascot-skin-kalyana-kid'),
-                      skin: MascotSkin.kalyanaLotusKid,
-                      selected: current == MascotSkin.kalyanaLotusKid,
-                      avatarSize: 44,
-                      onTap: () => _select(MascotSkin.kalyanaLotusKid),
-                    ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-extra-humans'),
+                initiallyExpanded: current.isConceptPreview && current.isHumanPortrait,
+                title: Text(context.uiText('Gia sư trong preview')),
+                children: [
+                  _PreviewSkinGrid(
+                    skins: MascotSkin.values.where((skin) =>
+                        skin.isConceptPreview && skin.isHumanPortrait).toList(),
+                    current: current,
+                    onSelected: _select,
                   ),
                 ],
               ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-extra-mascots'),
+                initiallyExpanded: current.isConceptPreview && !current.isHumanPortrait && current != MascotSkin.fishHead,
+                title: Text(context.uiText('Linh vật trong preview')),
+                children: [
+                  _PreviewSkinGrid(
+                    skins: MascotSkin.values.where((skin) =>
+                        skin.isConceptPreview && !skin.isHumanPortrait && skin != MascotSkin.fishHead).toList(),
+                    current: current,
+                    onSelected: _select,
+                  ),
+                ],
+              ),
+              if (enableBetaSkins && current.hasExperimentalRig)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(context.uiText('Chuyển động thử nghiệm · chưa kiểm tra trên thiết bị'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ),
+              if (enableBetaSkins && current.isStaticPreview)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(context.uiText('Ảnh tĩnh · chưa hiệu chỉnh chuyển động miệng'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ),
+              if (enableBetaSkins && current.isHumanPortrait) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                  child: Text(context.uiText('Khung chân dung'),
+                      style: const TextStyle(color: Colors.white70)),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final frame in MascotPortraitFrame.values)
+                      ChoiceChip(
+                        label: Text(context.uiText(switch (frame) {
+                          MascotPortraitFrame.head => 'Chỉ đầu',
+                          MascotPortraitFrame.neck => 'Đầu & cổ',
+                          MascotPortraitFrame.bust => 'Đầu & ngực',
+                        })),
+                        selected: MascotSkinPreference.instance.frame == frame,
+                        onSelected: (_) => unawaited(
+                          MascotSkinPreference.instance.setFrame(frame)),
+                      ),
+                  ],
+                ),
+                Text(context.uiText('Khung thu phóng minh họa; cần kiểm tra từng chân dung.'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
             ],
           ),
         );
       },
     );
   }
+}
+
+class _PreviewSkinGrid extends StatelessWidget {
+  const _PreviewSkinGrid({required this.skins, required this.current,
+      required this.onSelected});
+  final List<MascotSkin> skins;
+  final MascotSkin current;
+  final ValueChanged<MascotSkin> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < skins.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            Expanded(child: _SkinOptionTile(
+              key: ValueKey('preview-skin-${skins[i].id}'),
+              skin: skins[i], selected: current == skins[i], avatarSize: 44,
+              onTap: () => onSelected(skins[i]))),
+            const SizedBox(width: 8),
+            Expanded(child: i + 1 < skins.length ? _SkinOptionTile(
+              key: ValueKey('preview-skin-${skins[i + 1].id}'),
+              skin: skins[i + 1], selected: current == skins[i + 1], avatarSize: 44,
+              onTap: () => onSelected(skins[i + 1])) : const SizedBox()),
+          ]),
+        ),
+    ],
+  );
 }
 
 class _SkinOptionTile extends StatelessWidget {
@@ -585,10 +708,14 @@ class _SkinOptionTile extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    MascotAvatar(
-                      size: avatarSize,
-                      skinOverride: skin,
-                      busy: selected,
+                    // Selector thumbnails are static: opening the picker must
+                    // not start a lip-sync ticker for every candidate.
+                    Image.asset(
+                      skin.assetPath,
+                      width: avatarSize,
+                      height: avatarSize,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
                     ),
                     if (selected)
                       Positioned(
@@ -702,7 +829,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                           const SizedBox(height: 3),
                           Text(
                             sheetContext.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
+                              'Đổi diện mạo linh vật',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -728,10 +855,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                   ],
                 ),
                 const SizedBox(height: 14),
-                MascotSkinSelectorCard(
-                  compact: true,
-                  onSelected: (_) => Navigator.of(sheetContext).pop(),
-                ),
+                const MascotSkinSelectorCard(compact: true),
               ],
             ),
           ),

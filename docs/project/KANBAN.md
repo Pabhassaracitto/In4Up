@@ -6,11 +6,14 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**319 card** — 🔨 **117** đang làm · 📋 **42** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
-Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**338 card** — 🔨 **119** đang làm · 📋 **58** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+Cờ ⏳ **104** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (104) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
+- **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
+- **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
+- **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
@@ -113,8 +116,10 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (117)
+### 🔨 Đang làm (119)
 
+- **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
+- **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
@@ -233,14 +238,30 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (42)
+### 📋 Đề xuất (chưa nhận) (58)
 
+- **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
+- **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
+- **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
+- **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
+- **VOCAB-CONTEXT-LINK-001** — Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner
+- **VOCAB-LEARN-FIRST-001** — Học thẻ trước khi kiểm tra — nhóm 1 Owner
+- **VOCAB-TOPIC-REVIEW-001** — Ôn wordlist theo chủ đề — nhóm 1 Owner
+- **BACKUP-LOCAL-SAFE-001** — Sao lưu và khôi phục cục bộ an toàn — nhóm 1 Owner
+- **VIENEU-DESKTOP-AUDIT-001** — VieNeu Windows/Linux báo thiếu engine — audit Owner
+- **XLAT-CACHE-AUDIT-001** — Dịch: bản đệm tải theo từng 30 câu — audit Owner 1.40.7+52
+- **MEMORY-REVIEW-AUDIT-001** — Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF — audit Owner 1.40.7+52
+- **VOCAB-SAVE-AUDIT-001** — Đọc/Hiểu: lưu từ và cụm câu vào wordlist — audit Owner 1.40.7+52
+- **SARA-CHAT-AUDIT-001** — Sara: phản hồi chậm/sai và rung khi đọc — audit Owner 1.40.7+52
+- **SYNC-OFFLINE-AUDIT-001** — Đồng bộ: mất mạng tải mãi — audit Owner 1.40.7+52
+- **PDF-SPEECH-AUDIT-001** — PDF: đọc câu bị tải mãi và khựng khi xuống dòng — audit Owner 1.40.7+52
+- **READ-EDGE-AUDIT-001** — Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52
+- **SARA-BACKGROUND-READ-001** — Sara đọc nền và bong bóng Android cho Web/PDF/Đọc
 - **GLIB-CONTRIBUTOR-001** — Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
 - **VOCAB-CUTOUT-FIX-002** — Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15
 - **LHB-OCR-QUICK-002** — Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16
 - **LISTEN-REPEAT-001** — Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển
-- **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-FIX-001** — Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0)
 - **READ-MIX-FIX-001** — Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0)
 - **VOCAB-CUTOUT-001** — Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1)
@@ -300,12 +321,31 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| WORD-READ-EXPORT-001 | Đọc Word gần nguyên bản và xuất Word | 📋 proposed — chờ nhận THU-42; sau sửa lỗi | [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) |
+| PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
+| OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 🔨 doing — đã nhập #393; chờ QA Android trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md), `71bbeb7` |
+| LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 🔨 doing — đã nhập PR #392; chờ QA Android | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md), `997501c` |
+| LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 📋 proposed — chờ nhận THU-38 | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
+| READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 📋 proposed — chờ nhận THU-37 | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
+| VOCAB-CONTEXT-LINK-001 | Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner | 📋 proposed — chờ nhận THU-36 | [THU-36](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) |
+| VOCAB-LEARN-FIRST-001 | Học thẻ trước khi kiểm tra — nhóm 1 Owner | 📋 proposed — chờ nhận THU-35 | [THU-35](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) |
+| VOCAB-TOPIC-REVIEW-001 | Ôn wordlist theo chủ đề — nhóm 1 Owner | 📋 proposed — chờ nhận THU-34 | [THU-34](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) |
+| BACKUP-LOCAL-SAFE-001 | Sao lưu và khôi phục cục bộ an toàn — nhóm 1 Owner | 📋 proposed — chờ nhận THU-33 | [THU-33](../Bangiao/THU-33-BACKUP-LOCAL-SAFE-001.md) |
+| VIENEU-DESKTOP-AUDIT-001 | VieNeu Windows/Linux báo thiếu engine — audit Owner | 📋 proposed — chờ nhận THU-32 | [THU-32](../Bangiao/THU-32-VIENEU-DESKTOP-AUDIT-001.md) |
+| XLAT-CACHE-AUDIT-001 | Dịch: bản đệm tải theo từng 30 câu — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-31 | [THU-31](../Bangiao/THU-31-XLAT-CACHE-AUDIT-001.md) |
+| MEMORY-REVIEW-AUDIT-001 | Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-30 | [THU-30](../Bangiao/THU-30-MEMORY-REVIEW-AUDIT-001.md) |
+| VOCAB-SAVE-AUDIT-001 | Đọc/Hiểu: lưu từ và cụm câu vào wordlist — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-29 | [THU-29](../Bangiao/THU-29-VOCAB-SAVE-AUDIT-001.md) |
+| SARA-CHAT-AUDIT-001 | Sara: phản hồi chậm/sai và rung khi đọc — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-28 | [THU-28](../Bangiao/THU-28-SARA-CHAT-AUDIT-001.md) |
+| SYNC-OFFLINE-AUDIT-001 | Đồng bộ: mất mạng tải mãi — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-27 | [THU-27](../Bangiao/THU-27-SYNC-OFFLINE-AUDIT-001.md) |
+| PDF-SPEECH-AUDIT-001 | PDF: đọc câu bị tải mãi và khựng khi xuống dòng — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-26 | [THU-26](../Bangiao/THU-26-PDF-SPEECH-AUDIT-001.md) |
+| READ-EDGE-AUDIT-001 | Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52 | 📋 proposed — chờ nhận THU-25 | [THU-25](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) |
+| SARA-BACKGROUND-READ-001 | Sara đọc nền và bong bóng Android cho Web/PDF/Đọc | 📋 proposed — THU-24, chờ quyết định Owner; chưa code | [THU-24](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) |
 | GLIB-CONTRIBUTOR-001 | Cộng tác viên soạn pack từ tài liệu Owner cho Thư Viện Chung | 📋 proposed — chờ nhận THU-23 và tài liệu | [THU-23](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) |
 | SHELL-LANDING-001 | Khôi phục tab chính của phiên trước, ưu tiên intent | 📋 proposed — chờ nhận THU-22 | [THU-22](../Bangiao/THU-22-SHELL-LANDING-001.md) |
 | VOCAB-CUTOUT-FIX-002 | Hoàn tất crop/tách nền Around Me, chuyển giao từ THƯ-15 | 📋 proposed — chờ nhận THU-20 | [THU-20](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md), PR #361 |
 | LHB-OCR-QUICK-002 | Thực hiện luồng OCR/tạo lời sau khảo sát THƯ-16 | 📋 proposed — chờ nhận THU-21 | [THU-21](../Bangiao/THU-21-LHB-OCR-QUICK-002.md), báo cáo 0773432 |
 | LISTEN-REPEAT-001 | Tab Nghe: lặp tắt/một bài/toàn hàng đợi ngay thanh điều khiển | 📋 proposed — chờ nhận THU-18 | [THU-18](../Bangiao/THU-18-LISTEN-REPEAT-001.md) |
-| SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | 📋 proposed — chờ nhận THU-19 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); đối chiếu SAFE-INSET-001 |
+| SAFE-EDGE-001 | Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị | ⏳ chờ QA máy thật — code đã nhập từ PR #363 | [THU-19](../Bangiao/THU-19-SAFE-EDGE-001.md); PR #363 `4c65b6a` Oracle 49132690623; QA gộp beta |
 | READ-FOCUS-FIX-001 | Sửa dòng nổi bật biến mất khi phát — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-13 | [THU-13](../Bangiao/THU-13-READ-FOCUS-FIX-001.md) |
 | READ-MIX-FIX-001 | Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-14 | [THU-14](../Bangiao/THU-14-READ-MIX-FIX-001.md) |
 | VOCAB-CUTOUT-001 | Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-15 | [THU-15](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) |
@@ -12277,3 +12317,111 @@ rename class công khai vì private identifier là library-scoped:
 - **Bài học:** khi một mã có **nhiều dòng** trong bảng trạng thái, `hop_thu`/`kanban_index` đọc **dòng đầu tiên gặp** ⇒ trạng thái hiển thị có thể là **bản cũ** trong khi bản mới nằm dưới. Vì vậy **trước khi tóm tắt trạng thái cho owner, phải đếm trùng**. Không có cổng nào bắt lỗi này — `kanban_index` chỉ so tổng số, vẫn xanh dù có dòng trùng.
   - **Đề xuất cải cổng (chưa làm):** thêm kiểm "mã không được xuất hiện >1 lần trong bảng Tổng quan" vào `kanban_index.py` để lần sau máy bắt, không phải người.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | tra 9 mã → thấy XLAT-SCR-003 trùng → quét cả bảng → 7 dòng trùng/6 mã → xoá dòng cũ → cập nhật README → 3 cổng xanh
+
+### READ-EDGE-AUDIT-001 — Đọc: nội dung chìm dưới thanh điều hướng
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-25](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### PDF-SPEECH-AUDIT-001 — PDF: đọc câu bị tải mãi và khựng khi xuống dòng
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-26](../Bangiao/THU-26-PDF-SPEECH-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### SYNC-OFFLINE-AUDIT-001 — Đồng bộ: mất mạng tải mãi
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-27](../Bangiao/THU-27-SYNC-OFFLINE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### SARA-CHAT-AUDIT-001 — Sara: phản hồi chậm/sai và rung khi đọc
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-28](../Bangiao/THU-28-SARA-CHAT-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### VOCAB-SAVE-AUDIT-001 — Đọc/Hiểu: lưu từ và cụm câu vào wordlist
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-29](../Bangiao/THU-29-VOCAB-SAVE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### MEMORY-REVIEW-AUDIT-001 — Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-30](../Bangiao/THU-30-MEMORY-REVIEW-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### XLAT-CACHE-AUDIT-001 — Dịch: bản đệm tải theo từng 30 câu
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-31](../Bangiao/THU-31-XLAT-CACHE-AUDIT-001.md); Owner audit 1.40.7+52.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA máy thật cho thư này.
+
+### VIENEU-DESKTOP-AUDIT-001 — VieNeu Windows/Linux báo thiếu engine
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-32](../Bangiao/THU-32-VIENEU-DESKTOP-AUDIT-001.md); kiểm phiên bản desktop thực tế.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### BACKUP-LOCAL-SAFE-001 — Sao lưu và khôi phục cục bộ an toàn
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-33](../Bangiao/THU-33-BACKUP-LOCAL-SAFE-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### VOCAB-TOPIC-REVIEW-001 — Ôn wordlist theo chủ đề
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-34](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### VOCAB-LEARN-FIRST-001 — Học thẻ trước khi kiểm tra
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-35](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### VOCAB-CONTEXT-LINK-001 — Lưu từ và cụm câu kèm ngữ cảnh
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-36](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### READER-EPUB-001 — Đọc sách EPUB cơ bản
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-37](../Bangiao/THU-37-READER-EPUB-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### LISTEN-MULTI-FILE-001 — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
+- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+
+### LISTEN-AB-CONTEXT-001 — Lặp A–B tự chọn câu hoặc khoảng
+
+- **Trạng thái:** 🔨 doing — code đã nhập HUB; chờ QA Android thật.
+- **Yêu cầu và nghiệm thu:** [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md); phối hợp THƯ-38/#386.
+- **Lịch sử:** PR #392 nhập `997501c`, cây trùng head `69cff7b`; Listen queue `51677002809`, App Analyze `51677002752`, Design `51677003009` xanh trên head. Test partial dùng provider trực tiếp và wiring tĩnh, chưa thay kiểm pipeline STT hay thiết bị thật; QA Android có lời/không lời, thêm lời giữa phiên và nền/khóa màn hình chưa kiểm.
+
+### OCR-SCAN-MULTIPAGE-001 — Quét OCR hơn 10 trang an toàn
+
+- **Trạng thái:** 🔨 doing — code đã nhập HUB; chờ QA Android thật trước release.
+- **Yêu cầu và nghiệm thu:** [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md); xuất PDF thuộc THƯ-41/#394.
+- **Lịch sử:** PR #393 nhập `71bbeb7`, cây trùng head `95b2194`; App Analyze `51727063732` 8/8 bao gồm test OCR, Design `51727063675` xanh. Giới hạn 50 trang/tài liệu; 10–20 trang/lượt tùy RAM được báo. Android thật/Play services, RAM, đĩa, thời gian và luồng xuất PDF chưa kiểm.
+
+### PDF-STUDY-EXPORT-001 — Xuất PDF phục vụ đọc và học
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md); phối hợp THƯ-40/#393.
+- **Lịch sử:** HUB cấp việc; chưa code, CI hay QA thiết bị.
+
+### WORD-READ-EXPORT-001 — Đọc Word gần nguyên bản và xuất Word
+
+- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Yêu cầu và nghiệm thu:** [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md); phối hợp THƯ-37/#387 và THƯ-41.
+- **Lịch sử:** HUB cấp việc; chưa code, CI hay QA thiết bị.

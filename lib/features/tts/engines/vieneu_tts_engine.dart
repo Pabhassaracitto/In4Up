@@ -75,6 +75,8 @@ class VieneuEngineProbe {
     this.variant,
     this.modelProblem,
     this.modelBytes = 0,
+    this.nativeIssue,
+    this.nativeIssueDetail,
   });
 
   /// `null` = đủ 3 mảnh, engine nạp được.
@@ -83,6 +85,15 @@ class VieneuEngineProbe {
   final VieneuModelVariant? variant;
   final VieneuModelFileProblem? modelProblem;
   final int modelBytes;
+
+  /// THƯ-32: khi [blocker] là do thư viện native không nạp được, đây là
+  /// lớp lỗi đã phân loại (thiếu file / phụ thuộc / kiến trúc / export) —
+  /// `null` ở các blocker khác hoặc khi dò chưa chạy.
+  final VieneuNativeLibraryIssue? nativeIssue;
+
+  /// Câu chi tiết thuần cho [nativeIssue] (hiển thị kèm nhãn "Lỗi:" —
+  /// cùng kênh với lỗi native nguyên văn, không qua khóa i18n).
+  final String? nativeIssueDetail;
 
   bool get ready => blocker == null;
 
@@ -282,6 +293,14 @@ class VieneuTtsEngine implements TtsEngine {
       variant: variant,
       modelProblem: report.problem,
       modelBytes: report.bytes,
+      // THƯ-32: đính kèm lớp lỗi nạp thư viện đã phân loại (nếu dò thất
+      // bại) — UI/log nói được thiếu file hay thiếu phụ thuộc hay sai kiến
+      // trúc thay vì mỗi thứ một câu chung.
+      nativeIssue:
+          nativeBundled ? null : VieneuTtsCore.nativeLibraryIssue,
+      nativeIssueDetail: nativeBundled
+          ? null
+          : VieneuTtsCore.nativeLibraryIssueDetail,
     );
   }
 
@@ -600,6 +619,10 @@ class VieneuTtsEngine implements TtsEngine {
         VieneuEngineBlocker.noNativeLibrary,
         engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
       );
+      // THƯ-32: giữ chi tiết đã phân loại (thiếu file / phụ thuộc / kiến
+      // trúc) — cùng kênh với lỗi native nguyên văn (`lastInitError`) để
+      // TtsService fallback, log và UI «Khởi tạo» nêu đúng nguyên nhân.
+      _lastInitError = VieneuTtsCore.nativeLibraryIssueDetail;
       return;
     }
 
@@ -677,7 +700,10 @@ class VieneuTtsEngine implements TtsEngine {
         _blockingReason = e.message;
       } else {
         final blocker = classifyVieneuNativeLoadError(_lastInitError!);
-        _blockingReason = vieneuEngineBlockerMessage(blocker);
+        _blockingReason = vieneuEngineBlockerMessage(
+          blocker,
+          engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
+        );
       }
     }
   }
@@ -708,7 +734,7 @@ class VieneuTtsEngine implements TtsEngine {
         samplesDir: tempDir.path,
       );
       // cloneVoice writes codes under cloned_voices/<id>, not beside the
-      // imported sample. Keep the normalized 16 kHz mono WAV there so native
+      // imported sample. Keep the normalized 48 kHz mono WAV there so native
       // synthesis and future speaker-encoder conditioning use clean audio.
       final originals = Directory(p.join(p.dirname(out), 'samples'));
       await originals.create(recursive: true);

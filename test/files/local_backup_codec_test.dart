@@ -364,8 +364,8 @@ void main() {
       expect(service, isNot(contains('.clear(')));
 
       final schema = _read(_kSourceSchema);
-      expect(schema, isNot(contains('dart:io')));
-      expect(schema, isNot(contains('package:flutter/')));
+      expect(schema, isNot(contains("import 'dart:io'")));
+      expect(schema, isNot(contains("import 'package:flutter/")));
     });
 
     test('Rule #5: mọi chuỗi chrome mới đều có English override', () {

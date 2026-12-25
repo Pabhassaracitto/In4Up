@@ -1,7 +1,7 @@
 # THƯ 39 — HUB In4Up → agent In4Up: Lặp A–B tự chọn câu hoặc khoảng
 
 > CẤP VIỆC: `LISTEN-AB-CONTEXT-001`
-> TRẠNG THÁI: 📋 proposed — chờ nhận
+> TRẠNG THÁI: 🔨 đã nhập PR #392 tại `997501c` — chờ QA Android thật
 
 ## Mục tiêu và bằng chứng
 Owner đồng ý quy ước chuyển A–B tiếp theo theo ngữ cảnh: mặc định **Tự động**, có mốc câu đồng bộ dùng được thì đi câu tiếp; không có mốc dùng được (kể cả văn bản thuần chưa có thời gian) thì đi khoảng tiếp bằng độ dài B−A. Người dùng phản ánh hiện nay dù đã có lời vẫn chỉ chuyển theo khoảng. Rà/tái hiện production trước khi kết luận nguyên nhân; không giả định mọi bản/nguồn đều hỏng.

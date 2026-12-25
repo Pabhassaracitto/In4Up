@@ -6,11 +6,12 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**338 card** — 🔨 **117** đang làm · 📋 **60** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
-Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**338 card** — 🔨 **118** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+Cờ ⏳ **103** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (102) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (103) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
+- **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **SAFE-EDGE-001** — Giữ edge-to-edge và bảo vệ nội dung khỏi vùng hệ thống theo thiết bị
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
@@ -114,8 +115,9 @@ Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (117)
+### 🔨 Đang làm (118)
 
+- **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
 - **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
@@ -234,12 +236,11 @@ Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (60)
+### 📋 Đề xuất (chưa nhận) (59)
 
 - **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
 - **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
-- **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
 - **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
 - **VOCAB-CONTEXT-LINK-001** — Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner
@@ -322,7 +323,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | WORD-READ-EXPORT-001 | Đọc Word gần nguyên bản và xuất Word | 📋 proposed — chờ nhận THU-42; sau sửa lỗi | [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) |
 | PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
 | OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 📋 proposed — chờ nhận THU-40; ưu tiên trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) |
-| LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 📋 proposed — chờ nhận THU-39 | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) |
+| LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 🔨 doing — đã nhập PR #392; chờ QA Android | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md), `997501c` |
 | LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 📋 proposed — chờ nhận THU-38 | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
 | READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 📋 proposed — chờ nhận THU-37 | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
 | VOCAB-CONTEXT-LINK-001 | Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner | 📋 proposed — chờ nhận THU-36 | [THU-36](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) |
@@ -12402,9 +12403,9 @@ rename class công khai vì private identifier là library-scoped:
 
 ### LISTEN-AB-CONTEXT-001 — Lặp A–B tự chọn câu hoặc khoảng
 
-- **Trạng thái:** 📋 proposed — chưa nhận.
+- **Trạng thái:** 🔨 doing — code đã nhập HUB; chờ QA Android thật.
 - **Yêu cầu và nghiệm thu:** [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md); phối hợp THƯ-38/#386.
-- **Lịch sử:** Owner duyệt quy ước; chưa có code, CI hay QA máy thật cho việc này.
+- **Lịch sử:** PR #392 nhập `997501c`, cây trùng head `69cff7b`; Listen queue `51677002809`, App Analyze `51677002752`, Design `51677003009` xanh trên head. Test partial dùng provider trực tiếp và wiring tĩnh, chưa thay kiểm pipeline STT hay thiết bị thật; QA Android có lời/không lời, thêm lời giữa phiên và nền/khóa màn hình chưa kiểm.
 
 ### OCR-SCAN-MULTIPAGE-001 — Quét OCR hơn 10 trang an toàn
 

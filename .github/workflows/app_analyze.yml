@@ -432,6 +432,8 @@ jobs:
           # (suite có kết thúc bằng summary không, hay chết giữa chừng).
           fails=$(grep -anE 'EXCEPTION CAUGHT|TestFailure|assertion was thrown|Expected:|Actual:|Which:|timed out|MissingPluginException|FileSystemException|Uncaught|Zone' shell_landing_test.log 2>/dev/null | head -n 40 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::warning title=SHELL-LANDING-001 failure detail::${fails:-KHONG_CO_DONG_LOI}"
+          asserts=$(grep -an -A3 'The following assertion was thrown running a test:' shell_landing_test.log 2>/dev/null | head -n 24 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 assertion detail::${asserts:-KHONG_CO_ASSERTION}"
           last=$(tail -n 30 shell_landing_test.log 2>/dev/null | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::warning title=SHELL-LANDING-001 tail of log::${last:-TRONG}"
           exit $code

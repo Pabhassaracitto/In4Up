@@ -392,7 +392,7 @@ void main() {
   Future<void> settleRealIo(WidgetTester tester, {int turns = 14}) async {
     for (var i = 0; i < turns; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
       await tester.pump(const Duration(milliseconds: 60));
     }
@@ -406,7 +406,7 @@ void main() {
     // Chạm tab kéo theo chuỗi ghi Hive của shell (`_persistLandingTab` await
     // put): đảo lượt thật/fake để chuỗi ấy kịp chép giá trị vào map trước khi
     // ca kiểm `storedTab()`.
-    await settleRealIo(tester, turns: 3);
+    await settleRealIo(tester, turns: 6);
     expect(tester.takeException(), isNull);
   }
 
@@ -503,13 +503,19 @@ void main() {
       await closeApp(tester);
     });
 
-    test('sai kiểu (số) ⇒ `getSetting<String>` trả null ⇒ Home', () {
+    test('sai kiểu (số) ⇒ `getSetting<String>` ném TypeError (shell bắt ⇒ Home)', () {
       // KHÔNG `await` put: future-hoàn-tất của Hive xếp hàng sau các completer đã
       // tạo trong vùng fake-async của ca widget trước ⇒ treo đúng 15 s timeout
       // (run 49232705004). Map trong bộ nhớ cập nhật ĐỒNG BỘ ngay khi gọi put
       // nên kiểm tra đồng bộ ngay sau đó là đủ (xem chú thích `setStoredTab`).
       unawaited(setStoredTabPlain(7));
-      expect(StorageService().getSetting<String>(_kLandingKey), isNull);
+      // Hợp đồng THẬT của `getSetting<T>` (`as T?`): giá trị sai kiểu NÉM
+      // TypeError chứ không trả null (đo ở run 51762817974). Shell bắt lỗi này
+      // và rơi về Home — ca widget ngay sau kiểm đúng đầu ra đó.
+      expect(
+        () => StorageService().getSetting<String>(_kLandingKey),
+        throwsA(isA<TypeError>()),
+      );
       expect(_kLandingKey.endsWith('_v1'), isTrue);
       // Chỉ MỘT khóa mới, đúng hậu tố `_v1` theo THU-22.
       expect(_kLandingKey, 'shell_landing_tab_v1');
@@ -701,6 +707,11 @@ void main() {
       // 3. Preference chuyển sang `read` — lần mở sau đáp ở Đọc.
       await tester.pump(const Duration(milliseconds: 40));
       expect(storedTab(), 'read');
+      // Đóng route PDF trước khi tắt app: `_openIncomingPdf` đang await future
+      // của route; không đóng thì hàng đợi của IncomingFileRouter kẹt ở trạng
+      // thái đang xả (_draining) sang các ca share phía sau.
+      Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
+      await tester.pump(const Duration(milliseconds: 150));
       await closeApp(tester);
     });
 
@@ -849,14 +860,14 @@ void main() {
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
-      await settleRealIo(tester, turns: 3);
+      await settleRealIo(tester, turns: 10);
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);
 
       // Ngược lại: dừng ở Nghe ⇒ `listen` thắng, không bị `home` ghi đè.
       await tester.tap(primaryTab(labels['listen']!));
-      await settleRealIo(tester, turns: 3);
+      await settleRealIo(tester, turns: 10);
       expect(storedTab(), 'listen');
       expect(find.byType(ListenModeScreen), findsOneWidget);
       await closeApp(tester);

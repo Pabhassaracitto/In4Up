@@ -348,6 +348,13 @@ class _MainShellState extends State<MainShell> {
     ShellActionHub.instance.attach(_shellActionCallbacks);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // SHELL-LANDING-001: yêu cầu điều hướng đến TRƯỚC khi shell mount (cầu
+      // Cabin/YouTube/Mascot phát lúc cold start) không listener nào nhận vì
+      // listener của ValueNotifier chỉ gắn từ initState và không phát lại giá
+      // trị cũ. Xả yêu cầu đang chờ ngay ở post-frame đầu tiên: ý định tường
+      // minh thắng tab khôi phục, đúng thứ tự ưu tiên của THƯ-22. Khi không có
+      // yêu cầu chờ, handler tự trả về.
+      _onShellNavigationRequest();
       final vocabProvider = context.read<VocabularyProvider>();
       VocabularyBridge.init(vocabProvider);
       unawaited(IncomingFileRouter.instance.attachHost(_incomingFileHost));

@@ -39,14 +39,13 @@ String storedValueFingerprint(Object? storedValue) {
 
 /// Giá trị cần ghi vào một kho/box cho một bản ghi đã giải mã.
 Object? storedValueFor(String section, Map<String, Object?> data) {
-  switch (section) {
-    case LocalBackupSection.vocabularyMeta:
-      return jsonEncode(data['values'] ?? const <Object?>[]);
-    case LocalBackupSection.safeSettings:
-      return data['value'];
-    default:
-      return jsonEncode(data);
+  if (section == LocalBackupSection.vocabularyMeta.id) {
+    return jsonEncode(data['values'] ?? const <Object?>[]);
   }
+  if (section == LocalBackupSection.safeSettings.id) {
+    return data['value'];
+  }
+  return jsonEncode(data);
 }
 
 /// Một bản ghi chỉ được thêm mới sau khi người dùng ĐÃ XÁC NHẬN xem trước.

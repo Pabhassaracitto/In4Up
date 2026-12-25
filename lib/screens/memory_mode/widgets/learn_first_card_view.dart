@@ -186,16 +186,10 @@ class LearnFirstCardView extends StatelessWidget {
                       if (clip != null)
                         OutlinedButton.icon(
                           key: const Key('memory-learn-play-clip'),
-                          onPressed: () async {
-                            final ok = await MemoryVocabAudio.instance
-                                .playContextClip(clip);
-                            if (!ok) {
-                              await MemoryVocabAudio.instance.speakOnce(
-                                item.word,
-                                languageCode: linked?.language,
-                              );
-                            }
-                          },
+                          onPressed: () => MemoryVocabAudio.instance.speakItem(
+                            item,
+                            entry: linked,
+                          ),
                           icon:
                               const Icon(Icons.graphic_eq_rounded, size: 16),
                           label: Text(

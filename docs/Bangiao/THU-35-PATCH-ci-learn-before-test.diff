@@ -1,0 +1,33 @@
+diff --git a/.github/workflows/app_analyze.yml b/.github/workflows/app_analyze.yml
+--- a/.github/workflows/app_analyze.yml
++++ b/.github/workflows/app_analyze.yml
+@@ -2023,6 +2023,29 @@
+       - run: flutter pub get
+       - name: Verify priority translations
+         run: python3 tool/generate_priority_native_pack.py --check
++      # THU-35 (VOCAB-LEARN-FIRST-001): chạy test riêng khi nhánh có file;
++      # bỏ qua an toàn trên nhánh khác để workflow dùng chung không bị đỏ.
++      - name: Learn-before-test regression (THU-35)
++        timeout-minutes: 5
++        run: |
++          set +e
++          if [ ! -f test/srs/learn_before_test_test.dart ]; then
++            echo "Không có test THU-35 trên nhánh này — bỏ qua."
++            exit 0
++          fi
++          timeout -k 10s 4m flutter test --no-pub \
++            test/srs/learn_before_test_test.dart --timeout 45s -r expanded \
++            > learn_before_test.log 2>&1
++          code=$?
++          cat learn_before_test.log
++          exit "$code"
++      - name: Upload learn-before-test log
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: learn-before-test-log
++          path: learn_before_test.log
++          if-no-files-found: ignore
+       - name: Review, PCM and Piper regressions
+         timeout-minutes: 5
+         run: |

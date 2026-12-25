@@ -13,7 +13,8 @@
 //   6. Tắt cài đặt ⇒ quay về hành vi cũ (vào thẳng kiểm tra).
 //
 // Test chạy trên host VM: SharedPreferences mock; không Hive; không plugin
-// thật (dùng seam playClipTestOverride / MemorySourceLauncher.openOverride).
+// thật (dùng seam playClipTestOverride / speakTestOverride /
+// MemorySourceLauncher.openOverride).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -195,6 +196,8 @@ void main() {
 
       expect(find.text('Chưa có nghĩa'), findsOneWidget);
       expect(find.text('Chưa có ví dụ'), findsOneWidget);
+      expect(find.byKey(const Key('memory-learn-play-clip')), findsNothing);
+      expect(find.byKey(const Key('memory-learn-open-source')), findsNothing);
       expect(find.byKey(_startTestKey), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -242,6 +245,114 @@ void main() {
       final after = _itemSrs(c, 'heardword');
       expect(after.totalReviews, 0, reason: 'nghe không phải chấm');
       expect(after.lastReviewedAt, isNull);
+      expect(c.stats.reviewedToday, 0);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('không có clip: nút loa dùng TTS seam, vẫn không ghi SRS',
+        (tester) async {
+      final c = await _loadedController(tester: tester);
+      expect(c.addWord(word: 'ttsonly', meaning: 'chỉ TTS'), isTrue);
+      c.startReview(mode: ReviewMode.cram);
+
+      final spoken = <String>[];
+      MemoryVocabAudio.speakTestOverride = (word, language) async {
+        spoken.add('$word@$language');
+      };
+
+      await tester.pumpWidget(_presenter(c));
+      await tester.pump();
+
+      expect(find.byKey(const Key('memory-learn-play-clip')), findsNothing);
+      await tester.tap(find.byKey(const Key('memory-review-speak')));
+      await tester.pumpAndSettle();
+
+      expect(spoken, ['ttsonly@auto']);
+      expect(c.allItems.single.totalReviews, 0);
+      expect(c.allItems.single.lastReviewedAt, isNull);
+      expect(c.stats.reviewedToday, 0);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('clip lỗi ⇒ fallback TTS qua cùng bộ điều phối audio',
+        (tester) async {
+      final c = await _loadedController(tester: tester);
+      expect(
+        c.addWord(
+          word: 'fallbacktts',
+          meaning: 'dự phòng',
+          audioPath: '/audio/missing.mp3',
+          audioStart: const Duration(seconds: 1),
+          audioEnd: const Duration(seconds: 2),
+        ),
+        isTrue,
+      );
+      c.startReview(mode: ReviewMode.cram);
+
+      var clipAttempts = 0;
+      final spoken = <String>[];
+      MemoryVocabAudio.playClipTestOverride = (clip) async {
+        clipAttempts++;
+        return false;
+      };
+      MemoryVocabAudio.speakTestOverride = (word, language) async {
+        spoken.add('$word@$language');
+      };
+
+      await tester.pumpWidget(_presenter(c));
+      await tester.pump();
+      final playButton = find.byKey(const Key('memory-learn-play-clip'));
+      await tester.ensureVisible(playButton);
+      await tester.tap(playButton);
+      await tester.pumpAndSettle();
+
+      expect(clipAttempts, 1);
+      expect(spoken, ['fallbacktts@auto']);
+      expect(c.allItems.single.totalReviews, 0);
+      expect(c.stats.reviewedToday, 0);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('mở nguồn từ bước học không đổi SRS', (tester) async {
+      final c = await _loadedController(tester: tester);
+      expect(
+        c.addWord(
+          word: 'sourceword',
+          meaning: 'nguồn',
+          audioPath: '/audio/source.mp3',
+          sourceFile: 'Bài giảng',
+        ),
+        isTrue,
+      );
+      c.startReview(mode: ReviewMode.cram);
+
+      MemorySourceDescriptor? openedSource;
+      MemorySourceLauncher.openOverride = (context, descriptor, item) async {
+        openedSource = descriptor;
+        return true;
+      };
+
+      await tester.pumpWidget(_presenter(c));
+      await tester.pump();
+      final sourceButton = find.byKey(const Key('memory-learn-open-source'));
+      await tester.ensureVisible(sourceButton);
+      await tester.tap(sourceButton);
+      await tester.pumpAndSettle();
+
+      expect(openedSource, isNotNull);
+      expect(openedSource!.kind, MemorySourceKind.audioClip);
+      expect(openedSource!.sourceRef, '/audio/source.mp3');
+      expect(c.allItems.single.totalReviews, 0);
+      expect(c.allItems.single.lastReviewedAt, isNull);
       expect(c.stats.reviewedToday, 0);
 
       await tester.pumpWidget(const SizedBox.shrink());

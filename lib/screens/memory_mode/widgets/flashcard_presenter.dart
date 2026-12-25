@@ -7,7 +7,6 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
-import '../../../features/tts/tts_service.dart';
 import '../models/memory_context_audio_logic.dart';
 import '../services/memory_source_launcher.dart';
 import '../services/memory_vocab_audio.dart';
@@ -283,32 +282,10 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
       context,
       listen: false,
     )?.findByWord(card.word);
-    final clip = resolveMemoryAudioClip(card, entry: linked);
-    if (clip != null) {
-      final played = await MemoryVocabAudio.instance.playContextClip(clip);
-      if (played) return;
-    }
-    await _speak(card.word, languageCode: linked?.language);
-  }
-
-  Future<void> _speak(String word, {String? languageCode}) async {
-    try {
-      final tts = TtsService();
-      await tts.speak(
-        word,
-        language: resolveBcp47LanguageTag(languageCode),
-        matchVoiceLanguage: true,
-      );
-      if (mounted && tts.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tts.error!)));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.uiText('Không phát được âm thanh. Kiểm tra giọng đọc trong Cài đặt.')),
-        ));
-      }
-    }
+    // Dùng đúng bộ điều phối đã có ở Vườn Nhớ: clip gốc trước, TTS theo
+    // ngôn ngữ của từ khi clip thiếu/không phát được. Nhạc cụ này cũng là
+    // seam test duy nhất, không tạo một đường phát âm thứ hai.
+    await MemoryVocabAudio.instance.speakItem(card, entry: linked);
   }
 
   Future<void> _editCard(MemoryItem card, MemoryController controller) async {

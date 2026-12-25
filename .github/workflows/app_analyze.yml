@@ -2048,6 +2048,7 @@ jobs:
                    test/tts/vieneu_render_timeline_test.dart \
                    test/tts/vieneu_render_contract_test.dart \
                    test/tts/render_any_engine_test.dart \
+                   test/tts/tts_mp3_export_43_test.dart \
                    test/tts/vieneu_default_voice_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done

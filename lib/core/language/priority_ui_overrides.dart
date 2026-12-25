@@ -11201,4 +11201,12 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '開啟圖示化密度設定',
     'si': 'අයිකන ඝනත්ව සැකසුම් විවෘත කරන්න',
   },
+  'PDF đọc (mọi trang)': {'en': 'PDF to read (all pages)', 'hi': 'पढ़ने हेतु PDF (सभी पृष्ठ)', 'zh': '阅读用 PDF（全部页面）', 'zh_TW': '閱讀用 PDF（全部頁面）', 'si': 'කියවීමට PDF (සියලු පිටු)'},
+  'Đang xuất trang': {'en': 'Exporting page', 'hi': 'पृष्ठ निर्यात हो रहा है', 'zh': '正在导出第', 'zh_TW': '正在匯出第', 'si': 'පිටුව නිර්යාත වෙමින්'},
+  'Hủy xuất': {'en': 'Cancel export', 'hi': 'निर्यात रद्द करें', 'zh': '取消导出', 'zh_TW': '取消匯出', 'si': 'නිර්යාත අවලංගු කරන්න'},
+  'Đang hủy…': {'en': 'Cancelling…', 'hi': 'रद्द किया जा रहा है…', 'zh': '正在取消…', 'zh_TW': '正在取消…', 'si': 'අවලංගු කෙරේ…'},
+  'Đã hủy xuất': {'en': 'Export cancelled', 'hi': 'निर्यात रद्द हुआ', 'zh': '已取消导出', 'zh_TW': '已取消匯出', 'si': 'නිර්යාතය අවලංගු විය'},
+  'Đã xuất PDF đọc': {'en': 'Reading PDF exported', 'hi': 'पढ़ने हेतु PDF निर्यात हुई', 'zh': '阅读用 PDF 已导出', 'zh_TW': '閱讀用 PDF 已匯出', 'si': 'කියවීමට PDF නිර්යාත විය'},
+  'Không có trang nào để xuất': {'en': 'No pages to export', 'hi': 'निर्यात के लिए कोई पृष्ठ नहीं', 'zh': '没有可导出的页面', 'zh_TW': '沒有可匯出的頁面', 'si': 'නිර්යාත කිරීමට පිටු නැත'},
+  'Bỏ qua trang lỗi': {'en': 'Pages skipped (error)', 'hi': 'त्रुटि वाले पृष्ठ छोड़े गए', 'zh': '已跳过出错页面', 'zh_TW': '已略過錯誤頁面', 'si': 'දෝෂ සහිත පිටු මග හැරිණි'},
 };

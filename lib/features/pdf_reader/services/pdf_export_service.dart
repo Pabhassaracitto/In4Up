@@ -20,12 +20,13 @@ import 'package:share_plus/share_plus.dart';
 import '../models/pdf_annotation.dart';
 import 'pdf_annotation_sidecar.dart';
 import 'pdf_file_identity.dart';
+import 'pdf_read_plan.dart';
 import 'pdf_snapshot_burn.dart';
 import 'pdf_snapshot_pdf_writer.dart';
 import 'pdf_xfdf_export.dart';
 
 /// Ba kiểu xuất, đúng 3 nút trong UI.
-enum PdfExportKind { sidecarJson, xfdf, snapshotPdf }
+enum PdfExportKind { sidecarJson, xfdf, snapshotPdf, readPdf }
 
 /// Số trang tối đa cho bản chụp: mỗi trang 150dpi ~ 1-2MB RAM ảnh thô; 24 trang
 /// là ngưỡng giữ được trên điện thoại tầm trung mà không nổ bộ nhớ.
@@ -36,6 +37,7 @@ const int kPdfSnapshotMaxPages = 24;
 const Set<String> kPdfExportSuccessMessageKeys = <String>{
   'Đã xuất tệp',
   'Đã xuất bản chụp PDF',
+  'Đã xuất PDF đọc',
 };
 
 final class PdfExportOutcome {
@@ -43,6 +45,7 @@ final class PdfExportOutcome {
     required this.messageKey,
     this.count = 0,
     this.detail,
+    this.skippedCount = 0,
   });
 
   /// Key catalog — UI dịch, service không nhồi chuỗi hiển thị (rule #5).
@@ -53,6 +56,10 @@ final class PdfExportOutcome {
 
   /// Đường dẫn tệp đã ghi, phục vụ debug; không bao giờ hiện cho người dùng.
   final String? detail;
+
+  /// Số trang render lỗi và bị bỏ qua (PDF đọc). Trang bỏ qua KHÔNG được thay
+  /// bằng trang trắng: UI phải báo số này.
+  final int skippedCount;
 
   bool get isSuccess => kPdfExportSuccessMessageKeys.contains(messageKey);
 
@@ -73,9 +80,20 @@ Future<PdfExportOutcome> exportPdfReaderData({
   required int lastPageIndex,
   required PdfDocument? document,
   bool share = true,
+  void Function(int done, int total)? onProgress,
+  bool Function()? isCancelled,
 }) async {
   try {
     switch (kind) {
+      case PdfExportKind.readPdf:
+        return _exportReadPdf(
+          pdfPath: pdfPath,
+          annotations: annotations,
+          document: document,
+          share: share,
+          onProgress: onProgress,
+          isCancelled: isCancelled,
+        );
       case PdfExportKind.sidecarJson:
         return _exportSidecar(
           pdfPath: pdfPath,
@@ -191,47 +209,12 @@ Future<PdfExportOutcome> _exportSnapshot({
   final frames = <PdfSnapshotFrame>[];
   for (final pageIndex in capped) {
     if (pageIndex < 0 || pageIndex >= pages.length) continue;
-    final page = pages[pageIndex];
-    final pageWidthPts = page.width.toDouble();
-    final pageHeightPts = page.height.toDouble();
-    final size = pdfSnapshotRenderSize(
-      pageWidthPts: pageWidthPts,
-      pageHeightPts: pageHeightPts,
+    final frame = await _renderSnapshotFrame(
+      pages[pageIndex],
+      pageIndex,
+      annotations,
     );
-    if (size.width <= 0 || size.height <= 0) continue;
-    final image = await page.render(
-      fullWidth: size.width.toDouble(),
-      fullHeight: size.height.toDouble(),
-      backgroundColor: kPdfSnapshotBackgroundArgb,
-    );
-    if (image == null) continue;
-    // Copy trước khi dispose: `pixels` là bộ nhớ của engine, dùng lại sau
-    // dispose là UB (may thì rác, xui thì crash giữa lúc đang ghi tệp).
-    final Uint8List pixels;
-    try {
-      pixels = Uint8List.fromList(image.pixels);
-    } finally {
-      image.dispose();
-    }
-    if (pixels.length != image.width * image.height * 4) continue;
-    burnPdfAnnotationsIntoBgra(
-      pixels,
-      imageWidth: image.width,
-      imageHeight: image.height,
-      pageWidthPts: pageWidthPts,
-      pageHeightPts: pageHeightPts,
-      annotations: [
-        for (final a in annotations)
-          if (a.pageIndex == pageIndex) a,
-      ],
-    );
-    frames.add(PdfSnapshotFrame(
-      pixelWidth: image.width,
-      pixelHeight: image.height,
-      pageWidthPts: pageWidthPts,
-      pageHeightPts: pageHeightPts,
-      bgra: pixels,
-    ));
+    if (frame != null) frames.add(frame);
   }
   if (frames.isEmpty) {
     return const PdfExportOutcome(messageKey: 'Không xuất được tệp này');
@@ -252,6 +235,145 @@ Future<PdfExportOutcome> _exportSnapshot({
     detail: wanted.length > capped.length
         ? 'limited:${wanted.length - capped.length}'
         : null,
+  );
+}
+
+/// Render một trang thành khung bản chụp, có burn chú thích của trang đó.
+/// Trả về `null` khi engine không render được (caller quyết định bỏ qua).
+Future<PdfSnapshotFrame?> _renderSnapshotFrame(
+  PdfPage page,
+  int pageIndex,
+  List<PdfAnnotation> annotations,
+) async {
+  final pageWidthPts = page.width.toDouble();
+  final pageHeightPts = page.height.toDouble();
+  final size = pdfSnapshotRenderSize(
+    pageWidthPts: pageWidthPts,
+    pageHeightPts: pageHeightPts,
+  );
+  if (size.width <= 0 || size.height <= 0) return null;
+  final image = await page.render(
+    fullWidth: size.width.toDouble(),
+    fullHeight: size.height.toDouble(),
+    backgroundColor: kPdfSnapshotBackgroundArgb,
+  );
+  if (image == null) return null;
+  // Copy trước khi dispose: `pixels` là bộ nhớ của engine, dùng lại sau
+  // dispose là UB (may thì rác, xui thì crash giữa lúc đang ghi tệp).
+  final Uint8List pixels;
+  try {
+    pixels = Uint8List.fromList(image.pixels);
+  } finally {
+    image.dispose();
+  }
+  if (pixels.length != image.width * image.height * 4) return null;
+  burnPdfAnnotationsIntoBgra(
+    pixels,
+    imageWidth: image.width,
+    imageHeight: image.height,
+    pageWidthPts: pageWidthPts,
+    pageHeightPts: pageHeightPts,
+    annotations: [
+      for (final a in annotations)
+        if (a.pageIndex == pageIndex) a,
+    ],
+  );
+  return PdfSnapshotFrame(
+    pixelWidth: image.width,
+    pixelHeight: image.height,
+    pageWidthPts: pageWidthPts,
+    pageHeightPts: pageHeightPts,
+    bgra: pixels,
+  );
+}
+
+/// S1 — "PDF đọc": MỌI trang theo thứ tự, ghi từng trang xuống tệp tạm (RAM chỉ
+/// giữ một trang), có tiến độ và hủy. Trang render lỗi được bỏ qua và đếm.
+/// Hủy hoặc lỗi giữa chừng ⇒ xoá tệp dở dang, không chia sẻ.
+Future<PdfExportOutcome> _exportReadPdf({
+  required String pdfPath,
+  required List<PdfAnnotation> annotations,
+  required PdfDocument? document,
+  required bool share,
+  void Function(int done, int total)? onProgress,
+  bool Function()? isCancelled,
+}) async {
+  if (document == null) {
+    return const PdfExportOutcome(messageKey: 'Chưa mở xong tệp PDF');
+  }
+  final pages = document.pages;
+  final plan = planReadPdfPages(totalPages: pages.length);
+  if (plan.pages.isEmpty) {
+    return const PdfExportOutcome(messageKey: 'Không có trang nào để xuất');
+  }
+  final dir = await getTemporaryDirectory();
+  final baseName = pdfExportBaseName(pdfPath);
+  final file = File('${dir.path}/${_safeFileName('$baseName.in4up-read.pdf')}');
+  final sink = file.openWrite();
+  final writer = PdfSnapshotStreamWriter(
+    write: sink.add,
+    title: baseName,
+    createdAt: DateTime.now(),
+  );
+  var cancelled = false;
+  var skipped = 0;
+  var finished = false;
+  try {
+    writer.writeHeader();
+    for (var i = 0; i < plan.pages.length; i++) {
+      if (isCancelled?.call() ?? false) {
+        cancelled = true;
+        break;
+      }
+      final pageIndex = plan.pages[i];
+      final frame = await _renderSnapshotFrame(
+        pages[pageIndex],
+        pageIndex,
+        annotations,
+      );
+      if (frame == null) {
+        skipped++;
+      } else {
+        writer.addPage(frame);
+      }
+      onProgress?.call(i + 1, plan.pages.length);
+    }
+    if (!cancelled && writer.pageCount > 0) {
+      writer.finish();
+      finished = true;
+    }
+  } finally {
+    await sink.close();
+    if (!finished) {
+      try {
+        await file.delete();
+      } catch (_) {
+        // Tệp tạm dở dang: hệ điều hành dọn khi cần, không làm hỏng kết quả.
+      }
+    }
+  }
+  if (cancelled) {
+    return const PdfExportOutcome(messageKey: 'Đã hủy xuất');
+  }
+  if (!finished) {
+    return const PdfExportOutcome(messageKey: 'Không xuất được tệp này');
+  }
+  await _shareFile(file, share: share);
+  return PdfExportOutcome(
+    messageKey: 'Đã xuất PDF đọc',
+    count: writer.pageCount,
+    detail: plan.isTruncated ? 'limited:${plan.omittedCount}' : null,
+    skippedCount: skipped,
+  );
+}
+
+String _safeFileName(String fileName) =>
+    fileName.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]'), '_');
+
+Future<void> _shareFile(File file, {required bool share}) async {
+  if (!share) return;
+  await SharePlus.instance.share(
+    ShareParams(files: [XFile(file.path)]),
   );
 }
 

@@ -28,9 +28,20 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
   String? _message;
   bool _messageIsError = false;
 
+  /// Tiến độ của "PDF đọc" (S1). `_total == 0` nghĩa là chưa biết.
+  bool _cancelRequested = false;
+  int _progressDone = 0;
+  int _progressTotal = 0;
+
   Future<void> _runExport(PdfExportKind kind) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    final isRead = kind == PdfExportKind.readPdf;
+    _cancelRequested = false;
+    setState(() {
+      _busy = true;
+      _progressDone = 0;
+      _progressTotal = 0;
+    });
     final controller = widget.controller;
     final outcome = await exportPdfReaderData(
       kind: kind,
@@ -38,6 +49,16 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
       annotations: controller.annotations,
       lastPageIndex: controller.currentPage,
       document: controller.document,
+      onProgress: isRead
+          ? (done, total) {
+              if (!mounted) return;
+              setState(() {
+                _progressDone = done;
+                _progressTotal = total;
+              });
+            }
+          : null,
+      isCancelled: isRead ? () => _cancelRequested : null,
     );
     if (!mounted) return;
     final count = outcome.count;
@@ -45,6 +66,10 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
         (count > 0 ? ' · $count' : '');
     if (outcome.isTruncated) {
       message = '$message · ${context.uiText('Đã giới hạn số trang xuất')}';
+    }
+    if (outcome.skippedCount > 0) {
+      message =
+          '$message · ${context.uiText('Bỏ qua trang lỗi')} ${outcome.skippedCount}';
     }
     setState(() {
       _busy = false;
@@ -197,6 +222,7 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
             _button('JSON', () => _runExport(PdfExportKind.sidecarJson)),
             _button('XFDF', () => _runExport(PdfExportKind.xfdf)),
             _button('PDF ảnh', () => _runExport(PdfExportKind.snapshotPdf)),
+            _button('PDF đọc (mọi trang)', () => _runExport(PdfExportKind.readPdf)),
             _button('Nhập JSON', _runImport),
           ],
         ),
@@ -207,6 +233,34 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
             color: Color(0xFF64B5F6),
             backgroundColor: Colors.transparent,
           ),
+          if (_progressTotal > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${context.uiText('Đang xuất trang')} '
+                    '$_progressDone/$_progressTotal',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _cancelRequested
+                      ? null
+                      : () => setState(() => _cancelRequested = true),
+                  child: Text(
+                    context.uiText(
+                      _cancelRequested ? 'Đang hủy…' : 'Hủy xuất',
+                    ),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ] else if (_message != null) ...[
           const SizedBox(height: 8),
           Text(

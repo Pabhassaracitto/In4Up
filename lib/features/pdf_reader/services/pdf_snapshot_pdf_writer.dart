@@ -45,8 +45,9 @@ final class PdfSnapshotFrame {
 /// Kích thước trang PDF mặc định khi engine không cho biết (points).
 const double kPdfFallbackPagePts = 595.0;
 
-/// Tạo tệp PDF. Ném [ArgumentError] khi dữ liệu không nhất quán — caller phải
-/// bắt và báo người dùng, không im lặng xuất file hỏng.
+/// Tạo tệp PDF từ danh sách trang đã có sẵn trong bộ nhớ. Ném [ArgumentError]
+/// khi dữ liệu không nhất quán — caller phải bắt và báo người dùng, không im lặng
+/// xuất file hỏng. Đường xuất tài liệu dài dùng [PdfSnapshotStreamWriter] trực tiếp.
 Uint8List buildPdfFromSnapshotFrames({
   required List<PdfSnapshotFrame> frames,
   String? title,
@@ -56,101 +57,164 @@ Uint8List buildPdfFromSnapshotFrames({
   if (frames.isEmpty) {
     throw ArgumentError.value(frames, 'frames', 'không có trang nào để xuất');
   }
-  for (var i = 0; i < frames.length; i++) {
-    if (!frames[i].hasConsistentPixels) {
-      throw ArgumentError('trang ${i + 1}: kích thước ảnh và pixel không khớp');
+  final out = BytesBuilder(copy: false);
+  final writer = PdfSnapshotStreamWriter(
+    write: out.add,
+    title: title,
+    createdAt: createdAt,
+    producer: producer,
+  );
+  writer.writeHeader();
+  for (final frame in frames) {
+    writer.addPage(frame);
+  }
+  writer.finish();
+  return out.toBytes();
+}
+
+List<int> _ascii(String s) => utf8.encode(s);
+
+/// Ghi PDF theo từng trang, KHÔNG giữ cả tài liệu trong RAM.
+///
+/// [addPage] nén ngay ảnh trang rồi đẩy xuống [write]; sau đó ảnh gốc có thể bỏ.
+/// Object 1 (Catalog), 2 (Pages) và Info được ghi ở [finish] vì /Kids chỉ biết khi
+/// đã biết trang nào thành công — một trang render lỗi được BỎ QUA chứ không tạo
+/// trang trắng giả. Số object của trang thứ k (0-based) là 3+3k, 4+3k, 5+3k.
+final class PdfSnapshotStreamWriter {
+  PdfSnapshotStreamWriter({
+    required void Function(List<int> bytes) write,
+    String? title,
+    DateTime? createdAt,
+    String producer = 'In4Up',
+  })  : _write = write,
+        _title = title,
+        _createdAt = createdAt ?? DateTime.now(),
+        _producer = producer;
+
+  final void Function(List<int> bytes) _write;
+  final String? _title;
+  final DateTime _createdAt;
+  final String _producer;
+
+  int _position = 0;
+  bool _finished = false;
+  final List<int> _pageObjectNumbers = <int>[];
+  final Map<int, int> _offsets = <int, int>{};
+
+  /// Số trang đã ghi thành công (không tính trang bị bỏ qua).
+  int get pageCount => _pageObjectNumbers.length;
+
+  void _emit(List<int> bytes) {
+    _write(bytes);
+    _position += bytes.length;
+  }
+
+  void _object(int number, List<int> body) {
+    _offsets[number] = _position;
+    _emit(_ascii('$number 0 obj\n'));
+    _emit(body);
+    _emit(_ascii('endobj\n'));
+  }
+
+  void _ensureOpen() {
+    if (_finished) {
+      throw StateError('PdfSnapshotStreamWriter đã finish');
     }
   }
 
-  final count = frames.length;
-  final infoNum = 3 + count * 3;
-  final bodies = <int, List<int>>{};
-
-  List<int> ascii(String s) => utf8.encode(s);
-
-  bodies[1] = ascii('<< /Type /Catalog /Pages 2 0 R >>');
-  final kids = StringBuffer('<< /Type /Pages /Count $count /Kids [');
-  for (var i = 0; i < count; i++) {
-    if (i > 0) kids.write(' ');
-    kids.write('${3 + i * 3} 0 R');
+  void writeHeader() {
+    _ensureOpen();
+    _emit(_ascii('%PDF-1.7\n%'));
+    _emit(Uint8List.fromList(<int>[0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
   }
-  kids.write(' ] >>');
-  bodies[2] = ascii(kids.toString());
 
-  for (var i = 0; i < count; i++) {
-    final frame = frames[i];
-    final pageNum = 3 + i * 3;
-    final contentNum = 4 + i * 3;
-    final imageNum = 5 + i * 3;
+  void addPage(PdfSnapshotFrame frame) {
+    _ensureOpen();
+    if (!frame.hasConsistentPixels) {
+      throw ArgumentError(
+        'trang ${pageCount + 1}: kích thước ảnh và pixel không khớp',
+      );
+    }
+    final k = pageCount;
+    final pageNum = 3 + k * 3;
+    final contentNum = 4 + k * 3;
+    final imageNum = 5 + k * 3;
 
-    bodies[pageNum] = ascii(
-      '<< /Type /Page /Parent 2 0 R'
-      ' /MediaBox [0 0 ${_num(frame.pageWidthPts)} ${_num(frame.pageHeightPts)}]'
-      ' /Resources << /XObject << /Im0 $imageNum 0 R >> >>'
-      ' /Contents $contentNum 0 R >>',
+    _object(
+      pageNum,
+      _ascii(
+        '<< /Type /Page /Parent 2 0 R'
+        ' /MediaBox [0 0 ${_num(frame.pageWidthPts)} ${_num(frame.pageHeightPts)}]'
+        ' /Resources << /XObject << /Im0 $imageNum 0 R >> >>'
+        ' /Contents $contentNum 0 R >>',
+      ),
     );
 
-    final content = ascii(
+    final content = _ascii(
       'q ${_num(frame.pageWidthPts)} 0 0 ${_num(frame.pageHeightPts)} 0 0 cm '
       '/Im0 Do Q\n',
     );
-    bodies[contentNum] = _streamObject(
-      '<< /Length ${content.length} >>',
-      content,
-      ascii,
-    );
+    _object(contentNum, _streamObject('<< /Length ${content.length} >>', content, _ascii));
 
-    final rows = _rgbRowsWithPngFilter(frame);
     // `ZLibEncoder` không dùng được ở đây: nó là AsynchronousEncoder (chỉ có
     // `encodeChunk`/`bind`), còn `ZLibCodec` thì có ctor là `factory` nên cũng
     // không bọc `const` được. Đường đúng cho dữ liệu đã nằm trong bộ nhớ:
-    final compressed = ZLibCodec(level: 6).encode(rows);
-    bodies[imageNum] = _streamObject(
-      '<< /Type /XObject /Subtype /Image'
-      ' /Width ${frame.pixelWidth} /Height ${frame.pixelHeight}'
-      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode'
-      ' /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8'
-      ' /Columns ${frame.pixelWidth} >>'
-      ' /Length ${compressed.length} >>',
-      compressed,
-      ascii,
+    final compressed = ZLibCodec(level: 6).encode(_rgbRowsWithPngFilter(frame));
+    _object(
+      imageNum,
+      _streamObject(
+        '<< /Type /XObject /Subtype /Image'
+        ' /Width ${frame.pixelWidth} /Height ${frame.pixelHeight}'
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode'
+        ' /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8'
+        ' /Columns ${frame.pixelWidth} >>'
+        ' /Length ${compressed.length} >>',
+        compressed,
+        _ascii,
+      ),
     );
+    _pageObjectNumbers.add(pageNum);
   }
 
-  final info = StringBuffer('<< /Producer (${_literalString(producer)})');
-  if (title != null && title.trim().isNotEmpty) {
-    info.write(' /Title ${_textString(title.trim())}');
+  /// Ghi nốt Catalog, Pages, Info, xref và trailer. Ném [StateError] nếu không có
+  /// trang nào — một PDF 0 trang là tệp hỏng, caller phải kiểm trước.
+  void finish() {
+    _ensureOpen();
+    final count = pageCount;
+    if (count == 0) {
+      throw StateError('không có trang nào để xuất');
+    }
+    final infoNum = 3 + count * 3;
+
+    _object(1, _ascii('<< /Type /Catalog /Pages 2 0 R >>'));
+    final kids = StringBuffer('<< /Type /Pages /Count $count /Kids [')
+      ..write(_pageObjectNumbers.map((n) => '$n 0 R').join(' '))
+      ..write(' ] >>');
+    _object(2, _ascii(kids.toString()));
+
+    final info = StringBuffer('<< /Producer (${_literalString(_producer)})');
+    final title = _title;
+    if (title != null && title.trim().isNotEmpty) {
+      info.write(' /Title ${_textString(title.trim())}');
+    }
+    info.write(' /CreationDate (${_pdfDate(_createdAt)})');
+    info.write(' /ModDate (${_pdfDate(_createdAt)})');
+    info.write(' >>');
+    _object(infoNum, _ascii(info.toString()));
+
+    final xrefOffset = _position;
+    final size = infoNum + 1;
+    final xref = StringBuffer('xref\n0 $size\n0000000000 65535 f \n');
+    for (var num = 1; num <= infoNum; num++) {
+      xref.write('${_offsets[num]!.toString().padLeft(10, '0')} 00000 n \n');
+    }
+    final id = _fileId(title: title, createdAt: _createdAt);
+    xref.write('trailer\n<< /Size $size /Root 1 0 R /Info $infoNum 0 R'
+        ' /ID [<$id> <$id>] >>\n');
+    xref.write('startxref\n$xrefOffset\n%%EOF\n');
+    _emit(_ascii(xref.toString()));
+    _finished = true;
   }
-  info.write(' /CreationDate (${_pdfDate(createdAt ?? DateTime.now())})');
-  info.write(' /ModDate (${_pdfDate(createdAt ?? DateTime.now())})');
-  info.write(' >>');
-  bodies[infoNum] = ascii(info.toString());
-
-  final out = BytesBuilder(copy: false);
-  out.add(ascii('%PDF-1.7\n%'));
-  out.add(Uint8List.fromList(<int>[0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
-
-  final offsets = List<int>.filled(infoNum + 1, 0);
-  for (var num = 1; num <= infoNum; num++) {
-    offsets[num] = out.length;
-    out.add(ascii('$num 0 obj\n'));
-    out.add(bodies[num]!);
-    out.add(ascii('endobj\n'));
-  }
-
-  final xrefOffset = out.length;
-  final size = infoNum + 1;
-  final xref = StringBuffer('xref\n0 $size\n0000000000 65535 f \n');
-  for (var num = 1; num <= infoNum; num++) {
-    xref.write('${offsets[num].toString().padLeft(10, '0')} 00000 n \n');
-  }
-  final id = _fileId(title: title, createdAt: createdAt ?? DateTime.now());
-  xref.write('trailer\n<< /Size $size /Root 1 0 R /Info $infoNum 0 R'
-      ' /ID [<$id> <$id>] >>\n');
-  xref.write('startxref\n$xrefOffset\n%%EOF\n');
-  out.add(ascii(xref.toString()));
-
-  return out.toBytes();
 }
 
 List<int> _streamObject(

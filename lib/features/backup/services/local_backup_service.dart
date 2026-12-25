@@ -118,6 +118,13 @@ class FileLocalRestoreJournalStore implements LocalRestoreJournalStore {
 
   @override
   Future<String?> read() async {
+    // Dọn tệp tạm `.part` còn sót sau crash khi ghi nhật ký (chỉ chứa fingerprint).
+    final part = File('${_file.path}.part');
+    if (part.existsSync()) {
+      try {
+        await part.delete();
+      } catch (_) {}
+    }
     if (!_file.existsSync()) return null;
     return _file.readAsString();
   }

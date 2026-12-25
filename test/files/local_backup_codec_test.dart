@@ -913,8 +913,8 @@ void _restoreTests() {
         inner: local,
         afterPut: (section, id) async {
           if (id == 'word-1') {
-            await local.putIfAbsent(
-                section, id, '{"id":"word-1","word":"EXTERNAL_EDIT"}');
+            local.store['vocabulary_v2:word-1'] =
+                '{"id":"word-1","word":"EXTERNAL_EDIT"}';
           }
         },
       );

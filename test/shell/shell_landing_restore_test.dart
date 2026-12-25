@@ -50,6 +50,7 @@
 // Nghiệm thu THU-22 trên MÁY THẬT (intent/share của hệ điều hành) vẫn cần.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -414,6 +415,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
   }
 
+  /// Như `settleRealIo` nhưng dừng ngay khi [done] thành thật (tối đa
+  /// [maxTurns] vòng). Chuỗi IO của shell/router gồm nhiều chặng tuần tự, mỗi
+  /// chặng cần một lượt thật riêng; số vòng cố định dễ hụt hoặc thừa tuỳ tốc
+  /// đĩa của máy chạy — chờ theo điều kiện đích là cách duy nhất ổn định.
+  Future<void> settleUntil(
+    WidgetTester tester,
+    bool Function() done, {
+    int maxTurns = 48,
+  }) async {
+    if (!done()) {
+      for (var i = 0; i < maxTurns; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        if (done()) break;
+      }
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 40));
+  }
+
   Future<void> tapTab(WidgetTester tester, String label) async {
     final finder = primaryTab(label);
     expect(finder, findsOneWidget, reason: 'không thấy tab "$label"');
@@ -736,8 +762,9 @@ void main() {
 
     testWidgets('share tệp văn bản ⇒ tab Đọc, tệp được nạp', (tester) async {
       await setStoredTab(tester, 'listen');
-      await shareFile(tester, 'ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
-          mimeType: 'text/plain');
+      await shareFile(
+        tester, 'ghi_chu.txt', utf8.encode('Dòng một\nDòng hai\n'),
+        mimeType: 'text/plain');
       await pumpShell(tester);
       await settleRealIo(tester, turns: 20);
 
@@ -766,7 +793,10 @@ void main() {
       await shareFile(tester, 'bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
       await pumpShell(tester);
-      await settleRealIo(tester, turns: 20);
+      await settleUntil(
+        tester,
+        () => find.byType(ListenModeScreen).evaluate().isNotEmpty,
+      );
 
       expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
@@ -802,7 +832,10 @@ void main() {
 
       await shareFile(tester, 'sau_khi_mo.pdf', _pdfBytes('sau khi shell dựng'),
           mimeType: 'application/pdf', shellReady: true);
-      await settleRealIo(tester, turns: 20);
+      await settleUntil(
+        tester,
+        () => find.byType(PdfReaderScreen).evaluate().isNotEmpty,
+      );
 
       expect(find.byType(PdfReaderScreen), findsOneWidget);
       final reader =
@@ -879,14 +912,14 @@ void main() {
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
-      await settleRealIo(tester, turns: 10);
+      await settleUntil(tester, () => storedTab() == 'home');
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);
 
       // Ngược lại: dừng ở Nghe ⇒ `listen` thắng, không bị `home` ghi đè.
       await tester.tap(primaryTab(labels['listen']!));
-      await settleRealIo(tester, turns: 10);
+      await settleUntil(tester, () => storedTab() == 'listen');
       expect(storedTab(), 'listen');
       expect(find.byType(ListenModeScreen), findsOneWidget);
       await closeApp(tester);

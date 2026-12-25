@@ -69,7 +69,9 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
-| THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 📬 CHỜ NHẬN · ưu tiên trước release |
+| THU-42 | `WORD-READ-EXPORT-001` | [Đọc Word gần nguyên bản và xuất Word](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) | 📬 CHỜ NHẬN · sau sửa lỗi |
+| THU-41 | `PDF-STUDY-EXPORT-001` | [Xuất PDF phục vụ đọc và học](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) | 📬 CHỜ NHẬN · phối hợp THU-40 |
+| THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 🔨 ĐÃ NHẬN · PR #393 · ưu tiên trước release |
 | THU-39 | `LISTEN-AB-CONTEXT-001` | [Lặp A–B: tự chọn câu hoặc khoảng](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) | 📬 CHỜ NHẬN · phối hợp THU-38 |
 | THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |

@@ -2616,6 +2616,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'ข้ามหน้าที่มีเลเยอร์ข้อความอยู่แล้ว',
     'ja': 'テキストレイヤーがあるページを飛ばす',
   },
+  'Bỏ qua {value0} tệp không đọc được': {
+    'en': 'Skipped {value0} unreadable file(s)',
+    'zh': '已跳过 {value0} 个无法读取的文件',
+    'zh_TW': '已略過 {value0} 個無法讀取的檔案',
+    'hi': '{value0} अपठनीय फ़ाइलें छोड़ दी गईं',
+    'si': 'කියවීමට නොහැකි ගොනු {value0}ක් මඟ හැරිණි',
+    'my': 'ဖတ်မရသော ဖိုင် {value0} ခု ကျော်လိုက်သည်',
+    'th': 'ข้ามไฟล์ที่อ่านไม่ได้ {value0} รายการ',
+    'ja': '読み込めないファイル {value0} 件をスキップしました',
+  },
   'Bỏ stop words': {
     'en': 'Remove stop words',
     'zh': '去掉停用词',
@@ -45745,6 +45755,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'နားထောင်ရန် တဘ်၏ မကြာသေးမီ စာရင်းသို့ ထည့်ပြီး။',
     'th': 'เพิ่มลงในรายการล่าสุดของแท็บฟังแล้ว',
     'ja': '「聴く」タブの最近のリストに追加しました。',
+  },
+  'Đã thêm {value0} bài vào danh sách phát': {
+    'en': 'Added {value0} track(s) to the queue',
+    'zh': '已将 {value0} 首加入播放列表',
+    'zh_TW': '已將 {value0} 首加入播放清單',
+    'hi': 'सूची में {value0} गीत जोड़े गए',
+    'si': 'වාදන ලැයිස්තුවට ගීත {value0}ක් එක් කළා',
+    'my': 'Playlist ထဲသို့ သီချင်း {value0} ပုဒ် ထည့်သွင်းပြီး',
+    'th': 'เพิ่ม {value0} เพลงลงในคิวแล้ว',
+    'ja': '{value0} 曲を再生リストに追加しました',
   },
   'Đã thêm {value0} kênh từ file (mới: {value1})': {
     'en': 'Processed {value0} channels from file ({value1} new)',

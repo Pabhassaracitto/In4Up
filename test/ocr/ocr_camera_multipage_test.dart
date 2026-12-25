@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up/features/ocr/ocr_cancel_token.dart';
 import 'package:in4up/features/ocr/ocr_flow.dart';
@@ -353,6 +354,11 @@ void main() {
       final previous = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _Documents(root.path);
       addTearDown(() => PathProviderPlatform.instance = previous);
+      if (!Hive.isBoxOpen('settings')) {
+        Hive.init(root.path);
+        await tester.runAsync(() => Hive.openBox('settings'));
+        addTearDown(() => Hive.box('settings').close());
+      }
       final input = (await tester.runAsync(() => _images(root, 2)))!;
       final harness = _Harness(root, _CameraFake([]));
       await tester.runAsync(harness.prepare);

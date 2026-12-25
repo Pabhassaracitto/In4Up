@@ -37,7 +37,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Mã việc | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|---|
-| `OCR-SCAN-MULTIPAGE-001` | `arena/2a482cb7-in4up` | THƯ-40: camera Android >10 trang; tab Đọc và hợp đồng nguồn cho PDF THƯ-41 | ⏳ triển khai; PR nháp #393 | `bfe1a79` (nhận); `6714bc7` (code) | chờ CI SHA cuối | QA Android thật chưa kiểm; PDF do THƯ-41 |
+| `OCR-SCAN-MULTIPAGE-001` | `arena/2a482cb7-in4up` | THƯ-40: camera Android >10 trang; tab Đọc và hợp đồng nguồn cho PDF THƯ-41 | ⏳ triển khai; PR nháp #393 | `bfe1a79` (nhận); `5596605` (Đọc); `57e4881` (bot số liệu) | chờ CI SHA cuối | QA Android thật chưa kiểm; PDF do THƯ-41 |
 | `SAFE-EDGE-001` | `arena/7f4a4c37-in4up` → HUB | THƯ-19: edge-to-edge, nội dung an toàn | ⏳ code nhập chọn lọc; chờ QA gộp beta | PR #363 `4c65b6a` | Oracle 49132690623 8/8 tại head PR; CI cây hợp chờ | Android/iOS thật, gesture/3 nút, xoay/bàn phím, fullscreen, tương phản |
 | `TTS-001-VOICE-FOLDER` | *(chưa cấp)* | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | 🟠 **ĐÃ CÓ QUYẾT ĐỊNH — đọc mục "OWNER ĐÃ QUYẾT" trong prompt rồi làm, KHÔNG hỏi lại** — prompt: `docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md` | — | — | mục Lỗi 2 cần owner quyết: 1 thư mục = 1 giọng hay nhiều giọng |
 | `AI-001-CHAT-DEPTH` | *(chưa cấp)* | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem AI-001-CHAT-DEPTH` —  **Chat AI**: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển MODEL trong cùng API trước khi chuyển API | 🟡 **chờ nhận** — prompt cùng file | — | — | cần owner chọn mặc định chế độ + có cần "Hỏi tôi" khi chuyển |

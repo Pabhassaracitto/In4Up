@@ -96,7 +96,16 @@ class _FloatingBarState extends State<_FloatingBar> {
   int get lineIndex => widget.lineIndex;
   VoidCallback get onDismiss => widget.onDismiss;
 
-  void _saveQuick(BuildContext context) {
+  /// Chỉ trả true khi lưu thật sự xong. Ô chữ bị xoá rỗng hoặc ghi thất bại
+  /// giữ thanh nổi mở và báo rõ (VOCAB-SAVE-AUDIT-001) — trước đây chữ rỗng
+  /// ném ArgumentError trong addWithAutoClassify, caller không tới được
+  /// onDismiss và người dùng thấy bấm lưu "không phản ứng" với cụm/câu.
+  ///
+  /// ASYNC có chủ đích (HUB 251e, PR #380): `addWithAutoClassify` đồng bộ
+  /// chỉ chứng minh entry đã vào bộ nhớ — chỉ khi `flushPendingWordSaves`
+  /// xác nhận lượt ghi Hive hoàn tất thật mới báo "Đã lưu nhanh"; ghi lỗi
+  /// thì giữ thanh nổi mở + báo lỗi, không khẳng định đã lưu.
+  Future<bool> _saveQuick(BuildContext context) async {
     final vocabProvider = context.read<VocabularyProvider>();
     final tp = context.read<TextProvider>();
 
@@ -110,6 +119,15 @@ class _FloatingBarState extends State<_FloatingBar> {
     // F9 (#22) — anchor là chuỗi các hành động dùng (đã cắt biên/sửa tay);
     // dời offset theo vết cắt để TextProvider vẫn trỏ đúng vùng chữ thật.
     final word = _text;
+    if (word.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return false;
+    }
     var startOffset = selectedInfo?.startOffset;
     var endOffset = selectedInfo?.endOffset;
     if (selectedInfo != null && word.isNotEmpty) {
@@ -131,11 +149,42 @@ class _FloatingBarState extends State<_FloatingBar> {
       textEndOffset: endOffset,
     );
 
-    vocabProvider.addWithAutoClassify(
-      text: word,
-      meaning: '',
-      context: ctx,
-    );
+    final WordEntry savedEntry;
+    try {
+      savedEntry = vocabProvider.addWithAutoClassify(
+        text: word,
+        meaning: '',
+        context: ctx,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.uiText('Chưa lưu được vào WordList')),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return false;
+    }
+
+    // Chờ ghi Hive thật (HUB, PR #380): addWithAutoClassify đã thêm vào bộ
+    // nhớ là chưa đủ bằng chứng đã lưu bền — đối chiếu theo chính entry
+    // vừa lưu. Context thuộc OverlayEntry sắp bị gỡ khi lưu thành công —
+    // nắm messenger trước khi await.
+    final messenger = ScaffoldMessenger.of(context);
+    final persisted = await vocabProvider.flushPendingWordSaves(
+        entryIds: [savedEntry.id]);
+    if (!context.mounted) return false;
+    if (!persisted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return false;
+    }
 
     tp.clearSelection();
 
@@ -158,10 +207,24 @@ class _FloatingBarState extends State<_FloatingBar> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
+    return true;
   }
 
   void _saveFull(BuildContext context) {
-    onDismiss();
+    final text = _text;
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    // Mở sheet TRƯỚC khi gỡ thanh nổi: context của _FloatingBar thuộc
+    // OverlayEntry sắp bị remove — dùng nó sau remove có thể làm sheet
+    // không mở được, người dùng thấy bấm lưu đầy đủ "không phản ứng"
+    // (VOCAB-SAVE-AUDIT-001; cùng bẫy đã ghi ở read_selection_sheets.dart).
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
@@ -170,10 +233,11 @@ class _FloatingBarState extends State<_FloatingBar> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => _FullSaveSheet(
-        selectedText: _text,
+        selectedText: text,
         lineIndex: lineIndex,
       ),
     );
+    onDismiss();
   }
 
   @override
@@ -266,10 +330,11 @@ class _FloatingBarState extends State<_FloatingBar> {
                 icon: Icons.bolt,
                 color: AppColors.success,
                 tooltip: context.uiText('Lưu nhanh'),
-                onTap: () {
+                onTap: () async {
                   SafeHaptics.lightImpact();
-                  _saveQuick(context);
-                  onDismiss();
+                  // Chỉ đóng thanh nổi khi đã ghi bền (flush Hive xong);
+                  // thất bại giữ thanh mở + đã báo lỗi trong _saveQuick.
+                  if (await _saveQuick(context)) onDismiss();
                 },
               ),
               const SizedBox(width: 6),
@@ -446,7 +511,12 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     } catch (_) {}
   }
 
-  void _doSave() {
+  /// Đang chờ ghi Hive thật — chống double-tap ghi hai lần (VOCAB-SAVE-
+  /// AUDIT-001 + HUB 251e trên PR #380: snackbar thành công chỉ sau flush).
+  bool _saving = false;
+
+  Future<void> _doSave() async {
+    if (_saving) return;
     final vocabProvider = context.read<VocabularyProvider>();
     final tp = context.read<TextProvider>();
     final selectedInfo = tp.selectedTextInfo;
@@ -471,23 +541,70 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     final note = _noteCtrl.text.trim();
     final text = widget.selectedText.trim();
     final existed = _existing != null;
+    // Chủ đề vừa gõ mà chưa Enter vẫn tính khi bấm Lưu
+    // (VOCAB-SAVE-AUDIT-001) — trước đây bị bỏ im lặng.
+    final typedTopic = _newTopicCtrl.text.trim();
+    final topic = typedTopic.isNotEmpty ? typedTopic : _selectedTopic;
+
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     // Topic + language áp giống SelectionSaveSheet (READ-630 parity):
     // entry mới → ghi tag; entry cũ → BỔ SUNG tag, không ghi đè nghĩa cũ
-    // (smart-fill của addWithAutoClassify).
-    vocabProvider.addWithAutoClassify(
-      text: text,
-      meaning: meaning,
-      context: ctx,
-      language: _selectedLanguage,
-      topic: _selectedTopic,
-    );
+    // (smart-fill của addWithAutoClassify). Ghi lỗi ⇒ báo rõ và giữ sheet
+    // để thử lại, thay vì đóng như đã lưu xong.
+    final WordEntry savedEntry;
+    try {
+      savedEntry = vocabProvider.addWithAutoClassify(
+        text: text,
+        meaning: meaning,
+        context: ctx,
+        language: _selectedLanguage,
+        topic: topic,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.uiText('Chưa lưu được vào WordList')),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
 
     if (note.isNotEmpty) {
       final entry = vocabProvider.findByWord(text);
       if (entry != null) {
         vocabProvider.updateNotes(entry.id, note);
       }
+    }
+
+    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB, PR #380):
+    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ — đối chiếu theo
+    // chính entry (kể cả lượt ghi lỗi đã complete trước lúc chờ). Ghi lỗi
+    // ⇒ giữ sheet mở + báo lỗi để người dùng thử lại.
+    _saving = true;
+    final persisted = await vocabProvider.flushPendingWordSaves(
+        entryIds: [savedEntry.id]);
+    _saving = false;
+    if (!mounted) return;
+    if (!persisted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Chưa lưu được vào WordList')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
 
     tp.clearSelection();
@@ -502,10 +619,13 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                existed
-                    ? context.uiText(
-                        '"$shortText" đã có — bổ sung ngữ cảnh + tag')
-                    : context.uiText('"$shortText" đã lưu đầy đủ'),
+                // Kèm chủ đề + ngôn ngữ đã lưu (VOCAB-SAVE-AUDIT-001):
+                // trước đây snackbar của sheet này không nhắc gì để người
+                // dùng xác nhận tag đã vào entry hay chưa.
+                context.uiText(
+                  '${existed ? '"$shortText" đã có — bổ sung ngữ cảnh + tag' : '"$shortText" đã lưu đầy đủ'}'
+                  '${topic != null ? ' · #$topic' : ''} · ${labelForLanguage(_selectedLanguage)}',
+                ),
               ),
             ),
           ],

@@ -105,10 +105,9 @@ class TranslationToolbar extends StatelessWidget {
                             translateAfter: true,
                           );
                         } else {
-                          await textProvider.translateAll(
-                            forceRetranslate:
-                                textProvider.translationPipelineStale,
-                          );
+                          // Engine vừa đổi thì translateAll tự chọn lại mọi
+                          // dòng; bản đệm của engine mới vẫn được dùng.
+                          await textProvider.translateAll();
                         }
                       },
                       onLongPress: () =>
@@ -247,7 +246,7 @@ class TranslationToolbar extends StatelessWidget {
                   document: textProvider,
                   onRetry: isTranslating || textProvider.rolesSwapped
                       ? null
-                      : () => textProvider.translateAll(forceRetranslate: true),
+                      : textProvider.retryTranslation,
                 ),
                 if (isTranslating) ...[
                   const SizedBox(height: 4),
@@ -368,9 +367,7 @@ class TranslationToolbar extends StatelessWidget {
       );
     }
     if (translateAfter && !textProvider.translationPairUsesSameLanguage) {
-      await textProvider.translateAll(
-        forceRetranslate: textProvider.translationPipelineStale,
-      );
+      await textProvider.translateAll();
     }
   }
 

@@ -1,7 +1,7 @@
 # THƯ 30 — HUB In4Up → agent In4Up: Nhớ/Hiểu: ôn tập và điều hướng nguồn PDF
 
 > CẤP VIỆC: `MEMORY-REVIEW-AUDIT-001`
-> TRẠNG THÁI: 📋 proposed — chờ nhận
+> TRẠNG THÁI: 🔨 doing — arena/98ffdb7d-in4up
 
 ## Báo cáo và phạm vi
 Owner báo 1.40.7+52: ôn SRS nhấn từ liên kết PDF chỉ mở PDF mà chưa đến vị trí từ; Knowledge graph bấm ôn tập không thay đổi; nhận dạng ghi âm khó, chưa rõ đánh giá đúng/sai; luyện đầu ra sau 3 kỹ năng chưa cập nhật đánh giá thời gian thực; tab Hiểu có hai nút học thuộc lòng trùng. Đây là các quan sát, tách test/commit độc lập; phân biệt lỗi so với cải tiến cách chấm màu/đánh giá hàng loạt (để sau).

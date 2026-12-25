@@ -106,13 +106,27 @@ void main() {
       } catch (_) {}
     });
 
+    /// Gom toàn bộ chữ ĐÃ RENDER (kể cả `Text.rich`/`RichText`).
+    ///
+    /// `find.textContaining` chỉ soi `Text.data`, nên bỏ sót chữ dựng bằng
+    /// `TextSpan` (bố cục Word tô đậm/màu theo từng run). Đọc thẳng
+    /// `RichText` là cách duy nhất không phụ thuộc widget nào bên trong.
+    String visibleText(WidgetTester tester) {
+      final buf = StringBuffer();
+      for (final w in tester.widgetList<RichText>(find.byType(RichText))) {
+        buf.write(w.text.toPlainText());
+        buf.write('\n');
+      }
+      return buf.toString();
+    }
+
     /// Dựng màn đọc trên [path] và CHỜ IO THẬT xong.
     ///
     /// `DocxReaderScreen` đọc tệp bằng `dart:io` ⇒ phải để event loop thật
     /// chạy (`tester.runAsync`) rồi mới `pump`. Không dùng `pumpAndSettle`:
-    /// lúc đang nạp màn hình có `CircularProgressIndicator` (animation vô
-    /// hạn) nên `pumpAndSettle` sẽ treo tới hết hạn ⇒ từng làm job CI 25'
-    /// bị kill (đã thấy ở run 51775390654).
+    /// lúc đang nạp, màn hình có `CircularProgressIndicator` (animation vô
+    /// hạn) nên `pumpAndSettle` treo tới hết hạn ⇒ từng làm job CI 25' bị
+    /// kill (run 51775390654).
     Future<void> pumpReader(WidgetTester tester, String path) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -145,7 +159,7 @@ void main() {
         await pumpReader(tester, vietPath);
 
         // Chế độ gần nguyên bản (mặc định) đã dựng nội dung thật.
-        expect(find.textContaining('Thử nghiệm Đọc Word'), findsWidgets);
+        expect(visibleText(tester), contains('Thử nghiệm Đọc Word'));
 
         // Đang ở bố cục ⇒ nút mang nhãn "Xem văn bản thuần".
         expect(find.byTooltip('Xem văn bản thuần'), findsOneWidget);
@@ -158,7 +172,7 @@ void main() {
 
         // Sau khi chuyển: nhãn đảo lại, chữ vẫn còn (không mất nội dung).
         expect(find.byTooltip('Xem gần nguyên bản'), findsOneWidget);
-        expect(find.textContaining('Đoạn đậm'), findsWidgets);
+        expect(visibleText(tester), contains('Đoạn đậm'));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );

@@ -803,6 +803,7 @@ class _MainShellState extends State<MainShell> {
       if (seq < _landingWriteSeq) return; // đã có lựa chọn mới hơn xếp sau
       try {
         await _storage.saveSetting(kLandingTabPreferenceKey, tab.name);
+        debugPrint('[landing-debug] cb done seq=$seq tab=${tab.name}'); // TEMP-DEBUG
         if (seq > _landingWriteAcked) _landingWriteAcked = seq;
       } catch (e) {
         // Lỗi lưu không được biến thành lỗi điều hướng: người dùng vẫn ở đúng

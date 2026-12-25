@@ -172,6 +172,52 @@ Widget _wrap({
   );
 }
 
+const _shellTestSize = Size(400, 800);
+const _shellTestChromeHeight = 64.0;
+const _shellTestSlotKey = Key('read-edge-shell-bottom-slot');
+const _shellTestInternalChromeKey = Key('read-edge-internal-chrome');
+const _shellTestInternalChromeContentKey =
+    Key('read-edge-internal-chrome-content');
+
+/// Dựng đúng hai nhánh slot của MainShell: thanh ngang ở đáy (compact) hoặc
+/// không có `bottomNavigationBar` (side rail). `SafeArea` trong slot là thật;
+/// MediaQuery ở builder mô phỏng inset hệ thống trước khi Flutter xử lý.
+Widget _shellLike({
+  required Widget body,
+  required double systemInset,
+  bool hasBottomNavigationBar = true,
+  double textScale = 1.0,
+}) {
+  return MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQueryData(
+        size: _shellTestSize,
+        padding: EdgeInsets.only(bottom: systemInset),
+        viewPadding: EdgeInsets.only(bottom: systemInset),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: child ?? const SizedBox.shrink(),
+    ),
+    home: Scaffold(
+      extendBody: true,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: body,
+      ),
+      bottomNavigationBar: hasBottomNavigationBar
+          ? Container(
+              key: _shellTestSlotKey,
+              child: SafeArea(
+                top: false,
+                child: const SizedBox(height: _shellTestChromeHeight),
+              ),
+            )
+          : null,
+    ),
+  );
+}
+
 /// Dựng ReadFocusView thật với provider — cùng dây như
 /// `read_focus_playback_regression_suite` nhưng tối giản cho đo vị trí.
 TextProvider _makeDocument() {
@@ -431,6 +477,191 @@ void registerReadEdgeAudit001Tests() {
       expect(rect.bottom, greaterThan(800 - 92),
           reason: 'chrome đã chừa rồi — chừa lần nữa là hở khoảng trống');
       expect(rect.bottom, greaterThanOrEqualTo(800 - 16));
+    });
+  });
+
+  group('READ-EDGE-AUDIT-001 — Scaffold thật và padding runtime', () {
+    Future<void> pumpFocusShell(
+      WidgetTester tester, {
+      required bool bottomChromePresent,
+      required double systemInset,
+      bool hasBottomNavigationBar = true,
+      bool withInternalChrome = false,
+      double textScale = 1.0,
+    }) async {
+      await _setSurface(tester, _shellTestSize);
+      final text = _makeDocument();
+      final playback = _Playback();
+      final readCtrl = _ReadCtrl();
+      final player = _Player();
+      addTearDown(() {
+        readCtrl.dispose();
+        playback.dispose();
+        player.dispose();
+        text.dispose();
+      });
+      text.setCurrentLine(0);
+
+      final providers = [
+        ChangeNotifierProvider<TextProvider>.value(value: text),
+        ChangeNotifierProvider<PlayerProvider>.value(value: player),
+        ChangeNotifierProvider<PlaybackController>.value(value: playback),
+        ChangeNotifierProvider<ReadModeController>.value(value: readCtrl),
+      ];
+      final focus = ReadFocusView(
+        bottomChromePresent: bottomChromePresent,
+      );
+      final body = withInternalChrome
+          ? MultiProvider(
+              providers: providers,
+              child: Column(
+                children: [
+                  Expanded(child: focus),
+                  Container(
+                    key: _shellTestInternalChromeKey,
+                    child: SafeArea(
+                      top: false,
+                      child: const SizedBox(
+                        key: _shellTestInternalChromeContentKey,
+                        height: _shellTestChromeHeight,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : MultiProvider(providers: providers, child: focus);
+
+      await tester.pumpWidget(_shellLike(
+        body: body,
+        systemInset: systemInset,
+        hasBottomNavigationBar: hasBottomNavigationBar,
+        textScale: textScale,
+      ));
+      await tester.pump();
+      // Cho ensureVisible/220 ms của ReadFocusView chạy xong.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull,
+          reason: 'Scaffold thật + ReadFocusView không được tràn layout');
+    }
+
+    testWidgets('bottom slot: body đọc đúng chiều cao cụm đo được (3 nút 48)',
+        (tester) async {
+      await _setSurface(tester, _shellTestSize);
+      late double bodyPadding;
+      await tester.pumpWidget(_shellLike(
+        systemInset: 48,
+        body: Builder(
+          builder: (context) {
+            bodyPadding = MediaQuery.paddingOf(context).bottom;
+            return const SizedBox.expand();
+          },
+        ),
+      ));
+      await tester.pump();
+      final slot = tester.getRect(find.byKey(_shellTestSlotKey));
+      expect(slot.height, 112, reason: '64 dp chrome + 48 dp ba nút');
+      expect(bodyPadding, slot.height,
+          reason: 'Flutter thay padding đáy của body bằng bottomWidgetsHeight');
+    });
+
+    testWidgets('side rail không có bottom slot: body giữ inset hệ thống 34',
+        (tester) async {
+      await _setSurface(tester, _shellTestSize);
+      late double bodyPadding;
+      await tester.pumpWidget(_shellLike(
+        systemInset: 34,
+        hasBottomNavigationBar: false,
+        body: Builder(
+          builder: (context) {
+            bodyPadding = MediaQuery.paddingOf(context).bottom;
+            return const SizedBox.expand();
+          },
+        ),
+      ));
+      await tester.pump();
+      expect(find.byKey(_shellTestSlotKey), findsNothing);
+      expect(bodyPadding, 34);
+    });
+
+    testWidgets('chrome ẩn + 3 nút 48: nút Focus nằm ngay trên cụm shell',
+        (tester) async {
+      await pumpFocusShell(
+        tester,
+        bottomChromePresent: false,
+        systemInset: 48,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final slot = tester.getRect(find.byKey(_shellTestSlotKey));
+      expect(nav.height, greaterThanOrEqualTo(48));
+      expect(nav.bottom, lessThanOrEqualTo(slot.top + 0.5));
+      expect(slot.top - nav.bottom, closeTo(8, 0.6),
+          reason: 'chỉ còn padding 8 của hàng nút, không cộng đúp inset');
+    });
+
+    testWidgets('chrome ẩn + gesture: nút Focus nằm ngay trên cụm shell',
+        (tester) async {
+      await pumpFocusShell(
+        tester,
+        bottomChromePresent: false,
+        systemInset: 34,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final slot = tester.getRect(find.byKey(_shellTestSlotKey));
+      expect(nav.bottom, lessThanOrEqualTo(slot.top + 0.5));
+      expect(slot.top - nav.bottom, closeTo(8, 0.6));
+    });
+
+    testWidgets('side rail + chrome ẩn: inset 34 chỉ bị chừa một lần',
+        (tester) async {
+      await pumpFocusShell(
+        tester,
+        bottomChromePresent: false,
+        systemInset: 34,
+        hasBottomNavigationBar: false,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final screen = tester.getRect(find.byType(Scaffold));
+      expect(nav.bottom, lessThanOrEqualTo(screen.bottom - 34 + 0.5));
+      expect(screen.bottom - nav.bottom, closeTo(42, 0.6),
+          reason: '34 dp system inset + 8 dp padding hàng nút');
+    });
+
+    testWidgets('chrome hiện: không thêm BottomSafeArea thứ hai trong Focus',
+        (tester) async {
+      await pumpFocusShell(
+        tester,
+        bottomChromePresent: true,
+        systemInset: 48,
+        withInternalChrome: true,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final chrome = tester.getRect(find.byKey(_shellTestInternalChromeKey));
+      final chromeContent = tester.getRect(
+        find.byKey(_shellTestInternalChromeContentKey),
+      );
+      final shellSlot = tester.getRect(find.byKey(_shellTestSlotKey));
+      expect(nav.bottom, lessThanOrEqualTo(chrome.top + 0.5));
+      expect(chrome.top - nav.bottom, closeTo(8, 0.6),
+          reason: 'chrome đã chừa; Focus không được cộng thêm 112 dp');
+      expect(chromeContent.bottom, closeTo(shellSlot.top, 0.6),
+          reason: 'chrome nội bộ nằm đúng trên cụm shell, không chồng');
+    });
+
+    testWidgets('3 nút 48 + text scale 1.3: không overflow, vẫn bấm được',
+        (tester) async {
+      await pumpFocusShell(
+        tester,
+        bottomChromePresent: false,
+        systemInset: 48,
+        textScale: 1.3,
+      );
+      final nav = tester.getRect(find.byKey(ReadFocusSentenceNav.nextKey));
+      final slot = tester.getRect(find.byKey(_shellTestSlotKey));
+      expect(nav.height, greaterThanOrEqualTo(48));
+      expect(nav.bottom, lessThanOrEqualTo(slot.top + 0.5));
+      await tester.tap(find.byKey(ReadFocusSentenceNav.nextKey));
+      expect(tester.takeException(), isNull);
     });
   });
 

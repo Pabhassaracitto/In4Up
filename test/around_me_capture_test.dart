@@ -22,6 +22,8 @@ class MemoryVocabulary extends VocabularyProvider {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final entry =
         formIndex.exact(text, language: language) ??

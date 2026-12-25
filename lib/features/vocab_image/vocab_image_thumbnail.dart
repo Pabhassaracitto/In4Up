@@ -28,6 +28,21 @@ class VocabImageThumbnail extends StatefulWidget {
 class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
   String? _resolvedPath;
 
+  /// VOCAB-SAVE-AUDIT-001 (THƯ-29): đã resolve xong hay chưa — tách bạch
+  /// "đang tải" khỏi "không có file". Trước đây hai trạng thái cùng là
+  /// `_resolvedPath == null` nên ảnh mất file (đường dẫn cũ của máy khác,
+  /// file đã bị xoá) hiện spinner quay MÃI trong danh sách, người dùng
+  /// không phân biệt được đang tải hay ảnh hỏng. Nay resolve xong mà
+  /// không có file ⇒ icon ảnh hỏng, giống VocabularyMediaWidget.
+  bool _resolveDone = false;
+
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): số thứ tự của lượt
+  /// resolve mới nhất. `imageUrl` đổi nhanh (cuộn danh sách, ô ảnh được tái
+  /// dùng cho từ khác) làm lượt cũ hoàn tất SAU lượt mới — không có guard
+  /// này kết quả cũ ghi đè và hiện ảnh của từ trước. Mỗi lượt chỉ được
+  /// setState khi vẫn là lượt mới nhất.
+  int _resolveSeq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -38,13 +53,35 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
   void didUpdateWidget(VocabImageThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.imageUrl != widget.imageUrl) {
+      _resolvedPath = null;
+      _resolveDone = false;
       _resolve();
     }
   }
 
   Future<void> _resolve() async {
-    final path = await VocabImageService.instance.resolvePath(widget.imageUrl);
-    if (mounted) setState(() => _resolvedPath = path);
+    final seq = ++_resolveSeq;
+    final raw = (widget.imageUrl ?? '').trim();
+    if (raw.isEmpty || isNetworkMediaUrl(raw)) {
+      // Rỗng: build() đã shrink. URL mạng: build() tự render Image.network.
+      if (mounted && seq == _resolveSeq) setState(() => _resolveDone = true);
+      return;
+    }
+    String? path;
+    try {
+      path = await VocabImageService.instance.resolvePath(raw);
+    } catch (_) {
+      // path_provider lỗi ⇒ coi như không resolve được, hiện icon hỏng
+      // thay vì ném lỗi async và quay spinner vô hạn.
+      path = null;
+    }
+    // Lượt cũ hoàn tất muộn (imageUrl đã đổi sang lượt mới) ⇒ bỏ kết quả,
+    // không cho ghi đè ảnh của từ hiện tại.
+    if (!mounted || seq != _resolveSeq) return;
+    setState(() {
+      _resolvedPath = path;
+      _resolveDone = true;
+    });
   }
 
   @override
@@ -96,13 +133,29 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
                 color: Colors.grey,
               ),
             )
-          : Center(
-              child: SizedBox(
-                width: widget.size * 0.3,
-                height: widget.size * 0.3,
-                child: const CircularProgressIndicator(strokeWidth: 1.5),
-              ),
-            ),
+          : isNetworkMediaUrl(widget.imageUrl)
+              ? Image.network(
+                  widget.imageUrl!.trim(),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.broken_image,
+                    size: widget.size * 0.4,
+                    color: Colors.grey,
+                  ),
+                )
+              : _resolveDone
+                  ? Icon(
+                      Icons.broken_image,
+                      size: widget.size * 0.4,
+                      color: Colors.grey,
+                    )
+                  : Center(
+                      child: SizedBox(
+                        width: widget.size * 0.3,
+                        height: widget.size * 0.3,
+                        child: const CircularProgressIndicator(strokeWidth: 1.5),
+                      ),
+                    ),
     );
 
     if (widget.onTap != null) {

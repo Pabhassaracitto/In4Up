@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
+import '../features/backup/services/local_backup_write_gate.dart';
 import '../features/translation/glossary/glossary_store.dart';
 import '../features/grammar/models/phrase_info.dart';
 import '../models/concept_node.dart';
@@ -211,7 +212,8 @@ class VocabularyProvider extends ChangeNotifier {
         entry.surfaceForms.addAll(item.forms);
         entry.updatedAt = DateTime.now();
         try {
-          await _box.put(entry.id, jsonEncode(entry.toJson()));
+          await LocalBackupWriteGate.instance.put(
+            _box, entry.id, jsonEncode(entry.toJson()));
         } catch (_) {
           entry.surfaceForms = previousForms;
           entry.updatedAt = previousUpdatedAt;
@@ -301,7 +303,8 @@ class VocabularyProvider extends ChangeNotifier {
             VocabularyFormIndex.key(added) == VocabularyFormIndex.key(form)));
         entry.updatedAt = DateTime.now();
         try {
-          await _box.put(entry.id, jsonEncode(entry.toJson()));
+          await LocalBackupWriteGate.instance.put(
+            _box, entry.id, jsonEncode(entry.toJson()));
         } catch (_) {
           entry.surfaceForms = previousForms;
           entry.updatedAt = previousUpdatedAt;
@@ -373,7 +376,8 @@ class VocabularyProvider extends ChangeNotifier {
               VocabularyFormIndex.key(added) == VocabularyFormIndex.key(form)));
           entry.updatedAt = DateTime.now();
           try {
-            await _box.put(entry.id, jsonEncode(entry.toJson()));
+            await LocalBackupWriteGate.instance.put(
+              _box, entry.id, jsonEncode(entry.toJson()));
           } catch (_) {
             entry.surfaceForms = previousForms;
             entry.updatedAt = previousUpdatedAt;
@@ -418,7 +422,8 @@ class VocabularyProvider extends ChangeNotifier {
         meaning: definition, senseLabel: label, partOfSpeech: pos.isEmpty ? null : pos,
         language: original.language, languages: List.of(original.languages),
         vocabType: original.vocabType);
-      await _box.put(entry.id, jsonEncode(entry.toJson()));
+      await LocalBackupWriteGate.instance.put(
+        _box, entry.id, jsonEncode(entry.toJson()));
       _words.add(entry);
       if (_isSyncEnabled) _sync.markDirty(entry.id);
       notifyListeners();
@@ -828,7 +833,8 @@ class VocabularyProvider extends ChangeNotifier {
     try {
       // TRƯỚC ĐÂY: `_box.put(...)` không await — Future lỗi (đầy đĩa/box
       // đóng) thoát khỏi try/catch đồng bộ thành lỗi async bị nuốt.
-      await _box.put(w.id, jsonEncode(w.toJson()));
+      await LocalBackupWriteGate.instance.put(
+        _box, w.id, jsonEncode(w.toJson()));
       if (_isSyncEnabled) _sync.markDirty(w.id);
       // Đồng bộ MỘT CHIỀU → glossary dịch: WordEntry Pali/Phật học +
       // meaning có giá trị → entry domain=user (không ghi đè entry có sẵn).
@@ -951,7 +957,8 @@ class VocabularyProvider extends ChangeNotifier {
   }
 
   Future<void> _saveMetaSet(String key, Set<String> values) async {
-    await _metaBox.put(key, jsonEncode(values.toList()..sort()));
+    await LocalBackupWriteGate.instance.put(
+      _metaBox, key, jsonEncode(values.toList()..sort()));
   }
 
   // ═══════════════════════════════════════════════════════
@@ -964,7 +971,8 @@ class VocabularyProvider extends ChangeNotifier {
   Future<void> _saveConcept(ConceptNode node) async {
     try {
       node.touch();
-      await _conceptBox.put(node.id, jsonEncode(node.toJson()));
+      await LocalBackupWriteGate.instance.put(
+        _conceptBox, node.id, jsonEncode(node.toJson()));
     } catch (e) {
       debugPrint('VocabularyProvider._saveConcept error: $e');
     }
@@ -1052,7 +1060,8 @@ class VocabularyProvider extends ChangeNotifier {
     }
     _concepts.removeWhere((c) => c.id == conceptId);
     try {
-      await _conceptBox.delete(conceptId);
+      await LocalBackupWriteGate.instance.delete(
+        _conceptBox, conceptId);
     } catch (e) {
       debugPrint('VocabularyProvider.deleteConcept error: $e');
     }
@@ -1632,7 +1641,7 @@ class VocabularyProvider extends ChangeNotifier {
     } catch (_) {}
 
     _words.removeWhere((w) => w.id == id);
-    _box.delete(id);
+    unawaited(LocalBackupWriteGate.instance.delete(_box, id));
     if (_isSyncEnabled) _sync.markDeleted(id);
     notifyListeners();
   }

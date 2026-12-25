@@ -20,6 +20,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../features/backup/services/local_backup_write_gate.dart';
 import 'cloud_sync_queue.dart';
 import 'firebase_rest_auth.dart';
 import 'firestore_rest_client.dart';
@@ -307,7 +308,8 @@ class VocabSyncService {
       } catch (_) {}
     }
 
-    await vocabBox.put(docId, jsonEncode(_jsonSafe(remoteData)));
+    await LocalBackupWriteGate.instance.put(
+        vocabBox, docId, jsonEncode(_jsonSafe(remoteData)));
     return true;
   }
 

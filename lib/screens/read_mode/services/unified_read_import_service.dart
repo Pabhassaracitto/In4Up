@@ -25,6 +25,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../features/docx_reader/docx_open_seam.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/services/pdf_text_extractor.dart';
@@ -336,6 +337,54 @@ class UnifiedReadImportService {
     );
   }
 
+  /// Mở tệp `.docx` vừa được sao vào bộ nhớ riêng của app (THƯ-42/HQ-004).
+  ///
+  /// Hai việc, đúng thư 42:
+  ///  1. Nạp **chữ thuần** vào `TextProvider` như đường cũ ⇒ tra từ / đọc to /
+  ///     chọn câu vẫn dùng pipeline hiện hữu, và tệp vào sổ "gần đây".
+  ///     Tệp hỏng / đặt mật khẩu / quá lớn: `loadTextFile` trả `false` —
+  ///     KHÔNG chặn việc mở màn đọc, vì màn đọc là nơi báo đúng lý do
+  ///     (`docx_open_messages.dart`) thay vì nuốt lỗi thành "không mở được".
+  ///  2. Đẩy màn đọc gần nguyên bản lên. Nút trong màn đọc chuyển qua lại với
+  ///     "Văn bản thuần" — người dùng luôn biết mình đang ở chế độ nào.
+  ///
+  /// Không ghi đè nguồn: chỉ đọc `persistedPath` (bản sao app đã tạo ở
+  /// `persistImportedFile`), không sửa tệp gốc của người dùng.
+  Future<bool> _importDocx(
+    BuildContext context,
+    String persistedPath, {
+    String? preferredName,
+    VoidCallback? onBeforeNavigateOrLoad,
+    Future<void> Function()? onCompleted,
+  }) async {
+    final tp = context.read<TextProvider>();
+    final cleanTitle = (preferredName != null &&
+            preferredName.trim().isNotEmpty)
+        ? p.basenameWithoutExtension(preferredName.trim())
+        : p.basenameWithoutExtension(persistedPath);
+
+    final loaded = await tp.loadTextFile(persistedPath, title: cleanTitle);
+    if (!context.mounted) return false;
+
+    if (loaded && tp.hasLyrics) {
+      var recent = RecentFile.fromLocalText(persistedPath).copyWith(
+        totalLines: tp.lines.length,
+      );
+      if (cleanTitle.isNotEmpty) {
+        recent = recent.copyWith(title: cleanTitle);
+      }
+      await _recentService.addOrUpdate(recent);
+      if (!context.mounted) return false;
+    }
+
+    final nav = Navigator.of(context);
+    onBeforeNavigateOrLoad?.call();
+    await onCompleted?.call();
+    if (!context.mounted) return false;
+    unawaited(nav.push(DocxOpenSeam.routeFor(persistedPath)));
+    return true;
+  }
+
   /// Nhập một đường dẫn tệp cục bộ (từ FilePicker hoặc quét thư mục Thiết bị).
   Future<bool> importFromLocalPath(
     BuildContext context, {
@@ -352,6 +401,24 @@ class UnifiedReadImportService {
       forcePdfDir: isPdf,
     );
     if (!context.mounted) return false;
+
+    // ── Nhánh Word (.docx) — THƯ-42 · WORD-READ-EXPORT-001 · HQ-004 ─────
+    // Khối riêng, đứng TRƯỚC nhánh PDF/văn bản và chỉ gọi `DocxOpenSeam`;
+    // nhánh EPUB (#387) thêm khối của nó ngay cạnh, hai bên không đè nhau.
+    // `.doc` cũ KHÔNG đi vào đây (seam chỉ nhận `.docx`) — nó rơi xuống nhánh
+    // văn bản và nhận đúng hint "lưu thành .docx/.txt".
+    if (DocxOpenSeam.isDocxPath(
+      persistedPath,
+      preferredName: preferredName,
+    )) {
+      return _importDocx(
+        context,
+        persistedPath,
+        preferredName: preferredName,
+        onBeforeNavigateOrLoad: onBeforeNavigateOrLoad,
+        onCompleted: onCompleted,
+      );
+    }
 
     if (!isPdf) {
       final tp = context.read<TextProvider>();

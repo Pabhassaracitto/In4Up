@@ -205,10 +205,16 @@ class WebBatchImportResult {
   final int updatedCount;
   final int skippedCount;
 
+  /// Id các entry thực sự đã được ghi trong lần nhập này — để caller chờ
+  /// ghi Hive bền theo đúng entry (VOCAB-SAVE-AUDIT-001) thay vì suy từ
+  /// số lượng. Mặc định rỗng cho nơi dựng result thủ công.
+  final List<String> entryIds;
+
   const WebBatchImportResult({
     required this.addedCount,
     required this.updatedCount,
     required this.skippedCount,
+    this.entryIds = const [],
   });
 
   int get processedCount => addedCount + updatedCount;

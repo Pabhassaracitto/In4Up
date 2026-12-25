@@ -1,5 +1,7 @@
 // lib/screens/memory_mode/models/memory_item.dart
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'memory_stage.dart';
 
@@ -104,25 +106,13 @@ class MemoryItem {
           DateTime.now().difference(lastReviewedAt!).inHours;
       final halfLife = stage.reviewIntervalHours.toDouble();
       recencyStrength =
-          (1.0 * _exp(-0.693 * hoursSinceReview / halfLife)).clamp(0.0, 1.0);
+          math.exp(-0.693 * hoursSinceReview / halfLife).clamp(0.0, 1.0);
     }
 
     return (stageStrength * 0.4 +
             accuracyStrength * 0.3 +
             recencyStrength * 0.3)
         .clamp(0.0, 1.0);
-  }
-
-  static double _exp(double x) {
-    if (x > 0) return 1.0;
-    if (x < -10) return 0.0;
-    double result = 1.0;
-    double term = 1.0;
-    for (int i = 1; i <= 10; i++) {
-      term *= x / i;
-      result += term;
-    }
-    return result.clamp(0.0, 1.0);
   }
 
   // ==================== VISUAL PROPERTIES ====================

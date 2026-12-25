@@ -54,6 +54,10 @@ class VocabularyBridge {
   /// Provider đang sống để đăng listener đổi dữ liệu (null khi chưa init).
   static Listenable? get notifier => _instance;
 
+  /// Provider đang sống (null khi chưa init) — dùng khi call site chỉ có
+  /// `bool`/`null` trả về mà vẫn phải ghi tiếp metadata (vd ảnh VOCAB-IMG-002).
+  static VocabularyProvider? get provider => _instance;
+
   /// Thêm từ từ bất kỳ đâu trong app
   static void addWord({
     required String word,
@@ -118,6 +122,8 @@ class VocabularyBridge {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final inst = _instance;
     if (inst == null) {
@@ -139,6 +145,8 @@ class VocabularyBridge {
       context: context,
       language: language,
       topic: topic,
+      applyTypeToExisting: applyTypeToExisting,
+      forceIndependent: forceIndependent,
     );
 
     final normalizedExample = example?.trim() ?? '';
@@ -148,6 +156,20 @@ class VocabularyBridge {
     }
 
     return entry;
+  }
+
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB (PR #380): chờ các lượt ghi Hive
+  /// của provider hoàn tất THẬT và đối chiếu kết quả theo chính entry
+  /// ([entryIds] — lượt ghi lỗi đã complete trước lúc chờ vẫn tính false,
+  /// retry cùng entry tính kết quả mới nhất). `addContextual` trả về đồng
+  /// bộ chỉ chứng minh entry đã vào bộ nhớ — caller cần báo "đã lưu" bền
+  /// vững phải await hàm này (false = chưa/không ghi được xuống đĩa).
+  /// Không truyền [entryIds] = mọi entry từng ghi trong phiên.
+  static Future<bool> flushPendingWordSaves(
+      {Iterable<String>? entryIds}) async {
+    final inst = _instance;
+    if (inst == null) return false;
+    return inst.flushPendingWordSaves(entryIds: entryIds);
   }
 
   static WordEntry? upsertDifficulty({

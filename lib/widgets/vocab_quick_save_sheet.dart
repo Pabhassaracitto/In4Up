@@ -1,6 +1,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import '../features/vocab_image/vocab_image_picker.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -12,19 +13,27 @@ import '../services/vocabulary/english_lemma_resolver.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../providers/vocabulary_bridge.dart';
 import '../features/grammar/models/phrase_info.dart';
+import '../models/vocabulary_type.dart';
 import 'local_expression_suggestions.dart';
+import 'vocabulary_type_selector.dart';
 
 class VocabQuickSaveData {
   final String meaning;
   final String phonetic;
   final String example;
   final String? canonicalText;
+  final VocabularyType type;
+  final bool applyTypeToExisting;
+  final String? imageUrl;
 
   const VocabQuickSaveData({
     required this.meaning,
     required this.phonetic,
     required this.example,
+    required this.type,
     this.canonicalText,
+    this.applyTypeToExisting = false,
+    this.imageUrl,
   });
 }
 
@@ -40,6 +49,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
   final String example;
   final String sourceContext;
   final String language;
+  final VocabularyType? initialType;
 
   const VocabQuickSaveSheet({
     super.key,
@@ -49,6 +59,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
     this.example = '',
     this.sourceContext = '',
     this.language = 'en',
+    this.initialType,
   });
 
   static Future<VocabQuickSaveData?> show(
@@ -59,6 +70,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
     String example = '',
     String sourceContext = '',
     String language = 'en',
+    VocabularyType? initialType,
   }) {
     return showAppGlassModalSheet<VocabQuickSaveData>(
       context: context,
@@ -77,6 +89,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
           example: example,
           sourceContext: sourceContext,
           language: language,
+          initialType: initialType,
         ),
       ),
     );
@@ -94,7 +107,10 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
   late final TextEditingController _meaningCtrl;
   late final TextEditingController _phoneticCtrl;
   late final TextEditingController _exampleCtrl;
+  late VocabularyType _selectedType;
+  bool _typeChanged = false;
   bool _isSuggesting = false;
+  String? _imageUrl;
 
   @override
   void initState() {
@@ -112,6 +128,8 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
             .map((lemma) => '$lemma ${parts.last}').toList()
         : EnglishLemmaResolver.suggest(widget.word, language: widget.language);
     final linked = VocabularyBridge.resolveSurfaceForm(widget.word, language: widget.language);
+    _selectedType = widget.initialType ?? linked?.vocabType ??
+        suggestVocabularyType(widget.word).type;
     _lastTarget = linked?.word ?? widget.word;
     _canonicalCtrl = TextEditingController(text: _lastTarget);
     if (_lastTarget.toLowerCase() != widget.word.trim().toLowerCase()) {
@@ -250,14 +268,18 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
   }
 
   void _save() {
-    if (_canonicalCtrl.text.trim().isEmpty) return;
+    final isWord = _selectedType == VocabularyType.word;
+    if (isWord && _canonicalCtrl.text.trim().isEmpty) return;
     Navigator.pop(
       context,
       VocabQuickSaveData(
-        canonicalText: _canonicalCtrl.text.trim(),
+        canonicalText: isWord ? _canonicalCtrl.text.trim() : null,
+        type: _selectedType,
+        applyTypeToExisting: _typeChanged,
         meaning: _meaningCtrl.text.trim(),
         phonetic: _phoneticCtrl.text.trim(),
         example: _exampleCtrl.text.trim(),
+        imageUrl: _imageUrl,
       ),
     );
   }
@@ -341,31 +363,52 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
             Expanded(
               child: ListView(
                 children: [
-                  LocalExpressionSuggestions(text: widget.word, language: widget.language),
-                  _field(
-                    controller: _canonicalCtrl,
-                    label: 'Dạng gốc / mục từ lưu',
-                    hint: 'Giữ nguyên hoặc chọn dạng gốc phù hợp ngữ cảnh',
-                  ),
-                  const SizedBox(height: 8),
-                  Text(context.uiText('Chỉ dùng chung đánh giá sau khi bạn xác nhận. Nguồn và lịch sử ôn được giữ nguyên.')),
-                  if (_phrase != null)
-                    Text(context.uiText(_phrase!.kind.labelKey)),
-                  if (_lemmaSuggestions.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      children: _lemmaSuggestions.map((lemma) => ActionChip(
-                        label: Text(lemma),
-                        onPressed: () => _canonicalCtrl.text = lemma,
-                      )).toList(),
+                  Text(context.uiText('Ảnh ý nghĩa (không bắt buộc)')),
+                  Center(
+                    child: VocabImagePicker(
+                      word: widget.word,
+                      meaning: _meaningCtrl.text,
+                      currentImageUrl: _imageUrl,
+                      onImageChanged: (path) => setState(() => _imageUrl = path),
+                      size: 120,
                     ),
-                  TextButton(
-                    onPressed: () => _canonicalCtrl.text = widget.word,
-                    child: Text(context.uiText('Giữ dạng đã chọn thành mục riêng')),
                   ),
-                  if (VocabularyBridge.findExactForm(_canonicalCtrl.text, language: widget.language) != null)
-                    Text(context.uiText('Mục từ đã có: chỉ bổ sung chỗ trống và ngữ cảnh, không gộp điểm ôn.')),
                   const SizedBox(height: 12),
+                  LocalExpressionSuggestions(text: widget.word, language: widget.language),
+                  Text(context.uiText('Loại mục (gợi ý theo vùng chữ; có thể đổi)')),
+                  VocabularyTypeSelector(
+                    value: _selectedType,
+                    onChanged: (type) => setState(() {
+                      _selectedType = type;
+                      _typeChanged = true;
+                    }),
+                  ),
+                  if (_selectedType == VocabularyType.word) ...[
+                    _field(
+                      controller: _canonicalCtrl,
+                      label: 'Dạng gốc / mục từ lưu',
+                      hint: 'Giữ nguyên hoặc chọn dạng gốc phù hợp ngữ cảnh',
+                    ),
+                    const SizedBox(height: 8),
+                    if (_phrase != null)
+                      Text(context.uiText(_phrase!.kind.labelKey)),
+                    if (_lemmaSuggestions.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        children: _lemmaSuggestions.map((lemma) => ActionChip(
+                          label: Text(lemma),
+                          onPressed: () => _canonicalCtrl.text = lemma,
+                        )).toList(),
+                      ),
+                    TextButton(
+                      onPressed: () => _canonicalCtrl.text = widget.word,
+                      child: Text(context.uiText('Giữ dạng đã chọn thành mục riêng')),
+                    ),
+                    if (VocabularyBridge.findExactForm(_canonicalCtrl.text, language: widget.language) != null)
+                      Text(context.uiText('Mục từ đã có: chỉ bổ sung chỗ trống và ngữ cảnh, không gộp điểm ôn.')),
+                    const SizedBox(height: 12),
+                  ] else
+                    Text(context.uiText('Cụm/câu được lưu và ôn như mục riêng; không đổi đánh giá từng từ.')),
                   _field(
                     controller: _meaningCtrl,
                     label: 'Nghĩa / định nghĩa',
@@ -401,7 +444,10 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
-                    onPressed: _canonicalCtrl.text.trim().isEmpty ? null : _save,
+                    onPressed: _selectedType == VocabularyType.word &&
+                            _canonicalCtrl.text.trim().isEmpty
+                        ? null
+                        : _save,
                     icon: const Icon(Icons.check),
                     label: Text(context.uiText('Lưu vào WordList')),
                     style: FilledButton.styleFrom(

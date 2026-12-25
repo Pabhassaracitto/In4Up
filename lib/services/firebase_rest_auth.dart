@@ -22,6 +22,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 
 import '../firebase_options.dart';
+import 'sync_account_guard.dart';
 
 /// Thông tin user thống nhất cho mọi backend auth (plugin hoặc REST).
 ///
@@ -119,6 +120,9 @@ class FirebaseRestAuth {
     try {
       final saved = await _loadSaved();
       if (saved == null) return;
+      // TRƯỚC khi phát user: đồng bộ chạy ngay khi nhận được user.
+      await SyncAccountGuard.instance
+          .noteRestoredSession(saved['uid'] as String?);
 
       _user = AppUser(
         uid: saved['uid'] as String? ?? '',

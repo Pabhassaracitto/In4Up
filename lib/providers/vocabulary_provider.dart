@@ -28,6 +28,7 @@ import 'vocabulary_bridge.dart';
 class VocabularyProvider extends ChangeNotifier {
   static const String _boxName = 'vocabulary_v2';
   static const String _metaBoxName = 'vocabulary_meta';
+  static const String _formLinkOpsBoxName = 'vocabulary_form_link_ops_v1';
 
   /// PLAN-043 (ADR-0023) — kho Nút Khái niệm, box RIÊNG additive.
   /// Pha A chưa sync box này (chỉ `conceptId` đi theo JSON của từ).
@@ -36,6 +37,29 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _customTopicsKey = 'custom_topics';
 
   final List<WordEntry> _words = [];
+
+  /// VOCAB-SAVE-AUDIT-001 + phản hồi HUB 251e (PR #380): các lượt ghi Hive
+  /// đang bay của `_saveWord`. Trước đây `_box.put(...)` bị bỏ qua Future
+  /// trong try/catch đồng bộ — lỗi ghi bất đồng bộ (đầy đĩa, box đóng)
+  /// thành lỗi async không ai bắt, caller đồng bộ (`addWithAutoClassify`)
+  /// luôn tưởng đã lưu bền. Nay mọi lượt ghi được theo dõi ở đây và
+  /// [flushPendingWordSaves] chờ chúng hoàn tất thật.
+  final Set<Future<bool>> _pendingWordSaves = <Future<bool>>{};
+
+  /// Kết quả lượt ghi MỚI NHẤT theo từng entry (phản hồi HUB, PR #380):
+  /// một lượt ghi lỗi đã complete và rời khỏi [_pendingWordSaves] vẫn còn
+  /// vết ở đây — `flushPendingWordSaves(entryIds: ...)` đối chiếu chính
+  /// entry đó thay vì chỉ nhìn các future còn đang bay, nên flush sau
+  /// không thể trả `true` giả cho entry vừa ghi lỗi. Retry cùng entry ghi
+  /// đè kết quả mới; ghi đồng thời thì lượt có số thứ tự lớn hơn thắng.
+  final Map<String, bool> _saveResultByEntry = <String, bool>{};
+  final Map<String, int> _saveSeqByEntry = <String, int>{};
+  int _wordSaveSeq = 0;
+
+  /// Lỗi ghi gần nhất của `_persistWord` (null = chưa lỗi / đã ghi lại được).
+  Object? _lastWordSaveError;
+  Object? get lastWordSaveError => _lastWordSaveError;
+
   VocabularyFormIndex? _formIndex;
   VocabularyFormIndex get formIndex => _formIndex ??= VocabularyFormIndex(_words);
 
@@ -63,91 +87,311 @@ class VocabularyProvider extends ChangeNotifier {
 
 
   bool _reconciling = false;
+  final List<FormLinkOperation> _formLinkOperations = [];
 
-  /// No automatic merge: add confirmed aliases only. Persist as one Hive batch;
-  /// callers get storage errors rather than a false success receipt.
+  Box<String> get _formLinkOpsBox => Hive.box<String>(_formLinkOpsBoxName);
+
+  static Future<void> _ensureFormLinkOpsBoxOpen() async {
+    if (!Hive.isBoxOpen(_formLinkOpsBoxName)) {
+      await Hive.openBox<String>(_formLinkOpsBoxName);
+    }
+  }
+
+  /// The latest operation which still has safely undoable deltas. Loaded from
+  /// the journal during [loadData], so a process restart does not lose undo.
+  FormLinkReceipt? get latestUndoableFormLinkReceipt {
+    final ordered = List<FormLinkOperation>.of(_formLinkOperations)
+      ..sort((left, right) => left.createdAt.compareTo(right.createdAt));
+    for (final operation in ordered.reversed) {
+      if (operation.isUndoable) return _receiptFor(operation);
+    }
+    return null;
+  }
+
+  Future<void> _persistFormLinkOperation(FormLinkOperation operation) async {
+    await _formLinkOpsBox.put(operation.id, jsonEncode(operation.toJson()));
+  }
+
+  FormLinkReceipt _receiptFor(FormLinkOperation operation) {
+    final applied = <String, List<String>>{};
+    final after = <String, String>{};
+    for (final item in operation.targets) {
+      if (item.state != 'applied') continue;
+      applied[item.targetId] = item.forms;
+      after[item.targetId] = item.afterStamp;
+    }
+    return FormLinkReceipt(
+      operationId: operation.id,
+      added: applied,
+      afterStamps: after,
+    );
+  }
+
+  /// No automatic merge: persist operation intent before adding confirmed aliases.
   Future<FormLinkReceipt> confirmFormLinks(List<FormLinkProposal> selected) async {
     if (_reconciling) throw StateError('Vocabulary review already running');
+    await _ensureFormLinkOpsBoxOpen();
     _reconciling = true;
-    final changed = <String, List<String>>{};
-    final previousTimes = <String, DateTime>{};
     try {
       final current = {for (final p in VocabularyReconciliation.preview(
         _words, limit: 1 << 30)) p.key: p};
       final entries = {for (final word in _words) word.id: word};
       final claimedForms = <String, String>{};
+      final grouped = <String, List<String>>{};
       for (final proposal in selected) {
         final fresh = current[proposal.key];
-        if (fresh == null || fresh.sourceStamp != proposal.sourceStamp ||
+        final target = entries[proposal.targetId];
+        if (fresh == null || target == null ||
+            fresh.sourceStamp != proposal.sourceStamp ||
             fresh.targetStamp != proposal.targetStamp) continue;
-        final target = entries[proposal.targetId]!;
         final formKey = VocabularyFormIndex.key(proposal.surface);
         if (claimedForms[formKey] != null && claimedForms[formKey] != target.id) continue;
-        if (target.surfaceForms.any((form) => VocabularyFormIndex.key(form) ==
-            VocabularyFormIndex.key(proposal.surface))) continue;
-        previousTimes.putIfAbsent(target.id, () => target.updatedAt);
-        target.surfaceForms.add(proposal.surface);
+        if (target.surfaceForms.any((form) =>
+            VocabularyFormIndex.key(form) == formKey)) continue;
+        final targetForms = grouped.putIfAbsent(target.id, () => <String>[]);
+        if (targetForms.any((form) => VocabularyFormIndex.key(form) == formKey)) continue;
         claimedForms[formKey] = target.id;
-        target.updatedAt = DateTime.now();
-        changed.putIfAbsent(target.id, () => []).add(proposal.surface);
+        targetForms.add(proposal.surface);
       }
-      await _box.putAll({for (final id in changed.keys)
-        id: jsonEncode(entries[id]!.toJson())});
-      for (final id in changed.keys) {
-        if (_isSyncEnabled) _sync.markDirty(id);
+      if (grouped.isEmpty) {
+        return FormLinkReceipt(operationId: '', added: const {}, afterStamps: const {});
       }
-      return FormLinkReceipt(changed, {for (final id in changed.keys)
-        id: FormLinkProposal.stamp(entries[id]!)});
-    } catch (_) {
-      for (final entry in _words) {
-        final added = changed[entry.id];
-        if (added == null) continue;
-        entry.surfaceForms.removeWhere(added.contains);
-        entry.updatedAt = previousTimes[entry.id]!;
+
+      final targets = <FormLinkOperationItem>[];
+      for (final entry in grouped.entries) {
+        final target = entries[entry.key]!;
+        final before = FormLinkProposal.stamp(target);
+        final preview = WordEntry.fromJson(target.toJson());
+        preview.surfaceForms.addAll(entry.value);
+        targets.add(FormLinkOperationItem(
+          targetId: target.id,
+          forms: entry.value,
+          beforeStamp: before,
+          afterStamp: FormLinkProposal.stamp(preview),
+        ));
       }
-      rethrow;
+      final operation = FormLinkOperation(
+        id: const Uuid().v4(),
+        createdAt: DateTime.now(),
+        targets: targets,
+      );
+      // Write-ahead intent: no vocabulary entry changes before this succeeds.
+      await _persistFormLinkOperation(operation);
+      _formLinkOperations.add(operation);
+      await _applyFormLinkOperation(operation);
+      return _receiptFor(operation);
     } finally {
       _reconciling = false;
       notifyListeners();
     }
   }
 
-  /// Session receipt only. If lexical metadata changed afterwards, skip that
-  /// target rather than undo somebody else's edits. Reviews are never touched.
-  Future<int> undoFormLinks(FormLinkReceipt receipt) async {
-    if (_reconciling) throw StateError('Vocabulary review already running');
-    _reconciling = true;
-    final backups = <String, List<String>>{};
-    final previousTimes = <String, DateTime>{};
-    var count = 0;
-    try {
-      for (final entry in _words) {
-        final added = receipt.added[entry.id];
-        if (added == null || receipt.afterStamps[entry.id] !=
-            FormLinkProposal.stamp(entry)) continue;
-        backups[entry.id] = List.of(entry.surfaceForms);
-        previousTimes[entry.id] = entry.updatedAt;
-        entry.surfaceForms.removeWhere(added.contains);
+  Future<void> _applyFormLinkOperation(FormLinkOperation operation) async {
+    operation.state = 'applying';
+    await _persistFormLinkOperation(operation);
+    for (final item in operation.targets) {
+      if (item.state != 'pending') continue;
+      final entry = _words.where((word) => word.id == item.targetId).firstOrNull;
+      if (entry == null) {
+        item.state = 'conflict';
+        await _persistFormLinkOperation(operation);
+        continue;
+      }
+      final currentStamp = FormLinkProposal.stamp(entry);
+      if (currentStamp == item.afterStamp) {
+        if (_isSyncEnabled) _sync.markDirty(entry.id);
+        item.state = 'applied';
+        await _persistFormLinkOperation(operation);
+      } else if (currentStamp != item.beforeStamp) {
+        item.state = 'conflict';
+        await _persistFormLinkOperation(operation);
+      } else {
+        final previousForms = List<String>.of(entry.surfaceForms);
+        final previousUpdatedAt = entry.updatedAt;
+        entry.surfaceForms.addAll(item.forms);
         entry.updatedAt = DateTime.now();
-        count += added.length;
+        try {
+          await _box.put(entry.id, jsonEncode(entry.toJson()));
+        } catch (_) {
+          entry.surfaceForms = previousForms;
+          entry.updatedAt = previousUpdatedAt;
+          rethrow;
+        }
+        if (_isSyncEnabled) _sync.markDirty(entry.id);
+        item.state = 'applied';
+        await _persistFormLinkOperation(operation);
       }
-      await _box.putAll({for (final entry in _words)
-        if (backups.containsKey(entry.id)) entry.id: jsonEncode(entry.toJson())});
-      for (final id in backups.keys) {
-        if (_isSyncEnabled) _sync.markDirty(id);
-      }
-      return count;
-    } catch (_) {
-      for (final entry in _words) {
-        if (!backups.containsKey(entry.id)) continue;
-        entry.surfaceForms = backups[entry.id]!;
-        entry.updatedAt = previousTimes[entry.id]!;
-      }
-      rethrow;
+    }
+    operation.state = operation.targets.any((item) => item.state == 'conflict')
+        ? 'partial'
+        : 'applied';
+    await _persistFormLinkOperation(operation);
+  }
+
+  /// Explicitly replay an operation ID. Repeated calls never add aliases twice.
+  Future<FormLinkReceipt?> replayFormLinkOperation(String operationId) async {
+    if (_reconciling) throw StateError('Vocabulary review already running');
+    await _ensureFormLinkOpsBoxOpen();
+    _reconciling = true;
+    try {
+      final operation = _findFormLinkOperation(operationId);
+      if (operation == null) return null;
+      if (operation.state == 'applying') await _applyFormLinkOperation(operation);
+      return _receiptFor(operation);
     } finally {
       _reconciling = false;
       notifyListeners();
     }
+  }
+
+  FormLinkOperation? _findFormLinkOperation(String id) {
+    for (final operation in _formLinkOperations) {
+      if (operation.id == id) return operation;
+    }
+    final raw = _formLinkOpsBox.get(id);
+    if (raw == null) return null;
+    try {
+      final operation = FormLinkOperation.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+      _formLinkOperations.add(operation);
+      return operation;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Undo only operation-owned aliases. Review/context edits are not in the
+  /// fingerprint, while lexical edits or sync conflicts safely skip a target.
+  Future<int> undoFormLinks(FormLinkReceipt receipt) async {
+    if (receipt.operationId.isEmpty) return 0;
+    if (_reconciling) throw StateError('Vocabulary review already running');
+    await _ensureFormLinkOpsBoxOpen();
+    _reconciling = true;
+    try {
+      final operation = _findFormLinkOperation(receipt.operationId);
+      if (operation == null || operation.state == 'undone') return 0;
+      operation.state = 'undoing';
+      await _persistFormLinkOperation(operation);
+      var removed = 0;
+      for (final item in operation.targets) {
+        if (item.state != 'applied') continue;
+        final entry = _words.where((word) => word.id == item.targetId).firstOrNull;
+        if (entry == null) {
+          item.state = 'conflict';
+          await _persistFormLinkOperation(operation);
+          continue;
+        }
+        final currentStamp = FormLinkProposal.stamp(entry);
+        if (currentStamp == item.beforeStamp) {
+          if (_isSyncEnabled) _sync.markDirty(entry.id);
+          item.state = 'undone';
+          await _persistFormLinkOperation(operation);
+          continue;
+        }
+        if (currentStamp != item.afterStamp) {
+          item.state = 'conflict';
+          await _persistFormLinkOperation(operation);
+          continue;
+        }
+        final previousForms = List<String>.of(entry.surfaceForms);
+        final previousUpdatedAt = entry.updatedAt;
+        final beforeCount = entry.surfaceForms.length;
+        entry.surfaceForms.removeWhere((form) => item.forms.any((added) =>
+            VocabularyFormIndex.key(added) == VocabularyFormIndex.key(form)));
+        entry.updatedAt = DateTime.now();
+        try {
+          await _box.put(entry.id, jsonEncode(entry.toJson()));
+        } catch (_) {
+          entry.surfaceForms = previousForms;
+          entry.updatedAt = previousUpdatedAt;
+          rethrow;
+        }
+        removed += beforeCount - entry.surfaceForms.length;
+        if (_isSyncEnabled) _sync.markDirty(entry.id);
+        item.state = 'undone';
+        await _persistFormLinkOperation(operation);
+      }
+      operation.state = operation.targets.any((item) => item.state == 'applied')
+          ? 'partial'
+          : operation.targets.any((item) => item.state == 'conflict')
+              ? 'partial'
+              : 'undone';
+      await _persistFormLinkOperation(operation);
+      return removed;
+    } finally {
+      _reconciling = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _recoverFormLinkOperations() async {
+    _formLinkOperations.clear();
+    for (final raw in _formLinkOpsBox.values) {
+      try {
+        final operation = FormLinkOperation.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+        if (operation.id.isEmpty) continue;
+        _formLinkOperations.add(operation);
+      } catch (error) {
+        debugPrint('Vocabulary form-link journal record skipped: $error');
+      }
+    }
+    for (final operation in _formLinkOperations) {
+      try {
+        if (operation.state == 'applying') {
+          await _applyFormLinkOperation(operation);
+        } else if (operation.state == 'undoing') {
+          await _resumeFormLinkUndo(operation);
+        }
+      } catch (error) {
+        debugPrint('Vocabulary form-link recovery deferred: $error');
+      }
+    }
+  }
+
+  Future<int> _resumeFormLinkUndo(FormLinkOperation operation) async {
+    var removed = 0;
+    for (final item in operation.targets) {
+      if (item.state != 'applied') continue;
+      final entry = _words.where((word) => word.id == item.targetId).firstOrNull;
+      if (entry == null) {
+        item.state = 'conflict';
+      } else {
+        final currentStamp = FormLinkProposal.stamp(entry);
+        if (currentStamp == item.beforeStamp) {
+          if (_isSyncEnabled) _sync.markDirty(entry.id);
+          item.state = 'undone';
+        } else if (currentStamp != item.afterStamp) {
+          item.state = 'conflict';
+        } else {
+          final previousForms = List<String>.of(entry.surfaceForms);
+          final previousUpdatedAt = entry.updatedAt;
+          final beforeCount = entry.surfaceForms.length;
+          entry.surfaceForms.removeWhere((form) => item.forms.any((added) =>
+              VocabularyFormIndex.key(added) == VocabularyFormIndex.key(form)));
+          entry.updatedAt = DateTime.now();
+          try {
+            await _box.put(entry.id, jsonEncode(entry.toJson()));
+          } catch (_) {
+            entry.surfaceForms = previousForms;
+            entry.updatedAt = previousUpdatedAt;
+            rethrow;
+          }
+          removed += beforeCount - entry.surfaceForms.length;
+          if (_isSyncEnabled) _sync.markDirty(entry.id);
+          item.state = 'undone';
+        }
+      }
+      await _persistFormLinkOperation(operation);
+    }
+    operation.state = operation.targets.any((item) => item.state == 'applied') ||
+            operation.targets.any((item) => item.state == 'conflict')
+        ? 'partial'
+        : 'undone';
+    await _persistFormLinkOperation(operation);
+    return removed;
   }
 
   /// Explicit new sense, NOT a split/migration of existing reviews/evidence.
@@ -207,8 +451,11 @@ class VocabularyProvider extends ChangeNotifier {
   final StorageService _storage = StorageService();
   bool _isSyncEnabled = false;
   StreamSubscription<AppUser?>? _authSub;
-  bool _isEnablingSync = false;
   String? _syncUid;
+
+  /// Đổi mỗi lần bật/tắt đồng bộ: lượt bật cũ về muộn không được đụng vào
+  /// trạng thái của phiên hiện tại.
+  int _syncSession = 0;
 
   // ─── Getters ─────────────────────────────────────────────
   List<WordEntry> get allWords => _words;
@@ -280,6 +527,9 @@ class VocabularyProvider extends ChangeNotifier {
       if (pulledCount > 0) {
         await _reloadFromHive();
       }
+      // Chưa kéo được thì chưa đẩy: giữ thứ tự Pull before Push, và không giao
+      // thêm lệnh ghi cho SDK khi mạng đang hỏng. Hàng đợi chờ lần thử lại.
+      if (_sync.needsPull) return;
       await _sync.flushPending();
     } catch (e, stack) {
       debugPrint('❌ syncNow error: $e\n$stack');
@@ -497,6 +747,7 @@ class VocabularyProvider extends ChangeNotifier {
     if (!Hive.isBoxOpen('vocabulary_output_v1')) {
       await Hive.openBox<String>('vocabulary_output_v1');
     }
+    await _ensureFormLinkOpsBoxOpen();
   }
 
   Box<String> get _box => Hive.box<String>(_boxName);
@@ -504,23 +755,21 @@ class VocabularyProvider extends ChangeNotifier {
   Box<String> get _conceptBox => Hive.box<String>(_conceptBoxName);
 
   Future<void> enableSync(String uid) async {
-    if (_isEnablingSync) return;
     if (_isSyncEnabled && _syncUid == uid) return;
 
-    _isEnablingSync = true;
+    // Bật NGAY, trước khi chờ mạng: sửa đổi trong lúc chờ vẫn phải vào hàng
+    // đợi, và mạng hỏng thì người dùng còn thấy trạng thái lỗi để thử lại.
+    final session = ++_syncSession;
+    _isSyncEnabled = true;
+    _syncUid = uid;
+    _sync.localRevision
+      ..removeListener(_onSyncRevision)
+      ..addListener(_onSyncRevision);
+    notifyListeners();
     try {
-      await _sync.initialize(uid);
-
       // ★ CHIẾN LƯỢC: Pull before Push
-      final isLocalEmpty = _box.isEmpty;
-      final pulledCount = await _sync.pullFromFirestore(forceAll: isLocalEmpty);
-
-      if (isLocalEmpty && pulledCount > 0) {
-        debugPrint('🔄 Local rỗng, đã kéo $pulledCount từ vựng từ Firebase.');
-      }
-
-      _isSyncEnabled = true;
-      _syncUid = uid;
+      final pulledCount = await _sync.initialize(uid);
+      if (session != _syncSession) return;
 
       // Reload lại list để hiển thị dữ liệu mới kéo về
       if (pulledCount > 0) {
@@ -528,21 +777,25 @@ class VocabularyProvider extends ChangeNotifier {
       }
 
       // Sau khi đã Pull an toàn, mới xử lý các thay đổi đang chờ (nếu có)
-      await _sync.flushPending();
+      if (!_sync.needsPull) await _sync.flushPending();
     } catch (e, stack) {
-      _isSyncEnabled = false;
-      _syncUid = null;
       debugPrint('❌ enableSync error: $e\n$stack');
+      if (session == _syncSession) {
+        _isSyncEnabled = false;
+        _syncUid = null;
+      }
     } finally {
-      _isEnablingSync = false;
-      notifyListeners();
+      if (session == _syncSession) notifyListeners();
     }
   }
 
+  void _onSyncRevision() => unawaited(_reloadFromHive());
+
   void disableSync() {
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _isSyncEnabled = false;
     _syncUid = null;
-    _isEnablingSync = false;
     _sync.dispose();
     notifyListeners();
   }
@@ -558,17 +811,79 @@ class VocabularyProvider extends ChangeNotifier {
   /// (tổng đã lưu cục bộ) khi người dùng thấy danh sách "ít hơn mong đợi".
   int get displayedCount => displayedWords.length;
 
-  Future<void> _saveWord(WordEntry w) async {
+  /// Ghi một entry xuống Hive, theo dõi trong [_pendingWordSaves] để
+  /// [flushPendingWordSaves] chờ được. Trả future KHÔNG BAO GIỜ lỗi (lỗi
+  /// được gói thành `false` + [lastWordSaveError]) nên mọi caller cũ bỏ
+  /// qua kết quả vẫn an toàn — caller mới cần bằng chứng ghi bền thì
+  /// `await flushPendingWordSaves()`.
+  Future<bool> _saveWord(WordEntry w) {
+    final seq = ++_wordSaveSeq;
+    final future = _persistWord(w, seq);
+    _pendingWordSaves.add(future);
+    unawaited(future.whenComplete(() => _pendingWordSaves.remove(future)));
+    return future;
+  }
+
+  Future<bool> _persistWord(WordEntry w, int seq) async {
     try {
-      _box.put(w.id, jsonEncode(w.toJson()));
+      // TRƯỚC ĐÂY: `_box.put(...)` không await — Future lỗi (đầy đĩa/box
+      // đóng) thoát khỏi try/catch đồng bộ thành lỗi async bị nuốt.
+      await _box.put(w.id, jsonEncode(w.toJson()));
       if (_isSyncEnabled) _sync.markDirty(w.id);
       // Đồng bộ MỘT CHIỀU → glossary dịch: WordEntry Pali/Phật học +
       // meaning có giá trị → entry domain=user (không ghi đè entry có sẵn).
       // Best-effort: không bao giờ làm hỏng việc lưu từ vựng.
       unawaited(_syncGlossary(w));
+      _lastWordSaveError = null;
+      _recordSaveResult(w.id, seq, true);
+      return true;
     } catch (e) {
+      _lastWordSaveError = e;
       debugPrint('VocabularyProvider._saveWord error: $e');
+      _recordSaveResult(w.id, seq, false);
+      return false;
     }
+  }
+
+  /// Ghi kết quả theo entry — lượt cũ hoàn tất muộn không ghi đè lượt mới.
+  void _recordSaveResult(String entryId, int seq, bool ok) {
+    if (seq >= (_saveSeqByEntry[entryId] ?? -1)) {
+      _saveSeqByEntry[entryId] = seq;
+      _saveResultByEntry[entryId] = ok;
+    }
+  }
+
+  /// Chờ các lượt ghi Hive hoàn tất THẬT rồi đối chiếu kết quả theo chính
+  /// entry (phản hồi HUB, PR #380):
+  ///  * Lượt ghi lỗi ĐÃ complete trước khi gọi flush vẫn tính `false` —
+  ///    không suy từ "không còn future nào đang bay".
+  ///  * Retry cùng entry: kết quả mới nhất quyết định.
+  ///  * Ghi đồng thời nhiều entry: chờ tất cả, đánh giá từng entry.
+  ///
+  /// Truyền [entryIds] để chỉ khẳng định các entry đó (đường sheet đơn
+  /// lẻ). Không truyền = mọi entry từng được ghi trong phiên này.
+  /// Entry CHƯA có lượt ghi nào trong phiên này là trung lập: không có
+  /// lượt ghi để thất bại — entry có sẵn từ bản ghi trên đĩa và lần lưu
+  /// này không đổi gì (`addWithAutoClassify` không gọi `_saveWord` khi
+  /// không có thay đổi) thì vẫn bền theo bản ghi cũ. Chỉ lượt ghi đã
+  /// THỬ và lỗi mới tính `false`, và nó còn vết theo entry kể cả sau khi
+  /// future đã complete. Đây là bằng chứng ghi bền thay cho việc suy từ
+  /// "addWithAutoClassify không ném lỗi" (nó chỉ chứng minh đã thêm vào
+  /// bộ nhớ).
+  Future<bool> flushPendingWordSaves({Iterable<String>? entryIds}) async {
+    var ok = true;
+    // Chỉ CHỜ các lượt đang bay hoàn tất (kết quả của chúng đã được ghi
+    // vào map theo entry trước khi future complete) — không lấy kết quả
+    // thô của lượt khác làm bẩn entry không liên quan khi flush có phạm vi.
+    while (_pendingWordSaves.isNotEmpty) {
+      await Future.wait(_pendingWordSaves.toList());
+    }
+    final ids = entryIds?.toSet();
+    final recorded = ids == null
+        ? _saveResultByEntry.values
+        : ids.map((id) => _saveResultByEntry[id]);
+    if (recorded.contains(false)) ok = false;
+    return ok;
   }
 
   Future<void> _syncGlossary(WordEntry w) async {
@@ -605,6 +920,7 @@ class VocabularyProvider extends ChangeNotifier {
           return null;
         }
       }).whereType<WordEntry>());
+      await _recoverFormLinkOperations();
       // PLAN-043 (ADR-0023) — tải kho khái niệm cùng nhịp; bản ghi hỏng
       // bỏ qua đúng một bản như từ vựng. Box rỗng (dữ liệu cũ) là bình thường.
       _concepts.clear();
@@ -958,26 +1274,35 @@ class VocabularyProvider extends ChangeNotifier {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final normalized = (canonicalText ?? text).trim();
     if (normalized.isEmpty) throw ArgumentError.value(canonicalText ?? text, 'text');
     // Explicit canonical saves are scoped to a language. Old write callers
     // retain exact-only behavior; guesses never silently redirect writes.
     final existing = canonicalText == null
-        ? resolveSurfaceForm(normalized)
+        ? (forceIndependent
+            ? formIndex.exact(normalized, language: language)
+            : resolveSurfaceForm(normalized))
         : formIndex.exact(normalized, language: language);
     final analysis = VocabPhraseAnalyzer.classify(normalized, language: language);
     final surface = text.trim();
 
     if (existing != null) {
       bool changed = false;
+      if (applyTypeToExisting && forceType != null &&
+          existing.vocabType != forceType) {
+        existing.vocabType = forceType;
+        changed = true;
+      }
       if (canonicalText != null && surface.isNotEmpty &&
           VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(existing.word) &&
           !existing.surfaceForms.contains(surface)) {
         existing.surfaceForms.add(surface);
         changed = true;
       }
-      if (existing.vocabType == VocabularyType.phrase && existing.phraseKind == null && analysis != null) {
+      if (existing.phraseKind == null && analysis != null) {
         existing.phraseKind = analysis.kind.wireName;
         changed = true;
       }
@@ -1030,7 +1355,9 @@ class VocabularyProvider extends ChangeNotifier {
       surfaceForms: canonicalText != null && surface.isNotEmpty &&
           VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(normalized)
           ? [surface] : [],
-      phraseKind: type == VocabularyType.phrase ? analysis?.kind.wireName : null,
+      // Grammar subtype describes the recognized span independently of the
+      // user's lexical-container choice (word/phrase/sentence).
+      phraseKind: analysis?.kind.wireName,
       phonetic: phonetic,
       phoneticSource: phoneticSource,
       vocabType: type,
@@ -1177,10 +1504,7 @@ class VocabularyProvider extends ChangeNotifier {
       }
       if (topics != null) w.setTopics(topics);
       if (languages != null) w.setLanguages(languages);
-      if (vocabType != null) {
-        w.vocabType = vocabType;
-        if (vocabType != VocabularyType.phrase) w.phraseKind = null;
-      }
+      if (vocabType != null) w.vocabType = vocabType;
       w.updatedAt = DateTime.now();
       _saveWord(w);
       notifyListeners();
@@ -1610,6 +1934,8 @@ class VocabularyProvider extends ChangeNotifier {
   void dispose() {
     VocabularyBridge.detach(this);
     _authSub?.cancel();
+    _syncSession++;
+    _sync.localRevision.removeListener(_onSyncRevision);
     _sync.dispose();
     super.dispose();
   }

@@ -25,6 +25,7 @@ import '../vieneu_speed_stats.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_sample_normalizer.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
+import 'package:in4up_stt/tts/vieneu_voice_metadata.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 
@@ -118,6 +119,10 @@ class _VoiceFiles {
   /// engine mã hoá mẫu MỘT LẦN rồi ghi `ref_codes.txt` cạnh mẫu.
   final String? samplePath;
 
+  /// Metadata của catalog (THƯ-45) — `null` với giọng người dùng import/clone
+  /// hoặc khi catalog không có giọng này. UI đọc `null` = «chưa có thông tin».
+  final VieneuVoiceInfo? metadata;
+
   const _VoiceFiles({
     required this.id,
     required this.name,
@@ -125,6 +130,7 @@ class _VoiceFiles {
     required this.refCodesPath,
     this.speakerEmbeddingPath,
     this.samplePath,
+    this.metadata,
   });
 
   _VoiceFiles withRefCodes(String path) => _VoiceFiles(
@@ -134,6 +140,7 @@ class _VoiceFiles {
         refCodesPath: path,
         speakerEmbeddingPath: speakerEmbeddingPath,
         samplePath: samplePath,
+        metadata: metadata,
       );
 }
 
@@ -344,6 +351,39 @@ class VieneuTtsEngine implements TtsEngine {
   Future<String>? _presetAsset;
   final Map<String, Future<void>> _presetInstalls = {};
 
+  /// Catalog metadata của gói giọng đóng sẵn (THƯ-45). Nạp MỘT lần cho cả
+  /// quá trình sống của engine: asset ~180 KB, `jsonDecode` toàn bộ mỗi lần mở
+  /// danh sách giọng là phí vô ích (mở Cài đặt nhiều lần trong một phiên).
+  Future<VieneuVoiceCatalog>? _voiceCatalogFuture;
+
+  /// Catalog giọng Turbo kèm giới tính / miền / phong cách / featured / alias.
+  ///
+  /// Đây là **nguồn duy nhất có thẩm quyền** về metadata giọng đóng sẵn: quy
+  /// tắc ID lưu trữ (`minh_quan_pro`, `preset_<tên>`) cũng nằm trong
+  /// [VieneuVoiceCatalog] nên chỗ cài preset và chỗ quét đĩa không thể lệch
+  /// nhau. Asset hỏng ⇒ catalog rỗng, danh sách giọng trên máy vẫn hiện.
+  Future<VieneuVoiceCatalog> _voiceCatalog() {
+    return _voiceCatalogFuture ??= () async {
+      try {
+        final text = await (_presetAsset ??= rootBundle
+            .loadString(VieneuVoiceProfile.turboV3.assetPath!));
+        final catalog = VieneuVoiceCatalog.tryParse(
+          text,
+          profile: VieneuVoiceProfile.turboV3,
+        );
+        if (catalog == null) {
+          debugPrint('⚠️ VieNeu: catalog giọng hỏng — hiện giọng không kèm '
+              'thông tin giới tính/miền/phong cách');
+          return VieneuVoiceCatalog.empty(VieneuVoiceProfile.turboV3);
+        }
+        return catalog;
+      } catch (e) {
+        debugPrint('⚠️ VieNeu: không đọc được catalog giọng: $e');
+        return VieneuVoiceCatalog.empty(VieneuVoiceProfile.turboV3);
+      }
+    }();
+  }
+
   Future<void> _installPresets(String root) async {
     final existing = _presetInstalls[root];
     if (existing != null) return existing;
@@ -358,14 +398,37 @@ class VieneuTtsEngine implements TtsEngine {
   }
 
   Future<void> _installPresetsOnce(String root) async {
-    final text = await (_presetAsset ??= rootBundle.loadString(
-        'assets/tts/vieneu/voices_v3_turbo.json'));
-    final metadata = jsonDecode(text) as Map;
+    final text = await (_presetAsset ??= rootBundle
+        .loadString(VieneuVoiceProfile.turboV3.assetPath!));
+    final catalog = await _voiceCatalog();
+    // Catalog hỏng ⇒ vẫn phải biết ĐÂU là giọng mặc định, nếu không giọng mặc
+    // định sẽ bị cài dưới ID mới (`preset_Hải Đăng`) và lựa chọn đã lưu của
+    // người dùng (`minh_quan_pro`) biến mất.
+    String? defaultName = catalog.defaultVoiceName;
+    if (defaultName == null) {
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map) {
+          final raw = decoded['default_voice'];
+          if (raw is String && raw.trim().isNotEmpty) {
+            defaultName = raw.trim();
+          }
+        }
+      } catch (_) {
+        // Asset hỏng hoàn toàn: giữ quy tắc cũ với ID đã sanitize.
+      }
+    }
     final names = <String, String>{};
     final target = Directory(p.join(root, '_builtin_voices'));
     for (final preset in parseVieneuPresets(text)) {
-      final id = preset.name == metadata['default_voice']
-          ? VieneuTtsCore.defaultVoiceId : 'preset_${preset.id}';
+      // ID lưu trữ lấy từ catalog ⇒ cùng một quy tắc với chỗ quét đĩa và với
+      // lựa chọn đã lưu của người dùng cũ. Catalog hỏng thì giữ đúng quy tắc
+      // cũ (không đổi ID = không mất giọng đã chọn).
+      final info = catalog.byName(preset.name);
+      final id = info?.storageId ??
+          (preset.name == defaultName
+              ? VieneuTtsCore.defaultVoiceId
+              : 'preset_${preset.id}');
       names[id] = preset.name;
       await writeVieneuImportVoice(preset, Directory(p.join(target.path, id)));
     }
@@ -378,6 +441,7 @@ class VieneuTtsEngine implements TtsEngine {
     Map<String, _VoiceFiles> index,
     Map<String, String> names, {
     required String origin,
+    VieneuVoiceCatalog? catalog,
   }) async {
     if (!await parent.exists()) return;
     await for (final entity in parent.list()) {
@@ -418,6 +482,11 @@ class VieneuTtsEngine implements TtsEngine {
         refCodesPath: resolved.refCodesPath ?? '',
         speakerEmbeddingPath: resolved.speakerEmbeddingPath,
         samplePath: resolved.samplePath,
+        // THƯ-45: chỉ giọng ĐÓNG SẴN mới nhận metadata của gói giọng. Giọng
+        // người dùng import/clone trùng tên presets (hiếm nhưng có thể) KHÔNG
+        // được gán giới tính/miền/phong cách của presets — dữ liệu người dùng
+        // là của người dùng, không tự phân loại.
+        metadata: origin == 'preset' ? catalog?.byStorageId(voiceId) : null,
       );
     }
   }
@@ -436,9 +505,13 @@ class VieneuTtsEngine implements TtsEngine {
     final index = <String, _VoiceFiles>{};
     await _installPresets(root);
     await splitLegacyVieneuVoices(voicesDir);
+    // THƯ-45: metadata (giới tính/miền/phong cách) của giọng đóng sẵn. Chỉ đọc
+    // asset, KHÔNG nạp model, không gọi native.
+    final catalog = await _voiceCatalog();
     final builtinDir = Directory(p.join(root, '_builtin_voices'));
     await _scanVoiceDirectory(
-      builtinDir, index, await _readManifest(builtinDir), origin: 'preset',
+      builtinDir, index, await _readManifest(builtinDir),
+      origin: 'preset', catalog: catalog,
     );
 
     await _scanVoiceDirectory(
@@ -446,12 +519,16 @@ class VieneuTtsEngine implements TtsEngine {
       index,
       await _readManifest(voicesDir),
       origin: 'preset',
+      catalog: catalog,
     );
     await _scanVoiceDirectory(
       clonedDir,
       index,
       const <String, String>{},
       origin: 'cloned',
+      // Giọng clone của người dùng KHÔNG có metadata catalog (xem
+      // `_scanVoiceDirectory`: chỉ `origin == 'preset'` mới nhận).
+      catalog: catalog,
     );
 
     _voiceIndex
@@ -464,18 +541,39 @@ class VieneuTtsEngine implements TtsEngine {
         final rank = aDefault.compareTo(bDefault);
         return rank != 0 ? rank : a.id.compareTo(b.id);
       });
-    return sorted
-        .map((v) => TtsVoice(
-              id: v.id,
-              name: v.name,
-              language: 'vi-VN',
-              gender: 'unknown',
-              engine: id,
-              isNeural: true,
-              origin: v.origin,
-            ))
-        .toList();
+    return sorted.map(_toTtsVoice).toList();
   }
+
+  /// Chuyển một giọng đã quét thành [TtsVoice] kèm metadata có nguồn.
+  ///
+  /// `null`/`unknown` ở đây là THÔNG TIN THẬT («nguồn không khai»), không phải
+  /// chỗ trống để UI lấp bằng suy đoán.
+  TtsVoice _toTtsVoice(_VoiceFiles files) {
+    final meta = files.metadata;
+    return TtsVoice(
+      id: files.id,
+      name: files.name,
+      language: 'vi-VN',
+      gender: meta?.gender.id ?? 'unknown',
+      engine: id,
+      isNeural: true,
+      origin: files.origin,
+      region: _knownRegion(meta?.region),
+      style: _knownStyle(meta?.style),
+      voiceProfile: meta?.profile.id,
+      featured: meta?.featured,
+    );
+  }
+
+  static String? _knownRegion(VieneuVoiceRegion? region) => switch (region) {
+        null || VieneuVoiceRegion.unknown => null,
+        final value => value.id,
+      };
+
+  static String? _knownStyle(VieneuVoiceStyle? style) => switch (style) {
+        null || VieneuVoiceStyle.unknown => null,
+        final value => value.id,
+      };
 
   /// Resolve against files on disk without loading the native worker.
   Future<String> resolveVoiceId(String? preferred) async =>
@@ -494,14 +592,23 @@ class VieneuTtsEngine implements TtsEngine {
     for (final voice in voices) {
       if (voice.id == id) return voice;
     }
+    // Giọng đã lưu không còn trong danh sách quét được (thiếu thư mục): vẫn
+    // trả về đúng TÊN hiển thị và metadata của catalog nếu catalog có giọng
+    // này — không hiện id lưu trữ ra UI.
+    final catalog = await _voiceCatalog();
+    final meta = catalog.byStorageId(id);
     return TtsVoice(
       id: id,
-      name: vieneuVoiceDisplayName(id),
+      name: meta?.name ?? vieneuVoiceDisplayName(id),
       language: 'vi-VN',
-      gender: 'unknown',
+      gender: meta?.gender.id ?? 'unknown',
       engine: this.id,
       isNeural: true,
       origin: 'preset',
+      region: _knownRegion(meta?.region),
+      style: _knownStyle(meta?.style),
+      voiceProfile: meta?.profile.id,
+      featured: meta?.featured,
     );
   }
 

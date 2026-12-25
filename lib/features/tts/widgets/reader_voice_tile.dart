@@ -6,6 +6,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import '../engines/tts_engine.dart';
 import '../tts_service.dart';
 import '../tts_settings.dart';
+import '../voice_metadata_display.dart';
 import 'voice_picker_sheet.dart';
 
 /// Uses the same persisted choice in the common settings and reader sheets.
@@ -64,7 +65,10 @@ class ReaderVoiceTile extends StatelessWidget {
             l.ttsInherit
           else
             '${l.ttsOverride}: ${context.uiText(info.name)}',
-          if (canPickVoice) '${l.ttsVoice}: ${pref?.voice ?? l.ttsInherit}',
+          // THƯ-45: tên hiển thị thay cho ID lưu trữ (`minh_quan_pro`).
+          if (canPickVoice)
+            '${l.ttsVoice}: '
+                '${pref?.voice == null || pref!.voice!.trim().isEmpty ? l.ttsInherit : storedVoiceDisplayName(pref!.engine, pref.voice)}',
           if (service.lastReader == reader && service.playbackUnavailable)
             l.ttsPlaybackUnavailable,
           if (last.isNotEmpty) '${l.ttsLastPlayback}: $last',

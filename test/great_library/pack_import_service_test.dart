@@ -76,6 +76,18 @@ class _RecordingImageSink implements PackImageSink {
   }
 }
 
+class _ReadFailureStore implements InstalledPackStore {
+  int writes = 0;
+
+  @override
+  Future<Map<String, int>> readAll() async => throw StateError('store unreadable');
+
+  @override
+  Future<void> writeAll(Map<String, int> versions) async {
+    writes++;
+  }
+}
+
 class _Rig {
   _Rig({Map<String, int>? installed}) {
     store = MemoryInstalledPackStore(installed);
@@ -175,6 +187,22 @@ void main() {
     expect(result.status, PackImportStatus.failed);
     expect(result.errorMessage, contains('content-missing-data'));
     expect(await rig.store.readAll(), isEmpty);
+  });
+
+  test('installed store read failure returns failed without touching sink', () async {
+    final vocab = _RecordingVocabSink();
+    final store = _ReadFailureStore();
+    final service = PackImportService(
+      vocabSink: vocab,
+      audioSink: _RecordingAudioSink(),
+      imageSink: _RecordingImageSink(),
+      installedStore: store,
+    );
+    final result = await service.importPack(_vocabContents());
+    expect(result.status, PackImportStatus.failed);
+    expect(result.errorMessage, contains('store unreadable'));
+    expect(vocab.calls, isEmpty);
+    expect(store.writes, 0);
   });
 
   test('sink ném → failed, KHÔNG ghi store', () async {

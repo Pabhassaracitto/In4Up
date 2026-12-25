@@ -163,7 +163,14 @@ class PackImportService {
   Future<PackImportResult> importPack(PackContents contents,
       {bool force = false}) async {
     final manifest = contents.manifest;
-    final installed = (await _installedStore.readAll())[manifest.id];
+    final int? installed;
+    try {
+      installed = (await _installedStore.readAll())[manifest.id];
+    } on Object catch (e) {
+      // A failed read is not the same as an empty installed catalog: do not
+      // invoke a sink or falsely report that this pack was installed.
+      return PackImportResult.failed('$e');
+    }
     if (!force && installed != null && installed >= manifest.version) {
       return PackImportResult.alreadyInstalled();
     }

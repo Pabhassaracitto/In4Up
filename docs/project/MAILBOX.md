@@ -69,6 +69,7 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-42 | `WORD-READ-EXPORT-001` | [Đọc Word gần nguyên bản và xuất Word](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) | 📬 CHỜ NHẬN · sau sửa lỗi |
 | THU-41 | `PDF-STUDY-EXPORT-001` | [Xuất PDF phục vụ đọc và học](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) | 🔨 ĐÃ NHẬN #394 · khảo sát, chưa có code xuất |
 | THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 🔨 ĐÃ NHẬP #393 · chờ QA Android trước release |

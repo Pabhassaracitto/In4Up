@@ -9,7 +9,7 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **338** dòng; **154** xong, **120** đang làm, **57** đề xuất, **5** nghẽn (**105** thẻ chờ nghiệm thu máy).
+- Kanban: **339** dòng; **154** xong, **120** đang làm, **58** đề xuất, **5** nghẽn (**105** thẻ chờ nghiệm thu máy).
 - **1172** file Dart; **489.099** dòng trong `lib/`; **634** file `*_test.dart`.
 - **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **32** module nghiệp vụ; **700 file** trong features; **7.822** dòng native; 30 workflow.
@@ -84,7 +84,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **338** dòng — ✅ **154** xong · 🔨 **120** đang làm · 📋 **57** đề xuất · 🚫 **5** nghẽn · ⏳ **105** chờ nghiệm thu máy |
+| Thẻ việc trên bảng | **339** dòng — ✅ **154** xong · 🔨 **120** đang làm · 📋 **58** đề xuất · 🚫 **5** nghẽn · ⏳ **105** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.41.0+53` (`versionCode 53` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Quyết định kiến trúc | **127** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
@@ -587,7 +587,7 @@ In4Up không phát hành qua các chợ ứng dụng.
 
 ## Lộ trình
 
-Theo dõi trực tiếp trên bảng Kanban (**120** thẻ đang làm, **57** đề xuất, **105** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
+Theo dõi trực tiếp trên bảng Kanban (**120** thẻ đang làm, **58** đề xuất, **105** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
 
 **Đang làm (code thường đã xanh — chờ nghiệm thu máy hoặc chủ dự án review)**
 

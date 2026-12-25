@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:in4up/core/files/zip_safety_guard.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 /// TEXT SOURCE LOADER — đọc nguồn text mở rộng (.md, .json, .docx)
@@ -269,6 +270,15 @@ class TextSourceLoader {
   // ── DOCX (ZIP) → plain text ───────────────────────────────
 
   static String? docxToPlainText(List<int> bytes) {
+    // WORD-READ-EXPORT-001 · THƯ-42 (HUB 25/12): chặn TRƯỚC khi giải nén.
+    // Đây là đường thứ hai đi vào cùng một tệp (TextProvider.loadTextFile →
+    // docxToPlainText), nên phải có cùng trần với DocxRichParser. Bảng mục lục
+    // (Central Directory) đọc thô, không giải nén byte nào.
+    final zipReport = ZipSafetyGuard.inspect(bytes);
+    if (!zipReport.canInflate) {
+      debugPrint('TextSourceLoader.docxToPlainText: từ chối gói ZIP — $zipReport');
+      return null;
+    }
     final xml = _extractMainDocxXml(bytes);
     if (xml == null) return null;
     return docxXmlToPlainText(xml);
@@ -527,6 +537,9 @@ class TextSourceLoader {
   }
 
   /// method 0 = stored, method 8 = raw deflate (RFC 1951).
+  /// Trần giải nén của MỘT phần khi đọc `.docx` (khớp trần của parser).
+  static const int _maxInflatedPartBytes = 64 * 1024 * 1024;
+
   static String? _inflate(
     List<int> bytes,
     int start,
@@ -536,18 +549,21 @@ class TextSourceLoader {
     try {
       if (end < start || start < 0 || end > bytes.length) return null;
       if (end == start) return '';
+      // Trần cứng cho phần lưu trữ (không nén) và cho phần nén.
+      if (end - start > _maxInflatedPartBytes) return null;
       final data = Uint8List.fromList(bytes.sublist(start, end));
       if (method == 0) {
         return utf8.decode(data, allowMalformed: true);
       }
       if (method != 8) return null;
-      List<int> inflated;
-      try {
-        inflated = ZLibDecoder(raw: true).convert(data);
-      } catch (_) {
-        // Một số tool bọc zlib (RFC 1950) thay vì raw deflate.
-        inflated = ZLibCodec().decode(data);
-      }
+      // Giải nén CÓ TRẦN (`cappedInflate`): chạm trần là dừng giữa dòng —
+      // đây là lớp chặn duy nhất còn tác dụng khi kích thước khai báo trong
+      // ZIP bị giả mạo.
+      final inflated = ZipSafetyGuard.cappedInflate(
+        data,
+        maxBytes: _maxInflatedPartBytes,
+      );
+      if (inflated == null) return null;
       return utf8.decode(inflated, allowMalformed: true);
     } catch (e) {
       debugPrint('TextSourceLoader._inflate error: $e');

@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 
+import 'package:in4up/core/files/zip_safety_guard.dart';
 import 'package:in4up/services/text_source_loader.dart';
 
 import 'docx_models.dart';
@@ -27,6 +28,21 @@ class DocxRichParser {
   static const int maxEntries = 20000;
   static const int maxDocumentXmlBytes = 64 * 1024 * 1024;
   static const int maxImageBytes = 32 * 1024 * 1024;
+
+  /// Trần SỐ ẢNH nhúng — chặn tài liệu "nhiều ảnh nhỏ" làm phình bộ nhớ.
+  static const int maxImages = 2000;
+
+  /// Trần TỔNG kích thước giải nén của cả gói (mọi phần cộng lại). Kiểm từ
+  /// Central Directory, TRƯỚC khi giải nén — xem `ZipSafetyGuard`.
+  static const int maxTotalUncompressedBytes = 128 * 1024 * 1024;
+
+  /// Trần an toàn dùng cho mọi lần soi gói của tính năng Word.
+  static const ZipSafetyLimits zipLimits = ZipSafetyLimits(
+    maxFileBytes: maxFileBytes,
+    maxEntries: maxEntries,
+    maxPartUncompressedBytes: maxDocumentXmlBytes,
+    maxTotalUncompressedBytes: maxTotalUncompressedBytes,
+  );
 
   static const String _mainPart = 'word/document.xml';
 
@@ -44,6 +60,18 @@ class DocxRichParser {
     }
     if (!TextSourceLoader.looksLikeZip(bytes)) {
       throw const DocxException(DocxIssue.notDocx);
+    }
+
+    // ── Chặn TRƯỚC khi giải nén (HUB 25/12) ──────────────────────
+    // Đọc Central Directory: số mục, kích thước nén/khai báo từng mục, tổng.
+    // Bom nén bị từ chối ở đây — không cấp phát byte nào theo kích thước khai
+    // báo. (Trần sau giải nén vẫn giữ, nhưng KHÔNG phải lớp bảo vệ duy nhất.)
+    final zipReport = ZipSafetyGuard.inspect(bytes, limits: zipLimits);
+    if (!zipReport.canInflate) {
+      if (zipReport.verdict == ZipSafetyVerdict.malformed) {
+        throw const DocxException(DocxIssue.corrupt);
+      }
+      throw const DocxException(DocxIssue.tooLarge);
     }
 
     final Archive archive;
@@ -96,7 +124,10 @@ class DocxRichParser {
             orderedNumIds: orderedNumIds,
           );
 
-    final plain = TextSourceLoader.docxToPlainText(bytes) ?? '';
+    // KHÔNG gọi lại `TextSourceLoader.docxToPlainText(bytes)`: hàm đó mở ZIP
+    // lần thứ hai (giải nén lại toàn bộ) — đúng đường HUB bắt được. Tái dùng
+    // XML đã đọc: `docxXmlToPlainText` là hàm chuỗi thuần, không chạm ZIP.
+    final plain = TextSourceLoader.docxXmlToPlainText(mainXml);
 
     return DocxDocument(
       blocks: result.blocks,
@@ -114,8 +145,12 @@ class DocxRichParser {
     for (final f in archive.files) {
       if (f.isFile && f.name.toLowerCase() == lower) {
         try {
+          // Kích thước KHAI BÁO đã được soi trước; đây là chốt thứ hai cho
+          // trường hợp bảng mục lục bị giả mạo (giải nén thật > trần).
+          if (f.size > maxDocumentXmlBytes) return null;
           final content = f.content;
           if (content is List<int>) {
+            if (content.length > maxDocumentXmlBytes) return null;
             return utf8.decode(content, allowMalformed: true);
           }
         } on Object {
@@ -635,12 +670,15 @@ class _BodyScanner {
     final path = target.startsWith('/') ? target.substring(1) : 'word/$target';
     final arch = archive;
     if (arch == null) return;
+    if (imageCount >= DocxRichParser.maxImages) return; // đủ trần số ảnh
     for (final f in arch.files) {
       if (!f.isFile || f.name.toLowerCase() != path.toLowerCase()) continue;
+      // Kích thước KHAI BÁO kiểm trước khi giải nén ảnh.
+      if (f.size > DocxRichParser.maxImageBytes) return;
       try {
         final content = f.content;
         if (content is! List<int>) return;
-        if (content.length > DocxRichParser.maxImageBytes) return; // bỏ ảnh quá lớn
+        if (content.length > DocxRichParser.maxImageBytes) return; // chốt 2
         // Text còn sót trong đoạn → flush trước để thứ tự gần Word.
         if (_para.runs.isNotEmpty) _flushParagraph();
         _target.add(

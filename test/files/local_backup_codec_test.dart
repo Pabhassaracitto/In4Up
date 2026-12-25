@@ -405,9 +405,9 @@ void main() {
         if (src.contains('LocalBackupWriteGate.instance')) continue;
         for (final target in targets) {
           final direct = RegExp(
-            r"Hive\.box(?:<[^>]+>)?\(\s*['\"]" +
+            r"Hive\.box(?:<[^>]+>)?\(\s*'" +
                 target +
-                r"['\"]\s*\)\s*\.(put|delete|clear)\(",
+                r"'\s*\)\s*\.(put|delete|clear)\(",
           );
           if (direct.hasMatch(src)) unguarded.add(entity.path);
         }

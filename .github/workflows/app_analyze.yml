@@ -1323,7 +1323,11 @@ jobs:
       # trang (cùng họ thuần logic — recognizer/translator tiêm vào).
       # PDF-SPEECH-AUDIT-001 (THƯ-26): seam tách câu thuần + engine giả
       # kiểm hợp đồng không quay vô hạn của máy đọc PDF.
-      # Thuần logic (không plugin, không mạng) nên chạy được trên CI.
+      # READER-EPUB-001 (THƯ-37, vòng 2 theo phản hồi HUB trên PR #387):
+      # bộ EPUB (parser + luồng màn đọc, sách mẫu tự dựng, picker giả) và
+      # bộ hồi quy "Mở bằng" (test/files/incoming_file_open_test.dart) chạy
+      # TRỰC TIẾP trong danh sách này — không đi qua gọi lồng từ file khác.
+      # Thuần logic (không plugin thật, không mạng) nên chạy được trên CI.
       - name: "Agent F tests — line mode / OCR guard / PDF TTS + batch OCR + page translate"
         id: agent-f-tests
         run: |
@@ -1347,7 +1351,10 @@ jobs:
                    test/pdf_reader/pdf_page_translate_test.dart \
                    test/pdf_reader/pdf_sentence_splitting_test.dart \
                    test/pdf_reader/pdf_tts_reading_seam_test.dart \
-                   test/pdf_reader/pdf_tts_bar_progress_test.dart; do
+                   test/pdf_reader/pdf_tts_bar_progress_test.dart \
+                   test/epub_reader/epub_parser_test.dart \
+                   test/epub_reader/epub_reader_flow_test.dart \
+                   test/files/incoming_file_open_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

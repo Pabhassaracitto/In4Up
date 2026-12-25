@@ -122,7 +122,7 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
       _AddSource(
         icon: Icons.upload_file_rounded,
         label: context.uiText('Chọn tệp'),
-        description: 'PDF · DOCX · TXT · MD · SRT · LRC',
+        description: 'PDF · EPUB · DOCX · TXT · MD · SRT · LRC',
         color: AppColors.success,
         onTap: widget.onPickLocalText,
       ),

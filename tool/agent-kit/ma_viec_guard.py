@@ -68,6 +68,11 @@ VALID_AREAS = {
     # nào xanh được (phép 5 ĐỎ ⇒ job App Analyze dừng trước khi cài Flutter).
     "SHELL",
     "SHERPA",  # THƯ-44 SHERPA-CLONE-001 do HUB cấp.
+    # THƯ-37 (READER-EPUB-001): HUB cấp mã việc cho lane đọc EPUB — đăng ký
+    # vùng `READER` theo đúng chỉ dẫn của cổng ("thêm vùng phải sửa chính
+    # cổng này"), như tiền lệ MEMORY ở PR #382. HUB yêu cầu sửa cổng danh
+    # tính PR đỏ tại phản hồi nghiệm thu vòng 1 trên #387 (2026-12-25).
+    "READER",
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

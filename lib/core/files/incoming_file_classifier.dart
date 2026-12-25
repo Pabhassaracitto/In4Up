@@ -4,7 +4,7 @@
 // (ACTION_VIEW, ACTION_SEND, iOS CFBundleDocumentTypes, tham số dòng lệnh).
 //
 // Tách hoàn toàn khỏi `dart:io` và Flutter widget để unit test kiểm mọi nhánh:
-//   - Nhận diện theo phần mở rộng (`.txt`, `.pdf`, `.docx`, `.md`, `.lrc`, `.srt`,
+//   - Nhận diện theo phần mở rộng (`.txt`, `.pdf`, `.epub`, `.docx`, `.md`, `.lrc`, `.srt`,
 //     `.mp3`, `.m4a`, `.wav`, `.opus`, `.mp4`, `.mkv`, `.mdx`…).
 //   - Rơi về MIME type + chữ ký đầu tệp (`%PDF-`, ZIP `word/document.xml`) khi
 //     URI `content://` từ Gmail / Zalo / Drive không kèm đuôi tệp.
@@ -14,6 +14,7 @@
 
 enum IncomingFileCategory {
   pdf,
+  epub,
   textDocument,
   audio,
   video,
@@ -91,6 +92,8 @@ class IncomingFileClassification {
     switch (category) {
       case IncomingFileCategory.pdf:
         return 'in4up_pdfs';
+      case IncomingFileCategory.epub:
+        return 'in4up_epubs';
       case IncomingFileCategory.textDocument:
         return 'in4up_texts';
       case IncomingFileCategory.audio:
@@ -111,6 +114,8 @@ class IncomingFileClassifier {
   const IncomingFileClassifier._();
 
   static const Set<String> pdfExtensions = <String>{'pdf'};
+
+  static const Set<String> epubExtensions = <String>{'epub'};
 
   static const Set<String> textDocumentExtensions = <String>{
     'txt',
@@ -262,7 +267,26 @@ class IncomingFileClassifier {
     return base;
   }
 
-  /// Đọc chữ ký byte đầu (PDF `%PDF-` hoặc gói OOXML `.docx` chứa `word/`).
+  static const String _epubSignature = 'mimetypeapplication/epub+zip';
+
+  /// Chuẩn OCF buộc mục `mimetype` đứng đầu gói, không nén, không trường phụ:
+  /// tên nằm ở byte 30 và nội dung theo ngay sau.
+  static bool hasEpubSignature(List<int> bytes) {
+    if (bytes.length < 30 + _epubSignature.length ||
+        bytes[0] != 0x50 ||
+        bytes[1] != 0x4B ||
+        bytes[2] != 0x03 ||
+        bytes[3] != 0x04) {
+      return false;
+    }
+    for (var i = 0; i < _epubSignature.length; i++) {
+      if (bytes[30 + i] != _epubSignature.codeUnitAt(i)) return false;
+    }
+    return true;
+  }
+
+  /// Đọc chữ ký byte đầu (PDF `%PDF-`, EPUB, hoặc gói OOXML `.docx` chứa
+  /// `word/`).
   static IncomingFileClassification? sniffHeaderBytes(List<int> bytes) {
     if (bytes.length >= 5 &&
         bytes[0] == 0x25 && // %
@@ -273,6 +297,13 @@ class IncomingFileClassifier {
       return const IncomingFileClassification(
         category: IncomingFileCategory.pdf,
         canonicalExtension: 'pdf',
+      );
+    }
+
+    if (hasEpubSignature(bytes)) {
+      return const IncomingFileClassification(
+        category: IncomingFileCategory.epub,
+        canonicalExtension: 'epub',
       );
     }
 
@@ -364,6 +395,12 @@ class IncomingFileClassifier {
         canonicalExtension: ext,
       );
     }
+    if (epubExtensions.contains(ext)) {
+      return IncomingFileClassification(
+        category: IncomingFileCategory.epub,
+        canonicalExtension: ext,
+      );
+    }
     if (textDocumentExtensions.contains(ext)) {
       return IncomingFileClassification(
         category: IncomingFileCategory.textDocument,
@@ -413,6 +450,12 @@ class IncomingFileClassifier {
       return const IncomingFileClassification(
         category: IncomingFileCategory.pdf,
         canonicalExtension: 'pdf',
+      );
+    }
+    if (mime == 'application/epub+zip') {
+      return const IncomingFileClassification(
+        category: IncomingFileCategory.epub,
+        canonicalExtension: 'epub',
       );
     }
     if (mime ==

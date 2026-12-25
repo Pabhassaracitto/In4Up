@@ -25,11 +25,17 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../features/epub_reader/epub_models.dart';
+import '../../../features/epub_reader/epub_reader_screen.dart';
+import '../../../features/epub_reader/services/epub_library_copy.dart';
+import '../../../features/epub_reader/services/epub_loader.dart';
+import '../../../features/epub_reader/widgets/epub_open_messages.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/services/pdf_text_extractor.dart';
 import '../../../features/pdf_reader/services/pdf_text_layer_probe.dart';
 import '../../../features/pdf_reader/widgets/pdf_open_messages.dart';
+import '../../../core/files/incoming_file_classifier.dart';
 import '../../../providers/text_provider.dart';
 import '../../../services/text_source_loader.dart';
 import '../models/recent_file.dart';
@@ -39,6 +45,7 @@ import '../../../core/theme/tab_palette.dart';
 /// Danh sách đuôi tệp chuẩn cho trình chọn tài liệu hợp nhất.
 const List<String> kUnifiedReadExtensions = <String>[
   'pdf',
+  'epub',
   'txt',
   'docx',
   'md',
@@ -157,6 +164,24 @@ class UnifiedReadImportService {
     if (ext == '.pdf') return true;
     final check = inspectPdfForOpen(path);
     return check.canOpen;
+  }
+
+  /// Phân loại EPUB theo đuôi tên, hoặc theo mục `mimetype` mà chuẩn EPUB bắt
+  /// buộc đứng đầu gói ZIP (tệp tải về mang tên lạ, không đuôi).
+  static bool isEpubFile(String path, {String? preferredName}) {
+    final name = preferredName?.trim().isNotEmpty == true
+        ? preferredName!.trim()
+        : path;
+    if (p.extension(name).toLowerCase() == '.epub') return true;
+    RandomAccessFile? raf;
+    try {
+      raf = File(path).openSync();
+      return IncomingFileClassifier.hasEpubSignature(raf.readSync(128));
+    } on FileSystemException {
+      return false;
+    } finally {
+      raf?.closeSync();
+    }
   }
 
   /// Sao lưu tệp vào thư mục bền vững của ứng dụng (`in4up_texts` / `in4up_pdfs`)
@@ -319,6 +344,14 @@ class UnifiedReadImportService {
       );
     } catch (e) {
       debugPrint('[UnifiedReadImport] FilePicker error: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(context.uiText('Không mở được trình chọn tệp')),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
       return false;
     }
 
@@ -345,6 +378,16 @@ class UnifiedReadImportService {
     VoidCallback? onBeforeNavigateOrLoad,
     Future<void> Function()? onCompleted,
   }) async {
+    if (isEpubFile(sourcePath, preferredName: preferredName)) {
+      return _importEpub(
+        context,
+        sourcePath: sourcePath,
+        preferredName: preferredName,
+        onBeforeNavigateOrLoad: onBeforeNavigateOrLoad,
+        onCompleted: onCompleted,
+      );
+    }
+
     final isPdf = isPdfFile(sourcePath, preferredName: preferredName);
     final persistedPath = await persistImportedFile(
       sourcePath,
@@ -487,6 +530,54 @@ class UnifiedReadImportService {
           onCompleted: onCompleted,
         );
     }
+  }
+
+  /// READER-EPUB-001 — kiểm tra sách TRƯỚC rồi mới chép vào ứng dụng: sách hỏng,
+  /// có khoá hay chứa đường dẫn nguy hiểm không để lại bản sao nào.
+  Future<bool> _importEpub(
+    BuildContext context, {
+    required String sourcePath,
+    String? preferredName,
+    VoidCallback? onBeforeNavigateOrLoad,
+    Future<void> Function()? onCompleted,
+  }) async {
+    final EpubBook book;
+    final String storedPath;
+    try {
+      book = await EpubLoader.instance.open(sourcePath);
+      storedPath = await copyEpubIntoLibrary(
+        book: book,
+        documentsDir: await (_appDocumentsDirOverride?.call() ??
+            getApplicationDocumentsDirectory()),
+        loader: EpubLoader.instance,
+        preferredName: preferredName,
+      );
+    } on EpubException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(epubIssueMessage(context, e.issue)),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return false;
+    }
+    if (!context.mounted) return false;
+
+    await _recentService.addOrUpdate(
+      RecentFile.fromLocalEpub(
+        storedPath,
+        title: book.title,
+        author: book.author,
+      ),
+    );
+    if (!context.mounted) return false;
+    final nav = Navigator.of(context);
+    onBeforeNavigateOrLoad?.call();
+    await onCompleted?.call();
+    unawaited(nav.push(EpubReaderScreen.route(storedPath)));
+    return true;
   }
 
   Future<bool> _extractPdfIntoReadMode(

@@ -133,12 +133,27 @@ fidelity sau (nếu HUB muốn font nhúng/đa cột — cần duyệt thêm sea
   package. Số liệu "số liệu đúng" của nghiệm thu: test đếm paragraph/
   hàng ô khớp dữ liệu đầu vào.
 
-## 8. Bàn giao — HQ-004 (wiring mở `.docx` từ luồng import)
+## 8. Wiring mở `.docx` từ tab Đọc — ĐÃ NỐI (HUB yêu cầu 25/12)
 
-`docs/handoff/HQ-004-word-docx-open-wiring.md` — yêu cầu #387 (cổng import)
-nối `.docx` → `DocxReaderScreen.route(path)` thay cho route chữ thuần.
-Fallback: quá 2 vòng không có phản hồi ⇒ chạy theo hướng ghi trong HQ
-(ghi chú "tự quyết vì quá hạn" theo MAILBOX).
+HUB yêu cầu nối thật, không để bàn giao treo. Đã làm theo hướng **ít chạm
+nhất** để không đè cổng EPUB (#387 đang mở, sửa đúng các file của cổng import):
+
+| Chỗ nối | File | Vì sao ở đây |
+|---|---|---|
+| Điểm nối thuần (nhận diện `.docx`, magic ZIP/OLE, route) | **mới** `lib/features/docx_reader/docx_open_seam.dart` | Không `BuildContext`, unit test được; EPUB và Word không biết nhau |
+| Nhánh import trong cổng | `lib/screens/read_mode/services/unified_read_import_service.dart` (**1 khối** trước nhánh PDF) | Cửa vào thật của tab Đọc (FilePicker → persist → mở) |
+| Cờ "nguồn đang là .docx" | `lib/providers/text_provider.dart` (1 field + 3 dòng) | Đặt sau khi nạp chữ thuần — **không đổi pipeline** tra từ/TTS |
+| Lối "Xem gần nguyên bản" ở tab Đọc | `lib/screens/read_mode/read_mode_screen.dart` (1 khối UI) | Mọi cửa vào khác (thư viện, tệp gần đây, quick sheet) đều tới được bố cục mà **không phải sửa file của #387** |
+
+Luồng chạy: chọn `.docx` → cổng sao tệp vào bộ nhớ app → `TextProvider`
+nạp **chữ thuần** (tra từ/đọc to/vị trí như cũ) → đẩy `DocxReaderScreen`
+(bố cục gần nguyên bản) lên. Trong màn đọc có nút chuyển "Văn bản thuần" ↔
+"Xem gần nguyên bản"; ở tab Đọc còn nút cùng tên khi nguồn là Word.
+
+`.doc` cũ KHÔNG đi vào nhánh này (seam chỉ nhận `.docx`) ⇒ vẫn nhận đúng
+hint "lưu thành .docx/.txt", không đổi đuôi giả vờ chuyển định dạng.
+
+Bàn giao cũ giữ nguyên để #387 biết seam: `docs/handoff/HQ-004-word-docx-open-wiring.md`.
 
 ## 9. Đối chiếu nghiệm thu
 
@@ -149,23 +164,33 @@ Fallback: quá 2 vòng không có phản hồi ⇒ chạy theo hướng ghi tron
 | File hỏng, đặt mật khẩu, lớn, `.doc` cũ | **Đạt (CI)** | corrupt zip / OLE thường / OLE EncryptedPackage / vượt trần 80 MB |
 | Tệp không có quyền / thiếu | **Đạt (CI logic)** — `missing` → câu lỗi | thiết bị thật: chưa kiểm |
 | Đối chiếu Word tham chiếu bằng ảnh/trang | **CHƯA KIỂM** | sandbox không có Word — QA thiết bị ghi riêng |
-| Tab Đọc, mở lại/vị trí | **Code xong · CHƯA KIỂM chạy** | phụ thuộc wiring HQ-004 |
-| Chọn text/tra từ/TTS chế độ text | **Code path sẵn** (dùng đúng pipeline cũ) · chưa kiểm chạy | |
+| Chọn/mở `.docx` từ tab Đọc → màn đọc | **Đạt (CI)** | `docx_open_flow_test.dart` — seam + màn đọc thật trên tệp thật |
+| Mở lại/vị trí đọc | **Code + test fixture** · **CHƯA KIỂM thiết bị thật** | lưu theo md5 nội dung; QA ghi riêng |
+| Chọn text/tra từ/TTS chế độ text | **Đạt (CI logic)** — vẫn đúng pipeline cũ | chưa có đo trên thiết bị |
 | Không phá PDF/EPUB/intent | **KHÔNG ĐỤNG file của lane khác** (§ header) | |
 | Export mở bằng Word/LibreOffice thật | **CHƯA KIỂM** | round-trip tự kiểm + package structure đã có |
 | Unicode, cấu trúc/cặp, không mất đoạn | **Đạt (CI)** | `docx_writer_test` — round-trip + escape + đếm |
-| Hủy/thiếu đĩa không ghi đè | **Logic đi qua cổng ADR-0029** (đã có test của cổng) · chưa chạy tay | |
+| Hủy/thiếu đĩa không ghi đè | **Đạt (CI)** | `docx_open_flow_test` — xuất 2 lần thành ` (2)`, tệp đầu nguyên byte, không còn `.part`, nguồn không bị sửa |
 | Đo kích thước/hiệu năng | **Mã nguồn 78.9 KB/2.364 dòng lib** (đo `wc`, 8 file); parse < 5 s cho 400 đoạn (test CI); **APK/RAM thiết bị: chưa kiểm** | |
 | CI đúng SHA | sau khi push | |
 | License | `archive` MIT + mã repo — **không phụ thuộc thương mại** | |
 
 ## 10. Phần cần duyệt / còn mở (KHÔNG tự làm)
 
-1. **Wiring import** — HQ-004 (cần #387).
-2. **i18n 8 locale**: 13 chuỗi mới đã có English trong
-   `tool/legacy_ui_english_overrides.json`, nhưng `generated_legacy_ui_fallbacks.dart`
-   do cổng regen (script fail sẵn trên base — không tự chạy); ghi yêu cầu
-   pack key ARB 8 locale vào PR.
+1. ~~Wiring import~~ — **đã nối** (§8). Còn lại: hợp nhất với nhánh #387 khi
+   land (hai khối nằm cạnh nhau trong `unified_read_import_service.dart`).
+2. **i18n 8 locale — chặn bởi cổng, có bằng chứng**: 13 chuỗi mới đã có
+   English trong `tool/legacy_ui_english_overrides.json`, nhưng **runtime chỉ
+   đọc `generated_legacy_ui_fallbacks.dart`** (file do cổng sinh). Chạy
+   `python3 tool/generate_legacy_ui_fallbacks.py`:
+   * trên nhánh này: `ValueError: 1081 reviewed overrides no longer match … vượt sàn 1068`
+   * **trên hub base `4d05512` (không có commit nào của tôi): y hệt 1081/1068**
+     ⇒ lỗi có sẵn, không do THƯ-42. Luật repo: **không được nâng sàn**
+     (`legacy_ui_stale_baseline.json`) ⇒ phải để cổng/owner dọn.
+   * Hệ quả đã biết, không giấu: ở locale ≠ vi, 13 chuỗi mới hiện **nguyên
+     văn tiếng Việt** (không sai nghĩa, chưa dịch) cho tới khi cổng regen.
+   * Đề nghị cổng làm: regen fallbacks + pack key 8 locale + 13 dòng ARB
+     (`docx_*`), hoặc giao owner duyệt bản dịch.
 3. **Mở bằng ứng dụng ngoài** — cần FileProvider/intent (cổng build).
 4. **Đo thiết bị thật**: APK delta, RAM, tốc độ mở file, screenshot đối
    chiếu Word — chưa kiểm.
@@ -183,3 +208,18 @@ Fallback: quá 2 vòng không có phản hồi ⇒ chạy theo hướng ghi tron
 - **Suy luận**: số đo APK/RAM/tốc độ trên thiết bị (chưa có), hành vi
   Word thật với file xuất (chưa mở), độ bền khi OOXML đổi (rủi ro nhận
   thức từ cấu trúc định dạng).
+
+## 12. Phản hồi HUB (bình luận PR #395, 25/12) — đối chiếu từng yêu cầu
+
+| HUB yêu cầu | Đã làm | Bằng chứng |
+|---|---|---|
+| Nối đường chọn/mở `.docx` từ tab Đọc, không đè cổng EPUB | **Xong** — 1 tệp mới (seam) + 1 khối trong cổng import + cờ ở provider + 1 khối UI | §8; `gh pr view --json files` (không đụng file EPUB nào) |
+| Test hành vi production từ import tới màn đọc | **Xong** — seam + màn đọc thật, tệp thật trong thư mục tạm | `test/docx_reader/docx_open_flow_test.dart` |
+| Xử lý tệp hỏng / mật khẩu / quá lớn | **Xong** — hỏng & mật khẩu kiểm ở màn đọc (đúng câu chữ); quá lớn kiểm ở parser (trần 80 MB) | widget test 3 ca + `docx_rich_parser_test` |
+| Bảo vệ nguồn, không tự ghi đè | **Xong** — xuất 2 lần ` (2)`, tệp đầu nguyên byte, nguồn không đổi | export-gate test |
+| Hoàn thiện i18n theo quy trình cổng | **Chặn bởi cổng** — script regen đỏ **y hệt trên hub base**; không nâng sàn | §10 mục 2 (có log 2 nơi) |
+| Phân biệt rõ bố cục gần nguyên bản có giới hạn | Có: toggle 2 chế độ, nhãn "Xem gần nguyên bản"/"Xem văn bản thuần", §5 liệt kê giới hạn | §5, §10 mục 5 |
+| `.doc` cũ chưa hỗ trợ, không đổi đuôi giả | Giữ nguyên — seam loại `.doc`, hint "lưu thành .docx/.txt" | §6 |
+| Kiểm tương thích Word/LibreOffice; nếu chưa có thì ghi **chưa kiểm** | **CHƯA KIỂM** — sandbox không có Word/LibreOffice; **không** lấy round-trip tự kiểm làm bằng chứng tương thích | §11 |
+| Báo SHA cuối, CI, test thực chạy, giới hạn, phần chưa kiểm | Thân PR #395 (mục Trạng thái CI) + tệp này | — |
+| Không tự merge/release | Không merge, không release, không force-push | — |

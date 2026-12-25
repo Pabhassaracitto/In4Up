@@ -113,11 +113,20 @@ class _FakeStorageBackend implements PackStorageBackend {
       Uri.parse('https://example.com/${ref.path}');
 }
 
+class _UnreadableInstalledStore implements InstalledPackStore {
+  @override
+  Future<Map<String, int>> readAll() async => throw StateError('unreadable');
+
+  @override
+  Future<void> writeAll(Map<String, int> versions) async {}
+}
+
 GreatLibraryController _build({
   List<GlPackEntry> entries = const [],
   Object? transportError,
   bool storageFails = false,
   MemoryPackDownloadStore? store,
+  InstalledPackStore? installedStore,
 }) {
   final s = store ?? MemoryPackDownloadStore();
   return GreatLibraryController(
@@ -125,6 +134,7 @@ GreatLibraryController _build({
       transport: _FakeTransport(entries: entries, error: transportError),
       cache: GlCatalogMemoryCache(),
     ),
+    installedStore: installedStore,
     downloads: PackDownloadManager(
       backend: _FakeStorageBackend(fail: storageFails),
       store: s,
@@ -148,6 +158,16 @@ void main() {
     await c.load();
     expect(c.visibleEntries, isEmpty);
     expect(c.errorMessage, isNotNull);
+  });
+
+  test('load handles unreadable installed store without a stuck spinner', () async {
+    final c = _build(entries: [_entry('p1')],
+        installedStore: _UnreadableInstalledStore());
+    await c.load();
+    expect(c.isLoading, isFalse);
+    expect(c.errorMessage, contains('installed-store-read-failed'));
+    expect(c.visibleEntries, isEmpty);
+    expect(c.isInstalled('p1'), isFalse);
   });
 
   test('query: lọc theo loại + tìm theo tiêu đề', () async {

@@ -37,20 +37,38 @@ class PrefsInstalledPackStore implements InstalledPackStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) return <String, int>{};
+    final Object? decoded;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return <String, int>{};
-      return decoded.map((k, v) =>
-          MapEntry('$k', v is num ? v.toInt() : int.tryParse('$v') ?? 0));
-    } on Object {
-      return <String, int>{};
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      throw const FormatException('installed-packs-corrupt');
     }
+    if (decoded is! Map) {
+      throw const FormatException('installed-packs-corrupt');
+    }
+    final versions = <String, int>{};
+    for (final entry in decoded.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      final version = value is int ? value : int.tryParse('$value');
+      if (key is! String || key.isEmpty || version == null || version < 1) {
+        throw const FormatException('installed-packs-corrupt');
+      }
+      versions[key] = version;
+    }
+    return versions;
   }
 
   @override
   Future<void> writeAll(Map<String, int> versions) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, jsonEncode(versions));
+    if (!await prefs.setString(key, jsonEncode(versions))) {
+      // The legacy preferences API updates its in-memory cache before the
+      // platform write. Reload it before retrying, or a failed write could look
+      // like an installed pack for the rest of this session.
+      await prefs.reload();
+      throw StateError('installed-packs-write-failed');
+    }
   }
 }
 

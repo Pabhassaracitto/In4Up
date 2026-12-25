@@ -182,12 +182,13 @@ class VocabEntryMetaInfo extends StatelessWidget {
             ],
           ),
         ),
-        if (entry.meaning.trim().isNotEmpty) ...[
+        if (entry.displayMeanings.trim().isNotEmpty) ...[
           const SizedBox(height: 6),
           _MetaTextRow(
             icon: Icons.menu_book_outlined,
             label: 'Nghĩa',
-            value: entry.meaning,
+            value: entry.displayMeanings,
+            maxLines: null,
           ),
         ],
         if ((entry.example ?? '').trim().isNotEmpty) ...[
@@ -258,11 +259,13 @@ class _MetaTextRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
+  final int? maxLines;
 
   const _MetaTextRow({
     required this.icon,
     required this.label,
     required this.value,
+    this.maxLines = 3,
   });
 
   @override
@@ -290,8 +293,8 @@ class _MetaTextRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              maxLines: maxLines,
+              overflow: maxLines == null ? null : TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white70, fontSize: 11.5),
             ),
           ),

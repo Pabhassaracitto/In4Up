@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'vocabulary_type.dart';
+import 'library_meaning.dart';
+export 'library_meaning.dart';
 import 'vocab_context.dart';
 import 'tipitaka_source_anchor.dart';
 
@@ -123,6 +125,25 @@ class WordEntry {
   final String id;
   String word;
   String meaning;
+
+  /// Additive, attributed pack meanings. Legacy/user [meaning] stays intact.
+  List<LibraryMeaning> libraryMeanings;
+
+  /// Readable meanings for the word-list, without repeating the primary text.
+  String get displayMeanings {
+    final lines = <String>[];
+    final primary = meaning.trim();
+    if (primary.isNotEmpty && !libraryMeanings.any((m) => m.text.trim() == primary)) {
+      lines.add(primary);
+    }
+    final seen = <String>{};
+    for (final m in libraryMeanings) {
+      final key = '${m.targetLanguage.toLowerCase()}\u0000${m.text.trim()}';
+      if (seen.add(key)) lines.add('${m.targetLanguage.toUpperCase()}: ${m.text}');
+    }
+    if (lines.isEmpty && primary.isNotEmpty) lines.add(primary);
+    return lines.join('\n');
+  }
 
   /// ADR-0085: explicitly confirmed spellings of this entry, not guessed stems.
   /// [word] remains the canonical display form; [id] and review histories stay.
@@ -271,6 +292,7 @@ class WordEntry {
     required this.id,
     required this.word,
     required this.meaning,
+    List<LibraryMeaning>? libraryMeanings,
     List<String>? surfaceForms,
     this.phraseKind,
     this.partOfSpeech,
@@ -307,7 +329,8 @@ class WordEntry {
     List<String>? languages,
     List<String>? topics,
     String? topic,
-  })  : surfaceForms = List.of(surfaceForms ?? const <String>[]),
+  })  : libraryMeanings = List.of(libraryMeanings ?? const <LibraryMeaning>[]),
+        surfaceForms = List.of(surfaceForms ?? const <String>[]),
         tags = tags ?? [],
         understandData = understandData ?? SkillReviewData(score: understand),
         listenData = listenData ?? SkillReviewData(score: listen),
@@ -707,6 +730,8 @@ class WordEntry {
         'id': id,
         'word': word,
         'meaning': meaning,
+        if (libraryMeanings.isNotEmpty)
+          'libraryMeanings': libraryMeanings.map((m) => m.toJson()).toList(),
         if (surfaceForms.isNotEmpty) 'surfaceForms': surfaceForms,
         if (phraseKind != null) 'phraseKind': phraseKind,
         if (partOfSpeech != null) 'partOfSpeech': partOfSpeech,
@@ -814,6 +839,12 @@ class WordEntry {
             ))
         .toList();
 
+    final libraryMeanings = (json['libraryMeanings'] is List
+            ? json['libraryMeanings'] as List
+            : const [])
+        .map(LibraryMeaning.tryFromJson)
+        .whereType<LibraryMeaning>()
+        .toList();
     final language = json['language'] as String? ?? 'en';
     final topics = _parseStringList(json['topics'], fallback: json['topic']?.toString() ?? '');
     final languages = _parseStringList(json['languages'], fallback: language);
@@ -828,6 +859,7 @@ class WordEntry {
         id: json['id'] as String,
         word: json['word'] as String,
         meaning: json['meaning'] as String,
+        libraryMeanings: libraryMeanings,
         phonetic: json['phonetic'] as String?,
         phoneticSource: json['phoneticSource'] as String?,
         example: json['example'] as String?,
@@ -880,6 +912,7 @@ class WordEntry {
       id: json['id'] as String,
       word: json['word'] as String,
       meaning: json['meaning'] as String,
+      libraryMeanings: libraryMeanings,
       phonetic: json['phonetic'] as String?,
       phoneticSource: json['phoneticSource'] as String?,
       example: json['example'] as String?,
@@ -908,6 +941,9 @@ class WordEntry {
           : null,
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'] as String)
+          : null,
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'] as String)
           : null,
       vocabType: type,
       contexts: contexts,
@@ -954,6 +990,7 @@ class WordEntry {
         id: id,
         word: word ?? this.word,
         meaning: meaning ?? this.meaning,
+        libraryMeanings: libraryMeanings,
         phonetic: phonetic ?? this.phonetic,
         phoneticSource: phoneticSource ?? this.phoneticSource,
         example: example ?? this.example,
@@ -966,12 +1003,13 @@ class WordEntry {
         expressionId: expressionId,
         // ADR-0023 — copyWith không được đánh rơi móc nối khái niệm.
         conceptId: conceptId,
-        tags: tags,
+        tags: List.of(tags),
         understandData: understandData,
         listenData: listenData,
         readData: readData,
         lastReviewed: lastReviewed,
         createdAt: createdAt,
+        updatedAt: updatedAt,
         vocabType: vocabType ?? this.vocabType,
         contexts: contexts,
         tipitakaAnchors: tipitakaAnchors,

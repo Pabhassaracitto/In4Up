@@ -2189,10 +2189,11 @@ class _CompactListItem extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2),
                         child: Row(children: [
                           Expanded(
-                              child: Text(entry.meaning,
+                              child: Text(entry.displayMeanings,
                                   style: TextStyle(
                                       color: Colors.grey[400], fontSize: 12),
-                                  maxLines: isExpanded ? null : 1,
+                                  maxLines: isExpanded ? null :
+                                      (entry.libraryMeanings.isEmpty ? 1 : 3),
                                   overflow: isExpanded
                                       ? null
                                       : TextOverflow.ellipsis)),

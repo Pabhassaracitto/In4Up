@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,21 +36,39 @@ class PrefsInstalledPackStore implements InstalledPackStore {
   Future<Map<String, int>> readAll() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
-    if (raw == null || raw.isEmpty) return <String, int>{};
+    if (raw == null) return <String, int>{};
+    final Object? decoded;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return <String, int>{};
-      return decoded.map((k, v) =>
-          MapEntry('$k', v is num ? v.toInt() : int.tryParse('$v') ?? 0));
-    } on Object {
-      return <String, int>{};
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      throw const FormatException('installed-packs-corrupt');
     }
+    if (decoded is! Map) {
+      throw const FormatException('installed-packs-corrupt');
+    }
+    final versions = <String, int>{};
+    for (final entry in decoded.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      final version = value is int ? value : int.tryParse('$value');
+      if (key is! String || key.isEmpty || version == null || version < 1) {
+        throw const FormatException('installed-packs-corrupt');
+      }
+      versions[key] = version;
+    }
+    return versions;
   }
 
   @override
   Future<void> writeAll(Map<String, int> versions) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, jsonEncode(versions));
+    if (!await prefs.setString(key, jsonEncode(versions))) {
+      // The legacy preferences API updates its in-memory cache before the
+      // platform write. Reload it before retrying, or a failed write could look
+      // like an installed pack for the rest of this session.
+      await prefs.reload();
+      throw StateError('installed-packs-write-failed');
+    }
   }
 }
 
@@ -73,9 +92,45 @@ class GlVocabPackSink implements PackVocabSink {
     var skipped = 0;
     final manifest = plan.manifest;
     final packTag = 'gl:${manifest.id}';
+    final targetLanguage = manifest.dstLang.trim().replaceAll('_', '-');
+    final sourceLanguage = manifest.srcLang.trim().replaceAll('_', '-');
+    if (targetLanguage.isEmpty || sourceLanguage.isEmpty) {
+      throw StateError('library-language-missing');
+    }
+    // The pack schema has no sense ID. Different translations for the same
+    // source spelling within one pack cannot safely be treated as one sense.
+    // Check the entire plan before the first write so a conflict is retryable.
+    final packMeanings = <String, String>{};
+    for (final item in plan.items) {
+      final key = item.word.trim().toLowerCase();
+      final previous = packMeanings[key];
+      if (previous != null && previous != item.meaning.trim()) {
+        throw StateError('library-sense-conflict: ${item.word}');
+      }
+      packMeanings[key] = item.meaning.trim();
+      final matches = _vocabulary.allWords.where((word) =>
+          word.word.trim().toLowerCase() == key).toList();
+      if (matches.length > 1 || (matches.isNotEmpty &&
+          !matches.single.languages.any((lang) =>
+              lang.trim().replaceAll('_', '-').toLowerCase().split('-').first ==
+              sourceLanguage.toLowerCase().split('-').first))) {
+        throw StateError('library-source-conflict: ${item.word}');
+      }
+    }
 
     for (final item in plan.items) {
-      final existing = _vocabulary.findByWord(item.word);
+      final key = item.word.trim().toLowerCase();
+      final matches = _vocabulary.allWords.where(
+        (word) => word.word.trim().toLowerCase() == key,
+      ).toList();
+      // Recheck after earlier asynchronous writes: the collection may change.
+      if (matches.length > 1 || (matches.isNotEmpty &&
+          !matches.single.languages.any((lang) =>
+              lang.trim().replaceAll('_', '-').toLowerCase().split('-').first ==
+              sourceLanguage.toLowerCase().split('-').first))) {
+        throw StateError('library-source-conflict: ${item.word}');
+      }
+      final existing = matches.isEmpty ? null : matches.single;
       if (existing == null) {
         String? imagePath;
         final imageName = item.imageName;
@@ -83,10 +138,14 @@ class GlVocabPackSink implements PackVocabSink {
           final bytes = media.bytes(imageName);
           if (bytes != null) imagePath = await _images.saveFromBytes(bytes);
         }
-        _vocabulary.addWord(WordEntry(
-          id: 'gl_${manifest.id}_${_slug(item.word)}',
+        final word = WordEntry(
+          id: 'gl_${manifest.id}_${sha256.convert(utf8.encode(item.word.trim().toLowerCase()))}',
           word: item.word,
           meaning: item.meaning,
+          libraryMeanings: [LibraryMeaning(
+            packId: manifest.id, targetLanguage: targetLanguage,
+            text: item.meaning,
+          )],
           phonetic: item.phonetic,
           phoneticSource:
               (item.phonetic ?? '').trim().isEmpty ? null : 'user',
@@ -94,56 +153,68 @@ class GlVocabPackSink implements PackVocabSink {
           imageUrl: imagePath,
           tags: [...manifest.tags, packTag],
           language: manifest.srcLang.isEmpty ? 'en' : manifest.srcLang,
-          topics: manifest.tags,
-        ));
+          topics: List.of(manifest.tags),
+        );
+        await _vocabulary.saveLibraryWord(word);
         added++;
         continue;
       }
 
       // ── Additive merge: chỉ điền field TRỐNG, không đụng SM-2/text user ──
+      final expected = jsonEncode(existing.toJson());
+      final updated = existing.copyWith();
       var changed = false;
-      if (existing.meaning.trim().isEmpty && item.meaning.trim().isNotEmpty) {
-        existing.meaning = item.meaning;
+      if (!updated.libraryMeanings.any((meaning) =>
+          meaning.packId == manifest.id &&
+          meaning.targetLanguage.toLowerCase() == targetLanguage.toLowerCase() &&
+          meaning.text == item.meaning)) {
+        updated.libraryMeanings.add(LibraryMeaning(
+          packId: manifest.id, targetLanguage: targetLanguage,
+          text: item.meaning,
+        ));
         changed = true;
       }
-      if ((existing.phonetic ?? '').trim().isEmpty &&
+      if (updated.meaning.trim().isEmpty && item.meaning.trim().isNotEmpty) {
+        updated.meaning = item.meaning;
+        changed = true;
+      }
+      if ((updated.phonetic ?? '').trim().isEmpty &&
           (item.phonetic ?? '').trim().isNotEmpty) {
-        existing.phonetic = item.phonetic;
-        existing.phoneticSource = 'user';
+        updated.phonetic = item.phonetic;
+        updated.phoneticSource = 'user';
         changed = true;
       }
-      if ((existing.example ?? '').trim().isEmpty &&
+      if ((updated.example ?? '').trim().isEmpty &&
           (item.example ?? '').trim().isNotEmpty) {
-        existing.example = item.example;
+        updated.example = item.example;
         changed = true;
       }
       final imageName = item.imageName;
       if (imageName != null) {
         final bytes = media.bytes(imageName);
         if (bytes != null) {
-          if ((existing.imageUrl ?? '').trim().isEmpty) {
+          if ((updated.imageUrl ?? '').trim().isEmpty) {
             final path = await _images.saveFromBytes(bytes);
             if (path != null) {
-              existing.imageUrl = path;
+              updated.imageUrl = path;
               changed = true;
             }
-          } else if ((existing.imageUrl2 ?? '').trim().isEmpty) {
+          } else if ((updated.imageUrl2 ?? '').trim().isEmpty) {
             final path = await _images.saveFromBytes(bytes);
             if (path != null) {
-              existing.imageUrl2 = path;
+              updated.imageUrl2 = path;
               changed = true;
             }
           }
         }
       }
-      if (!existing.tags.contains(packTag)) {
-        existing.tags.add(packTag);
+      if (!updated.tags.contains(packTag)) {
+        updated.tags.add(packTag);
         changed = true;
       }
       if (changed) {
-        existing.updatedAt = DateTime.now();
-        // updateWord(id) không tham số: chỉ persist + notify entry đã mutate.
-        _vocabulary.updateWord(existing.id);
+        updated.updatedAt = DateTime.now();
+        await _vocabulary.saveLibraryWord(updated, expected: expected);
         merged++;
       } else {
         skipped++;
@@ -152,13 +223,6 @@ class GlVocabPackSink implements PackVocabSink {
     return PackSinkResult(added: added, merged: merged, skipped: skipped);
   }
 
-  String _slug(String word) {
-    final slug = word
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    return slug.isEmpty ? 'item' : slug;
-  }
 }
 
 /// Audio → audio_imports/gl_<packId>/ + chỉ mục thư viện + bind LRC sidecar.

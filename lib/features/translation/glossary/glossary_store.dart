@@ -226,6 +226,10 @@ class GlossarySync {
 
   /// Entry đề xuất, hoặc null nếu WordEntry không thuộc diện đồng bộ.
   static GlossaryEntry? fromWordEntry(WordEntry entry) {
+    // Imported pack meanings carry explicit target languages; the legacy
+    // Vietnamese-character heuristic must not turn them into locked EN terms.
+    // Users may still add a reviewed glossary entry explicitly.
+    if (entry.libraryMeanings.isNotEmpty) return null;
     final word = entry.word.trim();
     final meaning = entry.meaning.trim();
     if (word.isEmpty || meaning.isEmpty) return null;

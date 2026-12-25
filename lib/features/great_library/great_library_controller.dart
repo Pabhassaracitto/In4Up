@@ -113,9 +113,15 @@ class GreatLibraryController extends ChangeNotifier {
       if (store != null) _installed = await store.readAll();
     } on GlCatalogException catch (e) {
       _errorMessage = e.message;
+    } on Object catch (e) {
+      // A corrupt/unreadable installed store must not leave the loading
+      // spinner running or display unverified installation state as empty.
+      _entries = const <GlPackEntry>[];
+      _errorMessage = 'installed-store-read-failed: $e';
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
-    _loading = false;
-    notifyListeners();
   }
 
   void setQuery(GlCatalogQuery query) {
@@ -213,10 +219,16 @@ class GreatLibraryController extends ChangeNotifier {
         return result;
       }
       final result = await importService.importPack(contents, force: force);
-      importResults[packId] = result;
       if (result.isSuccess) {
-        _installed = await installedStore.readAll();
+        try {
+          _installed = await installedStore.readAll();
+        } on Object catch (e) {
+          final failed = PackImportResult.failed('installed-store-read-failed: $e');
+          importResults[packId] = failed;
+          return failed;
+        }
       }
+      importResults[packId] = result;
       return result;
     } finally {
       importingIds.remove(packId);

@@ -30,22 +30,24 @@
 // xả ở post-frame đầu tiên, tức SAU khi khôi phục xong ⇒ ý định thắng tab lưu.
 // Test gọi đúng thứ tự native (`enqueue` trước, `pumpWidget` sau).
 //
-// Chạy trong CI: bước riêng `SHELL-LANDING-001 — hành vi thật (widget,
-// ADVISORY)` trong `.github/workflows/app_analyze.yml` (job
-// `analyze-and-locale-test`), `flutter test --concurrency=1 --reporter=expanded
-// --timeout=30s test/shell/shell_landing_restore_test.dart`. Tách bước riêng để
-// một tệp đỏ ở đây không bị đọc thành "shell flaky" của bước `Linux shell tests`
-// (bước đó chạy 9 tệp khác).
+// Chạy trong CI: bước riêng `SHELL-LANDING-001 — hành vi thật (widget)` trong
+// `.github/workflows/app_analyze.yml` (job `analyze-and-locale-test`),
+// `flutter test --concurrency=1 --reporter=expanded --timeout=15s
+// test/shell/shell_landing_restore_test.dart`. Tách bước riêng để một tệp đỏ ở
+// đây không bị đọc thành "shell flaky" của bước `Linux shell tests` (bước đó
+// chạy các tệp khác). Bước này là GATE thật: exit code của suite truyền thẳng
+// ra job (không cờ bỏ qua lỗi, không ép exit 0) — HUB yêu cầu 2026-12-14/25.
 //
-// TRẠNG THÁI THẬT (đo, không đoán) — **tệp này TREO trên CI, chưa ca nào chạy**:
-//   • run 49207277890: chết đúng 10m00s (chạm `timeout` ngoài).
-//   • run 49209430800: chết 10m04s **dù đã có `--timeout=60s` theo từng ca**.
-// ⇒ Treo nằm NGOÀI thân `testWidgets` (thứ `--timeout` không kiểm soát):
-//   `setUpAll` (`Hive.openBox` ghi đĩa) hoặc tiến trình không thoát vì Timer/
-//   isolate còn sống. Vì vậy bước CI này để `continue-on-error: true` (báo động,
-//   không chặn) và cổng thật là `test/shell/shell_landing_wiring_test.dart`.
-//   Sửa xong trên máy có Flutter SDK thì bỏ `continue-on-error`, đừng xoá pin
-//   THUẦN. Nghiệm thu THU-22 phải làm trên MÁY THẬT.
+// TRẠNG THÁI THẬT (đo, không đoán lại bằng run 49232705004):
+//   • Suite CÓ chạy: ca 1–3 đạt; các ca sau từng đỏ/treo vì lỗi CỦA TEST chứ
+//     không phải treo mù — (i) thiếu `closeApp` ở 14 ca nên
+//     `debugDefaultTargetPlatformOverride` còn nguyên khi binding kiểm invariant
+//     foundation; (ii) ca plain `test` và ca "khóa bị xoá" `await` IO đĩa thật
+//     (Hive put/delete) trong vùng fake-async ⇒ treo tới timeout; (iii) các ca
+//     share cần IO tệp thật của router ở vùng real-async.
+//   • Các ca này đã sửa theo đúng ba nguyên nhân trên (xem chú thích từng
+//     helper). Số ca chạy/đạt của SHA cuối xem HQ-004 + thân PR.
+// Nghiệm thu THU-22 trên MÁY THẬT (intent/share của hệ điều hành) vẫn cần.
 
 import 'dart:async';
 import 'dart:io';
@@ -378,11 +380,33 @@ void main() {
     return {'home': l10n.home, 'read': l10n.read, 'listen': l10n.listen};
   }
 
+  /// Đảo lượt real/fake để IO thật ở phía shell hoàn tất mà không treo:
+  /// `runAsync` cho event loop THẬT chạy (IO hoàn tất được đưa vào hàng đợi
+  /// microtask của fake zone), `pump` ngay sau xả hàng đợi đó và dựng frame.
+  /// Lặp vài vòng vì mỗi `await` IO của shell là một chặng riêng.
+  ///
+  /// KHÔNG `await` trực tiếp một future do fake zone tạo ra từ vùng thật — đó
+  /// là lỗi đã đo của `runAsync` + Hive put lượt trước (run 49230109829). Ở đây
+  /// chỉ chờ một `Future.delayed` thật tự tạo nên không thể xếp hàng sau
+  /// completer của fake zone.
+  Future<void> settleRealIo(WidgetTester tester, {int turns = 8}) async {
+    for (var i = 0; i < turns; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.pump(const Duration(milliseconds: 40));
+  }
+
   Future<void> tapTab(WidgetTester tester, String label) async {
     final finder = primaryTab(label);
     expect(finder, findsOneWidget, reason: 'không thấy tab "$label"');
     await tester.tap(finder);
-    await tester.pump(const Duration(milliseconds: 80));
+    // Chạm tab kéo theo chuỗi ghi Hive của shell (`_persistLandingTab` await
+    // put): đảo lượt thật/fake để chuỗi ấy kịp chép giá trị vào map trước khi
+    // ca kiểm `storedTab()`.
+    await settleRealIo(tester, turns: 3);
     expect(tester.takeException(), isNull);
   }
 
@@ -401,6 +425,7 @@ void main() {
     List<int> bytes, {
     required String mimeType,
     void Function(IncomingUnsupportedReason reason)? onUnsupported,
+    bool shellReady = false,
   }) async {
     final stageDir = Directory('${docsDir.path}/in4up_incoming')
       ..createSync(recursive: true);
@@ -413,21 +438,31 @@ void main() {
         debugPrint('[test] unsupported: $reason');
       },
     );
-    // KHÔNG `runAsync` (đã đo: nó treo — xem chú thích `setStoredTab`). Ở đây router
-    // xử lý trong vùng fake-async: `enqueue` hỏi `isReady` (chưa có host ⇒ chỉ xếp
-    // hàng), rồi `pumpShell` gắn host và hút hàng đợi — đúng thứ tự native "intent
-    // đến trước khi UI sẵn sàng" mà các ca (c) cần. Tệp staged đã ghi đồng bộ ở trên.
-    unawaited(
-      harness._router.enqueue(
-        IncomingFilePayload(
-          localPath: staged.path,
-          displayName: fileName,
-          mimeType: mimeType,
-          originalUri: 'content://share/$fileName',
-          source: 'android_view',
-        ),
-      ),
+    // Giai đoạn 1 của router (đọc header, phân loại, chép bền vững vào
+    // `in4up_pdfs/`, relay sang singleton) là IO THẬT. Khi shell CHƯA dựng
+    // (cold start) chạy nó trong `runAsync`: mọi future được tạo trong vùng
+    // thật nên hoàn tất thật, singleton chưa có host nên chỉ xếp hàng — giữ
+    // nguyên thứ tự native "intent đến trước khi UI sẵn sàng".
+    //
+    // Khi shell ĐÃ dựng (`shellReady`), shell sẽ `setState` ngay trong lúc xả
+    // hàng; để việc dựng/khởi khung ở yên vùng fake-async, chỉ xếp hàng rồi để
+    // ca tự đảo lượt bằng `settleRealIo` sau đó.
+    //
+    // Lưu ý phân biệt với lần đo treo cũ: `runAsync` bọc `enqueue` ở đây KHÁC
+    // `runAsync` bọc Hive `put` (đã đo treo, run 49230109829) — enqueue không
+    // chạm hàng đợi ghi của Hive nên không xếp sau completer của fake zone.
+    final payload = IncomingFilePayload(
+      localPath: staged.path,
+      displayName: fileName,
+      mimeType: mimeType,
+      originalUri: 'content://share/$fileName',
+      source: 'android_view',
     );
+    if (shellReady) {
+      unawaited(harness._router.enqueue(payload));
+    } else {
+      await tester.runAsync(() => harness._router.enqueue(payload));
+    }
     await tester.pump();
   }
 
@@ -465,10 +500,15 @@ void main() {
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
+      await closeApp(tester);
     });
 
-    test('sai kiểu (số) ⇒ `getSetting<String>` trả null ⇒ Home', () async {
-      await setStoredTabPlain(7);
+    test('sai kiểu (số) ⇒ `getSetting<String>` trả null ⇒ Home', () {
+      // KHÔNG `await` put: future-hoàn-tất của Hive xếp hàng sau các completer đã
+      // tạo trong vùng fake-async của ca widget trước ⇒ treo đúng 15 s timeout
+      // (run 49232705004). Map trong bộ nhớ cập nhật ĐỒNG BỘ ngay khi gọi put
+      // nên kiểm tra đồng bộ ngay sau đó là đủ (xem chú thích `setStoredTab`).
+      unawaited(setStoredTabPlain(7));
       expect(StorageService().getSetting<String>(_kLandingKey), isNull);
       expect(_kLandingKey.endsWith('_v1'), isTrue);
       // Chỉ MỘT khóa mới, đúng hậu tố `_v1` theo THU-22.
@@ -499,7 +539,10 @@ void main() {
       await closeApp(tester);
 
       // Người dùng 「xoá dữ liệu」 / box được dựng lại: mở app lần nữa.
-      await Hive.box<dynamic>('settings').delete(_kLandingKey);
+      // Xoá cũng là IO đĩa: không `await` (xem chú thích `setStoredTab`); map trong
+      // bộ nhớ mất khoá NGAY nên `storedTab()` đã trả null.
+      unawaited(Hive.box<dynamic>('settings').delete(_kLandingKey));
+      await tester.pump();
       expect(storedTab(), isNull);
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
@@ -522,6 +565,7 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 20));
       expect(storedTab(), 'read');
+      await closeApp(tester);
     });
 
     testWidgets('lưu `read` ⇒ shell dựng ra ở Đọc, không phải Home',
@@ -581,6 +625,7 @@ void main() {
       await tapTab(tester, labels['home']!);
       await tester.pump(const Duration(milliseconds: 20));
       expect(storedTab(), 'home');
+      await closeApp(tester);
     });
 
     testWidgets('cùng State dựng lại ⇒ giữ tab đang mở, không đọc lại prefs',
@@ -601,6 +646,7 @@ void main() {
       expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
       expect(storedTab(), 'listen');
+      await closeApp(tester);
     });
 
     testWidgets('mở nguội rồi đổi tab: giá trị cũ KHÔNG quay lại',
@@ -613,6 +659,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       expect(storedTab(), 'read');
       expect(storedTab(), isNot('remember'));
+      await closeApp(tester);
     });
   });
 
@@ -628,7 +675,9 @@ void main() {
       await shareFile(tester, 'giao_trinh.pdf', _pdfBytes('cold start'),
           mimeType: 'application/pdf');
       await pumpShell(tester);
-      await tester.pump(const Duration(milliseconds: 400));
+      // Phía shell còn vài chặng IO thật (persistImportedFile/RecentFiles): đảo
+      // lượt thật/fake cho tới khi route Đọc dựng xong.
+      await settleRealIo(tester);
 
       // 1. ĐÚNG tab.
       expect(find.byType(ReadModeScreen), findsOneWidget,
@@ -649,6 +698,7 @@ void main() {
       // 3. Preference chuyển sang `read` — lần mở sau đáp ở Đọc.
       await tester.pump(const Duration(milliseconds: 40));
       expect(storedTab(), 'read');
+      await closeApp(tester);
     });
 
     testWidgets('share tệp văn bản ⇒ tab Đọc, tệp được nạp', (tester) async {
@@ -656,7 +706,7 @@ void main() {
       await shareFile(tester, 'ghi_chu.txt', 'Dòng một\nDòng hai\n'.codeUnits,
           mimeType: 'text/plain');
       await pumpShell(tester);
-      await tester.pump(const Duration(milliseconds: 400));
+      await settleRealIo(tester);
 
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(find.byType(ListenModeScreen), findsNothing);
@@ -675,6 +725,7 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 40));
       expect(storedTab(), 'read');
+      await closeApp(tester);
     });
 
     testWidgets('share âm thanh ⇒ tab Nghe dù đã lưu `read`', (tester) async {
@@ -682,10 +733,11 @@ void main() {
       await shareFile(tester, 'bai_nghe.mp3', List<int>.filled(256, 3),
           mimeType: 'audio/mpeg');
       await pumpShell(tester);
-      await tester.pump(const Duration(milliseconds: 400));
+      await settleRealIo(tester);
 
       expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(find.byType(ReadModeScreen), findsNothing);
+      await closeApp(tester);
     });
 
     testWidgets('share định dạng KHÔNG hỗ trợ ⇒ giữ tab đã lưu + báo',
@@ -706,6 +758,7 @@ void main() {
       // Tệp độc hại không được "cướp" tab: vẫn đáp đúng tab đã lưu.
       expect(find.byType(ListenModeScreen), findsOneWidget);
       expect(storedTab(), 'listen');
+      await closeApp(tester);
     });
 
     testWidgets('intent đến SAU khi shell dựng ⇒ thắng tab đang mở',
@@ -715,8 +768,8 @@ void main() {
       expect(find.byType(ListenModeScreen), findsOneWidget);
 
       await shareFile(tester, 'sau_khi_mo.pdf', _pdfBytes('sau khi shell dựng'),
-          mimeType: 'application/pdf');
-      await tester.pump(const Duration(milliseconds: 400));
+          mimeType: 'application/pdf', shellReady: true);
+      await settleRealIo(tester);
 
       expect(find.byType(PdfReaderScreen), findsOneWidget);
       final reader =
@@ -726,6 +779,7 @@ void main() {
       // Đóng route PDF trước khi hết ca (không để viewer pdfrx sống sang ca sau).
       Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
       await tester.pump(const Duration(milliseconds: 150));
+      await closeApp(tester);
     });
 
     testWidgets('điều hướng shell từ màn khác thắng tab đã lưu',
@@ -741,6 +795,7 @@ void main() {
       expect(find.byType(ReadModeScreen), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 20));
       expect(storedTab(), 'read');
+      await closeApp(tester);
     });
 
     testWidgets('cold start: `ShellNavigationRequest` đến TRƯỚC khi shell mount',
@@ -756,6 +811,7 @@ void main() {
 
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(storedTab(), 'read');
+      await closeApp(tester);
     });
 
     testWidgets('widget `in4up://nav/studio?target=read` thắng tab đã lưu',
@@ -773,6 +829,7 @@ void main() {
 
       expect(find.byType(ReadModeScreen), findsOneWidget);
       expect(find.byType(ListenModeScreen), findsNothing);
+      await closeApp(tester);
     });
   });
 
@@ -789,16 +846,17 @@ void main() {
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
-      await tester.pump(const Duration(milliseconds: 120));
+      await settleRealIo(tester, turns: 3);
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);
 
       // Ngược lại: dừng ở Nghe ⇒ `listen` thắng, không bị `home` ghi đè.
       await tester.tap(primaryTab(labels['listen']!));
-      await tester.pump(const Duration(milliseconds: 120));
+      await settleRealIo(tester, turns: 3);
       expect(storedTab(), 'listen');
       expect(find.byType(ListenModeScreen), findsOneWidget);
+      await closeApp(tester);
     });
 
     testWidgets('dispose ngay sau khi chạm tab ⇒ không lỗi, vẫn lưu',

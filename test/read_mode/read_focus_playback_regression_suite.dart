@@ -732,9 +732,10 @@ void registerReadFocusPlaybackRegressionTests() {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // Cùng lane Focus nhanh: chạy audit geometry mà không phải chờ oracle rộng.
-  read_edge_audit.registerReadEdgeAudit001Tests();
   group('READ-FOCUS-FIX-001 playback regression', () {
+    // Nằm TRONG group này vì workflow lọc bằng --plain-name; nếu đăng ký ngoài
+    // group, job xanh nhưng audit geometry bị filter loại.
+    read_edge_audit.registerReadEdgeAudit001Tests();
     registerReadFocusPlaybackRegressionTests();
   });
 }

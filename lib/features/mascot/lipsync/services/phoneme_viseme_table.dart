@@ -45,9 +45,11 @@ const Map<String, VisemeId> kIpaToViseme = {
   'r': VisemeId.rr,
   'ɝ': VisemeId.rr,
   'ɚ': VisemeId.rr,
-  // aa: /ɑ, ʌ, aɪ, aʊ/
+  // aa: /ɑ, ʌ, aɪ, aʊ/ + diphthong head /a/ & VI /a, ă(ɐ)/ (ADR-0100 D2/D3).
   'ɑ': VisemeId.aa,
   'ʌ': VisemeId.aa,
+  'a': VisemeId.aa,
+  'ɐ': VisemeId.aa,
   'aɪ': VisemeId.aa,
   'aʊ': VisemeId.aa,
   // E: /æ, ɛ, ə/ + mở rộng /e, eɪ, h/
@@ -61,8 +63,10 @@ const Map<String, VisemeId> kIpaToViseme = {
   'ɪ': VisemeId.ih,
   'i': VisemeId.ih,
   'j': VisemeId.ih,
-  // oh: /ɔ, oʊ, ɔɪ/
+  // oh: /ɔ, oʊ, ɔɪ/ + diphthong head /o/ & VI /ô(o), ɒ/ (ADR-0100 D2/D3).
   'ɔ': VisemeId.oh,
+  'o': VisemeId.oh,
+  'ɒ': VisemeId.oh,
   'oʊ': VisemeId.oh,
   'ɔɪ': VisemeId.oh,
   // ou: /ʊ, u, w/
@@ -74,13 +78,40 @@ const Map<String, VisemeId> kIpaToViseme = {
 /// Bỏ dấu trọng âm `ˈ`/`ˌ` khỏi IPA (CMU gắn trọng âm vào nguyên âm).
 String stripStress(String ipa) => ipa.replaceAll(RegExp(r'[ˈˌ]'), '');
 
-/// Metadata phát âm suy từ IPA (cho mặt cắt lưỡi–răng + PronunciationTips).
+/// English tense/lax & short/long vowels used by [refineRigForPhoneme].
+const Set<String> kShortLaxVowelsIpa = {'ɪ', 'ʊ', 'ɛ', 'æ', 'ə', 'ʌ', 'ɐ'};
+
+const Set<String> kVoicedConsonantsIpa = {
+  'b', 'd', 'g', 'v', 'ð', 'z', 'ʒ', 'dʒ', 'm', 'n', 'ŋ', 'l', 'r', 'w', 'j',
+};
+
+const Set<String> kVoicelessConsonantsIpa = {
+  'p', 't', 'k', 'f', 'θ', 's', 'ʃ', 'tʃ', 'h',
+};
+
+const Set<String> kDiphthongsIpa = {'aɪ', 'aʊ', 'eɪ', 'oʊ', 'ɔɪ'};
+
+/// True if [cleanIpa] (stress-stripped) is a vowel or rhotacized vowel.
+bool isVowelIpa(String cleanIpa) =>
+    kShortLaxVowelsIpa.contains(cleanIpa) ||
+    kDiphthongsIpa.contains(cleanIpa) ||
+    const {'i', 'u', 'e', 'o', 'ɑ', 'ɒ', 'ɔ', 'ɜ', 'ɝ', 'ɚ', 'a'}
+        .contains(cleanIpa);
+
+/// Metadata phát âm suy từ IPA (cho mặt cắt lưỡi–răng + PronunciationTips +
+/// tinh chỉnh rig theo IPA & trọng âm — ADR-0100 D2/D4).
 ArticulatoryMeta metaForIpa(String ipa) {
   final clean = stripStress(ipa);
+  final stress = prosodicStressFromIpa(ipa);
   VowelLength? vowelLength;
-  if (clean == 'i' || clean == 'u') {
+  if (clean == 'i' ||
+      clean == 'u' ||
+      clean == 'ɑ' ||
+      clean == 'ɔ' ||
+      clean == 'a' ||
+      clean == 'o') {
     vowelLength = VowelLength.long;
-  } else if (clean == 'ɪ' || clean == 'ʊ') {
+  } else if (clean == 'ɪ' || clean == 'ʊ' || clean == 'ɐ') {
     vowelLength = VowelLength.short;
   }
   TonguePlace? tonguePlace;
@@ -93,6 +124,8 @@ ArticulatoryMeta metaForIpa(String ipa) {
     case 'd':
     case 'n':
     case 'l':
+    case 's':
+    case 'z':
       tonguePlace = TonguePlace.alveolar;
       break;
     case 'k':
@@ -114,20 +147,72 @@ ArticulatoryMeta metaForIpa(String ipa) {
     default:
       break;
   }
+  final bool? voiced = isVowelIpa(clean)
+      ? true
+      : (kVoicedConsonantsIpa.contains(clean)
+          ? true
+          : (kVoicelessConsonantsIpa.contains(clean) ? false : null));
   return ArticulatoryMeta(
     ipa: clean,
     vowelLength: vowelLength,
     tonguePlace: tonguePlace,
+    voiced: voiced,
+    stress: stress,
+  );
+}
+
+PhonemeViseme _pv(
+  String ipa, {
+  required ProsodicStress stress,
+  bool glide = false,
+  String? source,
+}) {
+  final clean = stripStress(ipa);
+  final baseMeta = metaForIpa(ipa);
+  return PhonemeViseme(
+    viseme: kIpaToViseme[clean] ?? VisemeId.sil,
+    meta: baseMeta.copyWith(stress: stress, glide: glide),
+    source: source ?? clean,
   );
 }
 
 /// Ánh xạ một IPA sang [PhonemeViseme]. Âm lạ → `sil` (không vẽ sai hình).
+/// Hợp đồng đơn âm V6 §5.2 giữ nguyên; dấu `ˈ`/`ˌ` được giữ trong `meta.stress`.
 PhonemeViseme phonemeVisemeForIpa(String ipa) {
   final clean = stripStress(ipa);
   final viseme = kIpaToViseme[clean] ?? VisemeId.sil;
   return PhonemeViseme(
     viseme: viseme,
-    meta: metaForIpa(clean),
+    meta: metaForIpa(ipa).copyWith(ipa: clean),
     source: clean,
   );
+}
+
+/// Tách nguyên âm đôi EN thành hạt nhân đầu + offglide (ADR-0100 D2).
+///
+/// `phonemeVisemeForIpa('eɪ')` vẫn trả 1 mục `E` (test V6 khóa); tầng mapper từ
+/// dùng hàm này để `point /ɔɪ/`, `creator /eɪ/`, `view /u/` chuyển động liên tục
+/// thay vì đóng băng một dáng tĩnh. Âm không phải nguyên âm đôi trả 1 phần tử.
+List<PhonemeViseme> expandIpaDiphthong(String ipa) {
+  final clean = stripStress(ipa);
+  if (!kDiphthongsIpa.contains(clean)) {
+    return [phonemeVisemeForIpa(ipa)];
+  }
+  final stress = prosodicStressFromIpa(ipa);
+  final (String head, String off) = switch (clean) {
+    'aɪ' => ('a', 'ɪ'),
+    'aʊ' => ('a', 'ʊ'),
+    'eɪ' => ('e', 'ɪ'),
+    'oʊ' => ('o', 'ʊ'),
+    'ɔɪ' => ('ɔ', 'ɪ'),
+    _ => (clean, ''),
+  };
+  return [
+    _pv(
+      head,
+      stress: stress == ProsodicStress.none ? ProsodicStress.primary : stress,
+      source: clean,
+    ),
+    _pv(off, stress: ProsodicStress.none, glide: true, source: clean),
+  ];
 }

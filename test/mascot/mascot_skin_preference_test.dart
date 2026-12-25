@@ -3,7 +3,7 @@
 // Kiểm thử 2 diện mạo linh vật chính thức của Sara / I4U AI Chat hợp nhất với
 // hệ thống khẩu hình 7 kênh (`PLAN-062`):
 //   1. Mặc định: `MascotSkin.originLotusBoy` (cậu bé tóc sen nguyên mẫu 03D).
-//   2. Tuỳ chọn thứ 2: `MascotSkin.waterLotusBoy` (cậu bé tóc sen nước trong suốt 05).
+//   2. Tuỳ chọn thứ 2: `MascotSkin.mittaBodhiBoy` (cậu bé tóc sen nước trong suốt 05).
 //   3. Đồng bộ trực tiếp với `SaraArticulatoryView` / `SaraLipSyncStage` /
 //      `MascotAvatar` và trung thực âm–hình (`busy: true, speaking: false` giữ
 //      0 Ticker; khi `TtsLipSyncCoordinator` phát giọng thật thì mở khẩu hình).
@@ -19,6 +19,7 @@ import 'package:hive/hive.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/mascot/lipsync/lipsync.dart';
 import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
+import 'package:in4up/features/mascot/mascot_conversation_view.dart';
 import 'package:in4up/features/mascot/widgets/mascot_avatar.dart';
 import 'package:in4up/services/storage_service.dart';
 
@@ -57,8 +58,8 @@ void main() {
         'assets/icons/mascot_lotus_boy_origin.webp',
       );
       expect(
-        MascotSkin.waterLotusBoy.assetPath,
-        'assets/icons/mascot_lotus_boy_water.webp',
+        MascotSkin.mittaBodhiBoy.assetPath,
+        'assets/icons/mascot_bodhi_boy_headset.webp',
       );
       for (final skin in MascotSkin.values) {
         expect(
@@ -69,8 +70,22 @@ void main() {
       }
     });
 
-    test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
+    test('lưu bền & khôi phục chuẩn xác mọi diện mạo qua Hive settings',
         () async {
+      expect(MascotSkin.values.length, 19);
+      // Mẫu mầm nắng đã gỡ bỏ: dữ liệu cũ tự động rơi an toàn về mặc định.
+      expect(
+        MascotSkin.fromId('sunny_bodhi_sprout'),
+        MascotSkin.originLotusBoy,
+      );
+      expect(MascotSkin.fromId('kalyana_lotus_kid'), MascotSkin.originLotusBoy);
+      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
+      expect(MascotSkin.fromId('preview_sunny_v1'), MascotSkin.originLotusBoy);
+      expect(MascotSkin.fromId('preview_pink_v1'), MascotSkin.originLotusBoy);
+      for (final s in MascotSkin.values) {
+        expect(s.hasTransparentCutout, isTrue, reason: s.name);
+      }
+
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
@@ -83,15 +98,14 @@ void main() {
           );
           pref.debugReset(skin: MascotSkin.originLotusBoy);
           pref.load();
-          expect(pref.skin, target);
+          expect(pref.skin, MascotSkin.forBuild(target));
         }
       } finally {
         await box.close();
       }
     });
 
-    test('chọn cậu bé tóc sen nước → notify + lưu bền vào Hive settings',
-        () async {
+    test('chọn Mitta → notify + lưu bền vào Hive settings', () async {
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
@@ -102,18 +116,18 @@ void main() {
         pref.addListener(listener);
         addTearDown(() => pref.removeListener(listener));
 
-        await pref.setSkin(MascotSkin.waterLotusBoy);
-        expect(pref.skin, MascotSkin.waterLotusBoy);
+        await pref.setSkin(MascotSkin.mittaBodhiBoy);
+        expect(pref.skin, MascotSkin.mittaBodhiBoy);
         expect(notified, 1);
         expect(
           StorageService().getSetting<String>(kMascotSkinPrefKey),
-          'water_lotus_boy',
+          'mitta_bodhi_boy',
         );
 
         // Giả lập khởi động lại app: reset RAM rồi load() từ Hive.
         pref.debugReset(skin: MascotSkin.originLotusBoy);
         pref.load();
-        expect(pref.skin, MascotSkin.waterLotusBoy);
+        expect(pref.skin, MascotSkin.mittaBodhiBoy);
       } finally {
         await box.close();
       }
@@ -136,7 +150,7 @@ void main() {
         expect(notified, 0);
 
         await pref.toggleSkin();
-        expect(pref.skin, MascotSkin.waterLotusBoy);
+        expect(pref.skin, MascotSkin.mittaBodhiBoy);
         expect(notified, 1);
 
         await pref.toggleSkin();
@@ -152,11 +166,12 @@ void main() {
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
-        await StorageService().saveSetting(kMascotSkinPrefKey, 'unknown_skin_99');
+        await StorageService()
+            .saveSetting(kMascotSkinPrefKey, 'unknown_skin_99');
         pref.load();
         expect(pref.skin, MascotSkin.originLotusBoy);
 
-        await pref.setSkin(MascotSkin.waterLotusBoy);
+        await pref.setSkin(MascotSkin.mittaBodhiBoy);
       } finally {
         await box.close();
       }
@@ -170,7 +185,8 @@ void main() {
     });
   });
 
-  group('MascotAvatar, MascotSkinSelectorCard & SaraLipSyncStage integration', () {
+  group('MascotAvatar, MascotSkinSelectorCard & SaraLipSyncStage integration',
+      () {
     testWidgets(
       'idle và busy-silent không chặn pumpAndSettle; speaking chạy mượt rồi dừng sạch',
       (tester) async {
@@ -233,7 +249,7 @@ void main() {
     );
 
     testWidgets(
-      'SaraLipSyncStage đồng bộ tức thì khi đổi giữa 2 mẫu Cậu bé tóc sen',
+      'SaraLipSyncStage đồng bộ tức thì khi đổi giữa Sen dung hợp và Mitta',
       (tester) async {
         final coord = TtsLipSyncCoordinator();
         addTearDown(coord.dispose);
@@ -260,11 +276,11 @@ void main() {
           'assets/icons/mascot_lotus_boy_origin.webp',
         );
 
-        await MascotSkinPreference.instance.setSkin(MascotSkin.waterLotusBoy);
+        await MascotSkinPreference.instance.setSkin(MascotSkin.mittaBodhiBoy);
         await tester.pumpAndSettle();
         expect(
           (currentImg().image as AssetImage).assetName,
-          'assets/icons/mascot_lotus_boy_water.webp',
+          'assets/icons/mascot_bodhi_boy_headset.webp',
         );
 
         // Chạm đổi sang mặt cắt dọc lưỡi – răng (sagittal) => ẩn ảnh, vẽ mặt cắt.
@@ -280,15 +296,17 @@ void main() {
       },
     );
 
-    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 6 mẫu linh vật',
+    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 4 mẫu linh vật',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 380,
-                child: MascotSkinSelectorCard(),
+            body: SingleChildScrollView(
+              child: Center(
+                child: SizedBox(
+                  width: 380,
+                  child: MascotSkinSelectorCard(),
+                ),
               ),
             ),
           ),
@@ -298,34 +316,183 @@ void main() {
 
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
 
-      await tester.tap(find.byKey(const Key('mascot-skin-water')));
+      expect(find.byKey(const Key('mascot-skin-water')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-mitta-bodhi')));
       await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.waterLotusBoy);
-
-      await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
-
-      await tester.tap(find.byKey(const Key('mascot-skin-bodhi-sprout')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.sunnyBodhiSprout);
-
-      await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
-
       await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.mittaBodhiBoy);
 
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-in4up')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mascot-skin-in4up')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.in4upSignature);
+
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-sara-bodhi')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
+
+      expect(find.byKey(const Key('mascot-skin-kalyana-kid')), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-mitta-bodhi')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.mittaBodhiBoy);
+
+      await tester.ensureVisible(find.byKey(const Key('mascot-skin-origin')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mascot-skin-origin')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
       expect(tester.takeException(), isNull);
     });
+
+    test('diện mạo thử nghiệm chỉ phục hồi khi bật beta', () {
+      for (final skin in [MascotSkin.legacyLotusJade, MascotSkin.legacyLotusWater,
+          MascotSkin.fishHead, MascotSkin.tutorBaoChau]) {
+        expect(MascotSkin.forBuild(skin, enableBeta: false),
+            MascotSkin.originLotusBoy);
+        expect(MascotSkin.forBuild(skin, enableBeta: true), skin);
+      }
+      expect(MascotSkin.forBuild(MascotSkin.in4upSignature, enableBeta: false),
+          MascotSkin.in4upSignature);
+    });
+
+    test('giữ ba bản sen, bỏ Mầm Nắng và bé tóc sen hồng', () {
+      expect(MascotSkin.values, containsAll([
+        MascotSkin.originLotusBoy,
+        MascotSkin.legacyLotusJade,
+        MascotSkin.legacyLotusWater,
+      ]));
+      expect(MascotSkin.values.map((skin) => skin.id),
+          isNot(contains('preview_sunny_v1')));
+      expect(MascotSkin.values.map((skin) => skin.id),
+          isNot(contains('preview_pink_v1')));
+      expect(MascotSkin.originLotusBoy.titleVi, 'Sen ngọc–nước');
+      expect(MascotSkin.fishHead.hasExperimentalRig, isTrue);
+      expect(MascotSkin.fishHead.isHumanPortrait, isFalse);
+    });
+
+    testWidgets('mép mềm chỉ áp dụng cho khung ngực của nhân vật người',
+        (tester) async {
+      final pref = MascotSkinPreference.instance;
+      Widget view(MascotSkin skin) => MaterialApp(home: Scaffold(
+        body: SaraArticulatoryView(
+          rig: ArticulatoryRig7.sil, skinOverride: skin, size: 160),
+      ));
+      await tester.pumpWidget(view(MascotSkin.tutorBaoChau));
+      expect(find.byKey(const Key('mascot-bust-soft-edge')),
+          kMascotFaceToFaceBeta ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(view(MascotSkin.in4upSignature));
+      expect(find.byKey(const Key('mascot-bust-soft-edge')), findsNothing);
+      await pref.setFrame(MascotPortraitFrame.head);
+      await tester.pumpWidget(view(MascotSkin.tutorBaoChau));
+      expect(find.byKey(const Key('mascot-bust-soft-edge')), findsNothing);
+      final transforms = tester.widgetList<Transform>(find.byType(Transform));
+      expect(transforms.any((t) => t.alignment == Alignment.topCenter),
+          kMascotFaceToFaceBeta);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('khung chân dung lưu riêng và không đổi diện mạo', () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        await pref.setSkin(MascotSkin.tutorBaoChau);
+        await pref.setFrame(MascotPortraitFrame.neck);
+        pref.debugReset();
+        pref.load();
+        expect(pref.skin, MascotSkin.forBuild(MascotSkin.tutorBaoChau));
+        expect(pref.frame, kMascotFaceToFaceBeta
+            ? MascotPortraitFrame.neck : MascotPortraitFrame.bust);
+        expect(MascotSkin.in4upSignature.isHumanPortrait, isFalse);
+      } finally {
+        await box.close();
+      }
+    });
+
+    testWidgets('hai bản sen cũ nằm trong cùng nhóm và chọn độc lập',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MascotSkinSelectorCard(enableBetaSkins: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mascot-lotus-variants')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('mascot-lotus-legacy-jade')));
+      await tester.tap(find.byKey(const Key('mascot-lotus-legacy-jade')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.legacyLotusJade);
+      await tester.ensureVisible(find.byKey(const Key('mascot-lotus-legacy-water')));
+      await tester.tap(find.byKey(const Key('mascot-lotus-legacy-water')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.legacyLotusWater);
+      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'mọi diện mạo đều không còn khung viền tròn hay nền hộp tối che chữ, làm mờ hợp lý khi dimmed',
+      (tester) async {
+        for (final skin in MascotSkin.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SaraArticulatoryView(
+                    rig: ArticulatoryRig7.sil,
+                    skinOverride: skin,
+                    dimmed: true,
+                    size: 54,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.byType(ClipOval), findsNothing, reason: skin.name);
+          expect(find.byType(Container), findsNothing, reason: skin.name);
+          final fade = tester.widget<AnimatedOpacity>(
+            find.byType(AnimatedOpacity),
+          );
+          expect(fade.opacity, closeTo(0.52, 0.01), reason: skin.name);
+          expect(tester.takeException(), isNull);
+        }
+
+        // Khi đang xử lý (busy=true) chỉ bật vầng sáng ngọc mềm phía sau đầu, vẫn không cắt ClipOval hay tạo Container.
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SaraArticulatoryView(
+                  rig: ArticulatoryRig7.sil,
+                  skinOverride: MascotSkin.in4upSignature,
+                  busy: true,
+                  size: 54,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(ClipOval), findsNothing);
+        expect(find.byType(Container), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
-  group('i18n 6 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+  group('i18n 7 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
     const sources = <String>[
       'Diện mạo linh vật',
       'Đổi diện mạo linh vật',
@@ -335,6 +502,9 @@ void main() {
       'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
       'Cậu bé tóc sen nước',
       'Cánh sen nước trong suốt phát sáng nhụy vàng',
+      'In4Up Không Nền',
+      'Không nền',
+      'Gọn thoáng không che chữ · búp mũi tên Bồ Đề ngọc vàng & tai nghe kính',
       'Sara Bồ Đề',
       'Đời & Đạo',
       'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',

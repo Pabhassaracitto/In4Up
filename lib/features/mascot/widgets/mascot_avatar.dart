@@ -1,7 +1,7 @@
 // lib/features/mascot/widgets/mascot_avatar.dart
 //
 // Widget chân dung tròn dùng chung cho linh vật Sara / I4U AI Chat, hợp nhất
-// diện mạo 2 mẫu Cậu bé tóc sen với hệ thống khẩu hình 7 kênh (`PLAN-062`):
+// diện mạo các linh vật và gia sư với hệ thống khẩu hình 7 kênh (`PLAN-062`):
 //   - Tự đồng bộ theo `MascotSkinPreference.instance` (hoặc nhận `skinOverride`
 //     khi hiển thị song song 2 mẫu trong bảng chọn diện mạo).
 //   - Khi `TtsLipSyncCoordinator` đang phát giọng đọc thật: lái trực tiếp
@@ -29,7 +29,9 @@ import '../lipsync/domain/sara_expressive_rig.dart';
 import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
+import '../lipsync/widgets/sara_idle_blink_driver.dart';
 import '../mascot_skin_preference.dart';
+import '../mascot_conversation_view.dart';
 
 /// Avatar tròn (hoặc khung Streamer) của linh vật chatbot I4U / Sara.
 class MascotAvatar extends StatefulWidget {
@@ -70,6 +72,7 @@ class _MascotAvatarState extends State<MascotAvatar>
     with SingleTickerProviderStateMixin {
   static const Duration _kFrameStep = Duration(milliseconds: 8);
   static const int _kPreviewCycleMs = 880;
+  static const int _kMaxSettleMs = 200;
 
   static final List<ArticulatoryRig7> _kPreviewKeyframes = <ArticulatoryRig7>[
     rigForViseme(VisemeId.pp),
@@ -79,24 +82,51 @@ class _MascotAvatarState extends State<MascotAvatar>
     rigForViseme(VisemeId.ou),
     rigForViseme(VisemeId.ih),
   ];
+  static const List<VisemeId> _kPreviewIds = <VisemeId>[
+    VisemeId.pp,
+    VisemeId.aa,
+    VisemeId.e,
+    VisemeId.oh,
+    VisemeId.ou,
+    VisemeId.ih,
+  ];
 
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
   SaraExpressivePose _displayPose = SaraExpressivePose.rest;
   Ticker? _ticker;
   Duration? _lastTick;
+  int _settleMs = 0;
+  int _previewIndex = 0;
+  bool _idleBlinkActive = false;
+  bool _depsReady = false;
+  bool _disableAnimations = false;
+  late final SaraIdleBlinkDriver _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
       widget.coordinator ?? TtsLipSyncCoordinator.instance;
 
   bool get _ttsSpeaking => _coord.isActive && !_coord.isPaused;
-  bool get _liveAnimated =>
-      _ttsSpeaking || widget.speaking || widget.listening;
+  bool get _ttsPausedHold => _coord.isActive && _coord.isPaused;
+  bool get _liveAnimated => _ttsSpeaking || widget.speaking || widget.listening;
 
   @override
   void initState() {
     super.initState();
+    _idleBlink = SaraIdleBlinkDriver(
+      onStartPulse: _startIdleBlinkPulse,
+      onCancelPulse: _cancelIdleBlinkPulse,
+    );
+    _idleBlink.attach();
     _coord.addListener(_onCoordinatorChanged);
     _syncTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _depsReady = true;
+    _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _syncIdleBlink();
   }
 
   @override
@@ -109,6 +139,8 @@ class _MascotAvatarState extends State<MascotAvatar>
     }
     if (oldWidget.speaking != widget.speaking ||
         oldWidget.listening != widget.listening ||
+        oldWidget.size != widget.size ||
+        oldWidget.dimmed != widget.dimmed ||
         oldWidget.coordinator != widget.coordinator) {
       _syncTicker();
     }
@@ -117,6 +149,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   @override
   void dispose() {
     _coord.removeListener(_onCoordinatorChanged);
+    _idleBlink.dispose();
     _ticker?.dispose();
     _ticker = null;
     super.dispose();
@@ -128,23 +161,80 @@ class _MascotAvatarState extends State<MascotAvatar>
     setState(() {});
   }
 
+  bool get _canIdleBlink {
+    if (!_depsReady || widget.size < 76.0 || widget.busy || widget.dimmed) {
+      return false;
+    }
+    if (_coord.isActive || widget.speaking || widget.listening) return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil))
+      return false;
+    if (!_displayPose.isRest) return false;
+    return !_disableAnimations;
+  }
+
+  void _syncIdleBlink() {
+    if (!_depsReady || !mounted) return;
+    _idleBlink.sync(_canIdleBlink);
+  }
+
+  void _startIdleBlinkPulse() {
+    if (!mounted || !_canIdleBlink) {
+      _idleBlink.completePulse();
+      return;
+    }
+    _idleBlinkActive = true;
+    _ensureTicker();
+    setState(() {});
+  }
+
+  void _cancelIdleBlinkPulse() {
+    _idleBlinkActive = false;
+    if (!_liveAnimated) _displayPose = SaraExpressivePose.rest;
+  }
+
+  void _ensureTicker() {
+    _ticker ??= createTicker(_onTick);
+    if (!_ticker!.isActive) {
+      _lastTick = null;
+      _ticker!.start();
+    }
+  }
+
   void _syncTicker() {
+    if (_idleBlinkActive && !_liveAnimated && !_coord.isActive) {
+      _ensureTicker();
+      return;
+    }
     if (_liveAnimated) {
-      _ticker ??= createTicker(_onTick);
-      if (!_ticker!.isActive) {
-        _lastTick = null;
-        _ticker!.start();
-      }
+      _settleMs = 0;
+      _idleBlink.sync(false);
+      _ensureTicker();
       return;
     }
 
-    // Khi cả TTS lẫn cờ `speaking`/`listening` đều tắt → dừng Ticker ngay và trả
-    // miệng/tư thế về nghỉ để không chặn `pumpAndSettle()` và giữ 0% CPU.
+    // ADR-0100 D5/D6: pause giữ rig; khi ngừng nói settle CÓ GIỚI HẠN ≤200 ms
+    // về nghỉ thay vì cắt giật cục, sau đó dừng hẳn Ticker (0% CPU khi idle).
+    final restTarget = _ttsPausedHold ? _coord.targetRig : ArticulatoryRig7.sil;
+    if (_ttsPausedHold) {
+      _displayRig = restTarget;
+      _displayPose = SaraExpressivePose.rest;
+      _ticker?.stop();
+      _idleBlink.sync(false);
+      return;
+    }
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil) &&
+        _settleMs < _kMaxSettleMs) {
+      _idleBlink.sync(false);
+      _ensureTicker();
+      return;
+    }
     if (_ticker != null && _ticker!.isActive) {
       _ticker!.stop();
     }
     _displayRig = ArticulatoryRig7.sil;
     _displayPose = SaraExpressivePose.rest;
+    _settleMs = 0;
+    _syncIdleBlink();
   }
 
   void _onTick(Duration elapsed) {
@@ -156,13 +246,36 @@ class _MascotAvatarState extends State<MascotAvatar>
         : (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
 
+    if (_idleBlinkActive) {
+      if (_coord.isActive || widget.speaking || widget.listening) {
+        _idleBlink.sync(false);
+        _idleBlinkActive = false;
+        _syncTicker();
+        return;
+      }
+      final ms = elapsed.inMilliseconds;
+      final pulse = SaraExpressivePose.idleBlinkPulse(ms, offsetMs: 0);
+      _displayPose = SaraExpressivePose.rest.copyWith(blinkAmount: pulse);
+      if (ms >= SaraExpressivePose.idleBlinkDurationMs ||
+          (ms > 170 && pulse <= 0.0)) {
+        _displayPose = SaraExpressivePose.rest;
+        _idleBlinkActive = false;
+        _ticker?.stop();
+        _idleBlink.completePulse();
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+
     if (_ttsSpeaking) {
+      _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
         _displayRig,
         _coord.targetRig,
         dtSec,
       );
     } else if (widget.speaking) {
+      _settleMs = 0;
       final phase =
           (elapsed.inMilliseconds % _kPreviewCycleMs) / _kPreviewCycleMs;
       final total = _kPreviewKeyframes.length;
@@ -171,18 +284,35 @@ class _MascotAvatarState extends State<MascotAvatar>
       final nextIndex = (index + 1) % total;
       final localT = scaled - scaled.floor();
       final smoothT = localT * localT * (3.0 - 2.0 * localT);
-      _displayRig =
-          _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
+      _previewIndex = localT < 0.5 ? index : nextIndex;
+      _displayRig = _kPreviewKeyframes[index]
+          .lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
     } else if (widget.listening) {
+      _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
         _displayRig,
         ArticulatoryRig7.sil,
         dtSec,
       );
     } else {
-      _displayRig = ArticulatoryRig7.sil;
+      _settleMs += (dtSec * 1000.0).round();
+      _displayRig = smoothArticulatoryRigDt(
+        _displayRig,
+        ArticulatoryRig7.sil,
+        dtSec,
+      );
+      if (isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil) ||
+          _settleMs >= _kMaxSettleMs) {
+        _displayRig = ArticulatoryRig7.sil;
+        _displayPose = SaraExpressivePose.rest;
+        _settleMs = 0;
+        _ticker?.stop();
+        if (mounted) setState(() {});
+        _syncIdleBlink();
+        return;
+      }
+      // Trong pha settle chỉ khép cơ miệng, không giữ cử chỉ tay / nghiêng đầu.
       _displayPose = SaraExpressivePose.rest;
-      _ticker?.stop();
       if (mounted) setState(() {});
       return;
     }
@@ -198,6 +328,7 @@ class _MascotAvatarState extends State<MascotAvatar>
       rig: _displayRig,
       elapsedMs: elapsed.inMilliseconds,
       voiceAmplitude: widget.voiceAmplitude,
+      stressLevel: _ttsSpeaking ? _coord.currentStressLevel : 0.0,
     );
 
     if (mounted) setState(() {});
@@ -206,8 +337,28 @@ class _MascotAvatarState extends State<MascotAvatar>
   @override
   Widget build(BuildContext context) {
     final showGestures = widget.showCompanionGestures ?? (widget.size >= 76.0);
+    final showRig = _liveAnimated ||
+        _ttsPausedHold ||
+        !isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil);
+    VisemeId? activeViseme;
+    ArticulatoryMeta? activeMeta;
+    if (_coord.isActive) {
+      final ev = _coord.currentEvent;
+      if (ev.viseme != VisemeId.sil) {
+        activeViseme = ev.viseme;
+        final idx = _coord.currentPhonemeIndex;
+        final list = _coord.phonemes;
+        activeMeta = (idx != null && idx >= 0 && idx < list.length)
+            ? (list[idx].meta ?? ev.meta)
+            : ev.meta;
+      } else {
+        activeViseme = VisemeId.sil;
+      }
+    } else if (widget.speaking && !_ttsSpeaking) {
+      activeViseme = _kPreviewIds[_previewIndex];
+    }
     return SaraArticulatoryView(
-      rig: (_ttsSpeaking || widget.speaking) ? _displayRig : ArticulatoryRig7.sil,
+      rig: showRig ? _displayRig : ArticulatoryRig7.sil,
       mode: SaraArticulatoryMode.front,
       size: widget.size,
       skinOverride: widget.skinOverride,
@@ -216,8 +367,13 @@ class _MascotAvatarState extends State<MascotAvatar>
       showBorder: widget.showBorder,
       circularClip: widget.circularClip,
       borderRadius: widget.borderRadius,
-      pose: _liveAnimated ? _displayPose : SaraExpressivePose.rest,
+      pose: (_liveAnimated || _idleBlinkActive)
+          ? _displayPose
+          : SaraExpressivePose.rest,
       showCompanionGestures: showGestures,
+      viseme: activeViseme,
+      articulation: activeMeta,
+      geometry: _coord.isActive ? _coord.targetGeometry : null,
     );
   }
 }
@@ -228,8 +384,10 @@ class MascotSkinSelectorCard extends StatelessWidget {
     super.key,
     this.compact = false,
     this.onSelected,
+    this.enableBetaSkins = kMascotFaceToFaceBeta,
   });
 
+  final bool enableBetaSkins;
   final bool compact;
   final ValueChanged<MascotSkin>? onSelected;
 
@@ -272,7 +430,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             context.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
+                              'Đổi diện mạo linh vật',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -293,20 +451,72 @@ class MascotSkinSelectorCard extends StatelessWidget {
                     child: _SkinOptionTile(
                       key: const Key('mascot-skin-origin'),
                       skin: MascotSkin.originLotusBoy,
-                      selected: current == MascotSkin.originLotusBoy,
-                      avatarSize: 52,
+                      selected: current == MascotSkin.originLotusBoy ||
+                          current == MascotSkin.legacyLotusJade ||
+                          current == MascotSkin.legacyLotusWater,
+                      avatarSize: 48,
                       onTap: () => _select(MascotSkin.originLotusBoy),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _SkinOptionTile(
-                      key: const Key('mascot-skin-water'),
-                      skin: MascotSkin.waterLotusBoy,
-                      selected: current == MascotSkin.waterLotusBoy,
-                      avatarSize: 52,
-                      onTap: () => _select(MascotSkin.waterLotusBoy),
+                      key: const Key('mascot-skin-in4up'),
+                      skin: MascotSkin.in4upSignature,
+                      selected: current == MascotSkin.in4upSignature || current == MascotSkin.fishHead,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.in4upSignature),
                     ),
+                  ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-fish-variants'),
+                initiallyExpanded: current == MascotSkin.fishHead,
+                title: Text(context.uiText('Dáng cá In4Up')),
+                children: [
+                  _SkinOptionTile(
+                    key: const Key('mascot-fish-head'),
+                    skin: MascotSkin.fishHead,
+                    selected: current == MascotSkin.fishHead,
+                    avatarSize: 44,
+                    onTap: () => _select(MascotSkin.fishHead),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(context.uiText('Đầu chính diện · chuyển động thử nghiệm'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-lotus-variants'),
+                initiallyExpanded: current == MascotSkin.legacyLotusJade ||
+                    current == MascotSkin.legacyLotusWater,
+                title: Text(context.uiText('Phiên bản sen')),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SkinOptionTile(
+                          key: const Key('mascot-lotus-legacy-jade'),
+                          skin: MascotSkin.legacyLotusJade,
+                          selected: current == MascotSkin.legacyLotusJade,
+                          avatarSize: 44,
+                          onTap: () => _select(MascotSkin.legacyLotusJade),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SkinOptionTile(
+                          key: const Key('mascot-lotus-legacy-water'),
+                          skin: MascotSkin.legacyLotusWater,
+                          selected: current == MascotSkin.legacyLotusWater,
+                          avatarSize: 44,
+                          onTap: () => _select(MascotSkin.legacyLotusWater),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -324,11 +534,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Bốn mẫu ấm giữ NGUYÊN một hàng. Thử lưới 2×2 cho chữ rộng hơn thì
-              // thẻ cao thêm 121 dp và tràn khung 62 dp (CI bắt được:
-              // RenderFlex overflowed by 62 pixels). Thẻ chỉ còn ~59 dp dư nên
-              // không gánh nổi hàng thứ hai; hạ ảnh 48→44 để bốn ô thở hơn
-              // theo chiều ngang mà chiều cao lại giảm nhẹ.
+              // Hai nhân vật người dùng chung tỷ lệ và hàng chọn.
               Row(
                 children: [
                   Expanded(
@@ -350,34 +556,106 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       onTap: () => _select(MascotSkin.mittaBodhiBoy),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
-                      key: const Key('mascot-skin-bodhi-sprout'),
-                      skin: MascotSkin.sunnyBodhiSprout,
-                      selected: current == MascotSkin.sunnyBodhiSprout,
-                      avatarSize: 44,
-                      onTap: () => _select(MascotSkin.sunnyBodhiSprout),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
-                      key: const Key('mascot-skin-kalyana-kid'),
-                      skin: MascotSkin.kalyanaLotusKid,
-                      selected: current == MascotSkin.kalyanaLotusKid,
-                      avatarSize: 44,
-                      onTap: () => _select(MascotSkin.kalyanaLotusKid),
-                    ),
+                ],
+              ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-extra-humans'),
+                initiallyExpanded: current.isConceptPreview && current.isHumanPortrait,
+                title: Text(context.uiText('Gia sư trong preview')),
+                children: [
+                  _PreviewSkinGrid(
+                    skins: MascotSkin.values.where((skin) =>
+                        skin.isConceptPreview && skin.isHumanPortrait).toList(),
+                    current: current,
+                    onSelected: _select,
                   ),
                 ],
               ),
+              if (enableBetaSkins) ExpansionTile(
+                key: const Key('mascot-extra-mascots'),
+                initiallyExpanded: current.isConceptPreview && !current.isHumanPortrait && current != MascotSkin.fishHead,
+                title: Text(context.uiText('Linh vật trong preview')),
+                children: [
+                  _PreviewSkinGrid(
+                    skins: MascotSkin.values.where((skin) =>
+                        skin.isConceptPreview && !skin.isHumanPortrait && skin != MascotSkin.fishHead).toList(),
+                    current: current,
+                    onSelected: _select,
+                  ),
+                ],
+              ),
+              if (enableBetaSkins && current.hasExperimentalRig)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(context.uiText('Chuyển động thử nghiệm · chưa kiểm tra trên thiết bị'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ),
+              if (enableBetaSkins && current.isStaticPreview)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(context.uiText('Ảnh tĩnh · chưa hiệu chỉnh chuyển động miệng'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ),
+              if (enableBetaSkins && current.isHumanPortrait) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                  child: Text(context.uiText('Khung chân dung'),
+                      style: const TextStyle(color: Colors.white70)),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final frame in MascotPortraitFrame.values)
+                      ChoiceChip(
+                        label: Text(context.uiText(switch (frame) {
+                          MascotPortraitFrame.head => 'Chỉ đầu',
+                          MascotPortraitFrame.neck => 'Đầu & cổ',
+                          MascotPortraitFrame.bust => 'Đầu & ngực',
+                        })),
+                        selected: MascotSkinPreference.instance.frame == frame,
+                        onSelected: (_) => unawaited(
+                          MascotSkinPreference.instance.setFrame(frame)),
+                      ),
+                  ],
+                ),
+                Text(context.uiText('Khung thu phóng minh họa; cần kiểm tra từng chân dung.'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
             ],
           ),
         );
       },
     );
   }
+}
+
+class _PreviewSkinGrid extends StatelessWidget {
+  const _PreviewSkinGrid({required this.skins, required this.current,
+      required this.onSelected});
+  final List<MascotSkin> skins;
+  final MascotSkin current;
+  final ValueChanged<MascotSkin> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < skins.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            Expanded(child: _SkinOptionTile(
+              key: ValueKey('preview-skin-${skins[i].id}'),
+              skin: skins[i], selected: current == skins[i], avatarSize: 44,
+              onTap: () => onSelected(skins[i]))),
+            const SizedBox(width: 8),
+            Expanded(child: i + 1 < skins.length ? _SkinOptionTile(
+              key: ValueKey('preview-skin-${skins[i + 1].id}'),
+              skin: skins[i + 1], selected: current == skins[i + 1], avatarSize: 44,
+              onTap: () => onSelected(skins[i + 1])) : const SizedBox()),
+          ]),
+        ),
+    ],
+  );
 }
 
 class _SkinOptionTile extends StatelessWidget {
@@ -430,10 +708,14 @@ class _SkinOptionTile extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    MascotAvatar(
-                      size: avatarSize,
-                      skinOverride: skin,
-                      busy: selected,
+                    // Selector thumbnails are static: opening the picker must
+                    // not start a lip-sync ticker for every candidate.
+                    Image.asset(
+                      skin.assetPath,
+                      width: avatarSize,
+                      height: avatarSize,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
                     ),
                     if (selected)
                       Positioned(
@@ -475,7 +757,8 @@ class _SkinOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(999),
@@ -546,7 +829,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                           const SizedBox(height: 3),
                           Text(
                             sheetContext.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
+                              'Đổi diện mạo linh vật',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -572,10 +855,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                   ],
                 ),
                 const SizedBox(height: 14),
-                MascotSkinSelectorCard(
-                  compact: true,
-                  onSelected: (_) => Navigator.of(sheetContext).pop(),
-                ),
+                const MascotSkinSelectorCard(compact: true),
               ],
             ),
           ),

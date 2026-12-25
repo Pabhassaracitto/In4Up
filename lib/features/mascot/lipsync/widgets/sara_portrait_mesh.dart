@@ -28,6 +28,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../mascot_skin_preference.dart';
+import '../../mascot_conversation_view.dart' show kMascotFaceToFaceBeta;
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
 
@@ -74,7 +75,7 @@ class MascotPortraitImageCache extends ChangeNotifier {
     if (_images.containsKey(skin) || _streams.containsKey(skin)) return;
     try {
       final provider = AssetImage(
-        skin.assetPath,
+        skin.portraitAssetPath,
         bundle: DefaultAssetBundle.of(context),
       );
       final stream = provider.resolve(createLocalImageConfiguration(context));
@@ -121,6 +122,7 @@ class MascotPortraitImageCache extends ChangeNotifier {
 ///   * [apertureHeight]: độ mở dọc thực tế tại tâm môi (px).
 class SaraPortraitMeshGeometry {
   final ui.Vertices vertices;
+  final List<Offset> positions;
   final Path mouthAperturePath;
   final List<Offset> upperLipPoints;
   final List<Offset> lowerLipPoints;
@@ -130,6 +132,7 @@ class SaraPortraitMeshGeometry {
 
   const SaraPortraitMeshGeometry({
     required this.vertices,
+    required this.positions,
     required this.mouthAperturePath,
     required this.upperLipPoints,
     required this.lowerLipPoints,
@@ -142,6 +145,22 @@ class SaraPortraitMeshGeometry {
   static const int kMouthLeftCol = 5;
   static const int kMouthCenterCol = 10;
   static const int kMouthRightCol = 15;
+
+  /// ADR-0100 D6: hệ số bám rãnh môi trên (nhân trung dưới / viền môi trên).
+  @visibleForTesting
+  static const double upperPhiltrumFollow = 0.18;
+  @visibleForTesting
+  static const double upperVermilionFollow = 0.72;
+
+  /// Độ lệch nhẹ trái/phải của chân mày trong [0.98..1.02] theo trọng số 2 mắt.
+  @visibleForTesting
+  static double browLiftAsymmetry(double leftEyeW, double rightEyeW) {
+    final denom = leftEyeW + rightEyeW;
+    if (denom <= 1e-6) return 1.0;
+    return ((leftEyeW * 1.02 + rightEyeW * 0.98) / denom)
+        .clamp(0.98, 1.02)
+        .toDouble();
+  }
 
   // Các hàng từ đỉnh đầu xuống đáy ảnh:
   //   0..8  : nửa trên khuôn mặt đến sát mép môi trên (9 hàng đỉnh)
@@ -220,7 +239,13 @@ class SaraPortraitMeshGeometry {
     uCols[kMouthLeftCol] = mLeft;
     for (var c = kMouthLeftCol + 1; c < kMouthRightCol; c++) {
       final frac = (c - kMouthLeftCol) / (kMouthRightCol - kMouthLeftCol);
-      uCols[c] = mLeft + mWidth * frac;
+      // A.7 B2 (chia cột theo cosin): dồn điểm về hai khóe — nơi vòm môi cong
+      // gắt nhất; trước đây chia đều nên khóe lại là chỗ THƯA điểm nhất (góc V).
+      // Ánh xạ cosin giữ nguyên hai đầu (frac 0/1) và tâm miệng (frac 0.5) ⇒
+      // cột khóe 5/15 và cột tâm 10 đứng yên — bề rộng miệng & độ mở tâm không
+      // đổi (không ảnh hưởng test aa/ou/e/pp), chỉ mịn đường cong ở hai khóe.
+      final cosFrac = (1.0 - math.cos(math.pi * frac)) * 0.5;
+      uCols[c] = mLeft + mWidth * cosFrac;
     }
     uCols[kMouthRightCol] = mRight;
     uCols[16] = mRight + 0.030;
@@ -231,30 +256,52 @@ class SaraPortraitMeshGeometry {
 
     // 2. Tính độ mở hàm sinh học, chu môi, bè môi & ép môi từ ArticulatoryRig7.
     final rawOpen = (rig.jawOpen * (1.0 - rig.lipPress)).clamp(0.0, 1.0);
-    // Âm răng–môi /f, v/ giữ khe hở mảnh để lộ mép răng cửa trên chạm môi dưới.
-    final biteSlit = rig.lipBite >= 0.30 ? 0.17 * rig.lipBite : 0.0;
+    // Âm răng–môi /f, v/: mở khe hẹp vừa đủ để rìa răng cửa trên chạm nhẹ vào
+    // mép/mặt trong môi dưới, KHÔNG hếch/cong môi trên lộ răng quá nhiều.
+    final biteSlit = 0.18 * rig.lipBite;
     final effectiveOpen = math.max(rawOpen, biteSlit).clamp(0.0, 1.0);
+    final pressAmount = (1.0 - effectiveOpen * 5.0).clamp(0.0, 1.0) *
+        rig.lipPress.clamp(0.0, 1.0);
 
-    // Chiều cao mở miệng tối đa tỷ lệ thuận tự nhiên với bề rộng miệng thật của từng nhân vật.
-    final maxOpenNorm = mWidth * 0.44;
+    // Độ mở hàm tự nhiên ở /ɑː/: rõ khoang miệng & vị trí lưỡi nhưng không cường điệu.
+    final maxOpenNorm = mWidth * 0.48;
     final apertureNorm = maxOpenNorm * effectiveOpen;
-    final openBlend = (effectiveOpen * 3.2).clamp(0.0, 1.0);
+    // Chỉ vén nhẹ môi trên khi bè khóe (/iː, e/); ở /f, v/ giữ môi trên tự nhiên
+    // (không cong/hếch môi trên).
+    final smileUpperLift = mWidth *
+        ((kMascotFaceToFaceBeta ? 0.065 : 0.092) * rig.lipSpread +
+            0.015 * rig.lipBite) *
+        (1.0 - rig.lipRound);
+    final openBlend =
+        ((effectiveOpen + 0.35 * rig.lipSpread) * 3.0).clamp(0.0, 1.0);
 
-    // Hệ số co giãn ngang quanh tâm miệng (chu tròn 'O/U' vs căng rộng 'E/I').
+    // Hệ số co giãn ngang CHỈ TRÊN ĐÔI MÔI:
+    //   - Chu tròn '/uː, o/' thu gọn tròn đều (-41%) tạo khẩu độ nhỏ tròn đặc trưng;
+    //   - Bè khóe '/iː, e, s, t/' kéo nhẹ hai khóe sang ngang (+20%);
+    //   - Mím môi '/p, b, m/' thu gọn nhẹ (-10%) và há '/ɑː/' giữ tự nhiên (-4%).
     final horizMouthScale = 1.0 -
-        0.31 * rig.lipRound +
-        0.14 * rig.lipSpread +
-        0.04 * rig.lipPress +
-        0.04 * pose.cheekGlow;
+        0.41 * rig.lipRound +
+        0.20 * rig.lipSpread -
+        0.10 * pressAmount -
+        0.04 * rawOpen * (1.0 - rig.lipSpread) +
+        0.02 * pose.cheekGlow;
 
-    // Khi chu môi hoặc há rộng, hai khóe cười nhếch cao trên ảnh tĩnh hạ nhẹ về vị trí tự nhiên.
+    // Điều tiết độ nhếch khóe môi (chỉ ở hàng 8..11):
+    //   - Chu tròn '/uː/' hạ mạnh khóe cười (0.82) để xóa dáng môi bẹt ngang;
+    //   - Bè khóe '/iː/' nâng rất nhẹ khóe (-0.14), tránh nét cười gắt.
     final cornerRelaxNorm = skin.mouthCornerLiftY *
-        (0.65 * rig.lipRound + 0.38 * effectiveOpen - 0.22 * rig.lipSpread)
-            .clamp(0.0, 0.85);
+        (0.82 * rig.lipRound +
+                0.34 * effectiveOpen +
+                0.40 * pressAmount -
+                (kMascotFaceToFaceBeta ? 0.14 : 0.24) * rig.lipSpread)
+            .clamp(-0.22, 0.92);
 
     final eyeCy = skin.eyeCenterY;
     final eyeH = skin.eyeHeightRatio;
-    final eyeBottomY = eyeCy + eyeH * 0.46;
+    // Khóa biên dưới hốc mắt ở 0.54 * eyeH (nằm hẳn dưới bờ mi dưới của các mẫu
+    // mắt to như 09 In4Up) để cử động môi không bao giờ kéo méo tròng mắt.
+    final eyeBottomY =
+        (eyeCy + eyeH * 0.54).clamp(0.0, mCy - skin.mouthCornerLiftY - 0.036);
     final chinY = skin.chinBottomY;
     final jawLockY = skin.jawBottomLockY;
 
@@ -277,119 +324,153 @@ class SaraPortraitMeshGeometry {
 
       // Biên dạng vòm môi trên & lòng thuyền môi dưới bo tròn mềm ở hai khóe (Pixar taper).
       final envUpper = inMouth
-          ? math.pow(1.0 - tSq, 1.25).toDouble() *
+          ? math.pow(1.0 - tSq, 0.95).toDouble() *
               (1.0 - 0.10 * math.exp(-tSq * 20.0))
           : 0.0;
-      final envLower =
-          inMouth ? math.pow(1.0 - tSq, 1.08).toDouble() : 0.0;
+      final envLower = inMouth ? math.pow(1.0 - tSq, 0.82).toDouble() : 0.0;
 
-      // Dịch nhẹ UV ra khỏi vệt tối khe môi khi mở miệng để vành môi thật mịn màng.
-      final uvInset = inMouth ? (0.0028 * openBlend * (1.0 - tSq)) : 0.0;
+      // Dịch nhẹ UV ra khỏi vệt tối khe môi khi mở miệng hoặc cuộn nhẹ vào phần
+      // thịt môi hồng khi mím chặt /p, b, m/ (tránh trượt lên viền sáng trên môi).
+      final uvInset = inMouth
+          ? ((0.0028 * openBlend + 0.0022 * pressAmount) * (1.0 - tSq))
+          : 0.0;
 
-      // Trọng số ảnh hưởng theo trục X cho cằm–má và cho hai mắt/lông mày.
-      final jawWeightX = math.exp(
-        -math.pow((u - mCx) / skin.jawCheekRx, 2) * 1.65,
-      );
-      final leftEyeDx = (u - skin.eyeLeftCx) / (skin.eyeWidthRatio * 0.68);
-      final rightEyeDx = (u - skin.eyeRightCx) / (skin.eyeWidthRatio * 0.68);
-      final leftEyeW = math.exp(-leftEyeDx * leftEyeDx * 1.35);
-      final rightEyeW = math.exp(-rightEyeDx * rightEyeDx * 1.35);
-      final eyeWeightX = math.max(leftEyeW, rightEyeW);
+      // Trọng số ngang CÓ GIÁ ĐỠ HỮU HẠN (compact support = 0.0 tuyệt đối ngoài
+      // vùng môi / cằm) — triệt tiêu hoàn toàn hiện tượng co bóp tóc, tai nghe
+      // hoặc hóp má bất thường khi đọc /i/ và /u/.
+      final absT = (u - mCx).abs() / mHalfW;
+      final lipHorizW = absT <= 1.0
+          ? 1.0
+          : (absT < 1.32
+              ? 0.5 * (1.0 + math.cos(math.pi * ((absT - 1.0) / 0.32)))
+              : 0.0);
+
+      final sJaw = ((u - mCx).abs() / skin.jawCheekRx).clamp(0.0, 1.0);
+      final oneMinusSJawSq = 1.0 - sJaw * sJaw;
+      final jawWeightX = oneMinusSJawSq * oneMinusSJawSq;
 
       // Tọa độ V gốc (texture space) cho cả 17 hàng đỉnh ở cột c:
       final vRest = Float64List(_kVertexRows);
       vRest[0] = 0.0;
       vRest[1] = math.min(0.22, eyeCy - eyeH * 1.65);
-      vRest[2] = eyeCy - eyeH * 1.05; // Lông mày
+      vRest[2] = eyeCy - eyeH * 1.05; // Chân mày
       vRest[3] = eyeCy - eyeH * 0.48; // Mí mắt trên
       vRest[4] = eyeCy; // Tâm mắt
-      vRest[5] = eyeBottomY; // Mí mắt dưới (khóa biến dạng miệng)
-      vRest[6] = eyeBottomY + (vSeam - eyeBottomY) * 0.32; // Sống mũi / gò má
-      vRest[7] = eyeBottomY + (vSeam - eyeBottomY) * 0.62; // Nhân trung
-      vRest[8] = eyeBottomY + (vSeam - eyeBottomY) * 0.85; // Viền môi trên
-      vRest[_kUpperSeamRowIdx] = vSeam - uvInset; // Mép rãnh môi trên
-      vRest[_kLowerSeamRowIdx] = vSeam + uvInset; // Mép rãnh môi dưới
+      vRest[5] = eyeBottomY; // Bờ dưới hốc mắt (tường lửa cố định dy=0, dx=0)
+      vRest[6] = eyeBottomY +
+          (vSeam - eyeBottomY) * 0.38; // Gò má trên (tường lửa cố định)
+      vRest[7] = eyeBottomY + (vSeam - eyeBottomY) * 0.66; // Nhân trung dưới
+      vRest[8] = eyeBottomY + (vSeam - eyeBottomY) * 0.86; // Viền môi trên
+      vRest[_kUpperSeamRowIdx] =
+          vSeam; // Mép rãnh môi trên (khít 0 px khi sil/pp)
+      vRest[_kLowerSeamRowIdx] =
+          vSeam; // Mép rãnh môi dưới (khít 0 px khi sil/pp)
       vRest[11] = vSeam + (chinY - vSeam) * 0.22; // Đệm môi dưới
       vRest[12] = vSeam + (chinY - vSeam) * 0.52; // Rãnh dưới môi
       vRest[13] = vSeam + (chinY - vSeam) * 0.82; // Bầu cằm 3D
       vRest[14] = chinY; // Đáy cằm 3D
-      vRest[15] = jawLockY; // Khoảng tối đệm dưới cằm (khóa dy = 0)
+      vRest[15] = jawLockY; // Khoảng khóa cổ dưới cằm (dy = 0)
       vRest[16] = 1.0;
 
-      // Độ mở dọc tại mép rãnh trên & rãnh dưới ở cột c:
-      final dyUpperSeam = -0.22 * apertureNorm * envUpper;
-      final dyLowerSeam = 0.78 * apertureNorm * envLower;
-      final chinDropCenter = 0.78 * apertureNorm;
+      // Độ trôi nhẹ tại khóe miệng tắt về 0.0 ngay sát ngoài khóe (absT >= 1.32).
+      final tRawSq = absT * absT;
+      final cornerW = absT <= 1.0
+          ? math.pow(tRawSq, 1.6).toDouble()
+          : (absT < 1.32
+              ? 0.5 * (1.0 + math.cos(math.pi * ((absT - 1.0) / 0.32)))
+              : 0.0);
+      final dyCorner = apertureNorm * 0.14 * cornerW;
 
-      // Độ ép cuộn hai vành môi khi phát âm /p, b, m/ (PP) hoặc cắn nhẹ môi dưới /f, v/ (FF).
-      final pressAmount =
-          effectiveOpen < 0.08 ? rig.lipPress.clamp(0.0, 1.0) : 0.0;
-      final biteTuck = rig.lipBite >= 0.30 ? 0.004 * rig.lipBite : 0.0;
+      // Đệm chu tròn 3D (/uː, o/): biên dạng vòm tròn đều thu gọn khẩu độ chữ O.
+      final roundBell = inMouth ? math.pow(1.0 - tSq, 0.78).toDouble() : 0.0;
+      final roundUpperArch =
+          mWidth * 0.036 * rig.lipRound * (1.0 - pressAmount) * roundBell;
+      final roundLowerCushion =
+          mWidth * 0.044 * rig.lipRound * (1.0 - pressAmount) * roundBell;
+
+      // Đưa mép môi dưới nâng nhẹ chạm vào rìa răng cửa hàm trên ở /f, v/ (lipBite)
+      // một cách tự nhiên, không hở răng nhiều hay cong môi gượng.
+      // Beta's softer spread lift also affects /f/; keep a narrow opening
+      // without changing the established non-beta mouth geometry.
+      final biteTuck = mWidth *
+          (kMascotFaceToFaceBeta ? 0.064 : 0.068) * rig.lipBite;
+      final dyPressSeam = mWidth * 0.022 * pressAmount * envLower;
+
+      final dyUpperSeam =
+          -(0.22 * apertureNorm + smileUpperLift + roundUpperArch) * envUpper +
+              dyPressSeam +
+              dyCorner;
+      final dyLowerSeam = (0.78 * apertureNorm + roundLowerCushion) * envLower +
+          dyPressSeam +
+          dyCorner;
+      final chinDropCenter = 0.78 * apertureNorm +
+          mWidth * 0.038 * rig.lipRound * (1.0 - pressAmount);
+      final chinPressLift = mWidth * 0.038 * pressAmount;
 
       for (var r = 0; r < _kVertexRows; r++) {
         final v0 = vRest[r];
         var dx = 0.0;
         var dy = 0.0;
 
-        // A. Biểu cảm lông mày & mí mắt trên (nhướn mày theo trọng âm + chớp mắt mượt).
-        if (r == 2) {
-          final asym = u < 0.5 ? 1.08 : 0.92;
-          dy -= 0.013 * pose.browLift * asym * eyeWeightX;
-          dy += 0.004 * pose.blinkAmount * eyeWeightX;
-        } else if (r == 3 && pose.blinkAmount > 0.005) {
-          // Kéo nhẹ mí trên 3D xuống theo nhịp chớp mắt sinh học.
-          dy += eyeH * 0.52 * pose.blinkAmount * eyeWeightX;
-        }
+        // Hàng 0..6 (tóc mái, trán, chân mày, mắt, gò má trên) giữ NGUYÊN 100%
+        // để tuyệt đối không kéo nhíu chân mày hay làm phập phồng lọn tóc mái
+        // theo chu kỳ chớp mắt / nhấn giọng (chớp mắt vẽ riêng bằng lớp mí 3D).
 
-        // B. Biến dạng vùng miệng – môi – má – cằm 3D (chỉ từ hàng 7..14).
+        // Biến dạng vùng môi – cằm 3D (hàng 7..14; co giãn ngang CHỈ ở vành môi 8..11).
         if (r >= 7 && r <= 14) {
-          final distU = (u - mCx) / (mWidth * 0.94);
-          final distV = (v0 - vSeam) / (mWidth * 0.72);
-          final perioralW =
-              math.exp(-(distU * distU * 0.82 + distV * distV * 1.12));
+          final lipVertW = (r == _kUpperSeamRowIdx || r == _kLowerSeamRowIdx)
+              ? 1.0
+              : ((r == 8 || r == 11) ? 0.68 : 0.0);
+          final lipOnlyW = lipHorizW * lipVertW;
 
-          // Co/giãn ngang (chu mỏ tròn 3D hoặc căng khóe cười).
-          dx += (u - mCx) * (horizMouthScale - 1.0) * perioralW;
-
-          // Hạ nhẹ khóe cười tĩnh khi chu môi 'O/U' hoặc mở hàm lớn.
-          final cornerZone = (tSq * perioralW).clamp(0.0, 1.0);
-          dy += cornerRelaxNorm * cornerZone;
+          if (lipOnlyW > 0.0) {
+            // Co/giãn ngang khu trú thuần trên vành môi (má, tóc, mắt giữ nguyên 100%).
+            dx += (u - mCx) * (horizMouthScale - 1.0) * lipOnlyW;
+            // Điều tiết độ cao khóe môi khi chu tròn 'O/U', mím môi hoặc bè khóe 'I/E'.
+            dy += cornerRelaxNorm * (tSq * lipOnlyW).clamp(0.0, 1.0);
+          }
 
           // Dịch chuyển dọc theo từng lớp giải phẫu môi trên / rãnh miệng / môi dưới / cằm:
           if (r == 7) {
-            dy += dyUpperSeam * 0.25;
+            // ADR-0100 D6: nhân trung dưới gần như neo (0.18), viền môi trên
+            // bám sát rãnh (0.72 < 1.0) để không gấp nếp lưới khi há lớn.
+            dy += dyUpperSeam * upperPhiltrumFollow;
           } else if (r == 8) {
-            dy += dyUpperSeam * 0.65 + 0.0042 * pressAmount * envUpper;
+            dy += dyUpperSeam * upperVermilionFollow +
+                mWidth * 0.048 * pressAmount * envUpper;
           } else if (r == _kUpperSeamRowIdx) {
             dy += dyUpperSeam;
           } else if (r == _kLowerSeamRowIdx) {
             dy += dyLowerSeam - biteTuck * envLower;
             if (biteTuck > 0) {
-              dx -= (u - mCx) * 0.06 * rig.lipBite * envLower;
+              dx -= (u - mCx) * 0.10 * rig.lipBite * envLower;
             }
           } else if (r == 11) {
-            // Đệm môi dưới nối mượt giữa lòng môi mở và cằm hạ.
+            // Đệm môi dưới nối mượt giữa lòng môi mở và cằm hạ (hoặc ép lên khi mím môi).
             final lipFollow = inMouth
                 ? (dyLowerSeam * 0.82)
                 : (chinDropCenter * 0.58 * jawWeightX);
             dy += lipFollow -
-                0.0050 * pressAmount * envLower -
-                biteTuck * 0.7 * envLower;
+                mWidth * 0.055 * pressAmount * envLower -
+                biteTuck * 0.78 * envLower;
           } else if (r == 12) {
-            dy += chinDropCenter * 0.55 * jawWeightX;
+            dy += (chinDropCenter * 0.55 - chinPressLift) * jawWeightX;
           } else if (r == 13) {
-            dy += chinDropCenter * 0.46 * jawWeightX;
+            dy += (chinDropCenter * 0.46 - chinPressLift * 0.65) * jawWeightX;
           } else if (r == 14) {
             // Đỉnh đáy cằm 3D hạ thật theo xương hàm dưới!
-            dy += chinDropCenter * 0.38 * jawWeightX;
+            dy += (chinDropCenter * 0.38 - chinPressLift * 0.30) * jawWeightX;
           }
         }
 
         final idx2 = (r * _kStride + c) * 2;
+        final vTex = r == _kUpperSeamRowIdx
+            ? (v0 - uvInset)
+            : (r == _kLowerSeamRowIdx ? (v0 + uvInset) : v0);
         positions[idx2] = ((u + dx).clamp(0.0, 1.0)) * w;
         positions[idx2 + 1] = ((v0 + dy).clamp(0.0, 1.0)) * h;
         texCoords[idx2] = u * imageWidth;
-        texCoords[idx2 + 1] = v0 * imageHeight;
+        texCoords[idx2 + 1] = vTex * imageHeight;
       }
     }
 
@@ -403,17 +484,10 @@ class SaraPortraitMeshGeometry {
       lowerPts.add(Offset(positions[loIdx], positions[loIdx + 1]));
     }
 
-    final aperturePath = Path();
-    if (upperPts.isNotEmpty) {
-      aperturePath.moveTo(upperPts.first.dx, upperPts.first.dy);
-      for (var i = 1; i < upperPts.length; i++) {
-        aperturePath.lineTo(upperPts[i].dx, upperPts[i].dy);
-      }
-      for (var i = lowerPts.length - 2; i >= 0; i--) {
-        aperturePath.lineTo(lowerPts[i].dx, lowerPts[i].dy);
-      }
-      aperturePath.close();
-    }
+    // ADR-0100 D6: spline Catmull–Rom khép kín ĐỐI XỨNG qua cả hai khóe môi
+    // (bản cũ bắt đầu ở midpoint trái nhưng kết thúc ở đỉnh trái ⇒ ăn mất khóe
+    // phải / lệch biên trái–phải). `upperPts` / `lowerPts` giữ nguyên thứ tự.
+    final aperturePath = buildSymmetricAperturePath(upperPts, lowerPts);
 
     final centerUp = upperPts[kMouthCenterCol - kMouthLeftCol];
     final centerLo = lowerPts[kMouthCenterCol - kMouthLeftCol];
@@ -427,8 +501,15 @@ class SaraPortraitMeshGeometry {
       indices: _sharedIndices,
     );
 
+    final pointPositions = List<Offset>.generate(
+      _kVertexRows * _kStride,
+      (i) => Offset(positions[i * 2], positions[i * 2 + 1]),
+      growable: false,
+    );
+
     return SaraPortraitMeshGeometry(
       vertices: vertices,
+      positions: pointPositions,
       mouthAperturePath: aperturePath,
       upperLipPoints: upperPts,
       lowerLipPoints: lowerPts,
@@ -440,4 +521,75 @@ class SaraPortraitMeshGeometry {
       ),
     );
   }
+}
+
+/// Dựng `Path` khoang miệng khép kín đi QUA mọi đỉnh rãnh (gồm cả hai khóe môi
+/// `upper.first` == trái và `upper.last` == phải) bằng Catmull–Rom chuyển cubic
+/// Bézier với tiếp tuyến đầu/cuối nhân bản đối xứng (ADR-0100 D6).
+///
+/// [pad] > 0 đẩy dãy trên lên trên & dãy dưới xuống dưới cùng một hệ số hai phía
+/// (dùng cho lớp clip khoang miệng chồng lấn nhẹ dưới vành môi thật).
+Path buildSymmetricAperturePath(
+  List<Offset> upper,
+  List<Offset> lower, {
+  double pad = 0.0,
+}) {
+  final path = Path();
+  if (upper.isEmpty || lower.isEmpty) return path;
+  if (upper.length < 2 || lower.length < 2) {
+    path.moveTo(upper.first.dx, upper.first.dy - pad);
+    for (final p in upper.skip(1)) {
+      path.lineTo(p.dx, p.dy - pad);
+    }
+    for (final p in lower.reversed) {
+      path.lineTo(p.dx, p.dy + pad);
+    }
+    path.close();
+    return path;
+  }
+
+  List<Offset> shift(List<Offset> pts, double sign) {
+    if (pad == 0.0) return pts;
+    final n = pts.length;
+    return <Offset>[
+      for (var i = 0; i < n; i++)
+        Offset(
+          pts[i].dx,
+          pts[i].dy + sign * pad * ((i == 0 || i == n - 1) ? 0.35 : 1.0),
+        ),
+    ];
+  }
+
+  void emitOpenChain(List<Offset> p, {required bool moveToStart}) {
+    final n = p.length;
+    if (moveToStart) path.moveTo(p[0].dx, p[0].dy);
+    for (var i = 0; i < n - 1; i++) {
+      final p0 = i > 0 ? p[i - 1] : p[0];
+      final p1 = p[i];
+      final p2 = p[i + 1];
+      final p3 = i + 2 < n ? p[i + 2] : p[n - 1];
+      final c1 = Offset(
+        p1.dx + (p2.dx - p0.dx) / 6.0,
+        p1.dy + (p2.dy - p0.dy) / 6.0,
+      );
+      final c2 = Offset(
+        p2.dx - (p3.dx - p1.dx) / 6.0,
+        p2.dy - (p3.dy - p1.dy) / 6.0,
+      );
+      path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
+    }
+  }
+
+  final up = shift(upper, -1.0);
+  final down = shift(lower.reversed.toList(), 1.0);
+  // Đi từ khóe trái → khóe phải theo môi trên, rồi khóe phải → khóe trái theo
+  // môi dưới; `close()` nối đúng về khóe trái (trùng `down.last` khi khe khít).
+  emitOpenChain(up, moveToStart: true);
+  if ((up.last.dx - down.first.dx).abs() > 1e-6 ||
+      (up.last.dy - down.first.dy).abs() > 1e-6) {
+    path.lineTo(down.first.dx, down.first.dy);
+  }
+  emitOpenChain(down, moveToStart: false);
+  path.close();
+  return path;
 }

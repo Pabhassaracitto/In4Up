@@ -1,0 +1,58 @@
+{
+  "_ghi_chu": [
+    "Bảng hiệu chỉnh BIÊN TẬP cho build_icon_assets.py — tự soạn trong repo,",
+    "không trích xuất từ dataset bên ngoài nào (không ràng buộc giấy phép).",
+    "Sửa các ca mà proxy ngoại cảm Lancaster hoặc POS trội WordNet cho kết",
+    "quả sai rõ ràng so với hành vi sản phẩm (bộ vàng iconize_engine_golden).",
+    "Mỗi nhóm có lý do; thêm ca mới phải kèm lý do tương tự.",
+    "pos: ép từ loại trội. conc_raw: ép điểm thô (thang 0-5, TRƯỚC rescale)."
+  ],
+  "_ly_do_pos": {
+    "kiss/walk": "SemCor gần hòa danh-động; sản phẩm coi là hành động → giữ chữ (hợp đồng test bridge: kiss chỉ mở icon qua posHint NOUN).",
+    "train/fire/ring": "SemCor nghiêng động từ nhưng nghĩa phổ thông trong câu đơn giản là danh từ cụ thể (tàu/lửa/nhẫn) — bộ vàng yêu cầu icon.",
+    "mau_sac": "red/blue/... có sense danh từ (tên màu) nhưng cách dùng chủ đạo là tính từ; index v2-nguồn không cấp key ADJ → giữ chữ (khớp hành vi cũ: 'old red car' chỉ icon car)."
+  },
+  "_ly_do_conc_raw": {
+    "heart": "Nội quan (interoceptive 3.61) bị proxy ngoại cảm loại — nhưng là danh từ bộ phận cơ thể cụ thể, bộ vàng yêu cầu icon; đặt 4.3 (stored 4.5).",
+    "tu_thoi_gian": "day/morning/summer/winter/spring/autumn điểm visual cao (ánh sáng/cảnh mùa) nhưng là khái niệm thời gian — giữ chữ. Riêng 'night' giữ nguyên: điểm Lancaster 4.75 vượt trội và bộ vàng yêu cầu icon.",
+    "so_dem": "one..ten điểm visual cao (nhìn chữ số) nhưng là lượng từ trừu tượng — giữ chữ (khớp hành vi cũ: 'two eggs' chỉ icon eggs)."
+  },
+  "pos": {
+    "kiss": "VERB",
+    "walk": "VERB",
+    "train": "NOUN",
+    "fire": "NOUN",
+    "ring": "NOUN",
+    "red": "ADJ",
+    "blue": "ADJ",
+    "green": "ADJ",
+    "yellow": "ADJ",
+    "purple": "ADJ",
+    "pink": "ADJ",
+    "brown": "ADJ",
+    "black": "ADJ",
+    "white": "ADJ",
+    "gray": "ADJ",
+    "grey": "ADJ",
+    "violet": "ADJ"
+  },
+  "conc_raw": {
+    "heart": 4.3,
+    "day": 3.3,
+    "morning": 3.3,
+    "summer": 3.3,
+    "winter": 3.3,
+    "spring": 3.3,
+    "autumn": 3.3,
+    "one": 3.3,
+    "two": 3.3,
+    "three": 3.3,
+    "four": 3.3,
+    "five": 3.3,
+    "six": 3.3,
+    "seven": 3.3,
+    "eight": 3.3,
+    "nine": 3.3,
+    "ten": 3.3
+  }
+}

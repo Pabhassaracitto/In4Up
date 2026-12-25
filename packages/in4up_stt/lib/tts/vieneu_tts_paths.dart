@@ -546,6 +546,17 @@ String vieneuEngineBlockerMessage(
 /// nguyên nhân thật là model spec.
 VieneuEngineBlocker classifyVieneuNativeLoadError(String raw) {
   final text = raw.toLowerCase();
+  // THƯ-32 (VIENEU-DESKTOP-AUDIT-001): lỗi NẠP THƯ VIỆN NATIVE phải thành
+  // noNativeLibrary — nếu không, câu "bản cài thiếu/hỏng — cài lại" hoặc
+  // "chưa hỗ trợ trên nền tảng này" không bao giờ hiện và UI đổ mọi thứ
+  // vào engineLoadFailed. Đặt TRƯỚC các vế lỗi nạp model: câu model
+  // (audio.cpp) không mang các mốc này — kiểm bằng test phân loại.
+  if (text.contains('không load được thư viện native') ||
+      text.contains('is not bundled') ||
+      text.contains('libvieneu_tts') ||
+      text.contains('vieneu_tts.dll')) {
+    return VieneuEngineBlocker.noNativeLibrary;
+  }
   if (text.contains('model spec')) return VieneuEngineBlocker.modelSpecMissing;
   if (text.contains('sea_g2p') || text.contains('g2p_dict')) {
     return VieneuEngineBlocker.noPhonemeDictionary;
@@ -557,6 +568,113 @@ VieneuEngineBlocker classifyVieneuNativeLoadError(String raw) {
     return VieneuEngineBlocker.voiceDataUnusable;
   }
   return VieneuEngineBlocker.engineLoadFailed;
+}
+
+// ─── Phân loại lỗi NẠP thư viện native (THƯ-32, VIENEU-DESKTOP-AUDIT-001) ──
+//
+// `DynamicLibrary.open` ném MỘT câu OS duy nhất cho nhiều nguyên nhân khác
+// nhau mà trước đó đều bị gói thành `false`/`null` ⇒ Windows thiếu DLL phụ
+// thuộc (VC++ redist), sai architecture, hay ZIP không có file đều hiện cùng
+// một câu "cài lại bản phát hành chính thức" — việc cần làm KHÁC NHAU.
+// Phân biệt4 lớp theo nghiệm thu THƯ-32: thiếu file · thiếu phụ thuộc ·
+// sai kiến trúc · (lỗi khởi tạo — nạp được thư viện nhưng create thất bại,
+// đi vòng [classifyVieneuNativeLoadError] ở trên).
+
+/// Vì sao thư viện native VieNeu không nạp được —4 lớp phân biệt được.
+enum VieneuNativeLibraryIssue {
+  /// Không thấy file theo tên dò (không cạnh exe, không trong đường tìm).
+  missingFile,
+
+  /// File có thật nhưng thiếu DLL/.so phụ thuộc khi nạp
+  /// (Windows error 126; `dlerror` nêu tên .so thiếu).
+  missingDependency,
+
+  /// Sai kiến trúc (Windows error 193; `wrong ELF class`; `invalid ELF
+  /// header`) — bản tải sai độ rộng bit / sai CPU.
+  wrongArchitecture,
+
+  /// Nạp được nhưng thiếu export FFI cần (tra `vieneu_tts_create` trượt).
+  missingExport,
+
+  /// Lỗi nạp khác — giữ nguyên văn OS cho log/issue, không đoán.
+  loadFailed,
+}
+
+/// Phân loại câu lỗi OS từ `DynamicLibrary.open` — hàm thuần, test được.
+///
+/// [fileExists] — file theo tên dò CÓ thật (cạnh file thực thi hoặc đường
+/// dẫn tuyệt đối): Windows dùng cùng câu "The specified module could not be
+/// found" cho cả "thiếu file" lẫn "thiếu phụ thuộc" ⇒ chỉ phân biệt được
+/// bằng cách kiểm file trước. Best-effort cho thông điệp phổ biến của
+/// Windows (LoadLibrary) và Linux (dlerror); lỗi lạ ⇒ [loadFailed] giữ
+/// nguyên văn.
+VieneuNativeLibraryIssue classifyVieneuLibraryOpenError({
+  required bool fileExists,
+  required String osError,
+}) {
+  final text = osError.toLowerCase();
+  const architectureMarkers = <String>[
+    'wrong elf class',
+    'invalid elf header',
+    'cannot execute binary file',
+    'is not a valid win32 application',
+    'is not a valid win64 application',
+    '%1 is not a valid',
+    'wrong architecture',
+    'incompatible architecture',
+    'machine type does not match',
+  ];
+  if (architectureMarkers.any(text.contains)) {
+    return VieneuNativeLibraryIssue.wrongArchitecture;
+  }
+  if (!fileExists) return VieneuNativeLibraryIssue.missingFile;
+  const exportMarkers = <String>[
+    'specified procedure could not be found',
+    'procedure not found',
+    'undefined symbol',
+  ];
+  if (exportMarkers.any(text.contains)) {
+    return VieneuNativeLibraryIssue.missingExport;
+  }
+  const dependencyMarkers = <String>[
+    'cannot open shared object file',
+    'specified module could not be found',
+    'no such file or directory',
+    'library not found',
+    'dependency',
+  ];
+  if (dependencyMarkers.any(text.contains)) {
+    return VieneuNativeLibraryIssue.missingDependency;
+  }
+  return VieneuNativeLibraryIssue.loadFailed;
+}
+
+/// Câu chi tiết cho [issue] — chuỗi THUẦN hiển thị kèm nhãn đã dịch
+/// (giống lỗi native nguyên văn của `lastInitError`), KHÔNG qua khóa dịch
+/// nên không đụng file generated/ARB (cổng giữ bản quyền i18n).
+String vieneuNativeLibraryIssueDetail(
+  VieneuNativeLibraryIssue issue, {
+  required String libraryName,
+  String? osError,
+}) {
+  final os = osError == null ? '' : ' — ${_trimOsError(osError)}';
+  switch (issue) {
+    case VieneuNativeLibraryIssue.missingFile:
+      return 'thiếu file $libraryName — không thấy cạnh file thực thi';
+    case VieneuNativeLibraryIssue.missingDependency:
+      return 'thiếu phụ thuộc khi nạp $libraryName$os';
+    case VieneuNativeLibraryIssue.wrongArchitecture:
+      return 'sai kiến trúc $libraryName$os';
+    case VieneuNativeLibraryIssue.missingExport:
+      return 'thiếu export vieneu_tts_create trong $libraryName$os';
+    case VieneuNativeLibraryIssue.loadFailed:
+      return 'không nạp được $libraryName$os';
+  }
+}
+
+String _trimOsError(String error) {
+  final single = error.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return single.length <= 200 ? single : '${single.substring(0, 200)}…';
 }
 
 // ─── Import giọng (PSRC-217, 1.29.0) ───────────────────────────────────────

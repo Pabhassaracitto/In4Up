@@ -17,6 +17,9 @@ export 'src/mapper/ai_model_mapper.dart';
 export 'src/model/ai_local_model_fit.dart';
 // PSRC-253 bổ sung — dò Content-Length trước khi tải model.
 export 'src/model/ai_download_preflight.dart';
+// AI-MODEL-002 — catalog model GGUF cụ thể theo AiLocalProfile (Dart thuần;
+// user tự tải từ trang nguồn đã kiểm rồi import, app không tự tải).
+export 'src/model/ai_local_model_catalog.dart';
 
 // Loader - cho UI hiển thị trạng thái model
 export 'src/loader/ai_model_loader.dart'

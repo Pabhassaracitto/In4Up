@@ -345,7 +345,7 @@ class SherpaModelManager {
   /// Danh sách các profile ASR được hỗ trợ sẵn (Zipformer + Parakeet).
   ///
   /// Nguồn sự thật nằm ở `asr_model_routing.dart` (`kSherpaAsrProfiles`) —
-  /// KHÔNG bịa thêm profile ngoài 3 profile đã verify.
+  /// KHÔNG thêm profile khi chưa verify asset.
   static const List<SherpaAsrProfile> predefinedAsrProfiles = kSherpaAsrProfiles;
 
   static const String safEmptyPrefix = 'SAF_EMPTY:';
@@ -958,6 +958,14 @@ class SherpaModelManager {
     );
   }
 
+  /// id của 3 profile ZIPFORMER-LANG-001 — phải khớp theo TÊN BUNDLE, không
+  /// theo token ngôn ngữ (xem chú thích trong [matchAsrProfile]).
+  static const Set<String> _kZipformerLangProfileIds = <String>{
+    'asr-zh-small-int8',
+    'asr-ru-int8',
+    'asr-ja-en',
+  };
+
   /// Nhận diện profile ASR (Zipformer / Parakeet) cho một bộ file model.
   ///
   /// Trả `null` khi không đủ căn cứ — KHÔNG map bừa sang profile ngôn ngữ
@@ -992,6 +1000,18 @@ class SherpaModelManager {
     final looksEn = _nameLooksLanguage(leafHaystack, 'en');
 
     final parakeet = AsrModelRouter.parakeetProfile;
+
+    // ZIPFORMER-LANG-001 — khớp CHÍNH XÁC tên bundle đã verify, phải đứng
+    // TRƯỚC *mọi* heuristic (cả họ NeMo lẫn ngôn ngữ): tên archive
+    // `sherpa-onnx-zipformer-ru-int8-2025-04-20` chứa token `ru`, mà nhánh
+    // Parakeet nhận diện theo token ngôn ngữ châu Âu ⇒ bundle RU bị nhận nhầm
+    // thành Parakeet. Ở đây chỉ khớp nguyên văn stem của 3 profile mới.
+    for (final profile in kSherpaAsrProfiles) {
+      if (!_kZipformerLangProfileIds.contains(profile.id)) continue;
+      final stem =
+          profile.archiveName.replaceFirst('.tar.bz2', '').toLowerCase();
+      if (stem.isNotEmpty && leafHaystack.contains(stem)) return profile;
+    }
 
     // M4U-IMPORT-003 — NHẬN DIỆN HỌ MODEL TRƯỚC, heuristic ngôn ngữ SAU.
     //

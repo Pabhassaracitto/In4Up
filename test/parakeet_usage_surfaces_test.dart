@@ -50,7 +50,8 @@ void main() {
     test('languageDisplayName: có tên thì dùng tên, không thì mã viết hoa', () {
       expect(AsrModelRouter.languageDisplayName('fr'), contains('French'));
       expect(AsrModelRouter.languageDisplayName(' FR '), contains('French'));
-      expect(AsrModelRouter.languageDisplayName('zh'), 'ZH');
+      expect(AsrModelRouter.languageDisplayName('zh'), contains('Chinese'));
+      expect(AsrModelRouter.languageDisplayName('th'), 'TH');
     });
   });
 

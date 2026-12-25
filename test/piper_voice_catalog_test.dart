@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_stt/tts/piper_voice_catalog.dart';
 
-/// Bản sao NHỎ của `voices.json` (huggingface.co/rhasspy/piper-voices, khảo
-/// sát 2026-11-19) để test offline: mọi id trong catalog phải có thật. Các id
+/// Bản sao NHỎ của `voices.json` (huggingface.co/rhasspy/piper-voices, kiểm
+/// lại 2026-12-09) để test offline: mọi id trong catalog phải có thật. Các id
 /// từng có trong catalog cũ nhưng KHÔNG còn: ja_JP-tsuida-medium,
 /// th_TH-thai_female-medium, vi_VN-25hours_single-medium.
+///
+/// 2026-12-09 (PIPER-SRC-001): thêm `si_LK-google-medium` — HF commit
+/// `7d19129` (2026-11-28), file thật
+/// `si/si_LK/google/medium/si_LK-google-medium.onnx` 76.772.275 B.
 const Set<String> _rhasspyVoiceIds = {
   'vi_VN-vais1000-medium',
   'vi_VN-25hours_single-low',
@@ -25,6 +29,7 @@ const Set<String> _rhasspyVoiceIds = {
   'hi_IN-rohan-medium',
   'ja_JP-hi_fi_captain-medium',
   'th_TH-tsync2-medium',
+  'si_LK-google-medium',
   'fr_FR-siwis-medium',
   'de_DE-thorsten-medium',
   'es_ES-sharvard-medium',
@@ -69,8 +74,12 @@ void main() {
     expect(featured.any((v) => v.languageCode == 'hi_IN'), isTrue);
     expect(featured.any((v) => v.languageCode == 'ja_JP'), isTrue);
     expect(featured.any((v) => v.languageCode == 'th_TH'), isTrue);
-    // Sri Lanka KHÔNG phải mã ngôn ngữ; không có giọng si/ta trong Piper.
+    // PIPER-SRC-001 — `si_LK` CÓ giọng thật (kiểm 2026-12-09) nhưng owner
+    // chưa chốt ưu tiên ⇒ KHÔNG ở nhóm gọn, nằm ở "ngôn ngữ khác".
     expect(featured.any((v) => v.languageCode.startsWith('si')), isFalse);
+    expect(PiperVoiceCatalog.more().any((v) => v.languageCode == 'si_LK'),
+        isTrue);
+    // Tamil (ta_IN/ta_LK) vẫn KHÔNG có trong catalog.
     expect(PiperVoiceCatalog.all.any((v) => v.languageCode.startsWith('ta')),
         isFalse);
   });
@@ -124,8 +133,53 @@ void main() {
     expect(grouped.keys.toList(), PiperVoiceCatalog.priorityLanguageCodes);
     expect(
       PiperVoiceCatalog.unavailableLanguages.map((v) => v.languageCode),
-      containsAll(<String>['my_MM', 'si_LK', 'ta_LK']),
+      containsAll(<String>['my_MM', 'ta_LK']),
     );
+    // PIPER-SRC-001 — Sinhala ĐÃ có giọng thật (kiểm 2026-12-09) ⇒ không được
+    // còn nằm trong danh sách "chưa có giọng bản xứ".
+    expect(
+      PiperVoiceCatalog.unavailableLanguages.map((v) => v.languageCode),
+      isNot(contains('si_LK')),
+    );
+  });
+
+  /// PIPER-SRC-001 — bằng chứng số cho `si_LK`: có trong `all`, KHÔNG còn
+  /// trong `unavailableLanguages`, đường dẫn HF đúng, dung lượng khớp file
+  /// thật trên HuggingFace (76.772.275 B ⇒ làm tròn 77 MB).
+  test('PIPER-SRC-001: si_LK-google-medium có thật và tải được', () {
+    final offer = PiperVoiceCatalog.byId('si_LK-google-medium');
+    expect(offer, isNotNull, reason: 'phải có offer si_LK trong catalog');
+    if (offer == null) fail('thiếu offer si_LK-google-medium trong all');
+
+    expect(offer.languageCode, 'si_LK');
+    expect(offer.languageLabelEn, 'Sinhala (Sri Lanka)');
+    expect(offer.quality, 'medium');
+    expect(offer.speaker, 'google');
+    expect(offer.hfRepo, 'rhasspy/piper-voices');
+    expect(offer.hfOnnxRel, 'si/si_LK/google/medium/si_LK-google-medium.onnx');
+    // 76.772.275 B / 1e6 = 76,8 MB → làm tròn 77.
+    expect(offer.approxSizeMB, 77);
+    expect(
+      offer.hfOnnxUrl,
+      'https://huggingface.co/rhasspy/piper-voices/resolve/main/'
+      'si/si_LK/google/medium/si_LK-google-medium.onnx',
+    );
+    expect(offer.hfJsonUrl, '${offer.hfOnnxUrl}.json');
+    // Thư mục `samples/` có thật trên HF (kiểm 2026-12-09).
+    expect(
+      offer.hfSampleUrl,
+      'https://huggingface.co/rhasspy/piper-voices/resolve/main/'
+      'si/si_LK/google/medium/samples/speaker_0.mp3',
+    );
+
+    // Cùng một sự thật nói ở 3 nơi khác nhau, không được lệch nhau.
+    expect(PiperVoiceCatalog.all.contains(offer), isTrue);
+    expect(PiperVoiceCatalog.hasNativeVoice('si_LK'), isTrue);
+    expect(PiperVoiceCatalog.hasNativeVoice('si'), isTrue);
+    expect(PiperVoiceCatalog.isUnavailable('si_LK'), isFalse);
+    expect(PiperVoiceCatalog.isUnavailable('si'), isFalse);
+    // Owner chưa chốt ưu tiên ⇒ vẫn ở nhóm "xem thêm", không phải nhóm gọn.
+    expect(offer.isPriority, isFalse);
   });
 
   test('show-more list is non-empty', () {
@@ -138,13 +192,16 @@ void main() {
     expect(PiperVoiceCatalog.hasNativeVoice('en'), isTrue); // mã ngắn
     expect(PiperVoiceCatalog.hasNativeVoice('en-GB'), isTrue); // dạng gạch ngang
 
-    // Sinhala/Tamil/Burmese: KHÔNG có model ⇒ không được dựng thành lựa chọn.
-    expect(PiperVoiceCatalog.hasNativeVoice('si_LK'), isFalse);
-    expect(PiperVoiceCatalog.hasNativeVoice('si'), isFalse);
+    // Sinhala: PIPER-SRC-001 (kiểm 2026-12-09) → CÓ model ⇒ là lựa chọn thật.
+    expect(PiperVoiceCatalog.hasNativeVoice('si_LK'), isTrue);
+    expect(PiperVoiceCatalog.hasNativeVoice('si'), isTrue);
+    // Tamil/Burmese: KHÔNG có model ⇒ không được dựng thành lựa chọn.
+    expect(PiperVoiceCatalog.hasNativeVoice('ta_LK'), isFalse);
     expect(PiperVoiceCatalog.hasNativeVoice('ta'), isFalse);
     expect(PiperVoiceCatalog.hasNativeVoice('my_MM'), isFalse);
 
-    expect(PiperVoiceCatalog.isUnavailable('si_LK'), isTrue);
+    expect(PiperVoiceCatalog.isUnavailable('si_LK'), isFalse);
+    expect(PiperVoiceCatalog.isUnavailable('si'), isFalse);
     expect(PiperVoiceCatalog.isUnavailable('ta-LK'), isTrue);
     expect(PiperVoiceCatalog.isUnavailable('my_MM'), isTrue);
     expect(PiperVoiceCatalog.isUnavailable('vi_VN'), isFalse);

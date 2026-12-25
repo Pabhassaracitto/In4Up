@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/language/app_language.dart';
+import '../../core/language/speech_brand_lexicon.dart';
 import '../mascot/lipsync/services/tts_lip_sync_coordinator.dart';
 import 'cache/tts_cache.dart';
 import 'edge_voice_prefs.dart';
@@ -138,7 +139,12 @@ class TtsService extends ChangeNotifier {
   // STATE
   // ═══════════════════════════════════════
 
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  /// `late` + getter: dựng `AudioPlayer()` ngay trong constructor singleton sẽ
+  /// đăng ký plugin, khiến MỌI test thuần chạm `TtsService()` (kể cả chỉ đọc
+  /// một trường) chết vì thiếu plugin. Chỉ dựng khi thật sự phát âm thanh.
+  AudioPlayer? _audioPlayerOrNull;
+  AudioPlayer get _audioPlayer => _audioPlayerOrNull ??= AudioPlayer();
+
   final TtsCache _cache = TtsCache();
   final OfflineTtsEngine _offlineEngine = OfflineTtsEngine();
 
@@ -216,7 +222,9 @@ class TtsService extends ChangeNotifier {
         await stop(); // Invalidates pending epochs; ordinary stop is best effort.
         // Recording preparation must not swallow native stop failures. Confirm
         // both transports after the ordinary stop before granting a mic lease.
-        await _audioPlayer.stop();
+        // Chỉ đụng player nếu nó đã được dựng — dựng nó ở đây sẽ đăng ký
+        // plugin ngay cả khi phiên này chưa hề phát âm thanh.
+        await _audioPlayerOrNull?.stop();
         await _offlineEngine.stop();
       });
 
@@ -275,6 +283,17 @@ class TtsService extends ChangeNotifier {
     _buildDefaultEngineOrder();
     settingsReady = _loadPersistedSettings();
 
+    // Không dựng `AudioPlayer` ở đây — xem [_audioPlayerOrNull]. Việc theo dõi
+    // trạng thái player được gắn ở [_ensurePlayerStateWatched], ngay trước lần
+    // phát đầu tiên.
+  }
+
+  bool _playerStateWatched = false;
+
+  /// Gắn listener trạng thái player đúng MỘT lần, ở lần phát đầu tiên.
+  void _ensurePlayerStateWatched() {
+    if (_playerStateWatched) return;
+    _playerStateWatched = true;
     _audioPlayer.playerStateStream.listen((state) {
       // ★ FIX: Chỉ xử lý stream khi đang dùng AudioPlayer (KHÔNG dùng OfflineEngine)
       if (_usingOfflineEngine) return;
@@ -493,8 +512,17 @@ class TtsService extends ChangeNotifier {
   ///
   /// Mọi đường tổng hợp (đọc trực tiếp, đọc trước, «Tạo bản đọc», xuất file)
   /// đi qua đây để cùng một câu luôn ra cùng chữ — và cùng khoá cache.
-  String speechTextFor(String text) =>
-      _cleanSpeechText ? speechTextForTts(text) : text;
+  ///
+  /// ADR-0100 D2: sau khi làm sạch trình bày, mở rộng CHỈ bản đọc của thương
+  /// hiệu `In4Up` (`In bốn áp` / `In four Up`) & `worklist` → `work list` để
+  /// không engine nào đọc thành "IN4UV"; chữ hiển thị vẫn giữ nguyên `In4Up`.
+  String speechTextFor(String text, {String? language}) {
+    final base = _cleanSpeechText ? speechTextForTts(text) : text;
+    return SpeechBrandLexicon.expandForLocale(
+      base,
+      locale: language ?? _language,
+    );
+  }
 
   /// Bật/tắt bỏ ký hiệu khi đọc (tắt = «Đọc nguyên văn»).
   Future<void> setCleanSpeechText(bool value) async {
@@ -616,8 +644,8 @@ class TtsService extends ChangeNotifier {
     if (_rejectBlockedPlayback() || text.trim().isEmpty) return;
     // TTS-CLEAN-001 — đọc NỘI DUNG, không đọc ký hiệu trình bày. Làm TRƯỚC
     // khi nhận diện ngôn ngữ, chia đoạn và tra cache: `**Xin chào**` và
-    // `Xin chào` dùng chung một bản ghi.
-    text = speechTextFor(text);
+    // `Xin chào` dùng chung một bản ghi (kèm mở rộng brand `In4Up` ADR-0100).
+    text = speechTextFor(text, language: language);
     if (text.trim().isEmpty) return;
     // TTS-PREFETCH-001: câu ĐANG đọc dành engine trước, đọc trước chờ tới
     // khi câu này có tiếng (xem [_releaseUpcoming]).
@@ -1396,6 +1424,10 @@ class TtsService extends ChangeNotifier {
       throw VieneuEngineNotReadyException(
         message: probe.message,
         blocker: probe.blocker,
+        // THƯ-32: chi tiết phân loại lỗi nạp thư viện (thiếu file / phụ
+        // thuộc / kiến trúc) đi cùng câu dịch — log/issue nêu đúng việc
+        // cần làm thay vì mỗi thứ một câu chung.
+        detail: probe.nativeIssueDetail,
       );
     }
     await engine.init(modelVariant: variant, voiceId: _selectedVoiceId);
@@ -1906,6 +1938,7 @@ class TtsService extends ChangeNotifier {
     required bool foreground,
     required Future<TtsResult> Function() synthesize,
     void Function(String? error)? onFailure,
+    Future<void> Function()? hookBetweenQueueAndSynth,
   }) async {
     Future<String?> cached() => _cache.get(
           text: chunk,
@@ -1928,7 +1961,20 @@ class TtsService extends ChangeNotifier {
       speed: kLocalTtsCacheSpeed,
       pitch: kLocalTtsCachePitch,
     );
-    final pending = _localInFlight[key];
+
+    // RACE-NGHIỆM-THU (0→1): chụp bộ sinh giọng **trước khi tổng hợp bắt đầu**
+    // và GIỮ LUÔN GIÁ TRỊ 0. `VoiceGeneration` khác `null`: `null` = không áp
+    // dụng kiểm (không có giọng), còn `generation == 0` = đã chụp thật một giọng
+    // chưa từng tạo lại — phải ghi thẳng 0, KHÔNG đọc lại bộ sinh lúc ghi (nếu
+    // người dùng tạo lại giọng trong lúc tổng hợp, 0 sẽ bị đánh tráo thành 1).
+    final capture = await _cache.captureVoiceGeneration(voiceId);
+    // Chỉ là điểm chèn của TEST (mặc định null ⇒ không tốn gì trên đường thật).
+    if (hookBetweenQueueAndSynth != null) await hookBetweenQueueAndSynth();
+
+    // Khoá in-flight phải gồm cả BỘ SINH: một lượt đọc MỚI sau khi tạo lại giọng
+    // không được chờ và nhận audio của lượt cũ đang chạy (bộ sinh khác).
+    final flightKey = '$key#${capture?.generation ?? 'x'}';
+    final pending = _localInFlight[flightKey];
     if (pending != null) {
       final path = await pending;
       if (path != null) return (path: path, fromCache: false);
@@ -1937,7 +1983,7 @@ class TtsService extends ChangeNotifier {
     }
 
     final completer = Completer<String?>();
-    _localInFlight[key] = completer.future;
+    _localInFlight[flightKey] = completer.future;
     String? path;
     var fromCache = false;
     try {
@@ -1961,6 +2007,7 @@ class TtsService extends ChangeNotifier {
               modelVariant: modelVariant,
               speed: kLocalTtsCacheSpeed,
               pitch: kLocalTtsCachePitch,
+              capture: capture,
             );
           }
         }
@@ -1969,11 +2016,48 @@ class TtsService extends ChangeNotifier {
       }
     } finally {
       completer.complete(path);
-      if (identical(_localInFlight[key], completer.future)) {
-        _localInFlight.remove(key);
+      if (identical(_localInFlight[flightKey], completer.future)) {
+        _localInFlight.remove(flightKey);
       }
     }
     return path == null ? null : (path: path, fromCache: fromCache);
+  }
+
+  /// Cửa THỬ NGHIỆM cho đúng hàm production [_localChunkAudio].
+  ///
+  /// Vì sao cần: race nghiệm thu ("audio tổng hợp cũ bị gắn bộ sinh mới sau khi
+  /// tạo lại giọng") chỉ tái hiện được khi chạy **đúng** đường thật — chụp bộ
+  /// sinh → xếp hàng [PrioritySynthGate] → gọi engine → ghi cache. Một test tự
+  /// dựng lại chuỗi đó sẽ không chứng minh được gì về mã production. Hàm này
+  /// KHÔNG sao chép logic: nó gọi thẳng [_localChunkAudio].
+  ///
+  /// [betweenQueueAndSynth] — chèn vào đúng khoảng giữa "đã chụp bộ sinh / đã
+  /// xếp hàng" và "engine bắt đầu chạy": mô phỏng người dùng bấm tạo lại giọng
+  /// trong lúc lượt này đang chờ.
+  @visibleForTesting
+  Future<({String path, bool fromCache})?> debugLocalChunkAudio({
+    required String engineId,
+    required String chunk,
+    required String lang,
+    required String voiceId,
+    String? modelVariant,
+    bool foreground = true,
+    Future<TtsResult> Function()? synthesize,
+    Future<void> Function()? betweenQueueAndSynth,
+  }) {
+    return _localChunkAudio(
+      engineId: engineId,
+      chunk: chunk,
+      lang: lang,
+      voiceId: voiceId,
+      modelVariant: modelVariant,
+      foreground: foreground,
+      onFailure: (_) {},
+      hookBetweenQueueAndSynth: betweenQueueAndSynth,
+      synthesize: synthesize ??
+          () async =>
+              TtsResult.failure(error: 'test', engine: 'test'),
+    );
   }
 
   /// VieNeu sẵn sàng với ĐÚNG giọng + biến thể mà lần đọc này dùng — chung
@@ -2370,7 +2454,9 @@ class TtsService extends ChangeNotifier {
         await Future.delayed(tick);
         continue;
       }
-      final state = _audioPlayer.processingState;
+      final player = _audioPlayerOrNull;
+      if (player == null) return; // chưa từng phát ⇒ không có gì để chờ
+      final state = player.processingState;
       if (state == ProcessingState.completed ||
           state == ProcessingState.idle) {
         return;
@@ -2569,6 +2655,7 @@ class TtsService extends ChangeNotifier {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
       if (isStaleEpoch(epoch)) return false;
+      _ensurePlayerStateWatched();
       final loadedDuration = await _audioPlayer.setFilePath(filePath);
       if (isStaleEpoch(epoch)) return false;
       final effectiveSpeed = playbackSpeed ?? _speed;
@@ -2613,6 +2700,7 @@ class TtsService extends ChangeNotifier {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
       if (isStaleEpoch(epoch)) return false;
+      _ensurePlayerStateWatched();
       final loadedDuration = await _audioPlayer.setUrl(url);
       if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setSpeed(_speed);
@@ -2674,9 +2762,14 @@ class TtsService extends ChangeNotifier {
   /// Generator thoát trong ≤120 ms sau cancel (dừng ở tick kế).
   Stream<double> get playbackProgress async* {
     while (true) {
-      final total = _audioPlayer.duration;
+      final player = _audioPlayerOrNull;
+      if (player == null) {
+        await Future.delayed(const Duration(milliseconds: 120));
+        continue;
+      }
+      final total = player.duration;
       if (total != null && total.inMilliseconds > 0) {
-        final position = _audioPlayer.position;
+        final position = player.position;
         yield (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
       }
       await Future.delayed(const Duration(milliseconds: 120));
@@ -2779,7 +2872,7 @@ class TtsService extends ChangeNotifier {
   void dispose() {
     _disposed = true; // ★ FIX: Đánh dấu đã dispose trước khi cleanup
     voicesRevision.dispose();
-    _audioPlayer.dispose();
+    _audioPlayerOrNull?.dispose();
     _offlineEngine.dispose();
     VieneuTtsEngine.instance.dispose();
     super.dispose();

@@ -4,6 +4,10 @@
 // dir — KHÔNG đụng path_provider/FilePicker (chỉ dart:io + flutter_test).
 // Facade.cancelImport() được phủ gián tiếp: token cancel 2 lần no-op,
 // cancel trước copy no-op, copy bị huỷ thì không còn file đích.
+//
+// AI-MODEL-002: file này đã chạy trong step AI model của app_analyze.yml nên
+// cũng gọi `registerAiLocalModelCatalogTests()` +
+// `registerAiModelOptionsSheetTests()` (không plugin thật / không mạng).
 
 import 'dart:async';
 import 'dart:io';
@@ -12,12 +16,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:in4up_ai/src/loader/model_copy_cancel_token.dart';
 
+import '../ai_local_model_catalog_test.dart' as catalog_tests;
+import 'ai_model_options_sheet_test.dart' as options_sheet_tests;
+
 void main() {
   // P1-1 (OPT-001) lazy-init: AiServiceFacade.importModelFromUser (và các
   // method AI khác) gọi initializeAsync() đầu tiên, chạm path_provider/storage
   // ⇒ cần binding init. Test logic thuần dùng test() nên phải init binding
   // thủ công (debugImportModel vẫn mock quá trình copy thật).
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // AI-MODEL-002 (cùng step "AI model" trong app_analyze.yml, theo tiền lệ
+  // `locale_chrome_no_vietnamese_test.dart` — không cần sửa workflow): catalog
+  // thuần Dart + widget sheet dùng SharedPreferences mock & OcrNativeBridge
+  // seam (không plugin thật, không mạng). Mỗi file vẫn chạy độc lập được.
+  catalog_tests.registerAiLocalModelCatalogTests();
+  options_sheet_tests.registerAiModelOptionsSheetTests();
 
   group('PSRC-23 — ModelCopyCancelToken', () {
     test('cancel() 2 lần không ném exception', () {

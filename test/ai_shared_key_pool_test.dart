@@ -6,11 +6,68 @@
 // Test phần THUẦN: quyền admin, (de)serialize, chuyển thành provider cục bộ.
 // Không gọi Firestore (cần network + rules thật).
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/services/ai_shared_key_pool.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 
 void main() {
+  group('AI-BYOK-001 — đường dẫn Firestore của kho dùng chung', () {
+    // Lỗi thật đã xảy ra (phát hiện 2026-12-10): `docPath` khai
+    // `'config/ai_shared_pool/current'` — 3 ĐOẠN. Với Firestore SDK, số đoạn lẻ
+    // nghĩa là đoạn cuối là COLLECTION ⇒ `doc(docPath)` trả về collection
+    // reference ⇒ `.get()/.set()/.delete()` ném lỗi ở máy thật, trong khi toàn
+    // bộ test vẫn xanh vì chỉ kiểm phần parse. Không có test nào bắt được.
+    test('docPath phải có SỐ ĐOẠN CHẴN (collection/document)', () {
+      final segments = AiSharedKeyPool.docPath
+          .split('/')
+          .where((s) => s.isNotEmpty)
+          .toList();
+      expect(segments.length.isEven, isTrue,
+          reason: 'docPath = "${AiSharedKeyPool.docPath}" có ${segments.length} '
+              'đoạn — số LẺ nghĩa là đoạn cuối là collection, không thể là document.');
+      expect(segments.length, greaterThanOrEqualTo(2));
+    });
+
+    test('docPath = collectionPath/docId, khớp khối rules 2 đoạn 3a', () {
+      expect(AiSharedKeyPool.collectionPath, 'config');
+      expect(AiSharedKeyPool.docId, 'ai_shared_pool');
+      expect(AiSharedKeyPool.docPath, 'config/ai_shared_pool');
+      expect(AiSharedKeyPool.docPath,
+          '${AiSharedKeyPool.collectionPath}/${AiSharedKeyPool.docId}');
+    });
+
+
+    test('thiết kế trong docs cũng khai 2 đoạn — code và tài liệu không lệch', () {
+      // Chỉ soi KHAI BÁO thật, không soi chú thích: chính tệp này và tệp lib
+      // có nhắc lại đường dẫn cũ trong comment giải thích ("bản cũ khai …"),
+      // nên `contains` thô sẽ tự đỏ oan — đúng cái bẫy đã gặp ở
+      // audit_2026_10_20_ui_compact_test.dart.
+      for (final f in <String>[
+        'docs/project/AI_BYOK_QUOTA_PLAN.md',
+        'docs/Bangiao/DIEN-RULE-O-DAU-2026-12-10.md',
+      ]) {
+        final src = File(f).readAsStringSync();
+        expect(src.contains('config/ai_shared_pool'), isTrue, reason: f);
+      }
+
+      // Trong code: dòng KHAI BÁO `docPath = …` phải là 2 đoạn.
+      final lib =
+          File('lib/services/ai_shared_key_pool.dart').readAsStringSync();
+      final dong = lib
+          .split('\n')
+          .where((l) =>
+              l.contains('docPath =') && l.trimLeft().startsWith('static const'))
+          .toList();
+      expect(dong, isNotEmpty,
+          reason: 'không tìm thấy dòng khai báo `static const String docPath`.');
+      for (final l in dong) {
+        expect(l.contains('ai_shared_pool/current'), isFalse,
+            reason: 'dòng khai báo còn đường dẫn 3 đoạn: ${l.trim()}');
+      }
+    });
+  });
   group('AI-BYOK-001 — quyền admin', () {
     test('email admin mặc định được quyền (không phân biệt hoa thường)', () {
       expect(isAiAdminEmail('be.you8778@gmail.com'), isTrue);

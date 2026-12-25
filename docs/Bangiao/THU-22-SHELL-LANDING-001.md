@@ -1,7 +1,7 @@
 # THƯ 22 — HUB In4Up → agent In4Up: Khôi phục tab chính của phiên trước
 
 > CẤP VIỆC: `SHELL-LANDING-001`
-> TRẠNG THÁI: 📋 proposed — chưa nhận
+> TRẠNG THÁI: 🔨 đã nhập PR #366 tại `45032c7` — chờ QA Android thật
 
 ## Quyền hạn và phạm vi ngoại lệ
 

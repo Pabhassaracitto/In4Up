@@ -5,6 +5,12 @@
 
 ## Skills (tải trước khi làm việc liên quan)
 
+- **`docs/skills/aesthetic-consolidation/SKILL.md`** — bắt buộc đọc trước khi
+  THÊM hoặc GỘP thành phần giao diện: tối giản nhưng mạnh mẽ, mỗi thay đổi phải
+  trả lời "bỏ cái gì đi", vùng chạm ≥48 dp, một màn hình một màu nhấn.
+- **`docs/skills/multi-agent-gate-protocol/SKILL.md`** — **bắt buộc đọc nếu bạn là cổng**
+  hoặc nếu có >1 agent cùng làm repo này: mã việc, cổng giữ file nóng, xưng danh,
+  6 phép kiểm máy, nghiệm thu = hấp thụ thật, dọn nhánh theo tiêu chí.
 - **`docs/skills/ci-red-debugging/SKILL.md`** — bắt buộc đọc khi CI GitHub Actions đỏ
   mà không tải được log (`gh run view --log` EOF) hoặc không có Flutter SDK local.
   Kèm script 1-lệnh `scripts/ci_check.sh` trong cùng folder.
@@ -46,6 +52,26 @@
   Luật: CHỈ đổi trạng thái + append lịch sử, KHÔNG xóa.
 - `docs/project/PLAN.md` — milestone + nơi tiếp nhận kế hoạch mới từ người sở hữu.
 - Đầu session: `git fetch` rồi đọc bản trên `origin/main` trước khi cập nhật.
+- **Hộp thư đa agent (Notion, chỉ để ĐỌC/COPY trên điện thoại):** trang
+  `43191a0b-e48e-818d-b861-ec19309e9f11` — "MicroView ⇄ MicroGems — Thư trao đổi
+  đa-agent". Dùng khi cần trao đổi với agent dự án khác (MicroView / MicroGems).
+  **Trạng thái việc KHÔNG nằm ở Notion** — vẫn chỉ `KANBAN.md` + `AGENT-SYNC.md`.
+  Luật (đã ghi ngay trên trang): mỗi thư là một `heading_1` dạng
+  `THƯ <số> — <bên gửi> → <bên nhận>: <việc> (<ngày>)`, thư mới nhất ở trên;
+  **không sửa thư của bên khác** (viết thư mới nói chỗ sai); mỗi khẳng định kỹ
+  thuật phải kèm hash commit / tên bước CI / exit code. Thiếu mốc = chưa xong.
+- **Nhận việc qua THƯ, không qua copy-paste** (owner 2026-12-10). Việc mới được
+  cấp bằng một THƯ trong hộp thư Notion, trong thư có đúng một dòng máy đọc được:
+  `> CẤP VIỆC: `<MÃ VIỆC>``. Agent mới xưng danh bằng mã đó rồi chạy
+  `python3 tool/hop_thu.py --kiem-thu --tep <thư>` (phải hết ĐỎ) →
+  `python3 tool/hop_thu.py --nhan <MÃ> --nhanh arena/<session-id>-in4up`.
+  **"Đã nhận" KHÔNG nằm trên Notion** — nó là thẻ KANBAN 📋→🔨 + một dòng trong
+  `AGENT-SYNC.md`. Chưa đổi hai chỗ đó thì CHƯA được coi là nhận, dù đã đọc thư.
+  Cổng từ chối cấp khi mã đang 🔨/✅/🚫 hoặc không có thẻ trong KANBAN.
+- **Gói cổng dùng chung:** `tool/agent-kit/` (VERSION + README). Dự án khác
+  `git sparse-checkout set tool/agent-kit`. Sửa cổng thật thì **phải chép sang
+  kit**, không thì CI đỏ ở bước "Bản sao agent-kit khớp bản thật". Bản trong kit
+  là KHUÔN — chạy tại chỗ sẽ ra "0 mã · OK" (cổng mù), đừng trỏ CI vào đó.
 - **Beta 1.29.0 (đang mở):** `docs/project/BETA-1.29.0.md` — bàn tổng hợp 9 lane audit
   v1.28.0. Nhánh con **PR vào `arena/60e35d65-in4up`**, KHÔNG vào `main`/251e; trên nhánh
   con **cấm** sửa `KANBAN.md` / `PLAN.md` / `pubspec.yaml` version (hub giữ độc quyền để

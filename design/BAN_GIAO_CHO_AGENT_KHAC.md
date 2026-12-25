@@ -212,3 +212,39 @@ tím `#A886E1` · lam `#419DE2` · chữ `#FFFFFF` / `#9AA8B8` / `#66788C`.
 
 - **Không nhấn dấu chồng dấu** trong bất kỳ chuỗi tiếng Việt nào sinh ra.
 - Connector Figma trong môi trường này **chỉ đọc** — đừng hứa sẽ ghi ngược vào Figma.
+
+---
+
+## CÒN TREO (bàn giao `arena/47d530c8-in4up` → agent tiếp / hội đồng — 2026-12-08)
+
+> Ghi rõ để agent hội đồng **KHÔNG lập luận trên nền sai**. Ba mục dưới đây là
+> trạng thái thật, không phải đề xuất.
+
+### 1. Bốn tham số mắt Mitta — điểm khởi đầu, CHƯA chốt
+
+- `eyeLeftCx` **0.370** · `eyeCenterY` **0.556** · `eyeWidthRatio` **0.178** ·
+  `eyeHeightRatio` **0.126** (mốc `mittaBodhiBoy`, `lib/features/mascot/mascot_skin_preference.dart`).
+- Suy ra từ hệ số hiệu chỉnh **dao động ±0.03** giữa Sara và Kalyāṇa ⇒ mỗi tham số
+  có khoảng sai ±0.03. **Cần nudge lúc chớp mắt trên máy thật** trước khi coi là chốt.
+
+### 2. Hai chỗ prototype đang SAI — đừng để hội đồng dựa vào
+
+1. **Nút chế độ màu trong prototype chỉ xoay 3 trạng thái, code thật có 4 (`ColorMode`).**
+   Mọi lập luận «số lần chạm để tới trạng thái X» dựa trên prototype đều lệch.
+2. **Ba hướng A/B/C chỉ bàn thanh trên cùng.** Dock dưới (**1.348 LOC**) và màn cài
+   đặt (**2.501 LOC**) chưa được khảo sát — ai đề xuất «dời bớt xuống cài đặt» là đang
+   nói về vùng chưa khảo sát. Kết luận A/B/C hiện chỉ có giá trị cho thanh trên.
+
+### 3. Trạng thái mesh 2D (liên quan PROMPT 1 phía trên) — đã thử gì, còn gì sai
+
+- **Lỗi 1 (`dyCorner` kéo trôi vùng ngoài miệng) — ĐÃ VÁ** (commit `781a959`, tên A.2):
+  `cornerW` tính theo `t` không clamp rồi tắt dần ngoài khóe — bản thi công dùng
+  nghịch đảo `1/tSq^1.6` (liền C¹ tại khóe), khác hằng số `exp(-18·(tAbs−1)²)` của
+  mô phỏng Python nhưng cùng ý định; đồng thời bỏ nhân `effectiveOpen` trùng.
+  **CHƯA kiểm bằng mắt trên máy thật.**
+- **Lỗi 2 (đường Bézier xén mất hai khóe) — CHƯA VÁ.** Lỗi thật còn treo trong
+  `aperturePath` — hội đồng đừng coi đường bao khoang miệng là đúng. Lane đã đóng,
+  việc sửa thuộc nhánh khác.
+- **B2 (chia cột cosin) — ĐÃ LÀM** (`0fd4ab5`) dù dòng trên khuyên hoãn: cột khóe
+  5/15 và tâm 10 đứng yên nên test surface không đổi, NHƯNG đúng cảnh báo «làm B2
+  thì phải đo lại» ⇒ cần đo khẩu hình trên máy thật trước khi tin hoàn toàn.

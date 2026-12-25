@@ -45,6 +45,7 @@ import 'ocr_image_picker.dart';
 import 'ocr_native_bridge.dart';
 import 'ocr_precheck.dart';
 import 'ocr_scan_guard.dart';
+import 'ocr_scan_session.dart';
 
 export 'ocr_block.dart' show OcrBlock, OcrBlockRect;
 
@@ -389,14 +390,16 @@ class OcrService {
   /// Nhận dạng chữ từ nhiều ảnh (Document Scanner trả về nhiều trang).
   ///
   /// Các trang ghép bằng một dòng trống — giữ cấu trúc trang để pipeline
-  /// ngắt dòng của TextProvider xử lý tự nhiên. Dừng sớm nếu một trang lỗi
-  /// để không trả về kết quả nửa vời khó hiểu.
+  /// ngắt dòng của TextProvider xử lý tự nhiên. Camera có thể tiếp tục sau lỗi
+  /// từng trang; hủy/timeout vẫn dừng để không giữ native inference chạy hàng
+  /// loạt. Các trang chưa xử lý được đánh dấu ở tầng camera, không bị bỏ thầm.
   Future<OcrResult> recognizeFiles(
     List<String> imagePaths, {
     Duration timeout = kOcrDefaultTimeout,
     OcrCancelToken? cancelToken,
     OcrScript script = OcrScript.latin,
     void Function(int done, int total)? onProgress,
+    bool continueOnPageError = false,
   }) async {
     if (imagePaths.isEmpty) {
       return OcrResult.failure(error: 'Không có ảnh để nhận dạng');
@@ -412,9 +415,21 @@ class OcrService {
       );
       results.add(result);
       onProgress?.call(results.length, imagePaths.length);
-      if (!result.isSuccess) break;
+      if (result.isCancelled || result.isTimeout) break;
+      if (!result.isSuccess && !continueOnPageError) break;
     }
-    final failure = results.last.isSuccess ? null : results.last;
+    OcrResult? failure;
+    for (final result in results) {
+      if (!result.isSuccess) {
+        failure ??= result;
+        // Cancellation/timeout is the reason processing stopped, even if an
+        // earlier page failed independently. Keep all prior page results.
+        if (result.isCancelled || result.isTimeout) {
+          failure = result;
+          break;
+        }
+      }
+    }
     return OcrResult(
       text: normalizeOcrText(
         results
@@ -697,9 +712,20 @@ class OcrService {
   /// Ném [UnsupportedError] nếu gọi trên nền tảng không có scanner — UI phải
   /// check [documentScannerSupported] trước.
   Future<OcrScanOutcome> scanDocumentPages({
-    int pageLimit = 10,
+    int pageLimit = OcrScanLimits.standardRoundPages,
     Duration pollInterval = kOcrScanPollInterval,
+    Duration timeout = kOcrScanTimeout,
   }) async {
+    if (pageLimit < 1 || pageLimit > OcrScanLimits.maxDocumentPages) {
+      throw ArgumentError.value(
+        pageLimit,
+        'pageLimit',
+        'Invalid OCR scan limit',
+      );
+    }
+    if (timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout', 'Invalid OCR scan timeout');
+    }
     if (!documentScannerSupported) {
       throw UnsupportedError(
         'Document Scanner chỉ khả dụng trên Android (Google Beta)',
@@ -724,6 +750,7 @@ class OcrService {
         scan: () => scanner.scanDocument(),
         poll: () => OcrNativeBridge.instance.pollScanSignal(),
         interval: pollInterval,
+        timeout: timeout,
       );
 
       if (watch.isInterrupted) {
@@ -734,13 +761,20 @@ class OcrService {
         debugPrint('💥 OCR scanDocumentPages: bắt được crash native lane quét');
         return OcrScanOutcome.nativeCrash(trace: watch.crashTrace);
       }
+      if (watch.isTimedOut) {
+        return const OcrScanOutcome.failed(
+          message: 'Máy quét không phản hồi. Hãy thử lại hoặc chọn ảnh có sẵn.',
+        );
+      }
 
-      // 0.5.x khai `images` là `List<String>?` (null khi không yêu cầu format
-      // jpeg, hoặc native trả "images": null); user bấm back/hủy → native trả
-      // về rỗng, không phải exception.
+      // The plugin returns an empty list for RESULT_OK with no JPEG; explicit
+      // Back is a PlatformException, so an empty successful result is a fault.
       final images = watch.value?.images;
-      if (images == null || images.isEmpty)
-        return const OcrScanOutcome.cancelled();
+      if (images == null || images.isEmpty) {
+        return const OcrScanOutcome.failed(
+          message: 'Máy quét không trả ảnh. Hãy thử lại hoặc chọn ảnh có sẵn.',
+        );
+      }
       return OcrScanOutcome.completed(images);
     } catch (e) {
       final info = classifyOcrScannerError(e);

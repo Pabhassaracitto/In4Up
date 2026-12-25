@@ -24,8 +24,13 @@ Ghi chú phạm vi:
 - Thứ tự danh sách giữ nguyên (mặc định trước, rồi theo ID) — **không** sắp lại
   theo `featured` để không làm đổi thứ tự người dùng đã quen; `featured` vẫn
   được parse và test để dùng khi HUB quyết định hiển thị gợi ý.
-- `ReaderVoiceTile` vẫn in `pref.voice` (ID lưu trữ) ở dòng «Giọng đọc: …» —
-  **chưa sửa** trong lượt này (cần tra tên bất đồng bộ). Đã ghi nhận là nợ.
+- Nợ cũ «UI in ID lưu trữ» **đã trả** cho hai chỗ đọc được ngay: dòng
+  «Giọng đọc: …» của `ReaderVoiceTile` và nhãn `ReadQuickVoiceBar` — dùng
+  `storedVoiceDisplayName(engineId, voiceId)` (VieNeu: `minh_quan_pro` →
+  «Hải Đăng», `preset_<tên>` → `<tên>`; engine khác giữ nguyên; rỗng ⇒
+  «Mặc định»). Còn lại: nếu HUB muốn hiện cả **giới tính/miền/phong cách** trên
+  hai chỗ đó thì phải tra catalog bất đồng bộ (đổi sang `FutureBuilder`) — để
+  lượt sau vì đây là chỗ nhạy cảm về hiệu năng thanh công cụ.
 
 ## 2. Kiến trúc đã thêm
 

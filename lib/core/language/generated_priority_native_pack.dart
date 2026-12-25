@@ -15936,6 +15936,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เขียนไฟล์ไม่ได้',
     'ja': 'ファイルに書き込めません',
   },
+  'Không ghi được file bản đọc — thử lại.': {
+    'en': 'Could not save the reading file — please try again.',
+    'zh': '无法保存朗读文件——请重试。',
+    'zh_TW': '無法儲存朗讀檔案——請重試。',
+    'hi': 'पाठ फ़ाइल सेव नहीं हो सकी — फिर कोशिश करें।',
+    'si': 'කියවීමේ ගොනුව සුරැකිය නොහැකි විය — නැවත උත්සාහ කරන්න.',
+    'my': 'ဖတ်ရှုမှုဖိုင်ကို သိမ်းဆည်းမရပါ — ပြန်ကြိုးစားပါ။',
+    'th': 'บันทึกไฟล์เสียงอ่านไม่ได้ ลองอีกครั้ง',
+    'ja': '読み上げファイルを保存できませんでした。再試行してください。',
+  },
   'Không ghi được phụ đề cho bản đọc — thử lại.': {
     'en': 'Could not write subtitles for this reading — please try again.',
     'zh': '无法为此朗读写入字幕——请重试。',

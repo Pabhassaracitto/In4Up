@@ -28,6 +28,7 @@ import 'package:in4up/services/line_ipa_service.dart';
 import 'package:in4up/services/syntax_highlighter_service.dart';
 
 import '../translation/support/translation_fakes.dart';
+import 'read_edge_audit_001_test.dart' as read_edge_audit;
 
 const _lines = <String>[
   'First sentence gives the reader a little context.',
@@ -730,6 +731,9 @@ void registerReadFocusPlaybackRegressionTests() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Cùng lane Focus nhanh: chạy audit geometry mà không phải chờ oracle rộng.
+  read_edge_audit.registerReadEdgeAudit001Tests();
   group('READ-FOCUS-FIX-001 playback regression', () {
     registerReadFocusPlaybackRegressionTests();
   });

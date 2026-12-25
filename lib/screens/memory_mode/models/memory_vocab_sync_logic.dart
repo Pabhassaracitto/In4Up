@@ -103,7 +103,14 @@ MemoryItem buildMemoryItemFromWordEntry(
     nextReviewAt: nextReviewAt,
     wordType: entry.vocabType.name,
     sourceFile: (sourceName == null || sourceName.isEmpty) ? null : sourceName,
-    sourceLine: audioCtx?.lineIndexHint ?? latestCtx?.lineIndexHint,
+    // THU-30 (MEMORY-REVIEW-AUDIT-001, quan sát 1): context PDF mang
+    // `pageIndexHint` (0-based) chứ không có `lineIndexHint`, nên trước đây
+    // MemoryItem gieo từ wordlist PDF bị mất thông tin trang — fallback
+    // «Mở PDF» không còn đích trang khi không khớp được WordEntry lúc ôn.
+    // Chỉ bổ sung khi trống (non-destructive), không bịa vị trí khi thiếu.
+    sourceLine: audioCtx?.lineIndexHint ??
+        latestCtx?.lineIndexHint ??
+        latestCtx?.pageIndexHint,
     tags: mergedTags,
   );
 }
@@ -152,9 +159,13 @@ MemoryItem? syncMemoryItemWithWordEntry(
       fillAudio ? audioCtx.audioEndDuration : existing.audioEnd;
   final nextSourceFile =
       pickNonEmpty(existing.sourceFile, latestCtx?.sourceName);
+  // THU-30 (MEMORY-REVIEW-AUDIT-001, quan sát 1): bổ sung `pageIndexHint`
+  // của context PDF vào chuỗi dự phòng — context PDF không có `lineIndexHint`
+  // nên trước đây MemoryItem hợp nhất giữ `sourceLine: null` dù biết trang.
   final nextSourceLine = existing.sourceLine ??
       audioCtx?.lineIndexHint ??
-      latestCtx?.lineIndexHint;
+      latestCtx?.lineIndexHint ??
+      latestCtx?.pageIndexHint;
 
   var nextStage = existing.stage;
   var nextLastReviewed = existing.lastReviewedAt;

@@ -32,15 +32,19 @@ const int kPdfPageTranslateMaxConsecutiveFailures = 5;
 /// Ngắt quãng giữa hai câu — hạ throttle cho engine online, nhả UI isolate.
 const Duration kPdfPageTranslateDelay = Duration(milliseconds: 150);
 
-/// Câu của trang (có lớp chữ) → seed chờ dịch. Chỉ giữ cue dùng được
-/// (`isUsable` — có chữ + có rect để nâng cấp overlay sau này không phải đổi).
+/// Câu của trang (có lớp chữ) → seed chờ dịch.
+///
+/// XLAT-CACHE-AUDIT-001: chỉ đòi CHỮ, không đòi ô toạ độ (`isUsable`). Rect
+/// PDF có `top > bottom` nên `extractSentences` hiện trả `lineRects` rỗng với
+/// mọi PDF thật ⇒ lọc theo `isUsable` là coi trang có chữ như trang scan: đi
+/// OCR, hoặc báo `page_no_text` nơi không có OCR.
 List<PdfPageSentenceTranslation> cuesToTranslationSeeds(
   int pageIndex,
   List<PdfSentenceCue> cues,
 ) {
   return [
     for (final cue in cues)
-      if (cue.isUsable)
+      if (cue.speakText.trim().length > 1)
         PdfPageSentenceTranslation(
           pageIndex: pageIndex,
           original: cue.speakText,
@@ -138,12 +142,17 @@ Iterable<String> _hardSplitLong(String sentence, int maxUnitLength) sync* {
 /// Dịch các seed của MỘT trang, tuần tự, có progress + điểm dừng.
 ///
 /// [shouldStop] cho caller hủy từ ngoài (đổi trang, đóng panel, dịch lại).
+///
+/// [usedEngine] cho biết câu vừa xong có gọi engine thật không. Câu lấy từ
+/// bản đệm không cần [delayBetween] (XLAT-CACHE-AUDIT-001); không truyền thì
+/// câu nào cũng chờ như trước.
 Future<PdfPageTranslateReport> translatePdfPageUnits({
   required int pageIndex,
   required List<PdfPageSentenceTranslation> seeds,
   required PdfSentenceTranslator translate,
   void Function(int done, int total)? onProgress,
   bool Function()? shouldStop,
+  bool Function()? usedEngine,
   Duration delayBetween = kPdfPageTranslateDelay,
   int maxConsecutiveFailures = kPdfPageTranslateMaxConsecutiveFailures,
 }) async {
@@ -205,7 +214,9 @@ Future<PdfPageTranslateReport> translatePdfPageUnits({
     }
 
     if (i < seeds.length - 1 && delayBetween > Duration.zero) {
-      await Future<void>.delayed(delayBetween);
+      await Future<void>.delayed(
+        (usedEngine?.call() ?? true) ? delayBetween : Duration.zero,
+      );
     }
   }
 

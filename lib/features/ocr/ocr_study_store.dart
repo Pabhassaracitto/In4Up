@@ -20,9 +20,16 @@ class OcrStudyStore {
   Future<String> save(
     OcrStudyDocument document, {
     bool Function()? isCurrent,
+    bool allowEmpty = false,
   }) async {
-    if (document.content.isEmpty)
+    if (document.content.isEmpty &&
+        !(allowEmpty &&
+            document.pages.every(
+              (page) =>
+                  page.recognitionFailed && page.imagePath?.isNotEmpty == true,
+            ))) {
       throw const FormatException('Empty OCR document');
+    }
     final root = Directory(p.join((await _documents()).path, 'ocr_studies'));
     await root.create(recursive: true);
     final staging = await root.createTemp('.pending-');
@@ -41,11 +48,21 @@ class OcrStudyStore {
         String? image;
         if (page.imagePath != null) {
           final source = File(page.imagePath!);
-          bytes += await source.length();
+          final size = await source.length();
+          if (size <= 0)
+            throw FileSystemException('Empty OCR image', source.path);
+          bytes += size;
           if (bytes > maxImageBytes)
             throw const FileSystemException('OCR images exceed storage budget');
           image = 'page-$i.image';
-          await source.copy(p.join(staging.path, image));
+          final destination = p.join(staging.path, image);
+          await source.copy(destination);
+          final copiedSize = await File(destination).length();
+          if (copiedSize <= 0)
+            throw FileSystemException('Empty OCR image', source.path);
+          bytes += copiedSize - size;
+          if (bytes > maxImageBytes)
+            throw const FileSystemException('OCR images exceed storage budget');
         } else if (page.pdfPath == null ||
             page.pdfIdentity == null ||
             page.pdfPath!.isEmpty ||
@@ -60,6 +77,7 @@ class OcrStudyStore {
           'pdfPath': page.pdfPath,
           'pdfIdentity': page.pdfIdentity,
           'pdfPageIndex': page.pdfPageIndex,
+          if (page.recognitionFailed) 'recognitionFailed': true,
         });
       }
       final encoded = utf8.encode(
@@ -122,6 +140,10 @@ class OcrStudyStore {
       final pdfPath = entry['pdfPath'];
       final identity = entry['pdfIdentity'];
       final page = entry['pdfPageIndex'];
+      final failed = entry['recognitionFailed'];
+      if (failed != null && failed is! bool) {
+        throw const FormatException('Invalid OCR page status');
+      }
       if (image == null &&
           (pdfPath is! String ||
               pdfPath.isEmpty ||
@@ -141,6 +163,7 @@ class OcrStudyStore {
           pdfPath: pdfPath as String?,
           pdfIdentity: identity as String?,
           pdfPageIndex: page as int?,
+          recognitionFailed: failed == true,
         ),
       );
     }

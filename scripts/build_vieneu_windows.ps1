@@ -84,6 +84,24 @@ foreach ($dll in @($vieneuDll, $audiocppDll, $g2pDll)) {
 }
 
 # ── 4. Kiểm export: thiếu symbol ⇒ app báo "chưa kèm engine" dù có DLL ────
-& (Join-Path $PSScriptRoot "ci/verify_vieneu_windows_dlls.ps1") -Directory $OutDir
+# THƯ-32: mốc breadcrumb — nếu bước này không thấy trong annotation thì
+# phần build (cmake/cargo) mới là chỗ chết, không phải verify.
+Write-Host "::notice title=VieNeu verify::build xong, bắt đầu verify -Directory $OutDir"
+# THƯ-32: kiểm TRƯỚC verify có parse được không — nếu không, pwsh sẽ chết
+# im và annotation không nói được dòng nào sai. Parser API chính chủ.
+$verifyPath = Join-Path $PSScriptRoot "ci/verify_vieneu_windows_dlls.ps1"
+$parseTokens = $null
+$parseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile(
+    $verifyPath, [ref]$parseTokens, [ref]$parseErrors)
+$parseErrorList = @($parseErrors | Where-Object { $null -ne $_ })
+foreach ($pe in $parseErrorList) {
+    Write-Host ("::error title=verify parse::L{0}:C{1} {2}" -f `
+        $pe.Extent.StartLineNumber, $pe.Extent.StartColumnNumber, $pe.Message)
+}
+if ($parseErrorList.Count -gt 0) {
+    throw "[vieneu-win] verify_vieneu_windows_dlls.ps1 lỗi parse (xem annotation)"
+}
+& $verifyPath -Directory $OutDir
 if ($LASTEXITCODE -ne 0) { throw "[vieneu-win] DLL không đạt kiểm tra export" }
 Write-Host "[vieneu-win] OK → $OutDir"

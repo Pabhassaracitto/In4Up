@@ -1,6 +1,8 @@
 // PDF-STUDY-EXPORT-001 · nút "Xuất PDF ảnh" cho tài liệu OCR đang đọc (tab Đọc).
 // Hộp thoại tiến độ có hủy; kết quả nói rõ trang bỏ qua/thiếu, không ghi đè nguồn.
-import 'package:flutter/material.dart';
+// Chỉ import `localized_material` (đã re-export material trừ `Text`, và có shim
+// `Text` dịch theo locale) — KHÔNG import thêm `flutter/material.dart` để tránh
+// xung đột tên `Text` (lỗi biên dịch đã gặp ở CI, run 51766470352).
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/ocr_study_pdf_export.dart';
@@ -10,7 +12,7 @@ Future<void> runOcrStudyPdfExport(BuildContext context, String manifestPath) asy
   final state = ValueNotifier<_PdfRunState>(const _PdfRunState());
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  showAppGlassDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => AlertDialog(

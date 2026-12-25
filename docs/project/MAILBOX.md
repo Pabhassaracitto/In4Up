@@ -69,6 +69,8 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
+| THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-42 | `WORD-READ-EXPORT-001` | [Đọc Word gần nguyên bản và xuất Word](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) | 📬 CHỜ NHẬN · sau sửa lỗi |
 | THU-41 | `PDF-STUDY-EXPORT-001` | [Xuất PDF phục vụ đọc và học](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) | 🔨 ĐÃ NHẬN #394 · khảo sát, chưa có code xuất |
 | THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 🔨 ĐÃ NHẬP #393 · chờ QA Android trước release |
@@ -89,7 +91,7 @@
 | THU-25 | `READ-EDGE-AUDIT-001` | [Đọc: nội dung chìm dưới thanh điều hướng](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
 | THU-24 | `SARA-BACKGROUND-READ-001` | [Sara đọc nền và bong bóng Android — rà phương án, chưa code](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) | 📬 CHỜ NHẬN · chờ Owner chốt |
 | THU-23 | `GLIB-CONTRIBUTOR-001` | [Cộng tác viên soạn pack và chuẩn bị công bố Thư Viện Chung](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) | 📬 CHỜ NHẬN · chờ tài liệu |
-| THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 📬 CHỜ NHẬN |
+| THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 🔨 ĐÃ NHẬP PR #366 · chờ QA máy thật |
 | THU-21 | `LHB-OCR-QUICK-002` | [Thực hiện OCR/tạo lời sau khảo sát THƯ-16](../Bangiao/THU-21-LHB-OCR-QUICK-002.md) | 📬 CHỜ NHẬN |
 | THU-20 | `VOCAB-CUTOUT-FIX-002` | [Hoàn tất crop/tách nền, chuyển giao THƯ-15](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md) | 📬 CHỜ NHẬN |
 | THU-19 | `SAFE-EDGE-001` | [Giữ tràn màn hình, tránh vùng hệ thống che nội dung — P1](../Bangiao/THU-19-SAFE-EDGE-001.md) | 📬 CHỜ NHẬN |

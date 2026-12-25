@@ -228,8 +228,11 @@ Widget _shellLike({
 
 /// Dựng ReadFocusView thật với provider — cùng dây như
 /// `read_focus_playback_regression_suite` nhưng tối giản cho đo vị trí.
-TextProvider _makeDocument() {
+TextProvider _makeDocument(TranslationService service) {
   final provider = TextProvider(ttsService: _Tts())..toggleAutoSplit(false);
+  // ReadBottomDock dựng TranslationToolbar. Tiêm trực tiếp vào document để
+  // toolbar không fallback sang singleton thật sau khi global test service reset.
+  provider.translationServiceForTest = service;
   provider.loadText(_lines.join('\n'), title: 'READ-EDGE-AUDIT-001');
   provider.setAnalyzedLines([
     for (final line in provider.lines)
@@ -262,12 +265,8 @@ void registerReadEdgeAudit001Tests() {
       storageDir = await Directory.systemTemp.createTemp('read_edge_audit_');
       Hive.init(storageDir.path);
       await Hive.openBox('settings');
-    });
-
-    tearDownAll(() {
-      // Không await Hive.close() trong widget suite: fake-async có thể treo
-      // đóng box. Xoá thư mục tạm đồng bộ; process test sẽ dọn Hive khi thoát.
-      if (storageDir.existsSync()) storageDir.deleteSync(recursive: true);
+      // Không xoá/đóng Hive trong fake-async tearDownAll: box vẫn mở và
+      // closing future có thể treo toàn bộ suite. Thư mục temp thuộc runner CI.
     });
 
     setUp(() {
@@ -438,7 +437,7 @@ void registerReadEdgeAudit001Tests() {
       required double bottomInset,
     }) async {
       await _setSurface(tester, size);
-      final text = _makeDocument();
+      final text = _makeDocument(translationService);
       final playback = _Playback();
       final readCtrl = _ReadCtrl();
       final player = _Player();
@@ -514,7 +513,7 @@ void registerReadEdgeAudit001Tests() {
       double textScale = 1.0,
     }) async {
       await _setSurface(tester, _shellTestSize);
-      final text = _makeDocument();
+      final text = _makeDocument(translationService);
       final playback = _Playback();
       final readCtrl = _ReadCtrl();
       final player = _Player();
@@ -698,7 +697,7 @@ void registerReadEdgeAudit001Tests() {
       bool singleLine = false,
     }) async {
       await _setSurface(tester, _shellTestSize);
-      final text = _makeDocument();
+      final text = _makeDocument(translationService);
       final playback = _Playback();
       final player = _Player();
       final vocabulary = VocabularyProvider();

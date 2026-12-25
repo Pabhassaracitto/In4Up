@@ -1,7 +1,10 @@
 import 'package:in4up/core/language/localized_material.dart';
 
+import '../../../core/theme/app_spacing.dart';
 import '../services/dict_text_cleaner.dart';
 import '../../../core/theme/tab_palette.dart';
+import 'dict_entry_palette.dart';
+
 /// Render nội dung từ điển đã cấu trúc (DICT-CLEAN-001, DICT-VIEW-002).
 ///
 /// Hai chế độ, phục vụ đúng hai mục đích khác nhau của người sở hữu:
@@ -16,7 +19,23 @@ import '../../../core/theme/tab_palette.dart';
 ///   **nghĩa đánh số, đánh số LẠI từ 1 ở mỗi loại từ** (như lad.css/MDict) →
 ///   **ví dụ** thụt lề, nghiêng, có vạch dọc. Bản cũ đánh số chạy suốt nhiều
 ///   nhóm loại từ nên đọc rất khó đối chiếu với từ điển giấy.
+///
+/// DICT-002-EUDIC-PARITY (owner 2026-12-09 — 2 ảnh Eudic): *màu* của từng vai
+/// nay đọc từ [DictEntryPalette] thay vì chọn tại chỗ (`Colors.white`,
+/// `#64B5F6`, `grey[400]`…). Ba điểm đổi so với trước:
+///   1. số thứ tự nghĩa **cam** (token `warning`) thay vì lam nhạt;
+///   2. câu ví dụ nằm trong khối có **vạch trích dẫn lam** (màu tab Đọc)
+///      và có **icon loa lục** — bấm vào câu là nghe (Eudic: loa trước câu);
+///   3. chữ nghĩa dùng ngà `textPrimary`, câu ví dụ xám `textMuted`.
+/// Không đổi cấu trúc dữ liệu: vẫn chỉ đọc [DictPosGroup] / [DictSense].
 class DictDefinitionView extends StatelessWidget {
+  /// `Key` của vạch trích dẫn câu ví dụ — test widget đo ĐÚNG khối này thay vì
+  /// dò cây widget theo kiểu đoán.
+  static const Key exampleBarKey = Key('dict.example.bar');
+
+  /// `Key` của icon loa trước câu ví dụ.
+  static const Key exampleSpeakerKey = Key('dict.example.speaker');
+
   final List<DictPosGroup> groups;
   final int maxSenses;
   final bool compact;
@@ -27,6 +46,13 @@ class DictDefinitionView extends StatelessWidget {
   /// `true` khi widget nằm trên nền sáng (vd WordAnalysisSheet màu trắng).
   final bool light;
 
+  /// Bảng "vai → token". `null` ⇒ suy ra từ [light].
+  final DictEntryPalette? palette;
+
+  /// Phát âm một câu ví dụ (TTS). `null` ⇒ không vẽ icon loa, câu ví dụ vẫn
+  /// hiển thị y nguyên nhưng không bấm được — không thêm affordance giả.
+  final void Function(String sentence)? onSpeakExample;
+
   DictDefinitionView({
     super.key,
     required this.groups,
@@ -36,6 +62,8 @@ class DictDefinitionView extends StatelessWidget {
     this.sourceLabel,
     this.onOpenFull,
     this.light = false,
+    this.palette,
+    this.onSpeakExample,
   }) : accentColor = accentColor ?? TabPalette.read.color;
 
   @override
@@ -48,12 +76,12 @@ class DictDefinitionView extends StatelessWidget {
 
   // ── Màu theo nền sáng/tối ───────────────────────────────────────────────
 
-  Color get _primaryText => light ? Colors.black87 : Colors.white;
-  Color get _secondaryText => light ? Colors.black54 : Colors.grey[400]!;
-  Color get _mutedText => light ? Colors.black45 : Colors.grey[500]!;
-  Color get _dividerColor => light
-      ? Colors.black.withValues(alpha: 0.08)
-      : Colors.white.withValues(alpha: 0.08);
+  DictEntryPalette get _p => palette ?? DictEntryPalette.of(light: light);
+
+  Color get _primaryText => _p.senseText;
+  Color get _secondaryText => _p.exampleText;
+  Color get _mutedText => _p.metaText;
+  Color get _dividerColor => _p.divider;
 
   // ── Chế độ cô đọng (nhúng trong sheet từ PDF/Read) ──────────────────────
 
@@ -81,7 +109,9 @@ class DictDefinitionView extends StatelessWidget {
                     width: 5,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: accentColor,
+                      // Chấm đánh dấu nghĩa — cùng vai với số thứ tự ở chế độ
+                      // đầy đủ, nên cùng màu cam (trước đây là accent lam).
+                      color: _p.senseNumber,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -98,8 +128,7 @@ class DictDefinitionView extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 2),
                           child: _PosLabel(
                             pos: shown[i].group.pos!,
-                            color: accentColor,
-                            light: light,
+                            palette: _p,
                             dense: true,
                           ),
                         ),
@@ -108,7 +137,7 @@ class DictDefinitionView extends StatelessWidget {
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: light ? Colors.black87 : Colors.grey[300],
+                          color: _primaryText,
                           fontSize: 13.5,
                           height: 1.45,
                         ),
@@ -210,7 +239,7 @@ class DictDefinitionView extends StatelessWidget {
           child: Row(
             children: <Widget>[
               if (pos.isNotEmpty) ...<Widget>[
-                _PosLabel(pos: pos, color: accentColor, light: light),
+                _PosLabel(pos: pos, palette: _p),
                 const SizedBox(width: 8),
                 Text(
                   // Template `{value0} nghĩa` (không ghép chuỗi đã dịch) để
@@ -259,7 +288,8 @@ class DictDefinitionView extends StatelessWidget {
             child: Text(
               context.uiText('$number.'),
               style: TextStyle(
-                color: accentColor.withValues(alpha: 0.9),
+                // Ảnh Eudic: số thứ tự nghĩa CAM đậm, chữ nghĩa trắng.
+                color: _p.senseNumber,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 height: 1.5,
@@ -281,25 +311,10 @@ class DictDefinitionView extends StatelessWidget {
                 for (final example in sense.examples.take(3))
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Container(
-                      padding: const EdgeInsets.only(left: 8),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: accentColor.withValues(alpha: 0.35),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      child: Text(
-                        example,
-                        style: TextStyle(
-                          color: _secondaryText,
-                          fontSize: 12.5,
-                          fontStyle: FontStyle.italic,
-                          height: 1.45,
-                        ),
-                      ),
+                    child: _ExampleSentence(
+                      sentence: example,
+                      palette: _p,
+                      onPlay: onSpeakExample,
                     ),
                   ),
               ],
@@ -324,17 +339,89 @@ class _SenseRef {
   DictSense get sense => group.senses[senseIndex];
 }
 
+/// Một câu ví dụ: vạch trích dẫn bên trái + icon loa (nếu nghe được).
+///
+/// DICT-002-EUDIC-PARITY — ảnh Eudic thứ hai cho thấy câu ví dụ tiếng Anh nằm
+/// trong **khối trích dẫn có vạch trái xanh dương**, chữ **xám in nghiêng**, và
+/// có **icon loa xanh lá** trước câu. Trước đây I4U chỉ có vạch accent 35%
+/// alpha và không có loa — vạch gần như không thấy, và câu ví dụ không nghe
+/// được dù sheet đã có TTS cho từ khoá.
+class _ExampleSentence extends StatelessWidget {
+  final String sentence;
+  final DictEntryPalette palette;
+  final void Function(String sentence)? onPlay;
+
+  const _ExampleSentence({
+    required this.sentence,
+    required this.palette,
+    this.onPlay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Container(
+      key: DictDefinitionView.exampleBarKey,
+      padding: const EdgeInsets.only(left: 8, top: 4, bottom: 4),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: palette.exampleBar, width: 2),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (onPlay != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 1, right: 6),
+              child: Icon(
+                Icons.volume_up_rounded,
+                key: DictDefinitionView.exampleSpeakerKey,
+                size: 16,
+                color: palette.exampleSpeaker,
+              ),
+            ),
+          Expanded(
+            child: Text(
+              sentence,
+              style: TextStyle(
+                color: palette.exampleText,
+                fontSize: 12.5,
+                fontStyle: FontStyle.italic,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onPlay == null) return body;
+    // Vùng chạm = CẢ câu (rộng hết dòng) và cao ≥ 44pt: icon 16sp chỉ là dấu
+    // hiệu, không phải mục tiêu chạm 16×16.
+    return Semantics(
+      button: true,
+      label: context.uiText('Nghe câu ví dụ'),
+      child: InkWell(
+        onTap: () => onPlay!(sentence),
+        borderRadius: BorderRadius.circular(6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+          child: Align(alignment: Alignment.centerLeft, child: body),
+        ),
+      ),
+    );
+  }
+}
+
 /// Nhãn loại từ (`noun`, `verb`…) — kiểu "small caps" của từ điển giấy.
 class _PosLabel extends StatelessWidget {
   final String pos;
-  final Color color;
-  final bool light;
+  final DictEntryPalette palette;
   final bool dense;
 
   const _PosLabel({
     required this.pos,
-    required this.color,
-    required this.light,
+    required this.palette,
     this.dense = false,
   });
 
@@ -346,9 +433,9 @@ class _PosLabel extends StatelessWidget {
         vertical: dense ? 1 : 3,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: light ? 0.10 : 0.14),
+        color: palette.posSurface,
         borderRadius: BorderRadius.circular(dense ? 5 : 6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: palette.posBorder),
       ),
       // DICT-I18N-001: `pos` là MÃ (`noun`, `verb`…) để gộp được nhiều bộ từ
       // điển; người dùng phải đọc "Danh từ". Mã lạ (từ điển tự do) thì hiện
@@ -356,8 +443,8 @@ class _PosLabel extends StatelessWidget {
       child: Text(
         context.uiText(DictTextCleaner.posDisplaySource(pos) ?? pos),
         style: TextStyle(
-          color: color,
-          fontSize: dense ? 10 : 11,
+          color: palette.posText,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
           height: 1.1,

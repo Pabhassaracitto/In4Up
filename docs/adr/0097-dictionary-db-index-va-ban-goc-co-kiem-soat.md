@@ -45,3 +45,16 @@ Câu hỏi đặt ra là có nên cho người dùng chọn chạy từ điển 
   trong sheet là bước tiếp theo nếu QA xác nhận chi phí bộ nhớ chấp nhận được.
 - MDD dùng codec ngoài `.wav`/`.mp3` (ví dụ `.ogg`/`.spx`) vẫn chưa phát được;
   đây là giới hạn codec của luồng audio hiện tại, không phải lỗi hiển thị.
+
+## Bổ sung sau QA v1.37.0 (2026-11-09)
+
+- Bộ Lạc Việt làm spinner tra cứu quay mãi: thêm timeout theo từng bộ (6 s)
+  và hạn toàn trang (12 s); một bộ lỗi được báo trong `failedSources` thay vì
+  giữ spinner. Khởi động từ điển và màn quản lý cũng có hạn 10–12 s thay vì
+  chờ I/O vô hạn. Đồng thời cắt entry >256k ký tự trước `DictTextCleaner` và
+  >512k ký tự khi render nguồn để regex/parse HTML không làm treo UI isolate.
+- Âm thanh phải nằm trong câu: `sound://` và `<audio>` được render thành nút
+  ngay tại vị trí trong `dictionaryTextSpans`; chỉ khoá `audioPath` không có
+  trong HTML mới còn nút ở cuối khối.
+- Nút bản gốc nằm ở header từng bộ (thấy cả khi thu gọn), bộ `original` hiện
+  phần nguồn trước phần nghĩa sạch — không phải cuộn xuống đáy mới bấm được.

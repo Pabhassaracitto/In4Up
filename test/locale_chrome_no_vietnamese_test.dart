@@ -20,6 +20,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/generated_legacy_ui_fallbacks.dart';
+import 'package:in4up/core/language/generated_priority_native_pack.dart';
 import 'package:in4up/core/language/generated_ui_translations.dart';
 import 'package:in4up/core/language/language_roadmap.dart';
 
@@ -121,6 +122,34 @@ void main() {
         violations,
         isEmpty,
         reason: 'Overrides English còn tiếng Việt:\n'
+            '${violations.take(10).join('\n')}',
+      );
+    });
+  });
+
+  group('Rule 5 — generatedPriorityNativePack (máy bắt trong CI)', () {
+    // AI-MODEL-002: `test/language/priority_native_pack_test.dart` chưa nằm
+    // trong app_analyze.yml; chốt 2 bất biến cốt lõi ngay tại step Rule 5.
+    test('mọi entry có en và locale ≠ vi không chứa ký tự Việt', () {
+      final violations = <String>[];
+      for (final entry in generatedPriorityNativePack.entries) {
+        if ((entry.value['en'] ?? '').trim().isEmpty) {
+          violations.add("'${entry.key}' thiếu en");
+        }
+        for (final localeValue in entry.value.entries) {
+          if (localeValue.key == 'vi') continue;
+          final match = _vietnameseOnly.firstMatch(localeValue.value);
+          if (match != null) {
+            violations.add(
+              "'${entry.key}' [${localeValue.key}] chứa '${match.group(0)}'",
+            );
+          }
+        }
+      }
+      expect(
+        violations,
+        isEmpty,
+        reason: 'Priority pack vi phạm rule #5:\n'
             '${violations.take(10).join('\n')}',
       );
     });

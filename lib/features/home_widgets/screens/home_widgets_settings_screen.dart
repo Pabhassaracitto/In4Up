@@ -83,7 +83,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
     _WidgetCatalogEntry(
       kind: HomeWidgetKind.wordSpotlight,
       sizeBadge: '2×2 · 4×1',
-      title: 'Từ Đập Vào Mắt',
+      title: 'Từ vựng nổi bật',
       subtitle:
           'Biển từ vựng tự đổi mỗi 30 phút kèm nghĩa hiện sẵn · ưu tiên từ hay quên & mới lưu',
       icon: Icons.auto_awesome_rounded,

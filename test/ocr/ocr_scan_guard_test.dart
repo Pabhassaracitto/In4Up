@@ -53,6 +53,21 @@ void main() {
       expect(watch.value, isNull);
     });
 
+    test('silent plugin timeout aborts and ignores a late native reply', () async {
+      final pending = Completer<String>();
+      final watch = await watchOcrScan<String>(
+        scan: () => pending.future,
+        poll: () async => OcrScanSnapshot.idle,
+        interval: const Duration(milliseconds: 5),
+        timeout: const Duration(milliseconds: 20),
+      );
+      expect(watch.isTimedOut, isTrue);
+      expect(watch.isAborted, isTrue);
+      pending.complete('late');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(watch.value, isNull);
+    });
+
     test('native bắt được crash → aborted(nativeCrash) + giữ vết lỗi', () async {
       const trace = 'FATAL EXCEPTION: main\n'
           'java.lang.RuntimeException: Google Play Services not available\n'

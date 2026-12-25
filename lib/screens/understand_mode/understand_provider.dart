@@ -17,6 +17,15 @@ class UnderstandProvider extends ChangeNotifier {
 
   List<LrcLine> _lrcLines = [];
   List<LrcLine> get lrcLines => _lrcLines;
+
+  // LISTEN-AB-CONTEXT-001 (nghiệm thu Hub): nguồn của `_lrcLines` đã kết
+  // thúc chưa — file LRC/STT hoàn tất = true; kết quả từng phần (partial)
+  // đang chạy = false. Do NGUỒN quyết định qua tham số `complete` của
+  // [loadLrcLines], TUYỆT ĐỐI không suy ra từ số lượng mốc (partial có thể
+  // đã có nhiều mốc mà vẫn còn câu chưa tạo). Cùng bài/job: đổi bài đi qua
+  // [clear] nên mốc + cờ của bài cũ không lọt sang bài mới.
+  bool _lrcLinesComplete = false;
+  bool get lrcLinesComplete => _lrcLinesComplete;
   int _currentLineIndex = -1;
   int get currentLineIndex => _currentLineIndex;
 
@@ -78,6 +87,7 @@ class UnderstandProvider extends ChangeNotifier {
   // ★ TASK 5: Clear toàn bộ state khi đổi bài — tránh hiển thị lyrics bài cũ
   void clear() {
     _lrcLines = [];
+    _lrcLinesComplete = false;
     _currentLineIndex = -1;
     _currentWordIndex = -1;
     _understandLines = [];
@@ -94,7 +104,11 @@ class UnderstandProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void loadLrcLines(List<LrcLine> lines) {
+  /// Nạp dòng lời. [complete] khai báo nguồn đã kết thúc hay chưa: file
+  /// LRC + kết quả STT cuối = true (mặc định); partial đang chạy phải
+  /// truyền false — xem [lrcLinesComplete].
+  void loadLrcLines(List<LrcLine> lines, {bool complete = true}) {
+    _lrcLinesComplete = complete;
     // Imported LRC and partial AI results are not guaranteed to be sorted.
     // Preserve the input order for equal timestamps, without changing the file.
     final indexed = lines.asMap().entries

@@ -19,6 +19,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_service.dart';
 import '../../core/theme/tab_palette.dart';
+
 class OcrSourceSheet extends StatelessWidget {
   const OcrSourceSheet({super.key});
 
@@ -30,10 +31,7 @@ class OcrSourceSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const SafeArea(
-        top: false,
-        child: OcrSourceSheet(),
-      ),
+      builder: (_) => const SafeArea(top: false, child: OcrSourceSheet()),
     );
   }
 
@@ -142,8 +140,21 @@ class _SourceTile extends StatelessWidget {
                         isScanner
                             ? 'Tự dò mép, crop, lọc ảnh · chỉ Android'
                             : 'Ảnh chụp trang sách hoặc ảnh scan',
-                        style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
+                        style: TextStyle(
+                          color: Colors.grey[500],
+                          fontSize: 11.5,
+                        ),
                       ),
+                      if (isScanner)
+                        Text(
+                          context.uiText(
+                            'Tối đa 50 trang · 10–20 trang mỗi lượt theo RAM',
+                          ),
+                          style: TextStyle(
+                            color: Colors.grey[500],
+                            fontSize: 11.5,
+                          ),
+                        ),
                     ],
                   ),
                 ),

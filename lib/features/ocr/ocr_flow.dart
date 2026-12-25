@@ -34,6 +34,8 @@ import 'ocr_precheck.dart';
 import 'ocr_result_dialog.dart';
 import 'ocr_service.dart';
 import 'ocr_source_sheet.dart';
+import 'ocr_source_viewer.dart';
+import 'ocr_scan_session.dart';
 import 'ocr_script.dart';
 import 'ocr_script_picker.dart';
 import 'ocr_study_document.dart';
@@ -41,10 +43,44 @@ import 'ocr_study_store.dart';
 import '../../screens/read_mode/models/recent_file.dart';
 import '../../screens/read_mode/services/recent_files_service.dart';
 import '../../core/theme/tab_palette.dart';
+
+/// Seams for exercising the production camera flow without Android/Play services.
+class OcrScanRuntime {
+  OcrScanRuntime({
+    required this.probe,
+    required this.scan,
+    required this.recognize,
+  });
+
+  final Future<OcrDeviceCapabilities> Function() probe;
+  final Future<OcrScanOutcome> Function(int pageLimit) scan;
+  final Future<OcrResult> Function(
+    List<String> paths, {
+    required OcrScript script,
+    OcrCancelToken? cancelToken,
+    void Function(int done, int total)? onProgress,
+  })
+  recognize;
+
+  factory OcrScanRuntime.live() => OcrScanRuntime(
+    probe: OcrService.instance.probeCapabilities,
+    scan: (limit) => OcrService.instance.scanDocumentPages(pageLimit: limit),
+    recognize: (paths, {required script, cancelToken, onProgress}) =>
+        OcrService.instance.recognizeFiles(
+          paths,
+          script: script,
+          cancelToken: cancelToken,
+          onProgress: onProgress,
+          continueOnPageError: true,
+        ),
+  );
+}
+
 class OcrFlow {
   OcrFlow._();
 
   static final _jobs = Expando<Object>('ocr-jobs');
+  static bool _starting = false;
 
   /// A newer job invalidates older work even before either changes the reader.
   static bool Function() beginJob(TextProvider provider) {
@@ -60,24 +96,31 @@ class OcrFlow {
   ///
   /// Trả về true khi văn bản đã được nạp vào TextProvider.
   static Future<bool> start(BuildContext context) async {
-    final service = OcrService.instance;
-    if (!service.isAvailable) {
-      _snack(context, 'OCR chỉ chạy trên Android/iOS');
-      return false;
+    if (_starting || _scannerBusy) return false;
+    _starting = true;
+    try {
+      final service = OcrService.instance;
+      if (!service.isAvailable) {
+        _snack(context, 'OCR chỉ chạy trên Android/iOS');
+        return false;
+      }
+
+      final provider = context.read<TextProvider>();
+      final current = beginJob(provider);
+      final script = await OcrScriptPicker.show(context);
+      if (script == null || !context.mounted || !current()) return false;
+      final source = await OcrSourceSheet.show(context);
+      if (source == null || !context.mounted || !current()) return false;
+      if (source == OcrImageSource.documentScanner) {
+        return startScanner(context, script: script, isCurrent: current);
+      }
+
+      final paths = await _acquireImages(context, source);
+      if (paths.isEmpty || !context.mounted || !current()) return false;
+      return runOnImages(context, paths, script: script);
+    } finally {
+      _starting = false;
     }
-
-    final provider = context.read<TextProvider>();
-    final current = beginJob(provider);
-    final script = await OcrScriptPicker.show(context);
-    if (script == null || !context.mounted || !current()) return false;
-    final source = await OcrSourceSheet.show(context);
-    if (source == null || !context.mounted) return false;
-
-    final paths = await _acquireImages(context, source);
-    if (paths.isEmpty || !context.mounted) return false;
-
-    if (!current()) return false;
-    return runOnImages(context, paths, script: script);
   }
 
   /// OCR một ảnh ĐÃ BIẾT đường dẫn — bỏ qua bước hỏi nguồn.
@@ -293,6 +336,11 @@ class OcrFlow {
     bool Function()? isCurrent,
     void Function(OcrStudyDocument)? onAccepted,
     OcrStudyStore? studyStore,
+    bool allowEmpty = false,
+    bool retryOnSaveFailure = false,
+    bool Function()? canAddPages,
+    Future<OcrStudyDocument?> Function(OcrStudyDocument)? addPages,
+    Future<OcrStudyDocument?> Function(OcrStudyDocument, int)? retryPage,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     final tp = context.read<TextProvider>();
@@ -310,7 +358,7 @@ class OcrFlow {
       return false;
     }
 
-    if (result.isEmpty) {
+    if (result.isEmpty && !allowEmpty) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -337,17 +385,67 @@ class OcrFlow {
       imagePath: result.sourceImagePath,
       pages: document?.pages,
       initialPage: initialPage,
-      partial: document?.partial ?? false,
+      partial: document?.isPartial ?? false,
       plannedPages: document?.plannedPages,
+      allowEmpty: allowEmpty,
+      canAddPages: addPages != null && (canAddPages?.call() ?? true),
+      canRetryPage: retryPage != null,
     );
     if (draft == null || !current()) return false;
     final study = OcrStudyDocument(
       title: draft.title,
       pages: draft.pages,
       script: document?.script ?? OcrScript.latin,
-      partial: document?.partial ?? false,
+      partial:
+          document != null &&
+          document.partial &&
+          (document.plannedPages > draft.pages.length ||
+              !document.pages.any((page) => page.recognitionFailed) ||
+              draft.pages.any((page) => page.recognitionFailed)),
       plannedPages: document?.plannedPages,
     );
+    if (draft.action == OcrDraftAction.addPages && addPages != null) {
+      final updated = await addPages(study);
+      if (!current() || updated == null) return false;
+      return presentResult(
+        context,
+        OcrResult(text: updated.content),
+        suggestedTitle: updated.title,
+        document: updated,
+        existingPath: existingPath,
+        initialPage: updated.pages.length > study.pages.length
+            ? study.pages.length
+            : draft.pageIndex,
+        isCurrent: guard,
+        onAccepted: onAccepted,
+        studyStore: studyStore,
+        allowEmpty: allowEmpty,
+        retryOnSaveFailure: retryOnSaveFailure,
+        canAddPages: canAddPages,
+        addPages: addPages,
+        retryPage: retryPage,
+      );
+    }
+    if (draft.action == OcrDraftAction.retryPage && retryPage != null) {
+      final updated = await retryPage(study, draft.pageIndex);
+      if (!current() || updated == null) return false;
+      return presentResult(
+        context,
+        OcrResult(text: updated.content),
+        suggestedTitle: updated.title,
+        document: updated,
+        existingPath: existingPath,
+        initialPage: draft.pageIndex,
+        isCurrent: guard,
+        onAccepted: onAccepted,
+        studyStore: studyStore,
+        allowEmpty: allowEmpty,
+        retryOnSaveFailure: retryOnSaveFailure,
+        canAddPages: canAddPages,
+        addPages: addPages,
+        retryPage: retryPage,
+      );
+    }
     String manifest;
     try {
       final unchanged =
@@ -356,22 +454,50 @@ class OcrFlow {
           study.pages.length == document.pages.length &&
           List.generate(
             study.pages.length,
-            (i) => study.pages[i].text == document.pages[i].text,
+            (i) =>
+                study.pages[i].text == document.pages[i].text &&
+                study.pages[i].recognitionFailed ==
+                    document.pages[i].recognitionFailed,
           ).every((same) => same);
       manifest = unchanged
           ? existingPath!
           : await (studyStore ?? OcrStudyStore.instance).save(
               study,
               isCurrent: current,
+              allowEmpty: allowEmpty,
             );
     } on OcrStudySaveCancelled {
       return false;
-    } catch (_) {
-      if (current())
-        _snack(
+    } catch (error) {
+      if (!current()) return false;
+      final missing =
+          error is FileSystemException && error.osError?.errorCode == 2;
+      _snack(
+        context,
+        missing
+            ? context.uiText(
+                'Ảnh nguồn đã mất. Hãy quét hoặc chọn lại ảnh; tài liệu cũ vẫn được giữ.',
+              )
+            : 'Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.',
+      );
+      if (retryOnSaveFailure) {
+        return presentResult(
           context,
-          'Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.',
+          OcrResult(text: study.content),
+          suggestedTitle: study.title,
+          document: study,
+          existingPath: existingPath,
+          initialPage: draft.pageIndex,
+          isCurrent: guard,
+          onAccepted: onAccepted,
+          studyStore: studyStore,
+          allowEmpty: allowEmpty,
+          retryOnSaveFailure: true,
+          canAddPages: canAddPages,
+          addPages: addPages,
+          retryPage: retryPage,
         );
+      }
       return false;
     }
     if (!current()) return false;
@@ -392,23 +518,60 @@ class OcrFlow {
     }
     if (!current()) return false;
     onAccepted?.call(study);
-    tp.loadFromString(
-      draft.content,
-      title: draft.title,
-      sourceType: TextSourceType.ocr,
-      // Ảnh gốc = evidence để reopen đúng nguồn (rule vàng #3). Null khi
-      // nguồn là pixels PDF (không có file ảnh) — xem doc presentResult.
-      localPath: manifest,
-      ocrPages: study.pages.map((page) => page.text).toList(),
-    );
+    if (draft.content.isNotEmpty) {
+      tp.loadFromString(
+        draft.content,
+        title: draft.title,
+        sourceType: TextSourceType.ocr,
+        // Ảnh gốc = evidence để reopen đúng nguồn (rule vàng #3). Null khi
+        // nguồn là pixels PDF (không có file ảnh) — xem doc presentResult.
+        localPath: manifest,
+        ocrPages: study.pages.map((page) => page.text).toList(),
+      );
+    }
 
     messenger.showSnackBar(
       SnackBar(
-        content: Text(loadedMessage),
+        content: Text(
+          draft.content.isNotEmpty
+              ? loadedMessage
+              : _tr(
+                  context,
+                  context.uiText('Đã lưu ảnh; chưa có chữ để nạp vào Đọc.'),
+                ),
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
     return true;
+  }
+
+  /// Opens the original of the current reader line without replacing its text.
+  /// The manifest is local; page indexes remain stable even when OCR is blank.
+  static Future<void> openCurrentPageSource(BuildContext context) async {
+    final provider = context.read<TextProvider>();
+    final path = provider.currentTextPath;
+    if (provider.currentContextSourceRefType != 'ocrDocument' || path == null) {
+      return;
+    }
+    final line = provider.currentLineIndex < 0 ? 0 : provider.currentLineIndex;
+    final anchor = OcrStudyDocument.parseRef(
+      provider.contextSourceRefForLine(line) ?? path,
+    );
+    try {
+      final study = await OcrStudyStore.instance.load(anchor.path);
+      if (!context.mounted || provider.currentTextPath != path) return;
+      final page = anchor.page ?? 0;
+      if (page < 0 || page >= study.pages.length) {
+        _snack(context, 'Không tìm thấy bản quét đã lưu.');
+        return;
+      }
+      await openOcrPageSource(context, study.pages[page]);
+    } catch (_) {
+      if (context.mounted && provider.currentTextPath == path) {
+        _snack(context, 'Không tìm thấy bản quét đã lưu.');
+      }
+    }
   }
 
   static Future<bool> reopenDocument(BuildContext context, String ref) async {
@@ -426,6 +589,7 @@ class OcrFlow {
         existingPath: anchor.path,
         initialPage: anchor.page ?? 0,
         isCurrent: current,
+        allowEmpty: document.pages.any((page) => page.recognitionFailed),
       );
     } catch (_) {
       if (context.mounted) _snack(context, 'Không tìm thấy bản quét đã lưu.');
@@ -438,9 +602,7 @@ class OcrFlow {
     BuildContext context,
     OcrImageSource source,
   ) async {
-    if (source == OcrImageSource.documentScanner) {
-      return _scanDocumentPages(context);
-    }
+    if (source == OcrImageSource.documentScanner) return const <String>[];
 
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -456,18 +618,101 @@ class OcrFlow {
     }
   }
 
-  /// Mở máy quét tài liệu — CÓ kiểm tra trước (OCR-SCAN-CRASH-001).
-  ///
-  /// Không bao giờ đi vào đường native khi `OcrPrecheck` nói chắc chắn không
-  /// chạy được (thiếu/tắt Google Play services, RAM dưới 1,7 GB): đó đúng là
-  /// đường đã làm app biến mất không dấu vết ở bản 0.10.3 — lỗi ném ở luồng
-  /// platform, lớp try/catch của Dart không bắt được.
-  static Future<List<String>> _scanDocumentPages(BuildContext context) async {
+  static bool _scannerBusy = false;
+
+  /// Camera → owned batches → sequential OCR → editable preview → immutable
+  /// study. The native page limit is bounded; continuation never reopens or
+  /// replaces a previously saved document.
+  static Future<bool> startScanner(
+    BuildContext context, {
+    required OcrScript script,
+    OcrScanRuntime? runtime,
+    OcrScanSession? session,
+    OcrStudyStore? studyStore,
+    bool Function()? isCurrent,
+  }) async {
+    if (_scannerBusy) return false;
+    final capture = session ?? OcrScanSession();
+    final driver = runtime ?? OcrScanRuntime.live();
+    final provider = context.read<TextProvider>();
+    final guard = isCurrent ?? beginJob(provider);
+    bool current() => context.mounted && guard();
+    _scannerBusy = true;
+
+    try {
+      if (!current()) return false;
+      final first = await _scanNext(context, capture, driver, current);
+      if (!current() || capture.paths.isEmpty) return false;
+      if (first.full && capture.remaining > 0) {
+        await _continueFullBatches(context, capture, driver, current, first);
+      }
+      if (!current() || capture.paths.isEmpty) return false;
+      final result = await _recognizeCaptured(
+        context,
+        capture.paths,
+        driver,
+        script,
+        current,
+      );
+      if (!current() || result == null) return false;
+      final document = _cameraDocument(
+        title: suggestTitleFor(capture.firstSource ?? capture.paths.first),
+        script: script,
+        paths: capture.paths,
+        result: result,
+      );
+      return await presentResult(
+        context,
+        OcrResult(text: document.content),
+        suggestedTitle: document.title,
+        document: document,
+        isCurrent: current,
+        studyStore: studyStore,
+        allowEmpty: true,
+        retryOnSaveFailure: true,
+        canAddPages: () => capture.remaining > 0,
+        addPages: (study) =>
+            _addCameraPages(context, capture, driver, script, current, study),
+        retryPage: (study, index) =>
+            _retryCameraPage(context, driver, script, current, study, index),
+      );
+    } finally {
+      try {
+        await capture.dispose();
+      } catch (e) {
+        debugPrint('⚠️ OCR scan cleanup: $e');
+      } finally {
+        _scannerBusy = false;
+      }
+    }
+  }
+
+  static Future<({bool captured, bool full})> _scanNext(
+    BuildContext context,
+    OcrScanSession session,
+    OcrScanRuntime driver,
+    bool Function() current,
+  ) async {
+    const empty = (captured: false, full: false);
+    if (!current() || session.remaining <= 0) return empty;
     final messenger = ScaffoldMessenger.of(context);
     OcrNativeBridge.instance.attachCrashListener();
-
-    final capabilities = await OcrService.instance.probeCapabilities();
-    if (!context.mounted) return const <String>[];
+    OcrDeviceCapabilities capabilities;
+    try {
+      capabilities = await driver.probe();
+    } catch (_) {
+      if (current()) {
+        _showScanProblem(
+          context,
+          messenger,
+          context.uiText(
+            'Không mở được máy quét tài liệu — hãy thử lại hoặc chọn ảnh có sẵn.',
+          ),
+        );
+      }
+      return empty;
+    }
+    if (!current()) return empty;
     final decision = OcrPrecheck.decide(capabilities);
     if (!decision.canOpenScanner) {
       debugPrint('🛑 OCR: không mở máy quét — ${decision.status}');
@@ -477,29 +722,302 @@ class OcrFlow {
         decision.message,
         suggestPlayServices: decision.suggestPlayServices,
       );
-      return const <String>[];
+      return empty;
     }
-
-    final outcome = await OcrService.instance.scanDocumentPages();
-    if (!context.mounted) return const <String>[];
-    switch (outcome.status) {
-      case OcrScanStatus.completed:
-        return outcome.pages;
-      case OcrScanStatus.cancelled:
-        // Người dùng bấm Back/huỷ: KHÔNG phải lỗi, không hiện gì (trước đây
-        // hiện snackbar đỏ "Lỗi: PlatformException(… Operation cancelled)").
-        return const <String>[];
-      case OcrScanStatus.interrupted:
-      case OcrScanStatus.nativeCrash:
-      case OcrScanStatus.failed:
+    final limit = OcrScanLimits.roundPages(
+      capabilities.totalRamBytes,
+      session.remaining,
+    );
+    OcrScanOutcome outcome;
+    try {
+      outcome = await driver.scan(limit);
+    } catch (error) {
+      if (!current()) return empty;
+      _showScanProblem(
+        context,
+        messenger,
+        context.uiText(
+          'Không mở được máy quét tài liệu — hãy thử lại hoặc chọn ảnh có sẵn.',
+        ),
+      );
+      debugPrint('⚠️ OCR scanner: $error');
+      return empty;
+    }
+    if (!current()) return empty;
+    if (outcome.status != OcrScanStatus.completed) {
+      if (outcome.status != OcrScanStatus.cancelled) {
+        final message = switch (outcome.message) {
+          'Máy quét không phản hồi. Hãy thử lại hoặc chọn ảnh có sẵn.' =>
+            context.uiText(
+              'Máy quét không phản hồi. Hãy thử lại hoặc chọn ảnh có sẵn.',
+            ),
+          'Máy quét không trả ảnh. Hãy thử lại hoặc chọn ảnh có sẵn.' =>
+            context.uiText(
+              'Máy quét không trả ảnh. Hãy thử lại hoặc chọn ảnh có sẵn.',
+            ),
+          _ => outcome.message,
+        };
         _showScanProblem(
           context,
           messenger,
-          outcome.message,
+          message,
           suggestPlayServices: outcome.suggestPlayServices,
         );
-        return const <String>[];
+      }
+      return empty;
     }
+    if (outcome.pages.isEmpty) {
+      _showScanProblem(
+        context,
+        messenger,
+        context.uiText(
+          'Máy quét không trả ảnh. Hãy thử lại hoặc chọn ảnh có sẵn.',
+        ),
+      );
+      return empty;
+    }
+    try {
+      await session.add(outcome.pages);
+    } on OcrScanBatchException catch (error) {
+      if (current())
+        _showScanProblem(context, messenger, _batchMessage(context, error));
+      return empty;
+    } catch (error) {
+      if (current()) {
+        _showScanProblem(
+          context,
+          messenger,
+          context.uiText(
+            'Không lưu được ảnh quét. Kiểm tra dung lượng và quyền rồi thử lại.',
+          ),
+        );
+      }
+      debugPrint('⚠️ OCR scan copy: $error');
+      return empty;
+    }
+    return (captured: true, full: outcome.pages.length >= limit);
+  }
+
+  static String _batchMessage(
+    BuildContext context,
+    OcrScanBatchException error,
+  ) => switch (error.kind) {
+    OcrScanBatchError.pageLimit => context.uiText(
+      'Mỗi tài liệu quét tối đa 50 trang. Các trang đã giữ không bị xóa.',
+    ),
+    OcrScanBatchError.storageLimit => context.uiText(
+      'Ảnh quét vượt giới hạn 256 MiB. Các trang đã giữ không bị xóa.',
+    ),
+    OcrScanBatchError.missingImage => context.uiText(
+      'Ảnh quét tạm đã mất hoặc rỗng. Hãy quét lại lượt này.',
+    ),
+    OcrScanBatchError.duplicateImage => context.uiText(
+      'Máy quét trả lại ảnh trùng. Hãy quét lại lượt này.',
+    ),
+  };
+
+  static Future<void> _continueFullBatches(
+    BuildContext context,
+    OcrScanSession session,
+    OcrScanRuntime driver,
+    bool Function() current,
+    ({bool captured, bool full}) last,
+  ) async {
+    while (current() && session.remaining > 0 && last.full) {
+      final again = await _showScanContinuation(context, session.paths.length);
+      if (again != true || !current()) return;
+      last = await _scanNext(context, session, driver, current);
+      if (!last.captured) return;
+    }
+  }
+
+  static Future<bool?> _showScanContinuation(BuildContext context, int pages) {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('ocr-scan-continuation'),
+        backgroundColor: AppSurfaceTone.modal,
+        title: Text(dialogContext.uiText('Tiếp tục quét tài liệu?')),
+        content: Text(
+          dialogContext.uiText(
+            'Đã giữ $pages trang. Có thể thêm trang hoặc nhận dạng chữ ngay.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('ocr-scan-recognize'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Nhận dạng chữ')),
+          ),
+          FilledButton(
+            key: const ValueKey('ocr-scan-continue'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Tiếp tục quét')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Future<OcrResult?> _recognizeCaptured(
+    BuildContext context,
+    List<String> paths,
+    OcrScanRuntime driver,
+    OcrScript script,
+    bool Function() current, {
+    int offset = 0,
+    int overall = 0,
+  }) async {
+    if (paths.isEmpty || !current()) return null;
+    final total = overall == 0 ? paths.length : overall;
+    final token = OcrCancelToken();
+    final counter = ValueNotifier<String>('$offset/$total');
+    final progress = _OcrProgressHandle.show(context, token, counter: counter);
+    try {
+      final result = await driver.recognize(
+        paths,
+        script: script,
+        cancelToken: token,
+        onProgress: (done, _) {
+          if (current()) {
+            counter.value = '${offset + done}/$total';
+          } else {
+            token.cancel();
+          }
+        },
+      );
+      if (current() && (result.isCancelled || result.isTimeout)) {
+        _reportInterrupted(context, ScaffoldMessenger.of(context), result);
+      }
+      return result;
+    } catch (error) {
+      debugPrint('⚠️ OCR camera recognition: $error');
+      return OcrResult.failure(error: 'Lỗi nhận dạng chữ: $error');
+    } finally {
+      progress.close();
+      counter.dispose();
+    }
+  }
+
+  static OcrStudyDocument _cameraDocument({
+    required String title,
+    required OcrScript script,
+    required List<String> paths,
+    required OcrResult result,
+    List<OcrStudyPage> previous = const [],
+  }) {
+    final pages = <OcrStudyPage>[...previous];
+    for (var i = 0; i < paths.length; i++) {
+      final page = i < result.pages.length ? result.pages[i] : null;
+      final single =
+          paths.length == 1 && result.pages.isEmpty && result.isSuccess;
+      final text = page?.isSuccess == true
+          ? page!.text
+          : (single ? result.text : '');
+      pages.add(
+        OcrStudyPage(
+          text: text,
+          imagePath: paths[i],
+          recognitionFailed: page == null
+              ? !single || text.trim().isEmpty
+              : !page.isSuccess || text.trim().isEmpty,
+        ),
+      );
+    }
+    return OcrStudyDocument(
+      title: title,
+      pages: pages,
+      script: script,
+      partial: pages.any((page) => page.recognitionFailed),
+      plannedPages: pages.length,
+    );
+  }
+
+  static Future<OcrStudyDocument?> _addCameraPages(
+    BuildContext context,
+    OcrScanSession session,
+    OcrScanRuntime driver,
+    OcrScript script,
+    bool Function() current,
+    OcrStudyDocument study,
+  ) async {
+    if (!current() || session.remaining <= 0) return study;
+    final oldCount = session.paths.length;
+    final next = await _scanNext(context, session, driver, current);
+    if (!current()) return null;
+    if (!next.captured) return study;
+    if (next.full && session.remaining > 0) {
+      await _continueFullBatches(context, session, driver, current, next);
+    }
+    if (!current()) return null;
+    final paths = session.paths.skip(oldCount).toList();
+    if (paths.isEmpty) return study;
+    final result = await _recognizeCaptured(
+      context,
+      paths,
+      driver,
+      script,
+      current,
+      offset: oldCount,
+      overall: session.paths.length,
+    );
+    if (!current() || result == null) return null;
+    return _cameraDocument(
+      title: study.title,
+      script: script,
+      paths: paths,
+      result: result,
+      previous: study.pages,
+    );
+  }
+
+  static Future<OcrStudyDocument?> _retryCameraPage(
+    BuildContext context,
+    OcrScanRuntime driver,
+    OcrScript script,
+    bool Function() current,
+    OcrStudyDocument study,
+    int index,
+  ) async {
+    if (!current() || index < 0 || index >= study.pages.length) return study;
+    final page = study.pages[index];
+    // An explicit edit in the preview is user-confirmed; retry must not
+    // silently replace it, even if tapped immediately after editing.
+    if (page.imagePath == null ||
+        (page.text.trim().isNotEmpty && !page.recognitionFailed))
+      return study;
+    final result = await _recognizeCaptured(
+      context,
+      [page.imagePath!],
+      driver,
+      script,
+      current,
+      offset: index,
+      overall: study.pages.length,
+    );
+    if (!current() || result == null) return null;
+    final single = result.pages.isNotEmpty ? result.pages.first : result;
+    if (!single.isSuccess || single.text.trim().isEmpty) return study;
+    final pages = List<OcrStudyPage>.of(study.pages);
+    pages[index] = OcrStudyPage(
+      text: single.text,
+      imagePath: page.imagePath,
+      pdfPath: page.pdfPath,
+      pdfIdentity: page.pdfIdentity,
+      pdfPageIndex: page.pdfPageIndex,
+    );
+    return OcrStudyDocument(
+      title: study.title,
+      pages: pages,
+      script: script,
+      partial:
+          study.plannedPages > pages.length ||
+          pages.any((item) => item.recognitionFailed),
+      plannedPages: study.plannedPages,
+    );
   }
 
   /// Thông báo "không quét được" + hành động sửa được nếu có.
@@ -659,7 +1177,9 @@ class _OcrProgressState extends State<_OcrProgress> {
                 height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  valueColor: AlwaysStoppedAnimation<Color>(TabPalette.read.color),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    TabPalette.read.color,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -674,6 +1194,7 @@ class _OcrProgressState extends State<_OcrProgress> {
                 ),
               const SizedBox(height: 10),
               TextButton(
+                key: const ValueKey('ocr-progress-cancel'),
                 onPressed: _cancelling
                     ? null
                     : () {

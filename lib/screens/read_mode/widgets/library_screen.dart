@@ -25,6 +25,8 @@ import '../../../services/text_library_service.dart';
 import '../../../services/text_source_loader.dart';
 import '../../../features/ocr/ocr_flow.dart';
 import '../../../features/ocr/ocr_service.dart';
+import '../../../features/ocr/ocr_study_document.dart';
+import '../../../features/ocr/ocr_study_store.dart';
 import '../../../features/youtube/youtube_explorer_screen.dart';
 import '../../../screens/text_library/text_entry_dialog.dart';
 import '../../../services/text_library_service.dart';
@@ -228,7 +230,33 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
           );
           return;
         }
-        path = await _persistLocalText(path, preferredName: file.title);
+        if (OcrStudyDocument.isManifest(path)) {
+          // OCR manifests resolve images relative to their immutable directory.
+          // Copying only the JSON to in4up_texts would orphan those sources.
+          try {
+            final study = await OcrStudyStore.instance.load(path);
+            if (!mounted) return;
+            if (study.content.isEmpty) {
+              final opened = await OcrFlow.reopenDocument(context, path);
+              if (!mounted || !opened) return;
+              if (tp.currentTextPath != path && tp.hasLyrics) {
+                _popIfPushedRoute();
+              } else {
+                await _service.addOrUpdate(
+                  file.copyWith(lastOpened: DateTime.now()),
+                );
+              }
+              return;
+            }
+          } catch (_) {
+            if (mounted) {
+              _showOpenError(context.uiText('Không tìm thấy bản quét đã lưu.'));
+            }
+            return;
+          }
+        } else {
+          path = await _persistLocalText(path, preferredName: file.title);
+        }
         final loaded = await tp.loadTextFile(path, title: file.title);
         if (!mounted) return;
         if (!loaded || !tp.hasLyrics) {

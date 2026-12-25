@@ -920,8 +920,15 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - Nguồn catalog: https://huggingface.co/rhasspy/piper-voices/tree/main
   - Cài: thử k2-fsa `vits-piper-*.tar.bz2` trước (có tokens+espeak), fallback HF onnx+json + tokens fallback.
   - Sinhala: piper-voices chưa có giọng si — ghi rõ, không bịa model.
+    (Đúng ở thời điểm 2026-09; **hết hiệu lực 2026-11-28** — xem lịch sử.)
 - Lịch sử:
   - 2026-09-15 | created→doing | agent arena/01a08043-in4up
+  - 2026-12-09 | cập nhật sự thật nguồn (PIPER-SRC-001, nhánh `arena/8490cea7-in4up`)
+    | piper-voices **ĐÃ có** `si_LK-google-medium` (HF commit `7d19129`,
+    2026-11-28; ONNX 76.772.275 B) ⇒ câu "chưa có giọng si" ở trên không còn
+    đúng. Đã thêm offer + bỏ `si_LK` khỏi `unavailableLanguages`; KHÔNG đưa vào
+    nhóm ưu tiên (owner chưa chốt). `my_MM` + `ta_LK` vẫn chưa có giọng
+    (kiểm lại cùng ngày)
 
 ### PLAN-029 — Đồng bộ lưu trữ Learn by Heart đa thiết bị (LHB-006)
 - Nguồn: người sở hữu (2026-09-23, qua agent arena/01a0d016-in4up) —

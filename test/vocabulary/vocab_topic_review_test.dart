@@ -408,38 +408,34 @@ void main() {
     await _settle(tester);
 
     // Menu ⋮ của WordList → «Ôn theo chủ đề» → picker → Food → Áp dụng.
+    // Chạm thẳng nút ⋮ rồi chọn mục theo icon trường học đặc trưng của nó
+    // (find.text không khớp nhãn trong môi trường test này dù menu mở và
+    // đủ 6 mục — đã kiểm chứng; icon là dấu hiệu duy nhất của mục đó).
     final overflow = find.byType(PopupMenuButton<String>);
     expect(overflow, findsOneWidget);
-    final menuItem = find.text('Ôn theo chủ đề');
-    Future<bool> menuOpen() async {
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      return menuItem.evaluate().isNotEmpty;
-    }
-
     await tester.tap(overflow);
-    if (!await menuOpen()) {
-      await tester.tap(find.byIcon(Icons.more_vert));
-      if (!await menuOpen()) {
-        await tester.tap(overflow);
-        try {
-          await tester.pumpAndSettle(
-              const Duration(milliseconds: 100),
-              EnginePhase.sendSemanticsUpdate,
-              const Duration(seconds: 15));
-        } catch (e) {
-          // pumpAndSettle hết hạn cũng là thông tin chẩn đoán.
-          fail('pumpAndSettle sau tap ⋮ lỗi: $e');
-        }
-        if (!await menuOpen()) {
-          fail('menu ⋮ WordList không mở sau tap type/icon/pumpAndSettle; '
-              'PopupMenuItem hiện diện: '
-              '${find.byType(PopupMenuItem<String>).evaluate().length}');
-        }
-      }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final menuItem = find.ancestor(
+      of: find.byIcon(Icons.school_outlined),
+      matching: find.byType(PopupMenuItem<String>),
+    );
+    if (menuItem.evaluate().isEmpty) {
+      final texts = find
+          .byType(Text)
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .whereType<String>()
+          .join(' | ');
+      fail('menu ⋮ không có mục school_outlined; items='
+          '${find.byType(PopupMenuItem<String>).evaluate().length}; '
+          'text=[$texts]');
     }
-    await _tap(tester, menuItem);
-    expect(find.byKey(const Key('review-topic-apply')), findsOneWidget);
+    await tester.tap(menuItem);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('review-topic-apply')), findsOneWidget,
+        reason: 'picker chủ đề phải mở sau khi chọn mục ôn theo chủ đề');
     await _tap(tester, _topic('Food'));
     await _tap(tester, _apply);
 

@@ -79,10 +79,25 @@ void main() {
 
   group('Màn đọc Word — chạy trên tệp thật trong thư mục tạm', () {
     late Directory tempDir;
+    // Ghi fixture trong `setUp` (async THẬT). Trong thân `testWidgets`,
+    // `dart:io` chỉ chạy được qua `tester.runAsync` — ghi tệp ở đây để body
+    // test chỉ còn việc pump, không phải lo hẹn giờ giả.
+    late String vietPath;
+    late String hongPath;
+    late String khoaPath;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('in4up_docx_flow_');
       SharedPreferences.setMockInitialValues(<String, Object>{});
+      Future<String> write(String name, List<int> bytes) async {
+        final f = File('${tempDir.path}/$name');
+        await f.writeAsBytes(bytes, flush: true);
+        return f.path;
+      }
+
+      vietPath = await write('viet.docx', vietnameseRichDocx());
+      hongPath = await write('hong.docx', corruptZipDocx());
+      khoaPath = await write('khoa.docx', encryptedOleDoc());
     });
 
     tearDown(() async {
@@ -91,88 +106,89 @@ void main() {
       } catch (_) {}
     });
 
-    Future<File> writeFixture(String name, List<int> bytes) async {
-      final f = File('${tempDir.path}/$name');
-      await f.writeAsBytes(bytes, flush: true);
-      return f;
+    /// Dựng màn đọc trên [path] và CHỜ IO THẬT xong.
+    ///
+    /// `DocxReaderScreen` đọc tệp bằng `dart:io` ⇒ phải để event loop thật
+    /// chạy (`tester.runAsync`) rồi mới `pump`. Không dùng `pumpAndSettle`:
+    /// lúc đang nạp màn hình có `CircularProgressIndicator` (animation vô
+    /// hạn) nên `pumpAndSettle` sẽ treo tới hết hạn ⇒ từng làm job CI 25'
+    /// bị kill (đã thấy ở run 51775390654).
+    Future<void> pumpReader(WidgetTester tester, String path) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('vi'),
+          home: DocxReaderScreen(filePath: path),
+        ),
+      );
+      // 3 nhịp: cho IO hoàn tất → dựng lại sau setState → ổn định layout.
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+        );
+        await tester.pump(const Duration(milliseconds: 40));
+      }
     }
 
-    testWidgets('gần nguyên bản hiện chữ + chuyển được sang văn bản thuần',
-        (tester) async {
-      final file = await writeFixture('viet.docx', vietnameseRichDocx());
+    testWidgets(
+      'gần nguyên bản hiện chữ + chuyển được sang văn bản thuần',
+      (tester) async {
+        await pumpReader(tester, vietPath);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('vi'),
-          home: DocxReaderScreen(filePath: file.path),
-        ),
-      );
-      await tester.pumpAndSettle();
+        // Chế độ gần nguyên bản (mặc định) đã dựng nội dung thật.
+        expect(find.textContaining('Thử nghiệm Đọc Word'), findsWidgets);
 
-      // Chế độ gần nguyên bản (mặc định) đã dựng nội dung thật.
-      expect(find.textContaining('Thử nghiệm Đọc Word'), findsWidgets);
+        // Đang ở bố cục ⇒ nút mang nhãn "Xem văn bản thuần".
+        expect(find.byTooltip('Xem văn bản thuần'), findsOneWidget);
+        await tester.tap(find.byTooltip('Xem văn bản thuần'));
+        await tester.pump(const Duration(milliseconds: 40));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+        );
+        await tester.pump(const Duration(milliseconds: 40));
 
-      // Nút chuyển chế độ: đang ở bố cục ⇒ nhãn là "Xem văn bản thuần".
-      expect(find.byTooltip('Xem văn bản thuần'), findsOneWidget);
-      await tester.tap(find.byTooltip('Xem văn bản thuần'));
-      await tester.pumpAndSettle();
+        // Sau khi chuyển: nhãn đảo lại, chữ vẫn còn (không mất nội dung).
+        expect(find.byTooltip('Xem gần nguyên bản'), findsOneWidget);
+        expect(find.textContaining('Đoạn đậm'), findsWidgets);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-      // Sau khi chuyển: nhãn đảo lại, chữ vẫn còn (không mất nội dung).
-      expect(find.byTooltip('Xem gần nguyên bản'), findsOneWidget);
-      expect(find.textContaining('Đoạn đậm'), findsWidgets);
-    });
+    testWidgets(
+      'tệp hỏng cấu trúc → hiện đúng câu "bị hỏng cấu trúc"',
+      (tester) async {
+        await pumpReader(tester, hongPath);
 
-    testWidgets('tệp hỏng cấu trúc → hiện đúng câu "bị hỏng cấu trúc"',
-        (tester) async {
-      final file = await writeFixture('hong.docx', corruptZipDocx());
+        expect(find.text('Tệp Word bị hỏng cấu trúc.'), findsOneWidget);
+        // Không giả vờ đọc được: chưa có tài liệu thì không có nút chuyển chế độ.
+        expect(find.byTooltip('Xem văn bản thuần'), findsNothing);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('vi'),
-          home: DocxReaderScreen(filePath: file.path),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      '.docx đặt mật khẩu → hiện đúng câu hướng dẫn gỡ mật khẩu',
+      (tester) async {
+        await pumpReader(tester, khoaPath);
 
-      expect(find.text('Tệp Word bị hỏng cấu trúc.'), findsOneWidget);
-      // Không giả vờ đọc được: không có nút chuyển chế độ khi chưa có tài liệu.
-      expect(find.byTooltip('Xem văn bản thuần'), findsNothing);
-    });
-
-    testWidgets('.docx đặt mật khẩu → hiện đúng câu hướng dẫn gỡ mật khẩu',
-        (tester) async {
-      final file = await writeFixture('khoa.docx', encryptedOleDoc());
-
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('vi'),
-          home: DocxReaderScreen(filePath: file.path),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text(
-          'Tệp .docx đang đặt mật khẩu — hãy gỡ mật khẩu rồi mở lại.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('tệp không còn trên máy → hiện câu "không còn tệp trên máy"',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('vi'),
-          home: DocxReaderScreen(
-            filePath: '${tempDir.path}/mat.docx',
+        expect(
+          find.text(
+            'Tệp .docx đang đặt mật khẩu — hãy gỡ mật khẩu rồi mở lại.',
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+          findsOneWidget,
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-      expect(find.text('Không còn tệp Word trên máy.'), findsOneWidget);
-    });
+    testWidgets(
+      'tệp không còn trên máy → hiện câu "không còn tệp trên máy"',
+      (tester) async {
+        await pumpReader(tester, '${tempDir.path}/mat.docx');
+
+        expect(find.text('Không còn tệp Word trên máy.'), findsOneWidget);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 
   group('Xuất .docx qua cổng lưu hiện hữu (không ghi đè, giữ nguồn)', () {

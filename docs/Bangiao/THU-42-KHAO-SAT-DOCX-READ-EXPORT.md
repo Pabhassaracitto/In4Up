@@ -222,4 +222,15 @@ Bàn giao cũ giữ nguyên để #387 biết seam: `docs/handoff/HQ-004-word-do
 | `.doc` cũ chưa hỗ trợ, không đổi đuôi giả | Giữ nguyên — seam loại `.doc`, hint "lưu thành .docx/.txt" | §6 |
 | Kiểm tương thích Word/LibreOffice; nếu chưa có thì ghi **chưa kiểm** | **CHƯA KIỂM** — sandbox không có Word/LibreOffice; **không** lấy round-trip tự kiểm làm bằng chứng tương thích | §11 |
 | Báo SHA cuối, CI, test thực chạy, giới hạn, phần chưa kiểm | Thân PR #395 (mục Trạng thái CI) + tệp này | — |
+
+### 12.1 Sự cố CI tự gây và cách sửa (ghi để không lặp)
+
+Lần chạy đầu của test luồng làm **job `analyze-and-locale-test` bị kill ở
+mốc 25 phút** (`The job has exceeded the maximum execution time of 25m0s`,
+run `51775390654`) — không phải repo chậm: job cùng loại ở head trước chỉ
+mất ~10 phút. Nguyên nhân: widget test dùng `pumpAndSettle` trên màn đang
+hiện `CircularProgressIndicator` (animation vô hạn) trong khi `dart:io`
+không chạy dưới đồng hồ giả ⇒ treo tới hạn. Cách sửa: ghi fixture trong
+`setUp` (async thật), body test chỉ `tester.runAsync` + `pump` có số nhịp,
+mỗi test có `Timeout(Duration(minutes: 2))` để hỏng thì **fail nhanh**.
 | Không tự merge/release | Không merge, không release, không force-push | — |

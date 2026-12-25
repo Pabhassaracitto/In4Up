@@ -120,8 +120,10 @@ class MemoryTopBar extends StatelessWidget {
                 stageDistribution: stats.stageDistribution,
                 initialShowMeaningFirst: controller.showMeaningFirst,
                 initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                initialLearnBeforeTest: controller.learnBeforeTest,
                 onShowMeaningFirstChanged: controller.setShowMeaningFirst,
                 onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
+                onLearnBeforeTestChanged: controller.setLearnBeforeTest,
                 onStart: (settings) {
                   controller.startReview(
                     mode: settings.mode,
@@ -130,6 +132,7 @@ class MemoryTopBar extends StatelessWidget {
                     shuffle: settings.shuffle,
                     showMeaningFirst: settings.showMeaningFirst,
                     allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                    learnBeforeTest: settings.learnBeforeTest,
                   );
                 },
               );

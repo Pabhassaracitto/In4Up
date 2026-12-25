@@ -12,6 +12,11 @@
 //
 // Test chạy trên host VM: SharedPreferences được mock, không mở Hive thật;
 // `MemoryController` chỉ chạm storage qua SharedPreferences.
+//
+// THƯ-35 (VOCAB-LEARN-FIRST-001): từ khi «Học trước khi kiểm tra» mặc định
+// bật, các test UI bên dưới gọi `setLearnBeforeTest(false)` để giữ nguyên
+// phạm vi của PSRC-197/ADR-0069 (giai đoạn kiểm tra). Hành vi bước học được
+// khoá riêng ở test/srs/learn_before_test_test.dart.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -270,6 +275,10 @@ void main() {
       final controller = await _loadedController(tester: tester);
       expect(controller.addWord(word: 'alphaword', meaning: 'một'), isTrue);
       expect(controller.addWord(word: 'betaword', meaning: 'hai'), isTrue);
+      // THƯ-35 (VOCAB-LEARN-FIRST-001): tắt bước học để test này giữ đúng
+      // phạm vi PSRC-197 — hành vi giai đoạn KIỂM TRA. Bước học có test riêng
+      // ở test/srs/learn_before_test_test.dart.
+      controller.setLearnBeforeTest(false);
       controller.startReview(mode: ReviewMode.cram);
 
       await tester.pumpWidget(_presenter(controller));
@@ -305,6 +314,8 @@ void main() {
         (tester) async {
       final controller = await _loadedController(tester: tester);
       controller.addWord(word: 'safe-word', meaning: 'meaning');
+      // THƯ-35: giữ phạm vi PSRC-197 (giai đoạn kiểm tra) — tắt bước học.
+      controller.setLearnBeforeTest(false);
       controller.startReview(mode: ReviewMode.cram);
       await tester.pumpWidget(_presenter(controller, extendBody: true));
       await tester.pump();
@@ -345,6 +356,8 @@ void main() {
       final controller = await _loadedController(tester: tester);
       expect(controller.addWord(word: 'gammaword', meaning: 'ba'), isTrue);
       controller.setAllowRateBeforeFlip(false);
+      // THƯ-35: giữ phạm vi PSRC-197 (giai đoạn kiểm tra) — tắt bước học.
+      controller.setLearnBeforeTest(false);
       controller.startReview(mode: ReviewMode.cram);
 
       await tester.pumpWidget(_presenter(controller));
@@ -383,6 +396,8 @@ void main() {
       expect(controller.allItems[targetIndex].word, 'firstword');
 
       // Bật Hiện nghĩa trước: mặt trước hiện nghĩa, chưa lộ từ vựng.
+      // THƯ-35: tắt bước học để kiểm chứng đúng mặt TRƯỚC của ADR-0069.
+      controller.setLearnBeforeTest(false);
       controller.startReview(
         mode: ReviewMode.spaced,
         showMeaningFirst: true,

@@ -59,6 +59,14 @@ class MemoryController extends ChangeNotifier {
   bool _showMeaningFirst = false;
   bool get showMeaningFirst => _showMeaningFirst;
 
+  /// THƯ-35 (VOCAB-LEARN-FIRST-001) — bước học trước khi kiểm tra.
+  /// Mặc định bật: mở thẻ là xem từ/nghĩa/ví dụ/nguồn và nghe trước, người
+  /// học chủ động chuyển sang kiểm tra. Bước học KHÔNG tính đúng/sai, KHÔNG
+  /// tạo lịch ôn, KHÔNG ghi tiến độ — chỉ luồng đánh giá (`gradeCurrentCard`)
+  /// mới cập nhật SRS theo hợp đồng hiện hành.
+  bool _learnBeforeTest = true;
+  bool get learnBeforeTest => _learnBeforeTest;
+
   /// Thẻ hiện tại có được chấm điểm ngay bây giờ không (nguồn sự thật duy
   /// nhất cho cả nút bấm lẫn vuốt — xem `RatingGate`).
   bool get canRateCurrentCard => RatingGate.allowsRating(
@@ -538,12 +546,16 @@ class MemoryController extends ChangeNotifier {
     bool shuffle = false,
     bool? showMeaningFirst,
     bool? allowRateBeforeFlip,
+    bool? learnBeforeTest,
   }) {
     if (showMeaningFirst != null) {
       _showMeaningFirst = showMeaningFirst;
     }
     if (allowRateBeforeFlip != null) {
       _allowRateBeforeFlip = allowRateBeforeFlip;
+    }
+    if (learnBeforeTest != null) {
+      _learnBeforeTest = learnBeforeTest;
     }
 
     List<MemoryItem> queue;
@@ -681,6 +693,14 @@ class MemoryController extends ChangeNotifier {
   void setShowMeaningFirst(bool value) {
     if (_showMeaningFirst == value) return;
     _showMeaningFirst = value;
+    notifyListeners();
+  }
+
+  /// THƯ-35 — bật/tắt bước học trước khi kiểm tra giữa phiên.
+  /// Không đụng thẻ hiện tại, không ghi SRS (chỉ đổi cách UI dựng thẻ).
+  void setLearnBeforeTest(bool value) {
+    if (_learnBeforeTest == value) return;
+    _learnBeforeTest = value;
     notifyListeners();
   }
 

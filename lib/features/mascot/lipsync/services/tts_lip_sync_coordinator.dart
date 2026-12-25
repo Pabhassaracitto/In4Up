@@ -23,9 +23,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/language/speech_brand_lexicon.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
+import '../domain/sagittal_oral_geometry.dart';
 import '../domain/viseme_event.dart';
+import 'bilingual_lip_sync_mapper.dart';
 import 'lip_sync_clock.dart';
 import 'phoneme_viseme.dart';
 import 'text_phoneme_mapper.dart';
@@ -53,6 +56,13 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   VisemeEvent _currentEvent = _kSilEvent;
   String _currentSpokenText = '';
   String _currentWord = '';
+  int? _currentWordIndex;
+  int? _currentPhonemeIndex;
+  ProsodicStress _currentStress = ProsodicStress.none;
+  String _currentTokenLocale = '';
+  ArticulatoryRig7? _pausedRig;
+  SagittalOralGeometry? _geometryBeforeReanchor;
+  int _geometryReanchorMs = 0;
   bool _isActive = false;
   bool _isPaused = false;
   int _sessionGen = 0;
@@ -82,10 +92,91 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         acousticEnergy: _sampleAcousticEnergy(_clock!.effectivePositionMs),
       );
     }
-    return rigForViseme(currentEvent.viseme);
+    if (_isActive && _isPaused && _pausedRig != null) return _pausedRig!;
+    if (!_isActive) return ArticulatoryRig7.sil;
+    return rigForEvent(currentEvent);
   }
+
+  SagittalOralGeometry get targetGeometry {
+    final clock = _clock;
+    final tl = _timeline;
+    if (_isActive && clock != null && tl != null) {
+      final query = clock.effectiveQueryPositionMs;
+      final target = SagittalOralGeometry.atTimeline(tl, query);
+      final from = _geometryBeforeReanchor;
+      if (from == null) return target;
+      // OS word callbacks must correct media time immediately, but anatomy
+      // must not teleport when that correction skips across phoneme targets.
+      // Media-time age also freezes this transition exactly during pause.
+      final t = ((query - _geometryReanchorMs) / 80).clamp(0.0, 1.0);
+      return from.lerpTo(target, t * t * (3 - 2 * t));
+    }
+    return SagittalOralGeometry.sample(ArticulatoryRig7.sil);
+  }
+
   String get currentSpokenText => _currentSpokenText;
   String get currentWord => _currentWord;
+
+  /// Chỉ số từ trong [wordAnchors] (null khi đang ở khoảng nghỉ mệnh đề).
+  int? get currentWordIndex => _currentWordIndex;
+
+  /// Chỉ số âm vị thật trong [phonemes] — KHÔNG đoán bằng `indexWhere(viseme)`
+  /// (ADR-0100 D1/D5: `indexWhere` luôn trúng âm đầu tiên cùng viseme cả câu).
+  int? get currentPhonemeIndex {
+    if (!_isActive) return null;
+    final clock = _clock;
+    final tl = _timeline;
+    if (clock != null && clock.isRunning && tl != null) {
+      final q = clock.effectiveQueryPositionMs;
+      final ev = tl.eventAt(q);
+      if (ev == null || ev.viseme == VisemeId.sil) return null;
+      final idx = ev.phonemeIndex ?? tl.eventIndexAt(q);
+      if (idx >= 0 && idx < _phonemes.length) return idx;
+      return null;
+    }
+    return _currentPhonemeIndex;
+  }
+
+  /// Trọng âm hiệu dụng tại thởi điểm hiện tại (event → meta → từ).
+  ProsodicStress get currentStress {
+    if (!_isActive) return ProsodicStress.none;
+    final ev = currentEvent;
+    if (ev.viseme == VisemeId.sil) return ProsodicStress.none;
+    final own = ev.effectiveStress;
+    if (own != ProsodicStress.none) return own;
+    final w = currentWordIndex;
+    if (w != null && w >= 0 && w < _wordAnchors.length) {
+      return _wordAnchors[w].stress;
+    }
+    return _currentStress;
+  }
+
+  /// Mức nhấn 0..1 cho chân mày / gật đầu biểu cảm (ADR-0100 D6).
+  double get currentStressLevel => switch (currentStress) {
+        ProsodicStress.primary => 1.0,
+        ProsodicStress.secondary => 0.55,
+        ProsodicStress.unstressed || ProsodicStress.none => 0.0,
+      };
+
+  /// Locale của token hiện tại (`vi-VN` / `en-US`), rỗng khi nghỉ hoặc dừng.
+  String get currentTokenLocale {
+    if (!_isActive) return '';
+    final w = currentWordIndex;
+    if (w != null && w >= 0 && w < _wordAnchors.length) {
+      final loc = _wordAnchors[w].tokenLocale;
+      if (loc.isNotEmpty) return loc;
+    }
+    return _currentTokenLocale;
+  }
+
+  /// IPA sạch của âm vị đang phát (null khi `sil` / không biết).
+  String? get currentIpa {
+    if (!_isActive || currentEvent.viseme == VisemeId.sil) return null;
+    final raw = currentEvent.meta?.ipa;
+    if (raw == null || raw.isEmpty) return null;
+    return raw.replaceAll(RegExp(r'[ˈˌ]'), '');
+  }
+
   int get currentPositionMs => _clock?.positionMs ?? 0;
   bool get isActive => _isActive;
   bool get isPaused => _isPaused;
@@ -124,9 +215,15 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       VisemeTimeline timeline;
       List<PhonemeViseme> mapped;
       List<ProsodicWordAnchor> anchors = const [];
+      final bilingual = _mapBilingual(text, language);
+      final speechCopy = _expandBrandForUtterance(
+        text,
+        language,
+        bilingual.locale,
+      );
 
       if (hasSidecar || wav != null) {
-        mapped = _mapPhonemes(text, language);
+        mapped = hasSidecar ? _mapPhonemes(text, language) : bilingual.phonemes;
         if (mapped.isEmpty) return;
         final capability = TtsLipSyncCapability(
           hasSidecar: hasSidecar,
@@ -153,8 +250,11 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
           mapWord: (w) => _mapPhonemes(w, language),
           audioId: resolvedAudioId,
           targetDurationMs: mediaDurationMs,
-          speed: 1.0, // positionStream của just_audio chạy theo thời gian nội dung
+          speed:
+              1.0, // positionStream của just_audio chạy theo thời gian nội dung
           includeMediaPadding: true,
+          bilingual: bilingual,
+          speechText: speechCopy,
         );
         if (prosodic.phonemes.isEmpty) return;
         timeline = prosodic.timeline;
@@ -181,6 +281,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
             expectedEpoch: epoch,
             isEpochStillValid: isEpochValid,
             enableSubFrameInterpolation: true,
+            subFrameInterval: const Duration(milliseconds: 24),
           );
           clock.start();
         },
@@ -206,6 +307,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
             targetDurationMs: actualMs,
             speed: 1.0,
             includeMediaPadding: true,
+            bilingual: bilingual,
+            speechText: speechCopy,
           );
           if (updated.phonemes.isNotEmpty) {
             _timeline = updated.timeline;
@@ -232,6 +335,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _durationSub?.cancel();
     _durationSub = null;
     try {
+      final bilingual = _mapBilingual(text, language);
       final prosodic = TieredTimingEngine.buildNaturalProsody(
         text: text,
         locale: language,
@@ -239,6 +343,11 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         audioId: 'tts-offline-$epoch',
         speed: speed,
         includeMediaPadding: false,
+        bilingual: bilingual,
+        speechText: SpeechBrandLexicon.expandForSpeech(
+          text,
+          vietnamese: bilingual.locale == 'vi-VN',
+        ),
       );
       if (prosodic.phonemes.isEmpty || !isEpochValid()) return;
 
@@ -253,7 +362,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         anchors: prosodic.wordAnchors,
         epoch: epoch,
         visualLeadMs: 0,
-        playbackSpeed: 1.0, // duration đã chia theo `speed` ở buildNaturalProsody
+        playbackSpeed:
+            1.0, // duration đã chia theo `speed` ở buildNaturalProsody
         configure: (clock) {
           clock.startTimerClock(
             interval: const Duration(milliseconds: 16),
@@ -291,11 +401,13 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     }
     if (best == null) return;
     // Chỉ chấp nhận nếu mốc ký tự hợp lý (tránh chuỗi khác nhau).
-    if (bestDist > 24 &&
-        best.word.toLowerCase() != word.trim().toLowerCase()) {
+    if (bestDist > 24 && best.word.toLowerCase() != word.trim().toLowerCase()) {
       return;
     }
+    final bestIdx = _wordAnchors.indexOf(best);
     _currentWord = best.word;
+    _currentWordIndex = bestIdx >= 0 ? bestIdx : null;
+    _currentTokenLocale = best.tokenLocale;
     // Tự hiệu chỉnh tốc độ đồng hồ theo tốc độ đọc thực tế của giọng OS
     // (Windows SAPI5 / Android / iOS) để các âm vị giữa hai từ không trôi lệch!
     final wallMs = _offlineWallStopwatch.elapsedMilliseconds;
@@ -303,25 +415,33 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       final measuredRatio = (best.timelineStartMs / wallMs).clamp(0.55, 1.85);
       clock.playbackSpeed = 0.62 * clock.playbackSpeed + 0.38 * measuredRatio;
     }
+    if ((clock.effectiveQueryPositionMs - best.timelineStartMs).abs() > 48) {
+      _geometryBeforeReanchor = targetGeometry;
+      _geometryReanchorMs = best.timelineStartMs + clock.visualLeadMs;
+    }
     clock.jumpToPositionMs(best.timelineStartMs);
   }
 
-  /// Dựng danh sách âm vị tĩnh cho `PhonemeScrubber` (không phát clock).
+  /// Dựng danh sách âm vị tĩnh cho `PhonemeScrubber` (không phát clock) qua
+  /// cùng router song ngữ + brand `In4Up` với luồng phát thật (ADR-0100 D2).
   List<PhonemeViseme> previewPhonemes(String text, {String language = 'en'}) =>
-      _mapPhonemes(text, language);
+      _mapBilingual(text, language).phonemes;
 
   void onPaused() {
     if (!_isActive || _isPaused) return;
+    // ADR-0100 D5: đóng băng tư thế cơ mặt đang có thay vì cắt cụt về `sil`.
+    _pausedRig = targetRig;
     _isPaused = true;
     _offlineWallStopwatch.stop();
     _clock?.pause();
-    _currentEvent = _kSilEvent;
+    _syncFromClock();
     notifyListeners();
   }
 
   void onResumed() {
     if (!_isActive || !_isPaused) return;
     _isPaused = false;
+    _pausedRig = null;
     _offlineWallStopwatch.start();
     _clock?.resume();
     _syncFromClock();
@@ -343,9 +463,37 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     if (!_isActive && _currentEvent.viseme == VisemeId.sil) return;
     _isActive = false;
     _isPaused = false;
+    _pausedRig = null;
+    _geometryBeforeReanchor = null;
     _currentWord = '';
+    _currentWordIndex = null;
+    _currentPhonemeIndex = null;
+    _currentStress = ProsodicStress.none;
+    _currentTokenLocale = '';
     _currentEvent = _kSilEvent;
     notifyListeners();
+  }
+
+  static String _expandBrandForUtterance(
+    String text,
+    String hintLocale,
+    String detectedLocale,
+  ) {
+    final hint = hintLocale.trim();
+    final effective =
+        (hint.isEmpty || hint.toLowerCase() == 'auto') ? detectedLocale : hint;
+    return SpeechBrandLexicon.expandForLocale(text, locale: effective);
+  }
+
+  BilingualMappingResult _mapBilingual(String text, String language) {
+    final dominant =
+        BilingualLipSyncMapper.detectDominantLocale(text, hintLocale: language);
+    final speech = _expandBrandForUtterance(text, language, dominant);
+    return BilingualLipSyncMapper.mapText(
+      text,
+      hintLocale: language,
+      speechText: speech,
+    );
   }
 
   List<PhonemeViseme> _mapPhonemes(String text, String language) {
@@ -368,13 +516,20 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     required void Function(LipSyncClock clock) configure,
   }) {
     _clock?.dispose();
+    _geometryBeforeReanchor = null;
     _timeline = timeline;
     _phonemes = List.unmodifiable(mapped);
     _wordAnchors = List.unmodifiable(anchors);
     _activeEpoch = epoch;
     _isActive = true;
     _isPaused = false;
+    _pausedRig = null;
     _currentWord = anchors.isNotEmpty ? anchors.first.word : '';
+    _currentWordIndex = anchors.isNotEmpty ? 0 : null;
+    _currentPhonemeIndex = null;
+    _currentStress =
+        anchors.isNotEmpty ? anchors.first.stress : ProsodicStress.none;
+    _currentTokenLocale = anchors.isNotEmpty ? anchors.first.tokenLocale : '';
     _currentEvent =
         timeline.events.isNotEmpty ? timeline.events.first : _kSilEvent;
 
@@ -398,25 +553,90 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     final clock = _clock;
     if (clock == null) return;
     if (!clock.isRunning && !_isPaused) {
+      final wasActive = _isActive;
       _isActive = false;
+      _pausedRig = null;
       _currentWord = '';
+      _currentWordIndex = null;
+      _currentPhonemeIndex = null;
+      _currentStress = ProsodicStress.none;
+      _currentTokenLocale = '';
       _currentEvent = _kSilEvent;
+      if (wasActive) notifyListeners();
+      return;
+    }
+    if (_isPaused) {
       notifyListeners();
       return;
     }
-    final pos = clock.positionMs;
-    if (_wordAnchors.isNotEmpty) {
-      for (final a in _wordAnchors) {
-        if (pos >= a.timelineStartMs && pos < a.timelineEndMs) {
-          _currentWord = a.word;
-          break;
+
+    final queryMs = clock.effectiveQueryPositionMs;
+    final tl = _timeline;
+    final next = clock.currentEvent ?? (tl?.eventAt(queryMs)) ?? _kSilEvent;
+
+    String nextWord = '';
+    int? nextWordIndex;
+    String nextTokenLocale = '';
+    ProsodicStress fallbackStress = ProsodicStress.none;
+    if (next.viseme != VisemeId.sil) {
+      final wIdx = next.wordIndex;
+      if (wIdx != null && wIdx >= 0 && wIdx < _wordAnchors.length) {
+        final a = _wordAnchors[wIdx];
+        nextWord = a.word;
+        nextWordIndex = wIdx;
+        nextTokenLocale = a.tokenLocale;
+        fallbackStress = a.stress;
+      } else if (_wordAnchors.isNotEmpty) {
+        // Tìm nhị phân neo từ (đã sắp theo timelineStartMs sau coarticulation).
+        var lo = 0;
+        var hi = _wordAnchors.length - 1;
+        while (lo <= hi) {
+          final mid = (lo + hi) >> 1;
+          final a = _wordAnchors[mid];
+          if (queryMs < a.timelineStartMs) {
+            hi = mid - 1;
+          } else if (queryMs >= a.timelineEndMs) {
+            lo = mid + 1;
+          } else {
+            nextWord = a.word;
+            nextWordIndex = mid;
+            nextTokenLocale = a.tokenLocale;
+            fallbackStress = a.stress;
+            break;
+          }
         }
       }
     }
-    final next = clock.currentEvent ?? _kSilEvent;
-    if (_currentEvent == next) return;
+    // Trong khoảng `sil` mệnh đề / đổi ngôn ngữ: xóa nhãn từ & âm vị đang active
+    // để Live Stage / X-Ray không khóa nhãn cũ khi miệng đã nghỉ lấy hơi.
+
+    final nextPhIdx = next.viseme == VisemeId.sil
+        ? null
+        : (next.phonemeIndex ?? (tl != null ? tl.eventIndexAt(queryMs) : -1));
+    final nextStress = next.effectiveStress != ProsodicStress.none
+        ? next.effectiveStress
+        : fallbackStress;
+
+    final changed = _currentEvent != next ||
+        _currentWord != nextWord ||
+        _currentPhonemeIndex != nextPhIdx ||
+        _currentStress != nextStress ||
+        _currentTokenLocale != nextTokenLocale;
     _currentEvent = next;
-    notifyListeners();
+    _currentWord = nextWord;
+    _currentWordIndex = nextWordIndex;
+    _currentPhonemeIndex =
+        (nextPhIdx != null && nextPhIdx >= 0 && nextPhIdx < _phonemes.length)
+            ? nextPhIdx
+            : null;
+    _currentStress = nextStress;
+    _currentTokenLocale = nextTokenLocale;
+    // Khi clock sub-frame 16–24 ms chạy, thông báo theo nhịp clock để UI không
+    // đứng hình suốt thờii gian một viseme dài; khi không đổi gì vẫn rẻ vì các
+    // stage lọc frame trùng trước khi setState.
+    if (changed || clock.isRunning) {
+      notifyListeners();
+    }
   }
 
   @visibleForTesting
@@ -434,6 +654,13 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _wordAnchors = const [];
     _isActive = true;
     _isPaused = false;
+    _pausedRig = null;
+    _geometryBeforeReanchor = null;
+    _currentWord = '';
+    _currentWordIndex = null;
+    _currentPhonemeIndex = null;
+    _currentStress = ProsodicStress.none;
+    _currentTokenLocale = '';
     _currentEvent =
         timeline.events.isNotEmpty ? timeline.events.first : _kSilEvent;
     notifyListeners();

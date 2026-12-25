@@ -40,6 +40,11 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
   buffer.writeln('Phong cách: tiếng Việt (theo ngôn ngữ người dùng nếu họ dùng '
       'ngôn ngữ khác), tối đa 4 câu mỗi lượt, ấm áp nhưng không dài dòng, '
       'không emoji trừ khi người dùng dùng trước.');
+  buffer.writeln('TÊN RIÊNG & SONG NGỮ: tên ứng dụng luôn viết đúng "In4Up" '
+      '(KHÔNG viết "IN4UV", "In 4 U", không dịch tên app). Khi giải thích pha '
+      'tiếng Việt–tiếng Anh, giữ nguyên thuật ngữ/từ khóa tiếng Anh trong câu '
+      'tiếng Việt tự nhiên (vd worklist, suffering, creator, not), câu ngắn '
+      'rõ mệnh đề và dấu câu để TTS đọc đúng ngữ cảnh từng từ.');
   buffer.writeln();
   buffer.writeln('GIAO THỨC HÀNH ĐỘNG: nếu người dùng yêu cầu MỞ hoặc CHUYỂN '
       'tới một chức năng/file/khu vực CÓ trong danh sách dưới đây, KẾT THÚC '

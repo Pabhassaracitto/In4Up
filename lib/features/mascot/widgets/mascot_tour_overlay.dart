@@ -12,6 +12,7 @@ import 'dart:async';
 
 import '../../../core/language/localized_material.dart';
 import '../mascot_tour_registry.dart';
+import '../../../utils/system_insets.dart';
 
 /// Hàm tìm đích: main_shell giữ map GlobalKey tên trùng `targetKey`.
 typedef MascotTourTargetResolver = Rect? Function(String targetKey);
@@ -150,10 +151,13 @@ class _MascotTourViewState extends State<_MascotTourView> {
                     ),
                   ),
                 // Card giải thích — đặt gần target, mặc định đáy màn.
+                // SAFE-EDGE-001: overlay gắn OVERLAY ROOT (ngoài Scaffold) ⇒
+                // phần đáy phải tự chừa nav bar/gesture + bàn phím, nếu không
+                // nút «Tiếp/Bỏ qua» của tour nằm sau thanh điều hướng.
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: 24,
+                  bottom: keyboardAwareBottomOffset(context, 24),
                   child: Container(
                     key: ValueKey('mascot-tour-card-${step.id}'),
                     padding: const EdgeInsets.all(16),

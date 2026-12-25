@@ -348,3 +348,46 @@ Vòng: __ | Điểm: __/100 | Độ dài: V1:___ → Vn:___ | Mode: DEV/PROD
   **bổ sung owner: lip-sync tùy chọn khi đọc web/txt/PDF + khi chat, tái dùng Sara sẵn có**)
 - Nội dung 【A】: khẩu hình chính xác cho linh vật Sara (Engine viseme + Model 3D `.glb`, ngon – bổ – rẻ)
 - Ghi nhận: vòng đầu tiên với hội đồng AI, target ≥95 + Final Lock.
+
+---
+
+## A.7 PHẢN BIỆN KỸ THUẬT THỰC TẾ — đã đối chiếu repo (verified, 2026-12-06)
+
+> Nguồn: phản biện của một agent khác về chất lượng khẩu hình 2D mesh của Sara.
+> **Đã đối chiếu trực tiếp với mã repo** — các symbol/line dưới đây có thật, nên
+> phần *chẩn đoán cấu trúc* đáng tin. **Cảnh báo:** các *số đo pixel* (41,42 px,
+> 3,24 px, 7,8 %, 0/255…) lấy từ file mô phỏng Python (`warp_sim.py`) của agent
+> đó, **không có trong repo này** ⇒ chỉ mang tính chỉ báo, cần xác nhận lại bằng
+> mắt trên máy thật. Structural claims thì verify được ngay.
+
+### A.7.1 Điều đang TỐT (đừng sửa)
+- Tầng thời gian `coarticulateTimelineRig` (`lib/features/mascot/lipsync/domain/sara_expressive_rig.dart:334`,
+  gọi từ `tts_lip_sync_coordinator.dart:79`) làm mịn C¹ smoothstep, vùng nhân `[0.34..0.66]`,
+  điều biến theo năng lượng PCM. Cảm giác "cứng" không đến từ nhịp → **sửa tầng hình dạng, không sửa timeline**.
+
+### A.7.2 4 lỗi hình dạng (có căn cứ file:line)
+1. **Khóe miệng bị ghim** — `sara_portrait_mesh.dart:274` `final inMouth = c > kMouthLeftCol && c < kMouthRightCol;`
+   loại trừ chính 2 cột khóe ⇒ tại đó `envUpper = envLower = 0`, khóe chỉ nhúc nhích nhờ `cornerRelaxNorm` (`:251`, `:356`).
+2. **Khóe tạo góc nhọn (chữ V)** — số mũ bao hình tắt quá nhanh + 10 cột chia đều ⇒ chỗ cong gắt nhất ít điểm nhất.
+3. **Đường bao khoang miệng gãy khúc** — `aperturePath` chỉ `lineTo` qua 11 điểm (`:406`–`:415`).
+4. **Ảnh mẫu vẽ sẵn nụ cười KHÉP** — nguyên nhân sâu nhất: lưới chỉ kéo giãn texture, nét cười cố định bị kéo theo;
+   mọi âm vị "đánh nhau" với nụ cười. Quy ước rig: ảnh gốc phải **miệng trung tính, hơi hé, thả lỏng**.
+
+### A.7.3 Giải pháp theo hiệu quả/chi phí (của agent kia — cần owner/agent thi công xác nhận)
+- **A (rẻ nhất, hiệu quả nhất):** cho khóe DỊCH CHUYỂN (không hé ra) qua `cornerW = tSq^1.6`, áp đều cho
+  `_kUpperSeamRowIdx` + `_kLowerSeamRowIdx` ⇒ khe tại khóe vẫn = 0, khóe trôi ~3,24→15,95 px. ~15 dòng, **không đổi asset**.
+- **B:** hạ số mũ bao hình (`1.25→0.95` môi trên, `1.08→0.82` môi dưới); chia cột theo cosin thay đều. ~3 dòng.
+- **C:** `aperturePath` dùng `quadraticBezierTo` thay chuỗi `lineTo`. ~8 dòng.
+- **D:** giữ bề dày môi trên khi há (tăng chênh lệch hàng 7/8).
+- **E:** vẽ lại ảnh gốc miệng trung tính **cho nhân vật MỚI** (đòn bẩy lớn nhất, miễn phí vì chưa căn mốc);
+  5 nhân vật cũ **để nguyên** (vẽ lại = căn lại toàn bộ mốc).
+- **F (đắt nhất):** hai texture chồng mờ theo `jawOpen` (cách Live2D). ~25 KB/nhân vật.
+- **Thứ tự:** (1) A+B+C một tệp không đụng asset → (2) E cho char mới → (3) D tinh chỉnh → (4) F nếu cần.
+
+### A.7.4 Đưa vào đâu
+- Lỗi 1–3 thuộc P0 (TTS/audio lip-sync, khung 2D mesh `sara_portrait_mesh.dart`). Fix A+B+C là **additive, không phá FFI**,
+  khớp ràng buộc Golden Rule #1. Cần test đo khẩu hình (sync offset / viseme confusion) như rubric TC4.
+- Lỗi 4 (ảnh gốc) liên quan trực tiếp ADR-0099 D1 (2D default giữ Lottie) — nếu nhân vật mới dùng mesh portrait,
+  vẽ ảnh gốc trung tính theo E.
+- ⚠️ Agent kia **không chạy được Flutter** (sim Python) và **chưa vẽ răng/lưỡi** ⇒ hệ số (0.30, 0.085…) là điểm khởi đầu,
+  **phải chỉnh bằng mắt trên thiết bị thật** trước khi lock.

@@ -1,0 +1,42 @@
+name: Sara face-to-face readiness
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lib/features/mascot/**'
+      - 'test/mascot/**'
+      - '.github/workflows/sara_beta_readiness.yml'
+      - '.github/workflows/build_final_complete.yml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+permissions:
+  contents: read
+jobs:
+  sara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Test Sara with flag off and on
+        run: |
+          set +e
+          for flag in false true; do
+            flutter test --dart-define=IN4UP_FACE_TO_FACE_BETA="$flag" -r expanded \
+              test/mascot/mascot_conversation_view_test.dart \
+              test/mascot/mascot_face_to_face_layout_test.dart \
+              test/mascot/mascot_skin_preference_test.dart \
+              test/mascot/lipsync/sara_portrait_mesh_test.dart \
+              --concurrency=1 > "sara_$flag.log" 2>&1
+            code=$?
+            cat "sara_$flag.log"
+            if [ "$code" -ne 0 ]; then
+              python3 scripts/ci/emit_failure_annotation.py "sara_$flag.log" "Sara flag=$flag" 8
+              exit "$code"
+            fi
+          done

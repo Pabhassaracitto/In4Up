@@ -381,7 +381,7 @@ void main() {
       );
       expect(gate, contains('Future<T> run<T>'));
       final service = _read(_kSourceService);
-      expect(service, contains('LocalBackupWriteGate.instance.run'));
+      expect(service, contains('LocalBackupWriteGate.instance.runRestore'));
       expect(service, contains('putIfAbsent'));
       expect(service, contains('deleteIfMatches'));
 

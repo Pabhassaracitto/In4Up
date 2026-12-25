@@ -87,7 +87,7 @@ class HiveLocalBackupTarget implements LocalBackupTarget {
 
   @override
   Future<bool> putIfAbsent(String section, String id, Object? value) =>
-      LocalBackupWriteGate.instance.run(() async {
+      LocalBackupWriteGate.instance.runRestore(() async {
         final box = _box(section);
         if (box == null) {
           throw StateError('Box not open: $section');
@@ -105,7 +105,7 @@ class HiveLocalBackupTarget implements LocalBackupTarget {
     String id,
     String expectedFingerprint,
   ) =>
-      LocalBackupWriteGate.instance.run(() async {
+      LocalBackupWriteGate.instance.runRestore(() async {
         final box = _box(section);
         if (box == null || !box.containsKey(id)) return false;
         final current = box.get(id);

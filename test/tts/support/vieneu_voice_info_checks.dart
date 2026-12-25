@@ -414,7 +414,8 @@ void registerVieneuVoiceInfoChecks() {
       for (final name in <String>['B', 'C', 'E', 'F']) {
         expect(catalog.byName(name)!.featured, isNull, reason: name);
       }
-      expect(catalog.featured.map((v) => v.name).toList(), <String>['D', 'A']);
+      // Sắp theo rank tăng dần: A (2) trước D (4); giọng không có rank bị loại.
+      expect(catalog.featured.map((v) => v.name).toList(), <String>['A', 'D']);
     });
 
     test('alias trùng tên một giọng canonical khác ⇒ BỎ (không đổi giọng)', () {
@@ -794,7 +795,12 @@ void registerVieneuVoiceInfoChecks() {
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Giọng nam · Miền Bắc'), findsOneWidget);
       expect(find.textContaining('Giọng nữ · Miền Trung'), findsOneWidget);
+      // Màn thấp + chữ lớn ⇒ mục thứ ba nằm dưới đáy danh sách: cuộn tới nó
+      // (đúng thao tác người dùng) thay vì đòi nó hiện sẵn.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.pumpAndSettle();
       expect(find.text('Giọng do bạn tạo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('locale en: nhãn dịch sang English, không còn tiếng Việt',
@@ -813,7 +819,6 @@ void registerVieneuVoiceInfoChecks() {
     testWidgets('TalkBack: một nhãn semantics đọc trọn thông tin giọng',
         (tester) async {
       final handle = tester.ensureSemantics();
-      addTearDown(handle.dispose);
       await tester.pumpWidget(_host(
         Scaffold(
           body: VoiceAttributeChips(voice: _fromInfo(catalog.byName('Trúc Ly')!)),
@@ -827,6 +832,8 @@ void registerVieneuVoiceInfoChecks() {
       expect(find.text('Giọng nữ'), findsOneWidget);
       expect(find.text('Miền Bắc'), findsOneWidget);
       expect(find.text('Phong cách tự nhiên'), findsOneWidget);
+      // WidgetTester đòi dispose TRƯỚC khi kết thúc test (tearDown là quá muộn).
+      handle.dispose();
     });
 
     testWidgets('giọng không rõ: chip «chưa có thông tin» thay vì đoán',

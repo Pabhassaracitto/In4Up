@@ -558,7 +558,9 @@ void _restoreTests() {
       final ticket = _ticket(envelope, preview);
       final result = await service.applyConfirmation(ticket);
       expect(result.isOk, isTrue, reason: '${result.failure}');
-      expect(result.appliedCount, ticket.items.length);
+      // `custom_topics` đã có trên máy ⇒ bị bỏ qua; chỉ 2 id mới được thêm.
+      expect(result.appliedCount, 2);
+      expect(result.skippedCount, greaterThanOrEqualTo(1));
       expect(local.store['vocabulary_v2:word-1'], contains('old meaning'));
       expect(local.store['settings:font_size'], 16.0); // không ghi đè
       expect(local.store['settings:reader_line_height'], 1.6);

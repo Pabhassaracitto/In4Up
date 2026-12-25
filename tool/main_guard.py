@@ -74,6 +74,42 @@ def known_release_tags() -> list[str]:
     return [t for t in out.splitlines() if t.strip()]
 
 
+def shipped_ancestor_match() -> tuple[str, str, int] | None:
+    """(tag, commit tổ tiên, số commit đi sau) khi cây của một tổ tiên của
+    `origin/main` trùng khít cây của tag phát hành đó.
+
+    Vì sao cần: đợt content-sync nhóm-commit (vd 1.38–1.41 về main thành
+    17 commit theo chức năng, 2026-12-25) tạo ra các commit MỚI với hash
+    khác commit được tag — `git describe` không thấy tag 1.41.0 trong lịch
+    sử main nên đếm main "đi trước 1.37.0 tới 73 commit chưa từng build",
+    trong khi nội dung chính là bản 1.41.0 ĐÃ đóng gói và phát hành thật
+    (cây trùng khít từng byte). Luật của cổng là "không tích lũy mã chưa
+    từng được đóng gói" — mã ở đây đã được đóng gói, chỉ khác cách chia
+    commit. Nhận diện bằng tree của tổ tiên gần nhất, không nâng ngưỡng.
+    Kiểm tra kèm số commit đi sau tổ tiên đó so với `max_ahead` ở caller:
+    chính commit sửa cổng này cũng nằm trên mốc trùng cây, nên mốc là
+    tổ tiên chứ không bắt buộc là HEAD.
+    """
+    tag_by_tree: dict[str, str] = {}
+    for t in known_release_tags():
+        tree = sh("git", "rev-parse", f"{t}^{{tree}}")
+        if tree and tree not in tag_by_tree:
+            tag_by_tree[tree] = t
+    if not tag_by_tree:
+        return None
+    log = sh("git", "log", "--format=%H %T", "origin/main")
+    for line in log.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        commit, tree = parts
+        tag = tag_by_tree.get(tree)
+        if tag:
+            out = sh("git", "rev-list", "--count", f"{commit}..origin/main")
+            return tag, commit, int(out) if out.isdigit() else 0
+    return None
+
+
 def latest_release_tag() -> str | None:
     """Tag phát hành gần nhất trên `main` — chỉ đếm tag đã PUSH lên origin.
 
@@ -130,6 +166,28 @@ def main() -> int:
     max_ahead = int(policy.get("max_ahead", 0))
 
     sh("git", "fetch", "origin", "--tags", "--quiet")
+
+    match = shipped_ancestor_match()
+    if match:
+        m_tag, m_commit, m_ahead = match
+        c = substance(m_ahead)
+        code_ahead = c["feat"] + c["fix"]
+        print(f"[main_guard] mốc đã đóng gói gần nhất theo cây: tag "
+              f"{m_tag} (commit mốc {m_commit[:8]} trên main — cây trùng khít, "
+              f"lịch sử khác cách chia commit do content-sync nhóm).")
+        print(f"[main_guard] main đi trước mốc đó: {m_ahead} commit "
+              f"(ngưỡng {max_ahead}); trong đó {c['feat']} feat · "
+              f"{c['fix']} fix · {c['docs']} docs · {c['other']} khác")
+        if m_ahead <= max_ahead:
+            print("[main_guard] => main không đi trước bản đã đóng gói. ✓")
+            return 0
+        announce(
+            f"main đi trước bản phát hành '{m_tag}' {m_ahead} commit "
+            f"(ngưỡng {max_ahead}); {code_ahead} feat+fix chưa từng được "
+            f"đóng gói. Cần tag một bản (beta cũng được) rồi cài thử máy thật.",
+            title="main_guard (đỏ ĐÚNG lý do)",
+        )
+        return 0 if args.report else 1
 
     tag = latest_release_tag()
     if tag is None:

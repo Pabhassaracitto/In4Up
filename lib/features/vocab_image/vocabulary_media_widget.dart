@@ -74,6 +74,11 @@ class _VocabularyMediaWidgetState extends State<VocabularyMediaWidget> {
   /// Đã resolve xong (kết quả có thể null = file mất) → đổi spinner → icon lỗi.
   bool _resolveDone = false;
 
+  /// Guard lượt resolve mới nhất — cùng race với VocabImageThumbnail khi
+  /// `imageUrl` đổi nhanh: lượt cũ hoàn tất muộn không được ghi đè lượt mới
+  /// (VOCAB-SAVE-AUDIT-001, phản hồi HUB 251e trên PR #380).
+  int _resolveSeq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +96,7 @@ class _VocabularyMediaWidgetState extends State<VocabularyMediaWidget> {
   }
 
   Future<void> _resolve() async {
+    final seq = ++_resolveSeq;
     final raw = (widget.imageUrl ?? '').trim();
     if (raw.isEmpty) {
       _resolveDone = true;
@@ -104,7 +110,7 @@ class _VocabularyMediaWidgetState extends State<VocabularyMediaWidget> {
       return;
     }
     final path = await VocabImageService.instance.resolvePath(raw);
-    if (!mounted) return;
+    if (!mounted || seq != _resolveSeq) return;
     setState(() {
       _resolvedPath = path;
       _resolveDone = true;
@@ -121,6 +127,9 @@ class _VocabularyMediaWidgetState extends State<VocabularyMediaWidget> {
       if (relative == null || relative.isEmpty) return;
       final abs = await VocabImageService.instance.resolvePath(relative);
       if (!mounted) return;
+      // URL đã đổi trong lúc tải: không được ghi path của URL cũ vào entry
+      // hiện tại qua onMaterialized.
+      if ((widget.imageUrl ?? '').trim() != url) return;
       if (abs != null) setState(() => _resolvedPath = abs);
       widget.onMaterialized?.call(relative);
     } finally {

@@ -18,6 +18,8 @@ import 'chunking_flow_screen.dart';
 import 'item_editor_dialog.dart';
 import 'new_learning_screen.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../widgets/sync_account_notice.dart';
+
 class LearnByHeartHubScreen extends StatefulWidget {
   final bool embedded;
 
@@ -112,6 +114,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return Icons.cloud_done_rounded;
       case LhbSyncStatus.error:
         return Icons.cloud_off_rounded;
+      case LhbSyncStatus.otherAccount:
+        return Icons.pause_circle_outline_rounded;
       case LhbSyncStatus.idle:
         return Icons.cloud_queue_rounded;
     }
@@ -125,6 +129,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return TabPalette.remember.color;
       case LhbSyncStatus.error:
         return AppColors.danger;
+      case LhbSyncStatus.otherAccount:
+        return AppColors.warning;
       case LhbSyncStatus.idle:
         return Colors.white70;
     }
@@ -138,6 +144,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return l10n.syncSuccess;
       case LhbSyncStatus.error:
         return l10n.syncError;
+      case LhbSyncStatus.otherAccount:
+        return context.uiText(kSyncPausedLabel);
       case LhbSyncStatus.idle:
         return l10n.syncIdle;
     }
@@ -154,6 +162,68 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
       return l10n.syncLastSynced(l10n.syncHoursAgo(diff.inHours));
     }
     return l10n.syncLastSynced(l10n.syncDaysAgo(diff.inDays));
+  }
+
+  /// Nút đồng bộ: khoá khi đang chạy; lỗi thì kèm gợi ý thử lại.
+  Widget _buildSyncActions(
+    LearnByHeartProvider prov,
+    LearnByHeartL10n l10n,
+    LhbSyncStatus status,
+  ) {
+    final busy = status == LhbSyncStatus.syncing;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (status == LhbSyncStatus.error) ...[
+          Text(
+            l10n.syncErrorHint,
+            style: const TextStyle(
+                color: AppColors.danger, fontSize: 12, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (status == LhbSyncStatus.otherAccount) const SyncAccountNotice(),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: TabPalette.remember.color,
+            ),
+            onPressed: busy ? null : () => prov.syncNow(),
+            icon: const Icon(Icons.sync_rounded, size: 18),
+            label: Text(l10n.syncNow),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : () => prov.syncNow(forceAll: true),
+                icon: const Icon(Icons.cloud_download_rounded, size: 16),
+                label: Text(
+                  l10n.syncPullAll,
+                  style: const TextStyle(fontSize: 11.5),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : () => prov.pushAllToCloud(),
+                icon: const Icon(Icons.cloud_upload_rounded, size: 16),
+                label: Text(
+                  l10n.syncPushAll,
+                  style: const TextStyle(fontSize: 11.5),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   void _openSyncSheet(LearnByHeartProvider provider, LearnByHeartL10n l10n) {
@@ -263,49 +333,12 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  if (prov.isSyncEnabled) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: TabPalette.remember.color,
-                        ),
-                        onPressed: () => prov.syncNow(),
-                        icon: const Icon(Icons.sync_rounded, size: 18),
-                        label: Text(l10n.syncNow),
-                      ),
+                  if (prov.isSyncEnabled)
+                    ValueListenableBuilder<LhbSyncStatus>(
+                      valueListenable: prov.syncStatusNotifier,
+                      builder: (context, status, _) =>
+                          _buildSyncActions(prov, l10n, status),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => prov.syncNow(forceAll: true),
-                            icon: const Icon(Icons.cloud_download_rounded,
-                                size: 16),
-                            label: Text(
-                              l10n.syncPullAll,
-                              style: const TextStyle(fontSize: 11.5),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => prov.pushAllToCloud(),
-                            icon: const Icon(Icons.cloud_upload_rounded,
-                                size: 16),
-                            label: Text(
-                              l10n.syncPushAll,
-                              style: const TextStyle(fontSize: 11.5),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(

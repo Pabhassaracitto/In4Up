@@ -9,6 +9,7 @@ import 'tipitaka_source_anchor.dart';
 // hàm SM-2 DUY NHẤT. Re-export để mọi nơi import word_entry vẫn dùng được.
 import 'skill_review_data.dart';
 import '../core/theme/app_colors.dart';
+import '../features/vocab_image/vocab_media_type.dart';
 export 'skill_review_data.dart';
 
 const double kThreshold = 0.6;
@@ -467,7 +468,12 @@ class WordEntry {
   /// đang có slot 2 ⇒ slot 2 LÊN THAY (promote); xoá slot 2 chỉ xoá slot 2.
   /// Slot khác 1/2 → bỏ qua (no-op). Chuỗi trắng coi như xoá.
   void setMediaSlot(int slot, String? path) {
-    final value = (path ?? '').trim();
+    // VOCAB-SAVE-AUDIT-001 (THƯ-29): chốt hợp đồng lưu trữ ngay tại cổng ghi
+    // duy nhất — CHỈ đường dẫn đối chiếu được với thư mục documents THỰC
+    // TẾ của app này (AppDocumentsProof, xem normalizeStoredMediaPath) mới
+    // rút còn `vocabulary_images/<file>`; mọi đường dẫn không chứng minh
+    // được giữ nguyên. URL/relative giữ nguyên; chuỗi trắng vẫn là "xoá".
+    final value = normalizeStoredMediaPath(path);
     if (slot == 1) {
       if (value.isEmpty) {
         final secondary = (imageUrl2 ?? '').trim();
@@ -709,6 +715,12 @@ class WordEntry {
         'phonetic': phonetic,
         'phoneticSource': phoneticSource,
         'example': example,
+        // VOCAB-SAVE-AUDIT-001 (THƯ-29) + phản hồi HUB (PR #380):
+        // serialize ghi NGUYÊN giá trị đang lưu — không biến đổi dữ liệu
+        // cũ khi toJson. Việc rút gọn chỉ xảy ra ở cổng GHI mới
+        // (setMediaSlot, khi đối chiếu được documents thật) và khi ĐỌC
+        // (resolvePath), không nằm ở đây, để backup/sync của dữ liệu cũ
+        // giữ nguyên tham chiếu.
         'imageUrl': imageUrl,
         // VOCAB-MEDIA-003 (ADR-0013) — chỉ ghi khi có giá trị: giữ file nhỏ,
         // tương thích ngược (dữ liệu cũ không có key này đọc vẫn null).

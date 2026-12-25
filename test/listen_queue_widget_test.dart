@@ -13,6 +13,7 @@ import 'package:in4up/services/audio_library_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'listen_ab_advance_widget_test.dart';
 import 'listen_multi_file_widget_test.dart';
 import 'listen_repeat_toggle_widget_test.dart';
 import 'support/fake_queue_player.dart';
@@ -234,6 +235,9 @@ void main() {
 
   // LISTEN-REPEAT-001: nhóm nút lặp đăng ký từ file riêng (CI chạy host này).
   registerListenRepeatToggleWidgetTests();
+
+  // LISTEN-AB-CONTEXT-001 (THƯ-39): nhóm lặp A–B theo ngữ cảnh qua UI thật.
+  registerListenAbAdvanceWidgetTests();
 
   // LISTEN-MULTI-FILE-001: picker/import/hàng đợi + widget thông báo.
   registerListenMultiFileWidgetTests();

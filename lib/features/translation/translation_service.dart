@@ -581,26 +581,26 @@ class TranslationService extends ChangeNotifier {
     // Bản dịch thử trong Cài đặt (probe engine) không phải hoạt động học của
     // người dùng ⇒ không được cộng vào "Nhịp điệu học tập".
     if (recordActivity) {
-      _recordLearningActivity(text, result, sourceLang, targetLang);
+      unawaited(_recordLearningActivity(text, result, sourceLang, targetLang));
     }
     return result;
   }
 
-  void _recordLearningActivity(
+  Future<void> _recordLearningActivity(
     String text,
     TranslationResult result,
     String? sourceLang,
     String? targetLang,
-  ) {
+  ) async {
     final trimmed = text.trim();
     if (!result.isSuccess || trimmed.isEmpty) return;
     final key = LearningActivityService.stableSourceKey(
       '${sourceLang ?? _sourceLang}|${targetLang ?? _targetLang}|$trimmed',
     );
-    unawaited(LearningActivityService.instance.record(
+    await LearningActivityService.instance.record(
       LearningActivityKind.translation,
       sourceKey: key,
-    ));
+    );
   }
 
   Future<TranslationResult> _translateTextInternal(
@@ -658,7 +658,12 @@ class TranslationService extends ChangeNotifier {
       // thành đúng ngôn ngữ đích ⇒ trước đây trả nguyên văn, người dùng
       // thấy "bấm Dịch không có gì xảy ra". Giờ soi từng mẩu câu: còn mẩu
       // ngoại ngữ thì vẫn dịch riêng mẩu đó rồi ghép lại.
-      final mixed = await _translateMixedLanguage(text, target, routing);
+      final mixed = await _translateMixedLanguage(
+        text,
+        target,
+        routing,
+        skipCache: skipCache,
+      );
       if (mixed != null) return mixed;
 
       _lastUsedEngine = '↔️ Cùng ngôn ngữ';
@@ -672,21 +677,13 @@ class TranslationService extends ChangeNotifier {
     }
 
     if (!skipCache) {
-      final cached = await _cache.get(
-        text: text,
-        sourceLang: source.translationCode,
-        targetLang: target.translationCode,
-        engine: routing.cacheTag,
-      );
+      final cached = await _cachedText(text, source, target, routing.cacheTag);
       if (cached != null) {
-        _cacheHits++;
-        _lastUsedEngine = '💾 Cache';
-        return TranslationResult.success(
-          original: text,
-          translated: cached,
-          engine: 'cache',
+        return _cacheHit(
+          text,
+          cached,
           detectedLang: source.translationCode,
-          targetLang: target.translationCode,
+          target: target,
         );
       }
     }
@@ -696,6 +693,122 @@ class TranslationService extends ChangeNotifier {
     return _translateWithPipeline(text, source, target, hasNetwork, routing);
   }
 
+  Future<String?> _cachedText(
+    String text,
+    AppLanguage source,
+    AppLanguage target,
+    String cacheTag,
+  ) async {
+    final cached = await _cache.get(
+      text: text,
+      sourceLang: source.translationCode,
+      targetLang: target.translationCode,
+      engine: cacheTag,
+    );
+    return cached == null || cached.trim().isEmpty ? null : cached;
+  }
+
+  TranslationResult _cacheHit(
+    String text,
+    String translated, {
+    required String detectedLang,
+    required AppLanguage target,
+  }) {
+    _cacheHits++;
+    _lastUsedEngine = '💾 Cache';
+    return TranslationResult.success(
+      original: text,
+      translated: translated,
+      engine: 'cache',
+      detectedLang: detectedLang,
+      targetLang: target.translationCode,
+    );
+  }
+
+  /// Tra bản đệm mà KHÔNG gọi engine — null khi câu này phải dịch thật.
+  ///
+  /// XLAT-CACHE-AUDIT-001: màn hình đọc dùng hàm này để tô trước mọi câu đã
+  /// có bản dịch, rồi mới xếp hàng gọi engine cho câu còn thiếu. Cùng khoá với
+  /// [translateText] (nguồn, đích, pipeline, nội dung) nên không thể lấy nhầm
+  /// ngôn ngữ hay engine khác.
+  ///
+  /// Người gọi phải chờ [settingsReady] và [refreshRoutingPolicy] MỘT lần
+  /// trước cả lượt tra — không lặp lại cho từng câu.
+  Future<TranslationResult?> lookupCachedTranslation(
+    String text, {
+    required String sourceLang,
+    required String targetLang,
+    bool recordActivity = true,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || isLinkOnlyText(trimmed)) return null;
+    final source = AppLanguageCatalog.fromCode(sourceLang);
+    final target =
+        AppLanguageCatalog.fromCode(targetLang, fallback: targetLanguage);
+    final tag = pipelineTag;
+
+    String? translated;
+    var detectedLang = source.translationCode;
+    try {
+      if (source.translationCode == target.translationCode) {
+        translated = await _mixedTextFromCache(text, target, tag);
+        detectedLang = 'MIXED';
+      } else {
+        translated = await _cachedText(text, source, target, tag);
+      }
+    } catch (error) {
+      // Bản đệm hỏng không được chặn đường dịch bình thường.
+      debugPrint('Translation cache lookup: ${error.runtimeType}');
+    }
+    if (translated == null) return null;
+
+    _totalRequests++;
+    final hit = _cacheHit(
+      text,
+      translated,
+      detectedLang: detectedLang,
+      target: target,
+    );
+    if (recordActivity) {
+      // Tô hàng trăm câu trong một nhịp: ghi nối đuôi để mỗi lần lưu «Nhịp
+      // điệu học tập» nhường UI, thay vì dồn hết vào cùng một khung hình.
+      _cacheActivityQueue = _cacheActivityQueue
+          .then((_) => _recordLearningActivity(
+              text, hit, source.translationCode, target.translationCode))
+          .catchError((Object _) {});
+    }
+    return hit;
+  }
+
+  Future<void> _cacheActivityQueue = Future<void>.value();
+
+  /// Ghép đoạn hỗn hợp khi MỌI mẩu ngoại ngữ đã có bản đệm; thiếu một mẩu ⇒
+  /// null (không hiện đoạn dịch dở).
+  Future<String?> _mixedTextFromCache(
+    String text,
+    AppLanguage target,
+    String cacheTag,
+  ) async {
+    final segments = segmentByLanguage(text, target: target);
+    if (!segments.any((segment) => segment.isForeign)) return null;
+    final buffer = StringBuffer();
+    for (final segment in segments) {
+      if (!segment.isForeign) {
+        buffer.write(segment.text);
+        continue;
+      }
+      final cached =
+          await _cachedText(segment.core, segment.language, target, cacheTag);
+      if (cached == null) return null;
+      buffer.write(_replaceCore(segment, cached.trim()));
+    }
+    return buffer.toString();
+  }
+
+  /// Giữ nguyên khoảng trắng / dấu câu hai đầu mẩu, chỉ thay phần chữ.
+  static String _replaceCore(LanguageSegment segment, String translated) =>
+      segment.text.replaceFirst(segment.core, translated);
+
   /// Dịch phần NGOẠI NGỮ của một đoạn đã cùng ngôn ngữ với đích.
   ///
   /// Trả null khi đoạn không có mẩu ngoại ngữ nào (để người gọi giữ nguyên
@@ -704,10 +817,18 @@ class TranslationService extends ChangeNotifier {
   Future<TranslationResult?> _translateMixedLanguage(
     String text,
     AppLanguage target,
-    _TranslationRoutingSnapshot routing,
-  ) async {
+    _TranslationRoutingSnapshot routing, {
+    required bool skipCache,
+  }) async {
     final segments = segmentByLanguage(text, target: target);
     if (!segments.any((segment) => segment.isForeign)) return null;
+
+    if (!skipCache) {
+      final cached = await _mixedTextFromCache(text, target, routing.cacheTag);
+      if (cached != null) {
+        return _cacheHit(text, cached, detectedLang: 'MIXED', target: target);
+      }
+    }
 
     final hasNetwork = _offlineOnly ? false : await _checkNetwork();
     await _ensureGlossary();
@@ -723,6 +844,17 @@ class TranslationService extends ChangeNotifier {
         buffer.write(segment.text);
         continue;
       }
+      // Mẩu đã dịch lần trước không gọi engine lại chỉ vì mẩu khác còn thiếu.
+      final cached = skipCache
+          ? null
+          : await _cachedText(
+              segment.core, segment.language, target, routing.cacheTag);
+      if (cached != null) {
+        buffer.write(_replaceCore(segment, cached.trim()));
+        engines.add('💾 Cache');
+        translatedAny = true;
+        continue;
+      }
       final result = await _translateWithPipeline(
         segment.core,
         segment.language,
@@ -732,7 +864,7 @@ class TranslationService extends ChangeNotifier {
       );
       final translated = result.translatedText.trim();
       if (result.isSuccess && translated.isNotEmpty) {
-        buffer.write(segment.text.replaceFirst(segment.core, translated));
+        buffer.write(_replaceCore(segment, translated));
         engines.add(result.engineName);
         if (result.route != null) routes.add(result.route!);
         translatedAny = true;
@@ -1124,6 +1256,10 @@ class TranslationService extends ChangeNotifier {
 
   // ==================== Batch / engine check / cache ====================
 
+  /// Dịch tuần tự một lô câu.
+  ///
+  /// [delayBetween] chỉ áp sau câu đã gọi engine thật (giữ quota). Câu lấy từ
+  /// bản đệm đi tiếp ngay, thỉnh thoảng nhường UI một nhịp.
   Future<List<TranslationResult>> translateBatch(
     List<String> texts, {
     String? sourceLang,
@@ -1136,16 +1272,20 @@ class TranslationService extends ChangeNotifier {
     final targetSnapshot = targetLang ?? _targetLang;
 
     for (var index = 0; index < texts.length; index++) {
-      results.add(await translateText(
+      final result = await translateText(
         texts[index],
         sourceLang: sourceSnapshot,
         targetLang: targetSnapshot,
-      ));
+      );
+      results.add(result);
       onProgress?.call(index + 1, texts.length);
-      if (index < texts.length - 1) {
+      if (index == texts.length - 1) break;
+      if (result.usedEngine) {
         await Future<void>.delayed(
           delayBetween ?? const Duration(milliseconds: 200),
         );
+      } else if ((index + 1) % 20 == 0) {
+        await Future<void>.delayed(Duration.zero);
       }
     }
     return results;

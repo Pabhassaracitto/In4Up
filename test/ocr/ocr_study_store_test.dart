@@ -75,6 +75,22 @@ void main() {
     },
   );
 
+  test('failed OCR status is durable and an explicit image-only study is partial', () async {
+    final document = OcrStudyDocument(title: 'Images', partial: true, pages: [
+      OcrStudyPage(text: '', imagePath: image.path, recognitionFailed: true),
+      OcrStudyPage(text: '', imagePath: image.path, recognitionFailed: true),
+    ]);
+    await expectLater(store.save(document), throwsFormatException);
+    final path = await store.save(document, allowEmpty: true);
+    final reopened = await store.load(path);
+    expect(reopened.content, isEmpty);
+    expect(reopened.pages, hasLength(2));
+    expect(reopened.pages.every((page) => page.recognitionFailed), isTrue);
+    expect(reopened.isPartial, isTrue);
+    expect(await File(reopened.pages.first.imagePath!).exists(), isTrue);
+    expect(reopened.pages.first.withText('Manual').recognitionFailed, isFalse);
+  });
+
   test('missing source retains saved text on reopen', () async {
     final path = await store.save(study());
     final loaded = await store.load(path);

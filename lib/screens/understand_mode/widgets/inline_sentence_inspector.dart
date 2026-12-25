@@ -257,7 +257,10 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
         content: Text(
-          context.uiText('Đã gieo vào Vườn Nhớ kèm ngữ cảnh câu'),
+          // THU-30 (quan sát 5): hai nút gieo trước đây cùng báo một câu
+          // «Đã gieo vào Vườn Nhớ kèm ngữ cảnh câu» khiến chủ sở hữu tưởng
+          // hai nút trùng chức năng. Phân biệt rõ: từ / cả câu.
+          context.uiText('Đã gieo từ vào Vườn Nhớ kèm ngữ cảnh câu'),
         ),
       ),
     );
@@ -289,7 +292,9 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
         content: Text(
-          context.uiText('Đã gieo vào Vườn Nhớ kèm ngữ cảnh câu'),
+          // THU-30 (quan sát 5): thông báo riêng cho nút «Gieo cả câu» —
+          // khác với thông báo gieo từ để hai nút không bị nhìn như trùng.
+          context.uiText('Đã gieo cả câu vào Vườn Nhớ kèm ngữ cảnh'),
         ),
       ),
     );

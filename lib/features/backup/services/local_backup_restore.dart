@@ -9,9 +9,9 @@
 //   * Nhật ký có trạng thái bền vững: `pending` → `committed`; `committed` không
 //     bao giờ được rollback; `pending`/hỏng/lỗi I/O ⇒ FAIL CLOSED: khoá ghi mới
 //     và KHÔNG TỰ XOÁ bất cứ khoá nào (kể cả sau restart).
-//   * Rollback trong cùng phiên chỉ xoá các khoá mà chính phiên này đã `put`
-//     sau khi quan sát `contains == false`, và chỉ khi dấu vân tay hiện tại vẫn
-//     khớp؛ nếu bên khác đã sửa thì fail closed, không xoá.
+//   * Rollback trong cùng phiên dùng `deleteIfMatches` nguyên tử: chỉ xoá các
+//     khoá chính phiên này đã `putIfAbsent` thành công và vẫn giữ đúng dấu vân
+//     tay; nếu bên khác đã sửa thì fail closed, không xoá.
 
 library;
 
@@ -21,11 +21,24 @@ import 'dart:typed_data';
 import 'local_backup_schema.dart';
 
 /// Đối tượng lưu trữ đích của khôi phục (mặc định là Hive; fixture trong test).
+/// Cấm gọi `put`/`delete` rời rạc: mọi thay đổi phải là thao tác có điều kiện
+/// NGUYÊN TỬ để loại trừ race contains→put và read→delete với tác vụ khác.
 abstract class LocalBackupTarget {
   Future<bool> contains(String section, String id);
   Future<Object?> read(String section, String id);
-  Future<void> put(String section, String id, Object? value);
-  Future<void> delete(String section, String id);
+
+  /// CHỈ thêm khi `id` chưa tồn tại; trả `true` nếu chính lệnh này đã thêm.
+  /// Không bao giờ ghi đè bản ghi của tác vụ khác.
+  Future<bool> putIfAbsent(String section, String id, Object? value);
+
+  /// CHỈ xoá khi giá trị hiện tại vẫn khớp dấu vân tay của chính phiên này;
+  /// trả `true` nếu đã xoá, `false` nếu khoá biến mất hoặc bên khác đã sửa.
+  Future<bool> deleteIfMatches(
+    String section,
+    String id,
+    String expectedFingerprint,
+  );
+
   Future<void> flush();
 }
 

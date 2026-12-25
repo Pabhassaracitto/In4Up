@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../features/backup/services/local_backup_write_gate.dart';
 import '../features/shadowing/models/shadowing_result.dart';
 import '../models/audio_library_entry.dart';
 import '../models/audio_playlist.dart';
@@ -106,7 +107,7 @@ class StorageService {
 
   /// Lưu setting
   Future<void> saveSetting(String key, dynamic value) async {
-    await _settings.put(key, value);
+    await LocalBackupWriteGate.instance.put(_settings, key, value);
   }
 
   /// Đọc setting
@@ -351,10 +352,10 @@ class StorageService {
     if (!_initialized) return;
     final normalized = text.trim();
     if (normalized.isEmpty) {
-      await _settings.delete(_writingDraftKey(id));
+      await LocalBackupWriteGate.instance.delete(_settings, _writingDraftKey(id));
       return;
     }
-    await _settings.put(_writingDraftKey(id), text);
+    await LocalBackupWriteGate.instance.put(_settings, _writingDraftKey(id), text);
   }
 
   String? getWritingDraft(String id) {
@@ -364,7 +365,7 @@ class StorageService {
 
   Future<void> deleteWritingDraft(String id) async {
     if (!_initialized) return;
-    await _settings.delete(_writingDraftKey(id));
+    await LocalBackupWriteGate.instance.delete(_settings, _writingDraftKey(id));
   }
 
   Future<void> saveShadowingRepeatCount(int count) async {
@@ -386,7 +387,7 @@ class StorageService {
 
   Future<void> saveShadowingPresetLabel(String? label) async {
     if (label == null || label.trim().isEmpty) {
-      await _settings.delete('shadowing_preset_label');
+      await LocalBackupWriteGate.instance.delete(_settings, 'shadowing_preset_label');
       return;
     }
     await saveSetting('shadowing_preset_label', label.trim());
@@ -712,8 +713,8 @@ class StorageService {
     final countKey = 'quick_action_count_$id';
     final lastKey = 'quick_action_last_$id';
     final current = (_settings.get(countKey, defaultValue: 0) as int?) ?? 0;
-    await _settings.put(countKey, current + 1);
-    await _settings.put(lastKey, DateTime.now().millisecondsSinceEpoch);
+    await LocalBackupWriteGate.instance.put(_settings, countKey, current + 1);
+    await LocalBackupWriteGate.instance.put(_settings, lastKey, DateTime.now().millisecondsSinceEpoch);
   }
 
   int getQuickActionUsageCount(String id) {
@@ -1133,7 +1134,7 @@ class StorageService {
 
   /// Lưu từ vựng
   Future<void> saveWord(String word, Map<String, dynamic> data) async {
-    await _words.put(word.toLowerCase(), jsonEncode(data));
+    await LocalBackupWriteGate.instance.put(_words, word.toLowerCase(), jsonEncode(data));
   }
 
   /// Đọc từ vựng
@@ -1162,7 +1163,7 @@ class StorageService {
 
   /// Xóa từ
   Future<void> deleteWord(String word) async {
-    await _words.delete(word.toLowerCase());
+    await LocalBackupWriteGate.instance.delete(_words, word.toLowerCase());
   }
 
   /// Kiểm tra từ đã lưu chưa
@@ -1221,12 +1222,12 @@ class StorageService {
 
   /// Xóa tất cả dữ liệu
   Future<void> clearAll() async {
-    await _settings.clear();
+    await LocalBackupWriteGate.instance.clear(_settings);
     await _audioSegments.clear();
     await _textSegments.clear();
     await _positions.clear();
     await _shadowingHistory.clear();
-    await _words.clear();
+    await LocalBackupWriteGate.instance.clear(_words);
     await _stats.clear();
     debugPrint('🗑️ All storage cleared');
   }

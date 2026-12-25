@@ -20,11 +20,14 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
   / phiên bản lạ / quá 8 MiB / chứa khoá bí mật).
 - **Khôi phục thật (đã mở theo yêu cầu HUB 2026-12-25, CHỈ THÊM MỚI)**: sau khi
   xem trước và bấm xác nhận, `LocalBackupService.applyConfirmation` chỉ ghi các
-  id **chưa tồn tại**, kiểm lại ngay trước khi ghi (không ghi đè), ghi nhật ký
+  id **chưa tồn tại** bằng `putIfAbsent` NGUYÊN TỬ qua `LocalBackupWriteGate`
+  (cổng khoá chung cho MỌI luồng ghi vào 5 kho `vocabulary_v2`,
+  `concept_nodes_v1`, `saved_words`, `vocabulary_meta`, `settings`), không ghi đè,
+  ghi nhật ký
   `in4up_restore_journal.json` **chỉ chứa `state`/`section`/`id`/dấu vân tay ngắn**
   trước khi đụng Hive. Nhật ký có trạng thái bền vững `pending → committed`:
-  lỗi giữa chừng rollback trong phiên **chỉ các khoá chính phiên này đã thêm và
-  còn đúng dấu vân tay**; sau `flush` mới đánh dấu `committed` rồi xoá nhật ký.
+  lỗi giữa chừng rollback trong phiên bằng `deleteIfMatches` NGUYÊN TỬ **chỉ
+  các khoá chính phiên này đã thêm và còn đúng dấu vân tay**; sau `flush` mới đánh dấu `committed` rồi xoá nhật ký.
   **Fail-closed khi restart**: `committed` không bao giờ rollback (kể cả xoá tệp
   nhật ký lỗi); `pending`/hỏng/lỗi I/O khoá ghi mới và **KHÔNG TỰ XOÁ** bất cứ
   khoá nào — người dùng bấm «Bỏ qua nhật ký (giữ nguyên dữ liệu)» để mở lại.
@@ -38,11 +41,11 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
 
 | Loại dữ liệu | Nơi lưu thực tế | Định dạng | Đã xuất / nhập thật chưa | Phụ thuộc tệp ngoài / quyền | Giới hạn kích thước | Trường KHÔNG nên sao lưu |
 |---|---|---|---|---|---|---|
-| Từ/cụm + nghĩa + 3 chiều SM-2 (Hiểu/Nghe/Đọc), tags ngôn ngữ & chủ đề, `conceptId`, anchor nguồn | Hive `vocabulary_v2` (`VocabularyProvider`) | `id → JSON` (`WordEntry.toJson`) | **Xuất: CÓ (bản này)** · Nhập ghi: CHƯA (chỉ preview) | Không; đọc được sau `ensureBoxOpen()` | Trần 64 KiB/bản ghi, 50k bản ghi, 8 MiB/tệp | `apiKey`, `token`, `secret`, `auth`, `credential` (bị chặn theo khoá) |
-| Ngôn ngữ / chủ đề tuỳ chỉnh | Hive `vocabulary_meta` (`custom_languages`, `custom_topics`) | `key → JSON List<String>` | **Xuất: CÓ (bản này)** · Nhập ghi: CHƯA | Không | 64 KiB/bản ghi | — |
-| Nút khái niệm đa ngữ | Hive `concept_nodes_v1` | `id → JSON` (`ConceptNode.toJson`) | **Xuất: CÓ (bản này)** · Nhập ghi: CHƯA | Không | 64 KiB/bản ghi | — |
-| Từ đã lưu legacy | Hive `saved_words` (`StorageService`) | `word → JSON` | **Xuất: CÓ (bản này)** · Nhập ghi: CHƯA | Không | 64 KiB/bản ghi | — |
-| Cài đặt giao diện / đọc / học (danh sách TRẮNG 30 khoá) | Hive `settings` | `key → value` | **Xuất: CÓ (bản này)** · Nhập ghi: CHƯA | Không | 64 KiB/bản ghi | Mọi khoá ngoài TRẮNG; đặc biệt `last_audio_path`, `last_text_path` (đường dẫn tệp cá nhân), `api_key`, `token`, `auth`, `password` |
+| Từ/cụm + nghĩa + 3 chiều SM-2 (Hiểu/Nghe/Đọc), tags ngôn ngữ & chủ đề, `conceptId`, anchor nguồn | Hive `vocabulary_v2` (`VocabularyProvider`) | `id → JSON` (`WordEntry.toJson`) | **Xuất: CÓ (bản này)** · **Nhập: CÓ (chỉ thêm id mới)** | Không; đọc được sau `ensureBoxOpen()` | Trần 64 KiB/bản ghi, 50k bản ghi, 8 MiB/tệp | `apiKey`, `token`, `secret`, `auth`, `credential` (bị chặn theo khoá) |
+| Ngôn ngữ / chủ đề tuỳ chỉnh | Hive `vocabulary_meta` (`custom_languages`, `custom_topics`) | `key → JSON List<String>` | **Xuất: CÓ (bản này)** · **Nhập: CÓ (chỉ thêm id mới)** | Không | 64 KiB/bản ghi | — |
+| Nút khái niệm đa ngữ | Hive `concept_nodes_v1` | `id → JSON` (`ConceptNode.toJson`) | **Xuất: CÓ (bản này)** · **Nhập: CÓ (chỉ thêm id mới)** | Không | 64 KiB/bản ghi | — |
+| Từ đã lưu legacy | Hive `saved_words` (`StorageService`) | `word → JSON` | **Xuất: CÓ (bản này)** · **Nhập: CÓ (chỉ thêm id mới)** | Không | 64 KiB/bản ghi | — |
+| Cài đặt giao diện / đọc / học (danh sách TRẮNG 30 khoá) | Hive `settings` | `key → value` | **Xuất: CÓ (bản này)** · **Nhập: CÓ (chỉ thêm id mới)** | Không | 64 KiB/bản ghi | Mọi khoá ngoài TRẮNG; đặc biệt `last_audio_path`, `last_text_path` (đường dẫn tệp cá nhân), `api_key`, `token`, `auth`, `password` |
 | Cài đặt/chuỗi đã lưu ở SharedPreferences (nhiều tính năng: Cabin, OCR, TTS, Sara, Iconize…) | `SharedPreferences` + nhiều file JSON riêng | key/value phân tán | **KHÔNG** (chưa kiểm chứng đủ phạm vi/merge) | Phụ thuộc nền tảng | — | `api_key`, `auth`, token Firebase, khoá AI BYOK |
 | Đồng bộ đám mây từ vựng (`vocab_sync_service.dart`) | Firestore / REST + hàng đợi `vocab_sync_pending` | JSON qua mạng | **KHÔNG** thuộc sao lưu cục bộ (đồng bộ 2 chiều riêng, cần đăng nhập) | Mạng + tài khoản + quyền Firestore | Theo hạn mức Firestore | ID token, refresh token, dữ liệu người dùng khác thiết bị |
 | Khoá API / phiên đăng nhập / xác thực | Hive `firebase_rest_auth`, `ai_provider*` / SharedPreferences | JSON / chuỗi | **CẤM sao lưu** | — | — | Refresh token, ID token, `apiKey`, mật khẩu, cookie, client secret |
@@ -76,14 +79,17 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
 | Bản ghi > 64 KiB / quá 50.000 bản ghi | Từ chối (`recordTooLarge` / `tooManyRecords`) |
 | Quyền lưu bị từ chối / hết chỗ / huỷ / lỗi giữa chừng | Trả mã `permissionDenied` / `noSpace` / `cancelled` / `writeFailed`; dữ liệu cũ không bị đụng |
 | Trùng ID + nội dung khác | Hiện số xung đột trong bảng xem trước; **không** tự chọn bản thắng, **không** ghi đè, **không** xoá; khi áp dụng chỉ thêm id mới, bỏ qua toàn bộ trùng/xung đột |
-| Lỗi giữa chừng / restart khi khôi phục | Nhật ký ghi trước khi sửa Hive ⇒ rollback ngược trong phiên; nếu tiến trình chết, lần mở tiếp theo chỉ xoá đúng nội dung mình đã thêm; khoá đã bị người dùng sửa được giữ nguyên |
+| Lỗi giữa chừng / restart khi khôi phục | Nhật ký ghi trước khi sửa Hive ⇒ rollback ngược trong phiên bằng `deleteIfMatches` nguyên tử; nếu tiến trình chết, **restart KHÔNG TỰ XOÁ khoá nào** (kể cả nội dung khớp), `pending`/hỏng khoá ghi mới và hiện nút «Bỏ qua nhật ký (giữ nguyên dữ liệu)» |
 
 ## 5. Bằng chứng & phần còn thiếu (nói thật)
 
 - **Test thuần VM**: `test/files/local_backup_codec_test.dart` (được CI
   `app_analyze.yml` chạy qua bước `flutter test test/files`) — round-trip, loại
   trừ bí mật, trùng ID + sửa từ, tệp hỏng/lạ/quá lớn, dấu vân tay, idempotency,
-  bất biến nguồn không mạng/không ghi Hive, Rule #5 i18n.
+  bất biến nguồn không mạng/không ghi Hive, Rule #5 i18n, kiểm chứng toàn bộ
+  luồng ghi vào 5 kho đi qua `LocalBackupWriteGate`, và 7 test
+  fail-before/pass-after gồm xen kẽ có kiểm soát đúng các khoảng
+  `contains→put` / `read→delete`.
 - **Cổng tĩnh local**: `python3 scripts/check_commit_ready.py` → `dart_glass_lint`
   0 lỗi, pack i18n 0 lỗi; `python3 tool/design_lint.py` không lỗi mới trên file
   thêm (baseline repo vẫn có các lỗi cũ); `python3 tool/lang_rollout_report.py`

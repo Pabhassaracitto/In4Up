@@ -368,6 +368,54 @@ void main() {
       expect(schema, isNot(contains("import 'package:flutter/")));
     });
 
+    test('loại trừ ghi đồng thời: mọi luồng ghi vào 5 kho được phép đều đi qua LocalBackupWriteGate', () {
+      const targets = <String>[
+        'vocabulary_v2',
+        'concept_nodes_v1',
+        'saved_words',
+        'vocabulary_meta',
+        'settings',
+      ];
+      final gate = _read(
+        'lib/features/backup/services/local_backup_write_gate.dart',
+      );
+      expect(gate, contains('Future<T> run<T>'));
+      final service = _read(_kSourceService);
+      expect(service, contains('LocalBackupWriteGate.instance.run'));
+      expect(service, contains('putIfAbsent'));
+      expect(service, contains('deleteIfMatches'));
+
+      // Toàn bộ luồng ghi đã biết vào 5 kho này phải đi qua cổng khoá chung.
+      for (final path in <String>[
+        'lib/providers/vocabulary_provider.dart',
+        'lib/services/storage_service.dart',
+        'lib/services/vocab_sync_service.dart',
+      ]) {
+        expect(_read(path), contains('LocalBackupWriteGate.instance'),
+            reason: 'Thiếu cổng khoá tại $path');
+      }
+
+      // Không có lời ghi Hive.box(<tên kho>) trực tiếp nào bỏ qua cổng.
+      final unguarded = <String>[];
+      for (final entity in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()) {
+        if (!entity.path.endsWith('.dart')) continue;
+        final src = entity.readAsStringSync();
+        if (src.contains('LocalBackupWriteGate.instance')) continue;
+        for (final target in targets) {
+          final direct = RegExp(
+            r"Hive\.box(?:<[^>]+>)?\(\s*['\"]" +
+                target +
+                r"['\"]\s*\)\s*\.(put|delete|clear)\(",
+          );
+          if (direct.hasMatch(src)) unguarded.add(entity.path);
+        }
+      }
+      expect(unguarded, isEmpty,
+          reason: 'Ghi trực tiếp bỏ qua cổng khoá: $unguarded');
+    });
+
     test('Rule #5: mọi chuỗi chrome mới đều có English override', () {
       final screen = _read(_kSourceScreen);
       final overrides =
@@ -406,15 +454,28 @@ class _MemoryTarget implements LocalBackupTarget {
       store[_key(section, id)];
 
   @override
-  Future<void> put(String section, String id, Object? value) async {
+  Future<bool> putIfAbsent(String section, String id, Object? value) async {
     final key = _key(section, id);
     if (key == failOnKey) throw const FileSystemException('simulated failure');
+    // Kiểm tra + ghi LIỀN NHAU, không await ở giữa — mô phỏng vùng khoá của
+    // `LocalBackupWriteGate` / `Hive.keystore.beginTransaction`.
+    if (store.containsKey(key)) return false;
     store[key] = value;
+    return true;
   }
 
   @override
-  Future<void> delete(String section, String id) async {
-    store.remove(_key(section, id));
+  Future<bool> deleteIfMatches(
+    String section,
+    String id,
+    String expectedFingerprint,
+  ) async {
+    final key = _key(section, id);
+    if (!store.containsKey(key)) return false;
+    if (storedValueFingerprint(store[key]) != expectedFingerprint) return false;
+    // Kiểm tra + xoá LIỀN NHAU, không await ở giữa.
+    store.remove(key);
+    return true;
   }
 
   @override
@@ -662,7 +723,8 @@ void _restoreTests() {
       // Mô phỏng race: sau khi lập planned, tác vụ khác thêm word-1 y hệt;
       // phiên này bỏ qua word-1, chỉ put word-2 rồi chết trước commit.
       final firstItem = ticket.items.firstWhere((i) => i.id == 'word-1');
-      await local.put(firstItem.section, firstItem.id, firstItem.storedValue);
+      await local.putIfAbsent(
+        firstItem.section, firstItem.id, firstItem.storedValue);
       final beforeCrash = Map<String, Object?>.from(local.store);
       local.failFlush = true;
       final crashed = await first.applyConfirmation(ticket);
@@ -847,13 +909,12 @@ void _restoreTests() {
       );
       local.failOnKey = 'vocabulary_v2:word-3';
       // Sau khi phiên này put word-1, tác vụ khác ghi đè word-1.
-      final origPut = local.put;
-      // ignore: unused_local_variable
       final wrapped = _MemoryTargetWithHook(
         inner: local,
         afterPut: (section, id) async {
           if (id == 'word-1') {
-            await local.put(section, id, '{"id":"word-1","word":"EXTERNAL_EDIT"}');
+            await local.putIfAbsent(
+                section, id, '{"id":"word-1","word":"EXTERNAL_EDIT"}');
           }
         },
       );
@@ -868,18 +929,126 @@ void _restoreTests() {
         (await service.recoverInterruptedRestore()).canApplyNewRestore,
         isFalse,
       );
-      // Giữ biến tham chiếu để analyzer không cảnh báo hàm cục bộ chưa dùng.
-      expect(origPut, isNotNull);
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 6: xen kẽ đúng khoảng contains→put ⇒ KHÔNG ghi đè bản ghi tác vụ khác', () async {
+      final local = _MemoryTarget();
+      final service = LocalBackupService(
+        restoreTarget: local,
+        journalStore: _FaultyJournalStore(),
+      );
+      final env = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-1': jsonEncode(<String, Object?>{
+                'id': 'word-1',
+                'word': 'metta',
+                'meaning': 'one',
+              }),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = _ticket(
+        env,
+        buildLocalBackupPreview(
+          envelope: env,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      const competitor = '{"id":"word-1","word":"COMPETITOR"}';
+      final wrapped = _MemoryTargetWithHook(
+        inner: local,
+        // Tác vụ khác chen đúng trước bước kiểm tra điều kiện của lượt thêm.
+        beforePutIfAbsent: (section, id) async {
+          if (id == 'word-1') {
+            await local.putIfAbsent(section, id, competitor);
+          }
+        },
+      );
+      final result = await service.applyConfirmation(ticket, target: wrapped);
+      expect(result.kind, LocalRestoreOutcomeKind.applied);
+      expect(result.appliedCount, 0);
+      expect(result.skippedCount, greaterThanOrEqualTo(1));
+      expect(result.rollbackIncomplete, isFalse);
+      expect(local.store['vocabulary_v2:word-1'], competitor);
+      expect(
+        (await service.recoverInterruptedRestore()).canApplyNewRestore,
+        isTrue,
+      );
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 7: xen kẽ đúng khoảng read→delete khi rollback ⇒ KHÔNG xoá dữ liệu bên ngoài', () async {
+      final local = _MemoryTarget();
+      final service = LocalBackupService(
+        restoreTarget: local,
+        journalStore: _FaultyJournalStore(),
+      );
+      final env = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-1': jsonEncode(<String, Object?>{
+                'id': 'word-1',
+                'word': 'metta',
+                'meaning': 'one',
+              }),
+              'word-2': jsonEncode(<String, Object?>{
+                'id': 'word-2',
+                'word': 'karuna',
+                'meaning': 'two',
+              }),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = _ticket(
+        env,
+        buildLocalBackupPreview(
+          envelope: env,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      local.failOnKey = 'vocabulary_v2:word-2';
+      const external = '{"id":"word-1","word":"COMPETITOR_EDIT"}';
+      final wrapped = _MemoryTargetWithHook(
+        inner: local,
+        // Bên ngoài đổi nội dung đúng trước bước kiểm tra điều kiện của rollback.
+        beforeDeleteIfMatches: (section, id) async {
+          if (id == 'word-1') local.store['vocabulary_v2:word-1'] = external;
+        },
+      );
+      final result = await service.applyConfirmation(ticket, target: wrapped);
+      expect(result.kind, LocalRestoreOutcomeKind.failed);
+      expect(result.rollbackIncomplete, isTrue);
+      expect(local.store['vocabulary_v2:word-1'], external);
+      expect(local.store.containsKey('vocabulary_v2:word-2'), isFalse);
+      expect(
+        (await service.recoverInterruptedRestore()).canApplyNewRestore,
+        isFalse,
+      );
     });
   });
 }
 
-/// Bọc [_MemoryTarget] để chèn hành vi của tác vụ khác ngay sau một lần `put`.
+/// Bọc [_MemoryTarget] để chèn hành vi của tác vụ khác đúng các khoảng race
+/// (trước khi kiểm tra điều kiện, hoặc ngay sau khi thêm thành công).
 class _MemoryTargetWithHook implements LocalBackupTarget {
-  _MemoryTargetWithHook({required this.inner, required this.afterPut});
+  _MemoryTargetWithHook({
+    required this.inner,
+    this.afterPut,
+    this.beforePutIfAbsent,
+    this.beforeDeleteIfMatches,
+  });
 
   final _MemoryTarget inner;
-  final Future<void> Function(String section, String id) afterPut;
+  final Future<void> Function(String section, String id)? afterPut;
+  final Future<void> Function(String section, String id)? beforePutIfAbsent;
+  final Future<void> Function(String section, String id)?
+      beforeDeleteIfMatches;
 
   @override
   Future<bool> contains(String section, String id) =>
@@ -889,13 +1058,26 @@ class _MemoryTargetWithHook implements LocalBackupTarget {
   Future<Object?> read(String section, String id) => inner.read(section, id);
 
   @override
-  Future<void> put(String section, String id, Object? value) async {
-    await inner.put(section, id, value);
-    await afterPut(section, id);
+  Future<bool> putIfAbsent(String section, String id, Object? value) async {
+    if (beforePutIfAbsent != null) {
+      await beforePutIfAbsent!(section, id);
+    }
+    final inserted = await inner.putIfAbsent(section, id, value);
+    if (inserted && afterPut != null) await afterPut!(section, id);
+    return inserted;
   }
 
   @override
-  Future<void> delete(String section, String id) => inner.delete(section, id);
+  Future<bool> deleteIfMatches(
+    String section,
+    String id,
+    String expectedFingerprint,
+  ) async {
+    if (beforeDeleteIfMatches != null) {
+      await beforeDeleteIfMatches!(section, id);
+    }
+    return inner.deleteIfMatches(section, id, expectedFingerprint);
+  }
 
   @override
   Future<void> flush() => inner.flush();

@@ -19,6 +19,7 @@ import '../../../core/files/export_destination.dart';
 import '../../../core/files/export_destination_service.dart';
 import 'local_backup_restore.dart';
 import 'local_backup_schema.dart';
+import 'local_backup_write_gate.dart';
 
 /// Kết quả của một thao tác xuất/xem trước; thông điệp lỗi KHÔNG chứa nội dung
 /// dữ liệu người dùng hay đường dẫn tệp nhạy cảm.
@@ -85,18 +86,34 @@ class HiveLocalBackupTarget implements LocalBackupTarget {
       _box(section)?.get(id);
 
   @override
-  Future<void> put(String section, String id, Object? value) async {
-    final box = _box(section);
-    if (box == null) {
-      throw StateError('Box not open: $section');
-    }
-    await box.put(id, value);
-  }
+  Future<bool> putIfAbsent(String section, String id, Object? value) =>
+      LocalBackupWriteGate.instance.run(() async {
+        final box = _box(section);
+        if (box == null) {
+          throw StateError('Box not open: $section');
+        }
+        // KHÔNG await giữa kiểm tra và `box.put`: Hive mở transaction đồng bộ
+        // trong `keystore.beginTransaction`, cổng khoá mọi luồng ghi khác.
+        if (box.containsKey(id)) return false;
+        await box.put(id, value);
+        return true;
+      });
 
   @override
-  Future<void> delete(String section, String id) async {
-    await _box(section)?.delete(id);
-  }
+  Future<bool> deleteIfMatches(
+    String section,
+    String id,
+    String expectedFingerprint,
+  ) =>
+      LocalBackupWriteGate.instance.run(() async {
+        final box = _box(section);
+        if (box == null || !box.containsKey(id)) return false;
+        final current = box.get(id);
+        if (storedValueFingerprint(current) != expectedFingerprint) return false;
+        // KHÔNG await giữa đọc và `box.delete`: chỉ xoá đúng nội dung mình ghi.
+        await box.delete(id);
+        return true;
+      });
 
   @override
   Future<void> flush() async {
@@ -464,10 +481,11 @@ class LocalBackupService {
   Future<bool> acknowledgeInterruptedJournal() =>
       _journal().then((journal) => journal.acknowledgeInterrupted());
 
-  /// Áp dụng vé xác nhận: CHỈ thêm các id mới, không ghi đè, không xoá dữ liệu
-  /// có sẵn. Nhật ký `pending` được ghi trước khi đụng Hive; lỗi giữa chừng
-  /// rollback CHỈ các khoá chính phiên này đã thêm và còn đúng dấu vân tay;
-  /// sau flush thành công mới đánh dấu `committed` rồi xoá nhật ký.
+  /// Áp dụng vé xác nhận: CHỈ thêm các id mới qua `putIfAbsent` nguyên tử
+  /// (`LocalBackupWriteGate`), không ghi đè, không xoá dữ liệu có sẵn. Nhật ký
+  /// `pending` được ghi trước khi đụng Hive; lỗi giữa chừng rollback CHỈ các
+  /// khoá chính phiên này đã thêm qua `deleteIfMatches` nguyên tử; sau flush
+  /// thành công mới đánh dấu `committed` rồi xoá nhật ký.
   Future<LocalRestoreOutcome> applyConfirmation(
     LocalRestoreConfirmation confirmation, {
     LocalBackupTarget? target,
@@ -508,14 +526,17 @@ class LocalBackupService {
       }
       await journal.start(planned);
       for (final item in planned) {
-        // Kiểm lại ngay trước khi ghi: nếu tác vụ khác vừa thêm id này thì bỏ
-        // qua, TUYỆT ĐỐI không ghi đè.
-        if (await store.contains(item.section, item.id)) {
+        // `putIfAbsent` NGUYÊN TỬ: kiểm tra và thêm trong cùng vùng khoá; nếu
+        // tác vụ khác vừa thêm id này thì trả false, TUYỆT ĐỐI không ghi đè.
+        if (await store.putIfAbsent(
+          item.section,
+          item.id,
+          item.storedValue,
+        )) {
+          applied.add(item);
+        } else {
           skipped++;
-          continue;
         }
-        await store.put(item.section, item.id, item.storedValue);
-        applied.add(item);
       }
       await store.flush();
       await journal.markCommitted();
@@ -539,15 +560,22 @@ class LocalBackupService {
       var mismatch = false;
       for (final item in applied.reversed) {
         try {
-          if (!await store.contains(item.section, item.id)) continue;
-          final current = await store.read(item.section, item.id);
-          // Chỉ xoá khi chính nội dung mình vừa ghi vẫn còn nguyên; nếu bên
-          // khác đã sửa ⇒ fail closed, KHÔNG xoá dữ liệu lạ.
-          if (storedValueFingerprint(current) != item.fingerprint) {
-            mismatch = true;
-            break;
+          // `deleteIfMatches` NGUYÊN TỬ: chỉ xoá nếu nội dung mình vừa ghi vẫn
+          // còn đúng dấu vân tay; nếu bên khác đã sửa ⇒ fail closed, KHÔNG xoá.
+          final removed = await store.deleteIfMatches(
+            item.section,
+            item.id,
+            item.fingerprint,
+          );
+          if (!removed) {
+            // Khoá đã biến mất (không cần xoá) hay bên khác sửa (mismatch)?
+            // Nếu bên khác sửa, fail closed; nếu đã mất thì vẫn coi là đã dọn.
+            if (await store.contains(item.section, item.id)) {
+              mismatch = true;
+              break;
+            }
+            continue;
           }
-          await store.delete(item.section, item.id);
           rolledBack++;
         } catch (_) {
           mismatch = true;

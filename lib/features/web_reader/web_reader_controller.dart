@@ -853,6 +853,10 @@ class WebReaderController extends ChangeNotifier {
     String? phoneticOverride,
     String? exampleOverride,
     String? canonicalText,
+    VocabularyType? forceType,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
+    String? imageUrl,
   }) {
     final clean = word.trim().toLowerCase();
     if (clean.isEmpty || clean.length < 2) return false;
@@ -872,12 +876,26 @@ class WebReaderController extends ChangeNotifier {
       meaning: meaningOverride ?? analyzed?.meaning ?? '',
       phonetic: phoneticOverride ?? analyzed?.phonetic,
       example: example,
+      forceType: forceType,
+      applyTypeToExisting: applyTypeToExisting,
+      forceIndependent: forceIndependent,
       context: _buildCurrentWebContext(
         contextText,
         anchorText: (_tappedWordRaw ?? clean).trim(),
         scrollProgressHint: _resolveTappedScrollProgress(),
       ),
     );
+    // VOCAB-IMG-002: ảnh người dùng chọn trong sheet phải được LƯU. Hàm này
+    // trả `bool` nên lấy lại entry qua bridge sau khi upsert.
+    if ((imageUrl ?? '').isNotEmpty) {
+      final saved = canonicalText == null
+          ? VocabularyBridge.resolveSurfaceForm(clean, language: 'en')
+          : (VocabularyBridge.findExactForm(canonicalText, language: 'en') ??
+              VocabularyBridge.resolveSurfaceForm(clean, language: 'en'));
+      if (saved != null) {
+        VocabularyBridge.provider?.updateImageUrl(saved.id, imageUrl);
+      }
+    }
     _highlightVersion++;
     notifyListeners();
     return !existed;

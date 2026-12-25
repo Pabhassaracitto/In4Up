@@ -59,7 +59,7 @@ void main() {
       expect(coloredText.contains('WordColorStyle.fill'), isTrue);
       expect(coloredText.contains('colorStyle: colorStyle'), isTrue);
       expect(
-        coloredText.contains(': (filled ? baseBackground : Colors.transparent)'),
+        coloredText.contains('backgrounds.add(colorStyle == WordColorStyle.fill'),
         isTrue,
         reason: 'không nền khi người dùng chọn "chỉ màu chữ"/"gạch chân"',
       );

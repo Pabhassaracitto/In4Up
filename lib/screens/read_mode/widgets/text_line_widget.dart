@@ -13,6 +13,7 @@ import '../../../features/grammar/services/grammar_style_mapper.dart';
 import '../../../features/translation/translation_display_mode.dart';
 import '../../../features/translation/translation_toolbar.dart';
 import '../../../models/color_mode.dart';
+import '../../../models/read_background.dart';
 import '../../../models/ipa_color_visibility.dart';
 import '../../../models/ipa_display_mode.dart';
 import '../../../models/word_analysis.dart';
@@ -28,6 +29,8 @@ import '../../../services/ipa_styling.dart';
 import '../../../services/line_ipa_service.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../controllers/read_mode_controller.dart';
+import '../services/read_focus_policy.dart';
+import '../services/read_background_resolver.dart';
 import '../services/line_word_hit.dart';
 import '../services/word_range_selection.dart';
 import '../sheets/line_actions_sheet.dart';
@@ -40,17 +43,53 @@ class TextLineWidget extends StatelessWidget {
   final int index;
   final ScrollController scrollController;
 
+  /// READ-FOCUS-003 — dòng này có phải DÒNG ĐANG ĐỌC của chế độ tập trung
+  /// không (1.6× cỡ chữ + nền/viền đậm hơn hẳn).
+  final bool focusMode;
+
+  /// READ-FOCUS-003 — dòng phụ không làm mờ (opacity 1.0) để palette bảo đảm
+  /// tương phản; cỡ thường giữ ngữ cảnh và dòng vẫn chạm được để nhảy tới.
+  final bool dimmed;
+
   const TextLineWidget({
     super.key,
     required this.index,
     required this.scrollController,
+    this.focusMode = false,
+    this.dimmed = false,
   });
+
+  /// Dòng này có phải dòng đang đọc của chế độ tập trung không.
+  bool get _isFocusLine => focusMode && !dimmed;
+
+  /// Số đo cỡ chữ / độ mờ của riêng dòng này — tách sang `read_focus_policy`
+  /// để test đo được bằng số (không phải dựng widget tree).
+  ReadFocusTextSpec _focusSpecOf(_LineData data) => readFocusTextSpec(
+        baseFontSize: data.fontSize,
+        focusMode: focusMode,
+        isCurrent: _isFocusLine,
+      );
+
+  double _fontSizeOf(_LineData data) => _focusSpecOf(data).fontSize;
+
+  Color _lineOverlay(_LineData data) => _isFocusLine
+      ? TabPalette.read.color.withValues(alpha: readFocusEmphasis.backgroundAlpha)
+      : data.isFocusCue
+          ? AppColors.warning.withValues(alpha: 0.12)
+          : data.isSpeaking
+              ? TabPalette.read.color.withValues(alpha: 0.12)
+              : data.isCurrentLine
+                  ? TabPalette.read.color.withValues(alpha: 0.08)
+                  : data.isPlaying
+                      ? AppColors.success.withValues(alpha: 0.08)
+                      : Colors.transparent;
 
   @override
   Widget build(BuildContext context) {
     // ★ THÊM: Lấy controller để dùng ValueNotifier
     // Dùng listen: false vì rebuild được quản lý bởi ValueListenableBuilder
     final playbackController = context.read<PlaybackController>();
+    final systemBrightness = MediaQuery.platformBrightnessOf(context);
 
     return ValueListenableBuilder<int>(
       valueListenable: playbackController.activeLineNotifier,
@@ -93,6 +132,8 @@ class TextLineWidget extends StatelessWidget {
                   isPlaying: _checkIsPlaying(tp, pp, index),
                   isFocusCue: index == tp.focusCueLineIndex,
                   colorMode: tp.colorMode,
+                  readBackground: tp.readBackground,
+                  systemBrightness: systemBrightness,
                   // READ-WORDSTYLE-001: kiểu hiển thị từ (nền / chỉ màu chữ /
                   // gạch chân) — đổi ở Cài đặt là dòng vẽ lại ngay.
                   wordColorStyle: tp.wordColorStyle,
@@ -201,119 +242,147 @@ class TextLineWidget extends StatelessWidget {
     // vào từ phải phát âm NGAY (mất phản xạ "chạm là nghe"). Chạm giữ vẫn mở
     // `LineActionsSheet` như cũ nên không mất đường nào.
     final wordTapPlain = _usesWordTapPlainText(data);
-    return GestureDetector(
-      onTap: () {
-        final controller = context.read<ReadModeController>();
-        final tp = context.read<TextProvider>();
-        if (index < 0 || index >= tp.lines.length) return; // ★ FIX
-        // READ-SELECT-002: đang chọn nhiều từ ở ô chữ ⇒ "chạm ra ngoài" là
-        // BỎ CHỌN (không đọc dòng/seek như thường lệ). Widget ô chữ tự thoát
-        // khi thấy selection của provider đã bị xoá.
-        if (WordSelectionState.isActive) {
-          tp.clearSelection();
+    final palette = readBackgroundPalette(context);
+    final lineSurface = palette == null
+        ? null
+        : Color.alphaBlend(_lineOverlay(data), palette.surface);
+    final translationSurface = lineSurface == null
+        ? null
+        : Color.alphaBlend(Colors.white.withValues(alpha: 0.03), lineSurface);
+    // Dòng phụ giữ cỡ thường và nguyên opacity để palette nền không bị
+    // alpha toàn hàng làm mất tương phản; vẫn giữ ngữ cảnh và chạm được.
+    return _applyDim(
+      data,
+      GestureDetector(
+        onTap: () {
+          final controller = context.read<ReadModeController>();
+          final tp = context.read<TextProvider>();
+          if (index < 0 || index >= tp.lines.length) return; // ★ FIX
+          // READ-SELECT-002: đang chọn nhiều từ ở ô chữ ⇒ "chạm ra ngoài" là
+          // BỎ CHỌN (không đọc dòng/seek như thường lệ). Widget ô chữ tự thoát
+          // khi thấy selection của provider đã bị xoá.
+          if (WordSelectionState.isActive) {
+            tp.clearSelection();
+            SafeHaptics.selectionClick();
+            return;
+          }
+          controller.removeFloatingMenu();
+          tp.setCurrentLine(index);
           SafeHaptics.selectionClick();
-          return;
-        }
-        controller.removeFloatingMenu();
-        tp.setCurrentLine(index);
-        SafeHaptics.selectionClick();
 
-        if (data.startTime != null) {
-          context.read<PlayerProvider>().seek(data.startTime!);
-        }
-      },
-      onDoubleTap: wordTapPlain
-          ? null
-          : () {
-              SafeHaptics.lightImpact();
-              LineActionsSheet.show(context, index);
-            },
-      // IN4-36: chạm giữ KHÔNG còn mở thẳng bảng sửa dòng (chức năng ít
-      // dùng — "lãng phí" cử chỉ theo audit 1.10.4). Giờ chạm giữ mở
-      // LineActionsSheet (đọc TTS/luân lưu/lưu/sao chép) — hữu ích;
-      // "Sửa dòng…" vẫn vào được TỪ TRONG sheet đó (chủ động hơn).
-      onLongPress: () {
-        SafeHaptics.mediumImpact();
-        LineActionsSheet.show(context, index);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          // AUDIT-2026-10-20 (mục 6): thêm trạng thái "ĐANG ĐỌC" (TTS) —
-          // tím ứng dụng, khác với dòng hiện tại (xanh dương) và dòng đang
-          // phát audio (xanh lá) ⇒ user NHÌN THẤY ngay dòng nào đang đọc
-          // (kể cả khi chỉ đọc 1 dòng).
-          color: data.isFocusCue
-              ? AppColors.warning.withValues(alpha: 0.12)
-              : data.isSpeaking
-                  ? TabPalette.read.color.withValues(alpha: 0.12)
-                  : data.isCurrentLine
-                      ? TabPalette.read.color.withValues(alpha: 0.08)
-                      : data.isPlaying
-                          ? AppColors.success.withValues(alpha: 0.08)
-                          : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: data.isFocusCue
-                ? AppColors.warning.withValues(alpha: 0.7)
-                : data.isSpeaking
-                    ? TabPalette.read.color.withValues(alpha: 0.45)
-                    : data.isCurrentLine
-                        ? TabPalette.read.color.withValues(alpha: 0.25)
-                        : data.isPlaying
-                            ? AppColors.success.withValues(alpha: 0.25)
-                            : Colors.transparent,
-            width: data.isFocusCue || data.isSpeaking || data.isCurrentLine
-                ? 1.5
-                : 1.0,
-          ),
-          boxShadow: data.isFocusCue
-              ? [
-                  BoxShadow(
-                    color: AppColors.warning.withValues(alpha: 0.22),
-                    blurRadius: 16,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          crossAxisAlignment: data.textAlign == TextAlign.center
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start,
-          children: [
-            _LineHeader(index: index, data: data),
-            const SizedBox(height: 6),
-            TranslationLineDisplay(
-              key: ValueKey(
-                  context.watch<TextProvider>().translationDocumentRevision),
-              originalText: data.content,
-              translatedText: data.translation,
-              displayMode: data.displayMode,
-              blurTranslation: context.watch<TextProvider>().blurTranslations,
-              originalWidget: _buildTextContent(context, data, index),
-              textAlign: data.textAlign,
-              // I4U-20-80: chiều nền của Trộn 80/20 + màu từ chèn.
-              mixed8020Inverse:
-                  context.watch<TextProvider>().mixed8020Inverse,
-              mixedKeywordColor: TabPalette.read.color,
-              // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
-              // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
-              translationStyle: TextStyle(
-                fontSize: data.fontSize - 2,
-                color: data.ghostTranslation
-                    ? Colors.grey[400]!.withValues(alpha: 0.55)
-                    : Colors.grey[400],
-                fontStyle: FontStyle.italic,
-                height: 1.45,
-              ),
+          if (data.startTime != null) {
+            context.read<PlayerProvider>().seek(data.startTime!);
+          }
+        },
+        onDoubleTap: wordTapPlain
+            ? null
+            : () {
+                SafeHaptics.lightImpact();
+                LineActionsSheet.show(context, index);
+              },
+        // IN4-36: chạm giữ KHÔNG còn mở thẳng bảng sửa dòng (chức năng ít
+        // dùng — "lãng phí" cử chỉ theo audit 1.10.4). Giờ chạm giữ mở
+        // LineActionsSheet (đọc TTS/luân lưu/lưu/sao chép) — hữu ích;
+        // "Sửa dòng…" vẫn vào được TỪ TRONG sheet đó (chủ động hơn).
+        onLongPress: () {
+          SafeHaptics.mediumImpact();
+          LineActionsSheet.show(context, index);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            // AUDIT-2026-10-20 (mục 6): thêm trạng thái "ĐANG ĐỌC" (TTS) —
+            // tím ứng dụng, khác với dòng hiện tại (xanh dương) và dòng đang
+            // phát audio (xanh lá) ⇒ user NHÌN THẤY ngay dòng nào đang đọc
+            // (kể cả khi chỉ đọc 1 dòng).
+            // READ-FOCUS-003: dòng đang đọc của chế độ tập trung đứng TRÊN
+            // mọi tín hiệu cũ — nền 0.22 (cũ 0.08) để mắt bắt ngay dòng chính.
+            color: _lineOverlay(data),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              // READ-FOCUS-003: viền dòng chính 0.55 dày 2 (cũ 0.25 / 1.0) —
+              // tách hẳn khỏi nền, kể cả khi màn hình ngoài nắng.
+              color: _isFocusLine
+                  ? TabPalette.read.color
+                      .withValues(alpha: readFocusEmphasis.borderAlpha)
+                  : data.isFocusCue
+                      ? AppColors.warning.withValues(alpha: 0.7)
+                      : data.isSpeaking
+                          ? TabPalette.read.color.withValues(alpha: 0.45)
+                          : data.isCurrentLine
+                              ? TabPalette.read.color.withValues(alpha: 0.25)
+                              : data.isPlaying
+                                  ? AppColors.success.withValues(alpha: 0.25)
+                                  : Colors.transparent,
+              width: _isFocusLine
+                  ? readFocusEmphasis.borderWidth
+                  : data.isFocusCue || data.isSpeaking || data.isCurrentLine
+                      ? 1.5
+                      : 1.0,
             ),
-          ],
+            boxShadow: data.isFocusCue
+                ? [
+                    BoxShadow(
+                      color: AppColors.warning.withValues(alpha: 0.22),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            crossAxisAlignment: data.textAlign == TextAlign.center
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              _LineHeader(index: index, data: data, palette: palette, surface: lineSurface),
+              const SizedBox(height: 6),
+              TranslationLineDisplay(
+                key: ValueKey(
+                    context.watch<TextProvider>().translationDocumentRevision),
+                originalText: data.content,
+                translatedText: data.translation,
+                displayMode: data.displayMode,
+                blurTranslation: context.watch<TextProvider>().blurTranslations,
+                originalWidget: _buildTextContent(context, data, index),
+                textAlign: data.textAlign,
+                // I4U-20-80: chiều nền của Trộn 80/20 + chế độ trộn
+                // (chèn/thay thế) + màu từ chèn.
+                mixed8020Inverse:
+                    context.watch<TextProvider>().mixed8020Inverse,
+                mixed8020Replace:
+                    context.watch<TextProvider>().mixed8020Replace,
+                mixedKeywordColor: palette?.readable(TabPalette.read.color, on: lineSurface) ??
+                    TabPalette.read.color,
+                mixedBaseColor: palette?.readable(palette.text, on: lineSurface),
+                // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
+                // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
+                translationStyle: TextStyle(
+                  fontSize: _fontSizeOf(data) - 2,
+                  color: palette != null
+                      ? palette.readable(Colors.grey[400]!, on: translationSurface)
+                      : data.ghostTranslation
+                          ? Colors.grey[400]!.withValues(alpha: 0.55)
+                          : Colors.grey[400],
+                  fontStyle: FontStyle.italic,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// Chỉ bọc `Opacity` nếu policy yêu cầu alpha dưới 1.0; Focus hiện giữ chữ
+  /// nguyên opacity để màu AA không bị wash-out sau khi giải màu nền.
+  Widget _applyDim(_LineData data, Widget child) {
+    final spec = _focusSpecOf(data);
+    if (spec.opacity >= 1) return child;
+    return Opacity(opacity: spec.opacity, child: child);
   }
 
   void _onLineSelectionChanged(
@@ -378,7 +447,7 @@ class TextLineWidget extends StatelessWidget {
       for (final entry in annotations.entries)
         entry.key: TextSpan(
           style: TextStyle(
-            fontSize: data.fontSize * 0.75,
+            fontSize: _fontSizeOf(data) * 0.75,
             fontWeight: data.isSpeaking || data.isPlaying
                 ? FontWeight.w600
                 : FontWeight.w400,
@@ -448,11 +517,18 @@ class TextLineWidget extends StatelessWidget {
   /// Màu nằm trên TextSpan (không Wrap từng chip — chữ Việt không bị bể hàng).
   /// [index] = index dòng trong document (ColoredTextWidget tra trạng thái phát).
   Widget _buildTextContent(BuildContext context, _LineData data, int index) {
+    final palette = readBackgroundPalette(context);
+    final lineSurface = palette == null
+        ? null
+        : Color.alphaBlend(_lineOverlay(data), palette.surface);
     final baseStyle = TextStyle(
-      fontSize: data.fontSize,
+      fontSize: _fontSizeOf(data),
       fontFamily: data.fontFamily,
-      color: Colors.white,
+      color: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
       height: data.lineHeight,
+      // READ-FOCUS-003: dòng đang đọc của chế độ tập trung đậm hơn (w500) —
+      // cùng 1.6× cỡ chữ thì nét dày giúp mắt bám dòng khi đang đọc theo.
+      fontWeight: _isFocusLine ? FontWeight.w500 : null,
     );
 
     final wordIpa = _wordIpaSpans(data);
@@ -464,10 +540,12 @@ class TextLineWidget extends StatelessWidget {
         child: ColoredTextWidget(
           words: data.analyzedWords,
           wordIpa: wordIpa,
-          fontSize: data.fontSize,
+          fontSize: _fontSizeOf(data),
           fontFamily: data.fontFamily,
           lineHeight: data.lineHeight,
           colorMode: data.colorMode,
+          readingPalette: palette,
+          readingSurface: lineSurface,
           lineIndex: index,
           // IN4: truyền căn lề để Wrap canh TỪNG hàng (hàng rớt khi dòng
           // dài) — trước đó hàng rớt bị canh trái, hàng đầu canh giữa.
@@ -500,7 +578,7 @@ class TextLineWidget extends StatelessWidget {
             (tp) => tp.grammarSettings,
           )
         : null;
-    final palette = grammarSettings?.enabled == true
+    final grammarPalette = grammarSettings?.enabled == true
         ? context.select<TextProvider, GrammarPalette>(
             (tp) => tp.activeGrammarPalette,
           )
@@ -517,15 +595,20 @@ class TextLineWidget extends StatelessWidget {
       content: data.content,
       words: data.analyzedWords,
       wordIpa: wordIpa,
+      readingPalette: palette,
+      readingSurface: lineSurface,
       lineIndex: index,
-      fontSize: data.fontSize,
+      fontSize: _fontSizeOf(data),
       fontFamily: data.fontFamily,
       lineHeight: data.lineHeight,
+      textColor: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
       textAlign: data.textAlign,
       wordStyle: (wordIndex, selected) => _wordStyle(
         data,
         grammarSettings,
+        grammarPalette,
         palette,
+        lineSurface,
         wordIndex,
         selected,
       ),
@@ -540,6 +623,8 @@ class TextLineWidget extends StatelessWidget {
     _LineData data,
     GrammarHighlightSettings? grammarSettings,
     GrammarPalette? palette,
+    ReadBackgroundPalette? readingPalette,
+    Color? readingSurface,
     int wordIndex,
     bool selected,
   ) {
@@ -564,15 +649,20 @@ class TextLineWidget extends StatelessWidget {
         (data.wordColorStyle == WordColorStyle.underline
             ? (grammarResolved?.foreground ?? word.getColor(data.colorMode))
             : null);
+    final wordBackground = selected
+        ? _wordSelectionHighlight
+        : fillBackground
+            ? (grammarResolved?.background ?? word.getBackgroundColor(data.colorMode))
+            : null;
+    final effectiveSurface = readingSurface == null
+        ? null
+        : Color.alphaBlend(wordBackground ?? Colors.transparent, readingSurface);
+    final foreground = grammarResolved?.foreground ?? word.getColor(data.colorMode);
     return TextStyle(
-      color: grammarResolved?.foreground ?? word.getColor(data.colorMode),
-      backgroundColor: selected
-          ? _wordSelectionHighlight
-          : fillBackground
-              ? (grammarResolved?.background ??
-                  word.getBackgroundColor(data.colorMode))
-              : null,
-      fontWeight: grammarResolved?.fontWeight,
+      color: readingPalette?.readable(foreground, on: effectiveSurface) ?? foreground,
+      backgroundColor: wordBackground,
+      fontWeight: grammarResolved?.fontWeight ??
+          (_isFocusLine ? FontWeight.w500 : null),
       decoration: underlineColor != null ? TextDecoration.underline : null,
       decorationColor: underlineColor,
       decorationThickness: underlineColor != null ? 1.6 : null,
@@ -602,11 +692,24 @@ class TextLineWidget extends StatelessWidget {
 class _LineHeader extends StatelessWidget {
   final int index;
   final _LineData data;
+  final ReadBackgroundPalette? palette;
+  final Color? surface;
 
-  const _LineHeader({required this.index, required this.data});
+  const _LineHeader({
+    required this.index,
+    required this.data,
+    this.palette,
+    this.surface,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final numberBackground = data.isCurrentLine
+        ? TabPalette.read.color.withValues(alpha: 0.2)
+        : Colors.white.withValues(alpha: 0.05);
+    final numberSurface = surface == null
+        ? null
+        : Color.alphaBlend(numberBackground, surface!);
     return Row(
       mainAxisAlignment: data.textAlign == TextAlign.center
           ? MainAxisAlignment.center
@@ -616,17 +719,17 @@ class _LineHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: data.isCurrentLine
-                  ? TabPalette.read.color.withValues(alpha: 0.2)
-                  : Colors.white.withValues(alpha: 0.05),
+              color: numberBackground,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
               context.uiText('${index + 1}'),
               style: TextStyle(
-                color: data.isCurrentLine
-                    ? TabPalette.read.color
-                    : Colors.grey[600],
+                color: palette?.readable(
+                      data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]!,
+                      on: numberSurface,
+                    ) ??
+                    (data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]),
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'monospace',
@@ -639,24 +742,35 @@ class _LineHeader extends StatelessWidget {
           Icon(
             Icons.access_time,
             size: 10,
-            color: data.isPlaying ? AppColors.success : Colors.grey[600],
+            color: palette?.readable(
+                  data.isPlaying ? AppColors.success : Colors.grey[600]!, on: surface) ??
+                (data.isPlaying ? AppColors.success : Colors.grey[600]),
           ),
           const SizedBox(width: 2),
           Text(
             _formatDuration(data.startTime!),
             style: TextStyle(
               fontSize: 11,
-              color:
-                  data.isPlaying ? AppColors.success : Colors.grey[600],
+              color: palette?.readable(
+                    data.isPlaying ? AppColors.success : Colors.grey[600]!,
+                    on: surface,
+                  ) ??
+                  (data.isPlaying ? AppColors.success : Colors.grey[600]),
               fontFamily: 'monospace',
             ),
           ),
         ],
         const Spacer(),
         if (data.isSpeaking)
-          Icon(Icons.graphic_eq, color: TabPalette.read.color, size: 14),
+          Icon(Icons.graphic_eq,
+              color: palette?.readable(TabPalette.read.color, on: surface) ??
+                  TabPalette.read.color,
+              size: 14),
         if (data.isPlaying)
-          Icon(Icons.volume_up, color: AppColors.success, size: 14),
+          Icon(Icons.volume_up,
+              color: palette?.readable(AppColors.success, on: surface) ??
+                  AppColors.success,
+              size: 14),
       ],
     );
   }
@@ -677,6 +791,8 @@ class _LineData {
   final bool isPlaying;
   final bool isFocusCue;
   final ColorMode colorMode;
+  final ReadBackground? readBackground;
+  final Brightness systemBrightness;
 
   /// READ-WORDSTYLE-001 — nền màu / chỉ màu chữ / gạch chân.
   final WordColorStyle wordColorStyle;
@@ -714,6 +830,8 @@ class _LineData {
     required this.isPlaying,
     required this.isFocusCue,
     required this.colorMode,
+    this.readBackground,
+    this.systemBrightness = Brightness.dark,
     this.wordColorStyle = WordColorStyle.textOnly,
     this.wordTapBoxes = false,
     required this.showLineNumbers,
@@ -746,6 +864,8 @@ class _LineData {
         isPlaying = false,
         isFocusCue = false,
         colorMode = ColorMode.none,
+        readBackground = null,
+        systemBrightness = Brightness.dark,
         wordColorStyle = WordColorStyle.textOnly,
         wordTapBoxes = false,
         showLineNumbers = true,
@@ -780,6 +900,8 @@ class _LineData {
         isPlaying == other.isPlaying &&
         isFocusCue == other.isFocusCue &&
         colorMode == other.colorMode &&
+        readBackground == other.readBackground &&
+        systemBrightness == other.systemBrightness &&
         wordColorStyle == other.wordColorStyle &&
         wordTapBoxes == other.wordTapBoxes &&
         showLineNumbers == other.showLineNumbers &&
@@ -818,6 +940,8 @@ class _LineData {
           isPlaying,
           isFocusCue,
           colorMode,
+          readBackground,
+          systemBrightness,
           wordColorStyle,
           showLineNumbers,
           textAlign,

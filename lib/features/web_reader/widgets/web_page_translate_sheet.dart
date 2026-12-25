@@ -106,9 +106,11 @@ class _WebPageTranslateSheetState extends State<WebPageTranslateSheet> {
     });
 
     final service = widget.service ?? TranslationService();
+    var usedEngine = true;
     try {
       final report = await translateWebPageUnits(
         units: sourceUnits,
+        usedEngine: () => usedEngine,
         shouldStop: () => !mounted || runId != _runId || _stopRequested,
         onUnit: (index, unit) {
           if (!mounted || runId != _runId || index >= _units.length) return;
@@ -123,6 +125,7 @@ class _WebPageTranslateSheetState extends State<WebPageTranslateSheet> {
             sourceLang: widget.sourceCode,
             targetLang: widget.targetCode,
           );
+          usedEngine = result.usedEngine;
           if (!result.isSuccess || result.translatedText.trim().isEmpty) {
             return null;
           }

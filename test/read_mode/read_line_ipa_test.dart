@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'read_background_picker_test.dart' as background_picker;
+
 import 'package:flutter/gestures.dart'
     show kDoubleTapTimeout, kLongPressTimeout;
 import 'package:flutter/material.dart';
@@ -9,9 +11,13 @@ import 'package:hive/hive.dart';
 import 'package:in4up/core/language/app_language.dart';
 import 'package:in4up/features/translation/glossary/glossary_store.dart';
 import 'package:in4up/features/translation/translation_display_mode.dart';
+import 'package:in4up/features/translation/translation_toolbar.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/word_lookup/services/word_insight_service.dart';
 import 'package:in4up/models/color_mode.dart';
+import 'package:in4up/models/read_background.dart';
+import 'package:in4up/models/word_color_style.dart';
+import 'package:in4up/screens/read_mode/widgets/colored_text_widget.dart';
 import 'package:in4up/models/ipa_display_mode.dart';
 import 'package:in4up/models/text_item.dart';
 import 'package:in4up/models/word_analysis.dart';
@@ -23,6 +29,7 @@ import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/screens/read_mode/sheets/read_selection_sheets.dart';
 import 'package:in4up/screens/read_mode/widgets/read_word_ipa.dart';
 import 'package:in4up/screens/read_mode/widgets/text_line_widget.dart';
+import 'package:in4up/screens/read_mode/widgets/word_tap_plain_text.dart';
 import 'package:in4up/screens/read_mode/widgets/word_mini_pop.dart';
 import 'package:in4up/services/line_ipa_service.dart';
 import 'package:in4up/services/syntax_highlighter_service.dart';
@@ -36,6 +43,15 @@ const _repeatedWordIndex = 4;
 
 class _ReaderText extends TextProvider {
   bool showIpa;
+  ReadBackground? _background;
+
+  @override
+  ReadBackground? get readBackground => _background;
+
+  void changeBackground(ReadBackground value) {
+    _background = value;
+    notifyListeners();
+  }
 
   void hideIpa() {
     showIpa = false;
@@ -106,6 +122,17 @@ class _Playback extends ChangeNotifier implements PlaybackController {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ColorReader extends _ReaderText {
+  _ColorReader() : super(false, true, TranslationDisplayMode.hidden);
+  WordColorStyle style = WordColorStyle.fill;
+  @override
+  WordColorStyle get wordColorStyle => style;
+  void changeStyle(WordColorStyle next) {
+    style = next;
+    notifyListeners();
+  }
 }
 
 class _ReaderController extends ChangeNotifier implements ReadModeController {
@@ -192,6 +219,7 @@ Future<void> _mount(WidgetTester tester, _ReaderText tp) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  group('READ-BG-001 picker', background_picker.main);
   late Directory storage;
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -231,6 +259,177 @@ void main() {
     LineIpaService.wordIpaOverride = null;
     LineIpaService.clearCache();
   });
+
+  for (final boxes in [false, true]) {
+    testWidgets('READ-BG-001 IPA meets contrast on actual surface, boxes=$boxes',
+        (tester) async {
+      final tp = _ReaderText(true, boxes, TranslationDisplayMode.hidden);
+      await _mount(tester, tp);
+      for (final mode in ReadBackground.values) {
+        tp.changeBackground(mode);
+        await tester.pumpAndSettle();
+        final words = tester.widgetList<ReadWordIpa>(find.byType(ReadWordIpa)).toList();
+        expect(words, isNotEmpty);
+        for (final word in words) {
+          expect(word.palette, isNotNull);
+          expect(word.surface, isNotNull);
+        }
+        for (final rich in tester.widgetList<RichText>(find.descendant(
+          of: find.byType(ReadWordIpa), matching: find.byType(RichText),
+        ))) {
+          void check(InlineSpan span) {
+            if (span is! TextSpan) return;
+            final color = span.style?.color;
+            if (color != null) {
+              final ancestor = tester.widget<ReadWordIpa>(find.ancestor(
+                of: find.byWidget(rich), matching: find.byType(ReadWordIpa),
+              ).first);
+              expect(ReadBackgroundPalette.contrast(color, ancestor.surface!),
+                  greaterThanOrEqualTo(4.5));
+            }
+            span.children?.forEach(check);
+          }
+          check(rich.text);
+        }
+      }
+    });
+  }
+
+  testWidgets('READ-BG-001 mixed 80/20 uses readable foreground in both directions',
+      (tester) async {
+    for (final mode in ReadBackground.values) {
+      final palette = ReadBackgroundPalette.resolve(mode,
+          systemBrightness: Brightness.light, seed: Colors.blue)!;
+      for (final inverse in [false, true]) {
+        await tester.pumpWidget(MaterialApp(home: Scaffold(
+          backgroundColor: palette.surface,
+          body: TranslationLineDisplay(
+            originalText: 'Sáng nay thằng bé vẫn bước ra khỏi chăn ấm.',
+            translatedText: 'The boy still steps out of the warm blanket.',
+            displayMode: TranslationDisplayMode.mixed8020,
+            originalWidget: const Text('original fallback'),
+            mixed8020Inverse: inverse,
+            mixedBaseColor: palette.readable(palette.text),
+            mixedKeywordColor: palette.readable(Colors.teal),
+          ),
+        )));
+        final text = tester.widget<Text>(find.textContaining(inverse ? 'blanket' : 'chăn'));
+        final root = text.textSpan! as TextSpan;
+        expect(root.children, isNotEmpty);
+        for (final span in root.children!.cast<TextSpan>()) {
+          final color = span.style!.color!;
+          expect(ReadBackgroundPalette.contrast(color, palette.surface),
+              greaterThanOrEqualTo(4.5));
+        }
+      }
+    }
+  });
+
+  testWidgets('READ-BG-001 recolours the live word line without replacing it',
+      (tester) async {
+    final tp = _ReaderText(false, false, TranslationDisplayMode.hidden);
+    await _mount(tester, tp);
+    await tester.pumpAndSettle();
+    final finder = find.byType(WordTapPlainText);
+    final before = tester.widget<WordTapPlainText>(finder);
+    expect(before.textColor, Colors.white);
+    final element = tester.element(finder);
+    tp.changeBackground(ReadBackground.sepia);
+    await tester.pumpAndSettle();
+    final after = tester.widget<WordTapPlainText>(finder);
+    expect(after.textColor, isNot(Colors.white));
+    expect(tester.element(finder), same(element));
+    expect(after.content, before.content);
+    expect(tester.takeException(), isNull);
+  });
+
+  // READ-COLOR-004: this file is run explicitly by App Analyze's Read IPA
+  // step, so the new render/gesture checks cannot silently miss CI.
+  testWidgets('READ-COLOR-004 groups backgrounds without changing word layout',
+      (tester) async {
+    final tp = _ColorReader();
+    await _mount(tester, tp);
+    await tester.pumpAndSettle();
+    final renderer = tester.renderObject<RenderReadColorWrap>(
+        find.byType(ReadColorWrap));
+    final painted = renderer.colorRuns.where((run) => run.background.a > 0);
+    expect(painted.length, lessThan(tp.analyzedLines.first.length));
+    expect(painted.map((run) => run.background).toSet().length, 1);
+    final before = tester.getRect(_sourceWord('orange'));
+    tp.changeStyle(WordColorStyle.textOnly);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_sourceWord('orange')), before);
+    expect(renderer.colorRuns.every((run) => run.background.a == 0), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('READ-COLOR-004 long-press drag crosses shared color runs',
+      (tester) async {
+    final tp = _ColorReader();
+    await _mount(tester, tp);
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+        tester.getCenter(_sourceWord('cat').first));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    expect(tp.selectedTextInfo, isNotNull);
+    await gesture.moveTo(tester.getCenter(_sourceWord('orange')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tp.selectedTextInfo!.text, contains('orange'));
+    expect(tp.selectedTextInfo!.text, startsWith('cat'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('READ-COLOR-004 normal vertical drag still scrolls the page',
+      (tester) async {
+    final tp = _ColorReader();
+    final scroll = ScrollController();
+    addTearDown(tp.dispose);
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<TextProvider>.value(
+      value: tp,
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        controller: scroll,
+        child: Column(children: [
+          ColoredTextWidget(words: tp.analyzedLines.first, fontSize: 24,
+              colorMode: ColorMode.cefrLevel, lineIndex: 0),
+          const SizedBox(height: 1800),
+        ]),
+      ))),
+    ));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('orange'), const Offset(0, -160));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(tp.selectedTextInfo, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('READ-COLOR-004 wraps one long color run, $direction',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: 130, child: ReadColorWrap(
+          alignment: WrapAlignment.center,
+          textDirection: direction,
+          backgrounds: List.filled(6, Colors.blue),
+          outlines: List.filled(6, null),
+          children: List.generate(6, (i) => SizedBox(
+              key: ValueKey('run-word-$i'), width: 50, height: 48)),
+        )),
+      ))));
+      final renderer = tester.renderObject<RenderReadColorWrap>(
+          find.byType(ReadColorWrap));
+      expect(renderer.colorRuns.length, 3);
+      expect(renderer.colorRuns.every((run) => run.rect.width == 103), isTrue);
+      expect(tester.getTopLeft(find.byKey(const ValueKey('run-word-2'))).dy,
+          greaterThan(tester.getTopLeft(
+              find.byKey(const ValueKey('run-word-0'))).dy));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test('reader spacing survives closing and reopening settings storage', () async {
     final tp = _ReaderText(false, false, TranslationDisplayMode.hidden);

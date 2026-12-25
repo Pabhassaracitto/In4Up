@@ -12,7 +12,12 @@ import 'memory_item.dart';
 /// Thẻ được đối chiếu với đúng từ mà kết quả chấm sẽ ghi về (id `vocab_…`
 /// trước, rồi mới tới mặt chữ — như `applyMemoryReviewOutcome`), nên hai từ
 /// cùng mặt chữ khác ngôn ngữ không làm đổi tiến độ của từ ngoài phạm vi.
-/// Thẻ không có trong WordList thì không có chủ đề: chỉ hiện khi ôn tất cả.
+/// Đường mặt chữ chỉ nhận khi có ĐÚNG MỘT từ trùng mặt chữ và từ đó thuộc
+/// phạm vi: nhiều từ trùng mặt chữ thì `applyMemoryReviewOutcome` coi là mơ
+/// hồ (`VocabularyFormIndex.exact` trả null, lối khớp thường đòi đúng 1) —
+/// điểm của thẻ như vậy không ghi về đâu cả, nên khi đang lọc theo chủ đề
+/// thì ẩn thẻ thay vì hiện một thẻ chấm không có tác dụng. Thẻ không có
+/// trong WordList thì không có chủ đề: chỉ hiện khi ôn tất cả.
 bool Function(MemoryItem) memoryTopicFilter(
   Iterable<WordEntry> words,
   ReviewTopicScope scope,
@@ -28,7 +33,10 @@ bool Function(MemoryItem) memoryTopicFilter(
   return (item) {
     final linked = byId[item.id];
     if (linked != null) return scope.includes(linked);
-    return byText[_textKey(item.word)]?.any(scope.includes) ?? false;
+    final sameText = byText[_textKey(item.word)];
+    return sameText != null &&
+        sameText.length == 1 &&
+        scope.includes(sameText.first);
   };
 }
 

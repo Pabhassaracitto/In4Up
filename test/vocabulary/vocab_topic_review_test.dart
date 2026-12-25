@@ -15,7 +15,9 @@ import 'package:in4up/screens/memory_mode/models/memory_item.dart';
 import 'package:in4up/screens/memory_mode/models/memory_topic_filter.dart';
 import 'package:in4up/screens/memory_mode/models/review_session.dart';
 import 'package:in4up/screens/memory_mode/widgets/memory_top_bar.dart';
+import 'package:in4up/core/navigation/shell_navigation_request.dart';
 import 'package:in4up/screens/tools/review_tab.dart';
+import 'package:in4up/screens/tools/word_list/word_list_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -152,13 +154,35 @@ void main() {
       final body = memoryTopicFilter(words, ReviewTopicScope.of(['Body']));
       expect(body(item('vocab_pi', 'mata')), isFalse);
       expect(body(item('vocab_es', 'mata')), isTrue);
-      // Thẻ không gắn id: theo mặt chữ. Thẻ ngoài WordList: chỉ khi ôn tất cả.
-      expect(body(item('manual', ' MATA ')), isTrue);
+      // Thẻ không gắn id + mặt chữ trùng hai ngôn ngữ: mơ hồ như lúc chấm
+      // (applyMemoryReviewOutcome bỏ qua) nên ẩn khi đang lọc. Thẻ ngoài
+      // WordList: chỉ khi ôn tất cả.
+      expect(body(item('manual', ' MATA ')), isFalse);
       expect(body(item('manual2', 'unknown')), isFalse);
       expect(
           memoryTopicFilter(words, const ReviewTopicScope.all())(
               item('manual2', 'unknown')),
           isTrue);
+    });
+
+    test('thẻ mặt chữ không id: đúng một từ trùng mặt chữ mới theo chủ đề', () {
+      final words = [
+        _word('solo', ['Body'], text: 'sole'),
+        _word('pi', ['Kin'], text: 'mata', language: 'pali'),
+        _word('es', ['Body'], text: 'mata', language: 'es'),
+      ];
+      final body = memoryTopicFilter(words, ReviewTopicScope.of(['Body']));
+      // Một từ duy nhất trùng mặt chữ → theo đúng từ đó như lúc chấm điểm.
+      expect(body(item('manual', ' Sole ')), isTrue);
+      // Hai ngôn ngữ cùng mặt chữ → mơ hồ, ẩn khi đang lọc (ôn tất cả vẫn có).
+      expect(body(item('manual2', 'mata')), isFalse);
+      expect(
+          memoryTopicFilter(words, const ReviewTopicScope.all())(
+              item('manual2', 'mata')),
+          isTrue);
+      // Thẻ gắn id vocab_ vẫn đối chiếu đúng từ bất chấp trùng mặt chữ.
+      expect(body(item('vocab_pi', 'mata')), isFalse);
+      expect(body(item('vocab_es', 'mata')), isTrue);
     });
   });
 
@@ -349,6 +373,64 @@ void main() {
     await _settle(tester);
     await _tap(tester, find.byIcon(Icons.water_drop));
     expect(controller.reviewQueue.map((i) => i.word), ['train']);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('WordList → chọn chủ đề → mở Ôn tập đúng tập đã lọc',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ShellNavigationRequest.pending.value = null;
+    ShellNavigationRequest.pendingToolId.value = null;
+
+    final food = _word('rice', ['Food']);
+    final travel = _word('train', ['Travel']);
+    provider.allWords.addAll([food, travel]);
+    final travelBefore = travel.toJson().toString();
+
+    final controller = MemoryController();
+    for (var i = 0; !controller.isLoaded && i < 200; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)));
+    }
+    controller.syncWithVocabulary(provider.allWords);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<VocabularyProvider>.value(value: provider),
+        ChangeNotifierProvider<MemoryController>.value(value: controller),
+      ],
+      child: const MaterialApp(home: Scaffold(body: WordListScreen())),
+    ));
+    await _settle(tester);
+
+    // Menu ⋮ của WordList → «Ôn theo chủ đề» → picker → Food → Áp dụng.
+    await _tap(tester, find.byIcon(Icons.more_vert).first);
+    await _tap(tester, find.text('Ôn theo chủ đề'));
+    expect(find.byKey(const Key('review-topic-apply')), findsOneWidget);
+    await _tap(tester, _topic('Food'));
+    await _tap(tester, _apply);
+
+    // Yêu cầu mở tool 'review' đã phát tới shell; phạm vi đã vào phiên.
+    expect(ShellNavigationRequest.pending.value, ShellNavigationTarget.tool);
+    expect(ShellNavigationRequest.pendingToolId.value, 'review');
+    expect(provider.reviewTopicScope.topics, {'Food'});
+    expect(find.byKey(const Key('review-topic-apply')), findsNothing);
+
+    // Shell mở ReviewTab với đúng phạm vi đó: chỉ thấy từ Food, «1/1»,
+    // và từ ngoài phạm vi không bị đụng dữ liệu.
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: provider,
+      child: const MaterialApp(home: Scaffold(body: ReviewTab())),
+    ));
+    await _settle(tester);
+    expect(find.text('rice'), findsOneWidget);
+    expect(find.text('train'), findsNothing);
+    expect(find.text('1/1'), findsOneWidget);
+    expect(travel.toJson().toString(), travelBefore);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

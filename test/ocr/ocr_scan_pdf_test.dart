@@ -94,7 +94,8 @@ void main() {
           RegExp(r'xref\n0 (\d+)\n').firstMatch(text)!.group(1)!,
         );
         expect(size, 4 + count * 3);
-        var cursor = text.indexOf('\n', text.indexOf('xref\n0 $size')) + 1;
+        final xrefHeader = 'xref\n0 $size\n';
+        var cursor = text.indexOf(xrefHeader) + xrefHeader.length;
         for (var n = 0; n < size; n++) {
           final offset = int.parse(text.substring(cursor, cursor + 10));
           if (n > 0)

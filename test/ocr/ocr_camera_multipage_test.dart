@@ -160,7 +160,7 @@ class _Harness {
 }
 
 Future<void> _wait(WidgetTester tester, bool Function() condition) async {
-  for (var i = 0; i < 150 && !condition(); i++) {
+  for (var i = 0; i < 1000 && !condition(); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );

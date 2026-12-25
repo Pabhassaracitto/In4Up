@@ -357,6 +357,41 @@ báo rõ số ca chạy/đạt + thời gian + lỗi còn lại. Đợt này:
 Số ca chạy/đạt + thời gian + lỗi còn lại của SHA này: bổ sung ngay sau khi CI đo
 xong (mục dưới). QA máy thật (THƯ-22) vẫn chưa kiểm — không tuyên bố đã kiểm.
 
+### KẾT QUẢ ĐO CUỐI — 26/26 đạt, GATE xanh thật (run `51778650025`)
+
+| Run | SHA | Kết quả suite (tiến trình reporter) | Điểm chốt |
+|---|---|---|---|
+| `51761281541` | `bbc2e6a` | tới ca 5 trong 17 s rồi chết sau ca share audio | Bỏ che kết quả lần đầu: job ĐỎ thật |
+| `51762817974` | `4214585` | `+18 -8` (chạy trọn) | Lộ đủ 8 ca đỏ |
+| `51768236876` | `a0d47bc` | `+20 -6` | Ca plain (TypeError) + cold-nav xanh |
+| `51769774831` | `5e1d2bd` | `+21 -5` | Hết lỗi timer-pending |
+| `51771618138` | `9df370d` | `+22 -4` | Share PDF cold xanh |
+| `51773693756` | `34ae723` | `+25 -1` | Share text/audio/intent-sau xanh |
+| `51775113821` | `5c6b9cf` | `+25 -1` | Bấm nhanh: Actual `read` |
+| `51776203936` / `51777245448` | TEMP-DEBUG | `+25 -1` | Debug chốt: callback ghi đầu không bao giờ hoàn tất |
+| **`51778650025`** | **`787d188`** | **`00:10 +26: All tests passed!`** | **Bước widget success trong 36 s (11:39:27→11:40:03), job 120/120 success, exit 0 truyền thẳng** |
+
+Nguyên nhân từng ca đỏ (đã sửa, đều là lỗi của test trừ hai lỗi sản phẩm):
+
+1. **Fixture** — thiếu `closeApp` (14 ca): invariant foundation đỏ giả.
+2. **Fixture** — `await` IO Hive (put/delete) trong fake-async: treo đúng timeout.
+3. **Fixture** — ca share: giai đoạn router là IO thật ⇒ `runAsync` khi shell chưa
+   dựng; phía shell chờ theo điều kiện (`settleUntil`) thay vì số vòng cố định.
+4. **Fixture** — ca text ghi bytes bằng `String.codeUnits` (UTF-16): nội dung hỏng
+   (`D�ng m�t`); đã dùng `utf8.encode` như intent thật.
+5. **Fixture** — ca PDF kiểm tra tab bằng finder mặc định khi route phủ lên (offstage)
+   và không đóng route ⇒ hàng đợi router kẹt `_draining` kéo theo các ca sau.
+6. **Fixture** — timer hint/SnackBar sót sau khi tháo cây: `closeApp` xả 5 s fake.
+7. **Sản phẩm** — `ShellNavigationRequest` đặt trước khi shell mount không bao giờ
+   được tiêu thụ (listener không phát lại): post-frame đầu xả yêu cầu chờ.
+8. **Sản phẩm** — `_persistLandingTab` await future hoàn tất của Hive `put`: một lần
+   ghi chậm/kẹt sẽ chặn mọi lần ghi sau không được gọi `put`. Đã bỏ await (Hive cập
+   nhật map đồng bộ + hàng ghi FIFO); lỗi ghi vẫn log qua `catchError`.
+
+Còn CHƯA kiểm: QA máy thật THƯ-22 (share intent/widget từ Android thật); viewer PDF
+native (libpdfium vắng mặt trên CI — ca PDF kiểm route + tham số + file đã chép bền
+vững, đúng thiết kế từ đầu). Số liệu README do cổng tự ghi sau push (không tự sửa).
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

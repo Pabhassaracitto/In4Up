@@ -76,6 +76,23 @@ class TtsVoice {
   /// thị nhãn đúng trong picker VieNeu (PSRC-186). Các engine khác bỏ trống.
   final String? origin;
 
+  // ── VIENEU-VOICE-INFO-001 (THƯ-45) ─────────────────────────────────────
+  // Metadata chỉ được điền khi NGUỒN có. `null` = nguồn không khai, UI phải
+  // ghi «chưa có thông tin» — không suy từ tên/ID/locale.
+
+  /// Miền giọng: `north` / `central` / `south` (hoặc nhãn nguồn `Bắc`…).
+  final String? region;
+
+  /// Phong cách theo nhãn nhà phát hành (`tu_nhien` / `doc_truyen` / `tin_tuc`).
+  final String? style;
+
+  /// Catalog sở hữu metadata (`vieneu_v3_turbo`…). `null` với engine không có
+  /// catalog metadata (Piper/Edge/giọng hệ thống/giọng người dùng tạo).
+  final String? voiceProfile;
+
+  /// Thứ tự gợi ý của biên tập viên trong catalog (1..10), `null` nếu không.
+  final int? featured;
+
   const TtsVoice({
     required this.id,
     required this.name,
@@ -84,6 +101,10 @@ class TtsVoice {
     required this.engine,
     this.isNeural = false,
     this.origin,
+    this.region,
+    this.style,
+    this.voiceProfile,
+    this.featured,
   });
 
   @override

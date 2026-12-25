@@ -21,6 +21,7 @@ import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 
 import '../edge_voice_prefs.dart';
 import '../engines/vieneu_tts_engine.dart';
+import '../voice_metadata_display.dart';
 import '../vieneu_g2p_dictionary.dart';
 import '../engines/edge_tts_engine.dart';
 import 'voice_clone_section.dart';
@@ -1952,7 +1953,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
                         DropdownMenuItem<String>(
                           value: v.id,
                           child: Text(
-                            context.uiText('${v.name} ${v.gender == 'male' ? '♂' : '♀'} · '
+                            context.uiText('${v.name}${voiceGenderMark(v).isEmpty ? '' : ' ${voiceGenderMark(v)}'} · '
                             '${EdgeVoicePrefs.normalizeLang(v.language)}'),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2083,8 +2084,9 @@ class _EdgeVoiceLanguageTile extends StatelessWidget {
 
   final Future<void> Function(String voiceId) onSelected;
 
-  static String _genderMark(TtsVoice voice) =>
-      voice.gender == 'male' ? '♂' : '♀';
+  /// Dấu giới tính chỉ khi nguồn khai (THƯ-45). Bản cũ mặc định ♀ cho giọng
+  /// thiếu dữ liệu, tức là tự gán giới tính.
+  static String _genderMark(TtsVoice voice) => voiceGenderMark(voice);
 
   @override
   Widget build(BuildContext context) {
@@ -2096,9 +2098,10 @@ class _EdgeVoiceLanguageTile extends StatelessWidget {
       }
     }
 
+    final mark = current == null ? '' : _genderMark(current);
     final summary = current == null
         ? context.uiText('Giọng mặc định')
-        : '${context.uiText(current.name)} ${_genderMark(current)}'
+        : '${context.uiText(current.name)}${mark.isEmpty ? '' : ' $mark'}'
             '${isExplicit ? '' : ' · ${context.uiText('mặc định')}'}';
 
     return Theme(
@@ -3577,41 +3580,64 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
             'Chọn giọng đọc',
             style: TextStyle(fontSize: 11, color: Colors.grey[600]),
           ),
+          // THƯ-45: hai dòng/mục — tên + «giọng nam/nữ · miền · phong cách»
+          // (hoặc «chưa có thông tin»). `itemHeight: null` để mục tự co theo
+          // nội dung: cỡ chữ lớn không bị cắt mất dòng thông tin.
+          itemHeight: null,
           items: [
             for (final v in _voices)
               DropdownMenuItem<String>(
                 value: v.id,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        v.name,
-                        style: const TextStyle(fontSize: 12, color: Colors.white),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: (v.origin == 'cloned'
-                                ? Colors.purple
-                                : Colors.green)
-                            .withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        context.uiText(v.origin == 'cloned'
-                            ? 'Đã clone'
-                            : v.id == VieneuTtsCore.defaultVoiceId
-                                ? 'Mặc định'
-                                : 'Giọng mẫu'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: v.origin == 'cloned'
-                              ? Colors.purple[200]
-                              : Colors.green,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            v.name,
+                            maxLines: 1,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.white),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: (v.origin == 'cloned'
+                                    ? Colors.purple
+                                    : Colors.green)
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            context.uiText(v.origin == 'cloned'
+                                ? 'Đã clone'
+                                : v.id == VieneuTtsCore.defaultVoiceId
+                                    ? 'Mặc định'
+                                    : 'Giọng mẫu'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: v.origin == 'cloned'
+                                  ? Colors.purple[200]
+                                  : Colors.green,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      voiceMetadataLine(context, v),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.25,
+                        color: Colors.white54,
                       ),
                     ),
                   ],

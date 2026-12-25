@@ -20,6 +20,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../engines/tts_engine.dart' show TtsVoice;
 import '../reader_voice_preference.dart';
+import '../voice_metadata_display.dart';
 import '../voice_catalog_grouping.dart';
 
 /// Mở bảng chọn giọng có nhóm thu gọn/bung.
@@ -336,13 +337,35 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
                 fontSize: 13,
               ),
             ),
-            subtitle: Text(
-              [
-                voice.language,
-                if (voice.gender.isNotEmpty) voice.gender,
-                if (voice.isNeural) 'neural',
-              ].join(' · '),
-              style: const TextStyle(color: Colors.white30, fontSize: 11),
+            // THƯ-45: dòng phụ phải nói được «giọng nam/nữ · miền · phong cách»
+            // hoặc «chưa có thông tin». Bản cũ in thẳng `voice.gender` nên
+            // người dùng đọc thấy chữ «unknown» (VieNeu) hoặc «neural · neural»
+            // (Piper nhét cờ neural vào trường gender) — vừa xấu vừa sai.
+            isThreeLine: true,
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  voiceMetadataLine(context, voice),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: voiceLabelSetFor(voice).isEmpty
+                        ? Colors.white30
+                        : Colors.white54,
+                    fontSize: 11,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  voiceSecondaryLine(context, voice),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white30, fontSize: 11),
+                ),
+              ],
             ),
             trailing: voice.id == selected
                 ? Icon(Icons.check_circle,

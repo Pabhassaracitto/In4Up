@@ -1,0 +1,104 @@
+# BÁO CÁO — VIENEU-VOICE-INFO-001 (THƯ-45)
+
+> CẤP VIỆC: `VIENEU-VOICE-INFO-001`
+> NHÁNH: `arena/4acb16c9-in4up` (PR #403) · base `arena/01a0251e-in4up`
+> PHẠM VI: hiển thị metadata khi CHỌN giọng — không đổi engine, không thêm
+> model, không đổi giọng đã chọn, không đụng dữ liệu âm thanh.
+
+## 1. Bảng hiện trạng — các lối chọn giọng đang hoạt động
+
+| # | Lối chọn (file) | Nguồn danh sách | Định danh giọng | Trước THƯ-45 hiển thị | Nghe thử | Sau THƯ-45 |
+|---|---|---|---|---|---|---|
+| 1 | Cài đặt › Giọng đọc VieNeu-TTS — dropdown `_VieneuVoicePicker` (`lib/features/tts/widgets/tts_settings_section.dart`) | đĩa: `_builtin_voices/` + `voices/` + `cloned_voices/`; metadata: asset `assets/tts/vieneu/voices_v3_turbo.json` | ID lưu trữ (`minh_quan_pro`, `preset_<tên>`) | tên + nhãn «Mặc định / Giọng mẫu / Đã clone» | có (`previewVieneuVoice`) | tên + **Giọng nam/nữ · Miền · Phong cách** (2 dòng, `itemHeight: null`), hoặc «Giọng do bạn tạo» / «chưa có thông tin» |
+| 2 | Bottom sheet chọn giọng dùng chung — `showVoicePickerSheet` (`voice_picker_sheet.dart`), mở từ `ReaderVoiceTile` (Cài đặt › Ghi đè theo nơi đọc) và `ReadQuickVoiceBar` (Tab Đọc) | `TtsService.readerVoiceCatalog(engine)` → engine tương ứng (Piper / VieNeu / Sherpa `offline_tts` / Edge) | `TtsVoice.id` | `language · gender · neural` **thô** ⇒ VieNeu hiện chữ «unknown», Piper hiện «neural · neural» | không (chỉ chọn) | dòng 1 = metadata có nguồn / «chưa có thông tin»; dòng 2 = `vi-VN · neural` + gợi ý công dụng (nếu có nhãn phong cách) |
+| 3 | Cài đặt › Microsoft Edge (danh sách theo ngôn ngữ `_EdgeVoiceLanguageTile` + dropdown «ghim») | catalog Edge trong engine | `TtsVoice.id` | tên + **♂/♀ mặc định ♀ khi thiếu dữ liệu** | không | dấu giới tính chỉ hiện khi nguồn khai; thiếu ⇒ không hiện dấu (không còn tự gán nữ) |
+| 4 | Piper / Sherpa-ONNX (`offline_tts`) / giọng hệ thống | model đã cài trên máy | tên file/voice | `gender` thô | tuỳ engine | «chưa có thông tin về giọng» (nguồn không công bố giới tính/miền/phong cách) |
+| 5 | Giọng người dùng import / clone (`voices/`, `cloned_voices/`) | dữ liệu của người dùng | ID thư mục | tên + «Đã clone» | có | «Giọng do bạn tạo» — **không** tự phân loại, không gán metadata presets |
+| 6 | «Tạo bản đọc» (`lib/features/tts/vieneu_render/vieneu_render_screen.dart`) | giọng VieNeu Piper | ID | chỉ **tên** giọng sẽ dùng (PSRC-VIENEU-VOICE) | có | giữ nguyên (không phải bảng chọn giọng) |
+
+Ghi chú phạm vi:
+
+- Không có lối chọn nào bị thêm/bớt; danh sách giọng vẫn do engine quyết định.
+  Không thêm bộ lọc/tìm theo miền-giới tính-phong cách (THƯ cho phép bỏ qua;
+  nếu làm sau thì phải có lựa chọn «tất cả/chưa rõ»).
+- Thứ tự danh sách giữ nguyên (mặc định trước, rồi theo ID) — **không** sắp lại
+  theo `featured` để không làm đổi thứ tự người dùng đã quen; `featured` vẫn
+  được parse và test để dùng khi HUB quyết định hiển thị gợi ý.
+- `ReaderVoiceTile` vẫn in `pref.voice` (ID lưu trữ) ở dòng «Giọng đọc: …» —
+  **chưa sửa** trong lượt này (cần tra tên bất đồng bộ). Đã ghi nhận là nợ.
+
+## 2. Kiến trúc đã thêm
+
+1. `packages/in4up_stt/lib/tts/vieneu_voice_metadata.dart` (Dart thuần, không
+   Flutter, không plugin)
+   - `VieneuVoiceProfile` — namespace catalog. `turboV3` giữ đúng ID cũ
+     (`minh_quan_pro`, `preset_<tên>`); `nanoV3` có tiền tố riêng
+     (`preset_nano_…`, `vieneu_v3_nano_default`) ⇒ hai giọng trùng tên không
+     bao giờ ghi đè thư mục của nhau.
+   - `VieneuVoiceGender` / `VieneuVoiceRegion` / `VieneuVoiceStyle` — chỉ nhận
+     giá trị nguồn thật sự khai; giá trị lạ ⇒ `unknown` (không đoán).
+   - `VieneuVoiceInfo` — tên, ID lưu trữ, giới tính/miền/phong cách, `featured`,
+     `isDefault`, alias, `description` gốc (dữ liệu, không phải chuỗi UI).
+   - `VieneuVoiceCatalog` — parse asset/Mirror JSON (`presets` hoặc `voices`),
+     tra theo ID / tên (bỏ dấu, không phân biệt hoa-thường) / alias **trong cùng
+     profile**; JSON hỏng ⇒ catalog rỗng + `malformed`, không ném lỗi.
+   - `vieneuStorageIdCollisions(...)` — máy kiểm ID trùng giữa các profile.
+2. `lib/features/tts/voice_metadata_display.dart` — **một chỗ duy nhất** biến
+   metadata thành chữ: `voiceLabelSetFor`, `voiceMetadataLine(For)`,
+   `voiceUsageHint(For)`, `voiceSecondaryLine(For)`, `voiceGenderMark`,
+   `VoiceAttributeChips` (kèm semantics cho TalkBack). Có bản thuần
+   (`VoiceTextTranslator`) để test trên VM, và bản dùng `BuildContext`.
+3. `TtsVoice` có thêm `region`, `style`, `voiceProfile`, `featured` (tuỳ chọn,
+   tương thích ngược — mọi constructor cũ vẫn biên dịch).
+4. `VieneuTtsEngine`: nạp catalog MỘT lần/session; ID lưu trữ khi cài preset và
+   khi quét đĩa lấy từ **cùng** catalog; metadata chỉ gắn cho giọng đóng sẵn
+   (`origin == 'preset'`), không gắn cho giọng clone.
+5. Piper: `gender: 'neural'` → `'unknown'` (engine không công bố giới tính).
+
+## 3. i18n
+
+- 13 chuỗi mới khai trong `tool/priority_native_pack.json` với **đủ 8 locale**
+  (en, hi, zh, zh_TW, si, my, th, ja) và sinh lại
+  `lib/core/language/generated_priority_native_pack.dart`
+  (`python3 tool/generate_priority_native_pack.py --check` → OK).
+- Locale không ưu tiên (de/fr/es/ar/bn…) rơi về **English** qua pack — test
+  khoá lại, không có đường nào hiện tiếng Việt ở locale ≠ vi.
+- **Chưa** dùng `tool/legacy_ui_english_overrides.json` được: generator
+  `tool/generate_legacy_ui_fallbacks.py` đang đỏ sẵn trên nhánh này (1081 mục
+  stale > sàn 1068) — ngoài phạm vi THƯ-45, cần HUB quyết định dọn sàn. Vì vậy
+  toàn bộ chuỗi mới đi qua pack (đủ en + 7 locale) thay vì legacy catalog.
+
+## 4. Máy kiểm
+
+`test/tts/support/vieneu_voice_info_checks.dart` — nối vào file test ĐÃ chạy
+trong CI (`test/tts/vieneu_state_contract_test.dart`, step
+`psrc-183-186-tests` của `app_analyze.yml`), không phải sửa workflow:
+
+- Catalog đọc **asset thật**: 25 preset, 14 nam/11 nữ, Bắc 15 · Trung 2 · Nam 8,
+  tự nhiên 11 · kể chuyện 10 · tin tức 4, 10 featured (Adam bựa → Ngọc Trân),
+  default Hải Đăng, alias `Minh Quân (Pro)`/`Anh Khôi`/`Mạnh Dũng`, ID
+  `minh_quan_pro` + `preset_<tên>`; thêm/bớt giọng vẫn parse (25 **không** phải
+  giới hạn runtime).
+- Dữ liệu xấu: JSON hỏng/`[]`/`null`, thiếu trường, giới tính `m`, miền lạ,
+  featured 0/-3/1.5/'x', alias trùng tên canonical (bị bỏ), hai tên sanitize về
+  cùng ID (giữ giọng đầu).
+- Namespace: fixture Nano (11 giọng Owner cấp — **chưa xác minh**, THƯ-46 sở
+  hữu) vs asset Turbo: Mỹ Duyên/Đức Trí khác miền, alias Turbo không áp cho
+  Nano, alias Nano không rò sang Turbo, ID không trùng, `assetPath` Nano = null
+  ⇒ không sinh giọng ảo.
+- Hiển thị + widget thật (`showVoicePickerSheet`): chữ đúng theo ví dụ
+  Quang Sơn/Ngọc Trân/Thùy Dung, không có «unknown», «Giọng do bạn tạo», chọn
+  xong trả đúng **ID lưu trữ** (không phải tên), «kế thừa» trả `voice: null`,
+  màn 320×640 + chữ 1.6× không tràn, locale en ra English, semantics có nhãn
+  đọc trọn thông tin.
+
+## 5. Chưa làm / cần máy thật
+
+- **QA Android thật: chưa kiểm** (sandbox không có thiết bị). Nghe thử giọng
+  không được kiểm trong lượt này.
+- Chưa sửa `ReaderVoiceTile` (ID lưu trữ hiện ở dòng phụ), chưa thêm bộ lọc
+  theo miền/giới tính/phong cách.
+- Nano: chỉ có namespace + fixture; **không** đưa 11 giọng Nano vào runtime
+  (THƯ-46 quyết định sau Go/No-Go).
+- Thông tin cảm nhận (trầm/ấm/cao…) không hiển thị vì nguồn không có — đúng
+  yêu cầu «không bịa».

@@ -251,7 +251,6 @@ void main() {
         'Tiếp tục quét',
         'Thêm trang',
         'Thử lại trang này',
-        'Xuất PDF ảnh (không có lớp chữ)',
         'Lưu ảnh & trang chưa nhận dạng',
         'Máy quét không phản hồi. Hãy thử lại hoặc chọn ảnh có sẵn.',
       ]) {

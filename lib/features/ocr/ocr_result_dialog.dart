@@ -17,8 +17,6 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_ai_refine_service.dart';
-import 'ocr_scan_pdf.dart';
-import 'ocr_scan_session.dart';
 import 'ocr_study_document.dart';
 import 'ocr_source_viewer.dart';
 import '../../core/theme/tab_palette.dart';
@@ -61,7 +59,6 @@ class OcrResultDialog extends StatefulWidget {
   final bool allowEmpty;
   final bool canAddPages;
   final bool canRetryPage;
-  final Future<void> Function(List<OcrStudyPage>, String)? onExportPdf;
 
   const OcrResultDialog({
     super.key,
@@ -75,7 +72,6 @@ class OcrResultDialog extends StatefulWidget {
     this.allowEmpty = false,
     this.canAddPages = false,
     this.canRetryPage = false,
-    this.onExportPdf,
   });
 
   /// Mở dialog. Trả về null nếu user hủy.
@@ -91,7 +87,6 @@ class OcrResultDialog extends StatefulWidget {
     bool allowEmpty = false,
     bool canAddPages = false,
     bool canRetryPage = false,
-    Future<void> Function(List<OcrStudyPage>, String)? onExportPdf,
   }) {
     return showDialog<OcrDraft>(
       context: context,
@@ -107,7 +102,6 @@ class OcrResultDialog extends StatefulWidget {
         allowEmpty: allowEmpty,
         canAddPages: canAddPages,
         canRetryPage: canRetryPage,
-        onExportPdf: onExportPdf,
       ),
     );
   }
@@ -121,7 +115,6 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
   late final List<OcrStudyPage> _pages;
   late int _pageIndex;
   bool _isRefining = false;
-  bool _isExporting = false;
   bool _submitted = false;
   bool _showingBeforeAi = false;
   String? _beforeAiText;
@@ -265,8 +258,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
   }
 
   void _changePage(int index) {
-    if (_isRefining || _isExporting || index < 0 || index >= _pages.length)
-      return;
+    if (_isRefining || index < 0 || index >= _pages.length) return;
     _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
     setState(() {
       _pageIndex = index;
@@ -284,7 +276,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
       );
 
   void _submit([OcrDraftAction action = OcrDraftAction.accept]) {
-    if (_submitted || _isRefining || _isExporting) return;
+    if (_submitted || _isRefining) return;
     _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
     final content = _pages
         .map((page) => page.text.trim())
@@ -305,30 +297,6 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
     );
   }
 
-  Future<void> _exportPdf() async {
-    if (_isExporting || _submitted || _isRefining) return;
-    _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
-    setState(() => _isExporting = true);
-    try {
-      final export = widget.onExportPdf ?? shareOcrScanPdf;
-      await export(List.unmodifiable(_pages), widget.suggestedTitle);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.uiText(
-                'Không xuất được PDF ảnh. Kiểm tra ảnh nguồn và dung lượng rồi thử lại.',
-              ),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isExporting = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // `previewPath` chỉ non-null khi ảnh thật sự đọc được → nhánh render dưới
@@ -344,9 +312,6 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
         : null;
     final failed = _pages.any((page) => page.recognitionFailed);
     final completed = _pages.where((page) => !page.recognitionFailed).length;
-    final canExport =
-        _pages.length <= OcrScanLimits.maxDocumentPages &&
-        _pages.every((page) => page.imagePath?.isNotEmpty == true);
 
     return SafeArea(
       child: Dialog(
@@ -485,37 +450,13 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(48, 48),
                               ),
-                              onPressed: _isRefining || _isExporting
+                              onPressed: _isRefining
                                   ? null
                                   : () => _submit(OcrDraftAction.addPages),
                               icon: const Icon(
                                 Icons.add_photo_alternate_outlined,
                               ),
                               label: Text(context.uiText('Thêm trang')),
-                            ),
-                          if (canExport)
-                            TextButton.icon(
-                              key: const ValueKey('ocr-preview-export-pdf'),
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                              ),
-                              onPressed: _isRefining || _isExporting
-                                  ? null
-                                  : _exportPdf,
-                              icon: _isExporting
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.picture_as_pdf_outlined),
-                              label: Text(
-                                context.uiText(
-                                  'Xuất PDF ảnh (không có lớp chữ)',
-                                ),
-                              ),
                             ),
                         ],
                       ),
@@ -531,7 +472,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48),
                             ),
-                            onPressed: _isRefining || _isExporting
+                            onPressed: _isRefining
                                 ? null
                                 : () => _submit(OcrDraftAction.retryPage),
                             icon: const Icon(Icons.refresh),
@@ -687,9 +628,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                                     entry.value.text.trim().isNotEmpty,
                               );
                           final canSave =
-                              !_isRefining &&
-                              !_isExporting &&
-                              (hasText || _canSaveImages);
+                              !_isRefining && (hasText || _canSaveImages);
                           return ElevatedButton.icon(
                             onPressed: canSave ? () => _submit() : null,
                             icon: const Icon(Icons.save_alt),

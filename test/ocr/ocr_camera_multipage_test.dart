@@ -13,8 +13,17 @@ import 'package:in4up/features/ocr/ocr_script.dart';
 import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up/features/ocr/ocr_study_document.dart';
 import 'package:in4up/features/ocr/ocr_study_store.dart';
+import 'package:in4up/providers/player_provider.dart';
+import 'package:in4up/providers/text_device_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
+import 'package:in4up/screens/read_mode/models/playback_recipe.dart';
+import 'package:in4up/screens/read_mode/models/playback_snapshot.dart';
+import 'package:in4up/screens/read_mode/models/recent_file.dart';
+import 'package:in4up/screens/read_mode/read_mode_screen.dart';
+import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/screens/read_mode/services/recent_files_service.dart';
+import 'package:in4up/screens/read_mode/widgets/library_screen.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,6 +33,49 @@ const _continuation = ValueKey('ocr-scan-continuation');
 const _add = ValueKey('ocr-preview-add-pages');
 const _retry = ValueKey('ocr-preview-retry-page');
 const _cancelProgress = ValueKey('ocr-progress-cancel');
+
+class _Documents extends PathProviderPlatform {
+  _Documents(this.path);
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+class _Player extends ChangeNotifier implements PlayerProvider {
+  @override
+  bool get isPlaying => false;
+  @override
+  String? get currentSongPath => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Playback extends ChangeNotifier implements PlaybackController {
+  @override
+  final activeLineNotifier = ValueNotifier<int>(-1);
+  @override
+  final isSourceNotifier = ValueNotifier<bool>(true);
+  @override
+  bool get isRunning => false;
+  @override
+  PlaybackRecipe get recipe => PlaybackRecipe.enOnly;
+  @override
+  PlaybackSnapshot? get snapshot => null;
+  @override
+  set snapshot(PlaybackSnapshot? value) {}
+  @override
+  String? get lastError => null;
+  @override
+  void dispose() {
+    activeLineNotifier.dispose();
+    isSourceNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _CameraFake {
   _CameraFake(this.outcomes, {this.ram = 4 * 1024 * 1024 * 1024});
@@ -115,7 +167,6 @@ class _Harness {
   bool? result;
   bool? duplicate;
   bool doubleStart = false;
-  Future<void> Function(List<OcrStudyPage>, String)? export;
 
   Future<void> prepare() async {
     await documents.create(recursive: true);
@@ -138,7 +189,6 @@ class _Harness {
                 runtime: fake.runtime,
                 session: session,
                 studyStore: store,
-                onExportPdf: export,
               );
               future.then((value) => result = value);
               if (doubleStart) {
@@ -164,7 +214,7 @@ Future<void> _wait(WidgetTester tester, bool Function() condition) async {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
   }
   expect(condition(), isTrue, reason: 'condition not reached after async IO');
 }
@@ -227,12 +277,6 @@ void main() {
       final input = (await tester.runAsync(() => _images(root, 11)))!;
       final fake = _CameraFake([OcrScanOutcome.completed(input)]);
       final harness = _Harness(root, fake);
-      List<OcrStudyPage>? exported;
-      String? exportTitle;
-      harness.export = (pages, title) async {
-        exported = pages;
-        exportTitle = title;
-      };
       await tester.runAsync(harness.prepare);
       final prior = (await tester.runAsync(() => _prior(harness)))!;
       await tester.pumpWidget(harness.widget());
@@ -245,14 +289,7 @@ void main() {
       expect(fake.calls.single, hasLength(11));
       expect(fake.scripts, [OcrScript.chinese]);
       expect(harness.provider.fullText, 'Prior document.');
-      expect(exported, isNull);
-      await _tap(tester, find.byKey(const ValueKey('ocr-preview-export-pdf')));
-      await _wait(tester, () => exported != null);
-      expect(exported!.map((page) => page.text), [
-        for (var i = 1; i <= 11; i++) 'Page $i',
-      ]);
-      expect(exportTitle, 'source-1');
-      await tester.pump();
+      expect(find.text('Open page source'), findsOneWidget);
       await _next(tester, 10);
       expect(find.text('Page 11'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Edited page 11.');
@@ -306,6 +343,208 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Read library reopens OCR text and current original without copying manifest',
+    (tester) async {
+      final root = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('ocr-read-library-'),
+      ))!;
+      addTearDown(() => root.delete(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Documents(root.path);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      final input = (await tester.runAsync(() => _images(root, 2)))!;
+      final harness = _Harness(root, _CameraFake([]));
+      await tester.runAsync(harness.prepare);
+      final manifest = (await tester.runAsync(
+        () => harness.store.save(
+          OcrStudyDocument(
+            title: 'Scanned two',
+            pages: [
+              OcrStudyPage(text: 'Page one', imagePath: input[0]),
+              OcrStudyPage(text: 'Page two', imagePath: input[1]),
+            ],
+          ),
+        ),
+      ))!;
+      final study = (await tester.runAsync(
+        () => harness.store.load(manifest),
+      ))!;
+      await tester.runAsync(
+        () => RecentFilesService().addOrUpdate(
+          RecentFile.fromLocalText(manifest).copyWith(title: 'Scanned two'),
+          requirePersistence: true,
+        ),
+      );
+      final device = TextDeviceProvider(supportedOverride: false);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: harness.provider),
+            ChangeNotifierProvider<TextDeviceProvider>.value(value: device),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            supportedLocales: [Locale('en')],
+            home: ReadLibraryScreen(showBackButton: false),
+          ),
+        ),
+      );
+      await _wait(tester, () => find.text('Scanned two').evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _tap(tester, find.text('Scanned two'));
+      await _wait(tester, () => harness.provider.currentTextPath == manifest);
+      expect(harness.provider.fullText, 'Page one\n\nPage two');
+      expect(harness.provider.currentContextSourceRefType, 'ocrDocument');
+      expect(
+        await tester.runAsync(
+          () => Directory('${root.path}/in4up_texts').exists(),
+        ),
+        isFalse,
+      );
+      harness.provider.setCurrentLine(1);
+      unawaited(
+        OcrFlow.openCurrentPageSource(
+          tester.element(find.byType(ReadLibraryScreen)),
+        ),
+      );
+      await _wait(
+        tester,
+        () => find.byType(InteractiveViewer).evaluate().isNotEmpty,
+      );
+      final image = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((image.image as FileImage).file.path, study.pages[1].imagePath);
+      await _tap(tester, find.text('Close'));
+      await _wait(
+        tester,
+        () => find.byType(InteractiveViewer).evaluate().isEmpty,
+      );
+      expect(harness.provider.fullText, 'Page one\n\nPage two');
+      final player = _Player();
+      final playback = _Playback();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: harness.provider),
+            ChangeNotifierProvider<PlayerProvider>.value(value: player),
+            ChangeNotifierProvider<PlaybackController>.value(value: playback),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            supportedLocales: [Locale('en')],
+            home: Scaffold(
+              body: ReadModeScreen(showTopBar: false, showSourcePicker: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('read-ocr-page-source')),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byKey(const ValueKey('read-ocr-page-source')));
+      await _wait(
+        tester,
+        () => find.byType(InteractiveViewer).evaluate().isNotEmpty,
+      );
+      final tabImage = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((tabImage.image as FileImage).file.path, study.pages[1].imagePath);
+      await _tap(tester, find.text('Close'));
+      await _wait(
+        tester,
+        () => find.byType(InteractiveViewer).evaluate().isEmpty,
+      );
+      await tester.pumpWidget(const SizedBox());
+      playback.dispose();
+      player.dispose();
+      device.dispose();
+      harness.provider.dispose();
+    },
+  );
+
+  testWidgets(
+    'Read library shows saved image-only pages without replacing prior text',
+    (tester) async {
+      final root = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('ocr-read-images-'),
+      ))!;
+      addTearDown(() => root.delete(recursive: true));
+      final input = (await tester.runAsync(() => _images(root, 2)))!;
+      final harness = _Harness(root, _CameraFake([]));
+      await tester.runAsync(harness.prepare);
+      final manifest = (await tester.runAsync(
+        () => harness.store.save(
+          OcrStudyDocument(
+            title: 'Scanned images',
+            pages: [
+              for (final path in input)
+                OcrStudyPage(
+                  text: '',
+                  imagePath: path,
+                  recognitionFailed: true,
+                ),
+            ],
+          ),
+          allowEmpty: true,
+        ),
+      ))!;
+      await tester.runAsync(
+        () => RecentFilesService().addOrUpdate(
+          RecentFile.fromLocalText(manifest).copyWith(title: 'Scanned images'),
+          requirePersistence: true,
+        ),
+      );
+      final device = TextDeviceProvider(supportedOverride: false);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<TextProvider>.value(value: harness.provider),
+            ChangeNotifierProvider<TextDeviceProvider>.value(value: device),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            supportedLocales: [Locale('en')],
+            home: ReadLibraryScreen(showBackButton: false),
+          ),
+        ),
+      );
+      await _wait(
+        tester,
+        () => find.text('Scanned images').evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 600));
+      await _tap(tester, find.text('Scanned images'));
+      await _wait(
+        tester,
+        () => find.byType(OcrResultDialog).evaluate().isNotEmpty,
+      );
+      expect(find.text('Open page source'), findsOneWidget);
+      expect(harness.provider.fullText, 'Prior document.');
+      await _tap(tester, find.byKey(const ValueKey('ocr-preview-cancel')));
+      await _wait(
+        tester,
+        () => find.byType(OcrResultDialog).evaluate().isEmpty,
+      );
+      expect(harness.provider.fullText, 'Prior document.');
+      await tester.pumpWidget(const SizedBox());
+      device.dispose();
+      harness.provider.dispose();
+    },
+  );
+
   for (final count in [21, 50]) {
     testWidgets('$count pages merge explicit rounds and publish in order', (
       tester,
@@ -350,6 +589,10 @@ void main() {
       expect(fake.calls.single, hasLength(count));
       expect(find.byKey(_add), count == 50 ? findsNothing : findsOneWidget);
       await _tap(tester, find.byIcon(Icons.save_alt));
+      await _wait(
+        tester,
+        () => find.byType(OcrResultDialog).evaluate().isEmpty,
+      );
       await _wait(tester, () => harness.result != null);
       expect(harness.result, isTrue);
       final study = (await tester.runAsync(

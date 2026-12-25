@@ -17426,16 +17426,6 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'ดาวน์โหลดพจนานุกรมไม่ได้ — ตรวจสอบเครือข่ายแล้วลองใหม่',
     'ja': '辞書をダウンロードできませんでした。通信状況を確認してもう一度お試しください',
   },
-  'Không xuất được PDF ảnh. Kiểm tra ảnh nguồn và dung lượng rồi thử lại.': {
-    'en': 'Could not export the image PDF. Check the source images and free space, then try again.',
-    'zh': '无法导出图片 PDF。请检查源图片和可用空间，然后重试。',
-    'zh_TW': '無法匯出圖片 PDF。請檢查來源圖片和可用空間，再重試。',
-    'hi': 'चित्र PDF निर्यात नहीं हो सका। मूल चित्र और खाली जगह जाँचकर फिर कोशिश करें।',
-    'si': 'රූප PDF අපනයනය කළ නොහැක. මූල රූප සහ හිස් ඉඩ පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
-    'my': 'ပုံ PDF ကို မထုတ်ယူနိုင်ပါ။ မူရင်းပုံများနှင့် နေရာလွတ်ကို စစ်ပြီး ထပ်ကြိုးစားပါ။',
-    'th': 'ส่งออก PDF รูปภาพไม่ได้ ตรวจสอบรูปต้นฉบับและพื้นที่ว่างแล้วลองอีกครั้ง',
-    'ja': '画像PDFをエクスポートできませんでした。元画像と空き容量を確認して再試行してください。',
-  },
   'Không xuất được tệp này': {
     'en': 'Could not export this file',
     'zh': '无法导出此文件',
@@ -38305,16 +38295,6 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'မှတ်ချက်များ ထုတ်/တင်သွင်း',
     'th': 'ส่งออก / นำเข้าหมายเหตุ',
     'ja': '注釈の書き出し／取り込み',
-  },
-  'Xuất PDF ảnh (không có lớp chữ)': {
-    'en': 'Export image PDF (no text layer)',
-    'zh': '导出图片 PDF（无文字层）',
-    'zh_TW': '匯出圖片 PDF（無文字層）',
-    'hi': 'चित्र PDF निर्यात करें (पाठ परत नहीं)',
-    'si': 'රූප PDF අපනයනය කරන්න (පෙළ ස්තරයක් නැත)',
-    'my': 'ပုံ PDF ထုတ်ယူမည် (စာသားအလွှာ မပါ)',
-    'th': 'ส่งออก PDF รูปภาพ (ไม่มีชั้นข้อความ)',
-    'ja': '画像PDFをエクスポート（文字レイヤーなし）',
   },
   'Xuất file âm thanh': {
     'en': 'Export audio file',

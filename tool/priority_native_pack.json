@@ -169,16 +169,6 @@
     "th": "เพิ่มหน้า",
     "ja": "ページを追加"
   },
-  "Xuất PDF ảnh (không có lớp chữ)": {
-    "en": "Export image PDF (no text layer)",
-    "hi": "चित्र PDF निर्यात करें (पाठ परत नहीं)",
-    "zh": "导出图片 PDF（无文字层）",
-    "zh_TW": "匯出圖片 PDF（無文字層）",
-    "si": "රූප PDF අපනයනය කරන්න (පෙළ ස්තරයක් නැත)",
-    "my": "ပုံ PDF ထုတ်ယူမည် (စာသားအလွှာ မပါ)",
-    "th": "ส่งออก PDF รูปภาพ (ไม่มีชั้นข้อความ)",
-    "ja": "画像PDFをエクスポート（文字レイヤーなし）"
-  },
   "Trang này chưa nhận dạng được. Có thể sửa chữ hoặc thử lại.": {
     "en": "This page could not be recognized. Edit the text or try again.",
     "hi": "इस पृष्ठ को पहचाना नहीं जा सका। पाठ संपादित करें या फिर कोशिश करें।",
@@ -198,16 +188,6 @@
     "my": "ဤစာမျက်နှာကို ထပ်ကြိုးစားမည်",
     "th": "ลองหน้านี้อีกครั้ง",
     "ja": "このページを再試行"
-  },
-  "Không xuất được PDF ảnh. Kiểm tra ảnh nguồn và dung lượng rồi thử lại.": {
-    "en": "Could not export the image PDF. Check the source images and free space, then try again.",
-    "hi": "चित्र PDF निर्यात नहीं हो सका। मूल चित्र और खाली जगह जाँचकर फिर कोशिश करें।",
-    "zh": "无法导出图片 PDF。请检查源图片和可用空间，然后重试。",
-    "zh_TW": "無法匯出圖片 PDF。請檢查來源圖片和可用空間，再重試。",
-    "si": "රූප PDF අපනයනය කළ නොහැක. මූල රූප සහ හිස් ඉඩ පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
-    "my": "ပုံ PDF ကို မထုတ်ယူနိုင်ပါ။ မူရင်းပုံများနှင့် နေရာလွတ်ကို စစ်ပြီး ထပ်ကြိုးစားပါ။",
-    "th": "ส่งออก PDF รูปภาพไม่ได้ ตรวจสอบรูปต้นฉบับและพื้นที่ว่างแล้วลองอีกครั้ง",
-    "ja": "画像PDFをエクスポートできませんでした。元画像と空き容量を確認して再試行してください。"
   },
   "Kết quả chưa đầy đủ. Kiểm tra các trang trước khi lưu.": {
     "en": "The results are incomplete. Check the pages before saving.",

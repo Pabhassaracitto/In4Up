@@ -34,6 +34,7 @@ import 'ocr_precheck.dart';
 import 'ocr_result_dialog.dart';
 import 'ocr_service.dart';
 import 'ocr_source_sheet.dart';
+import 'ocr_source_viewer.dart';
 import 'ocr_scan_session.dart';
 import 'ocr_script.dart';
 import 'ocr_script_picker.dart';
@@ -340,7 +341,6 @@ class OcrFlow {
     bool Function()? canAddPages,
     Future<OcrStudyDocument?> Function(OcrStudyDocument)? addPages,
     Future<OcrStudyDocument?> Function(OcrStudyDocument, int)? retryPage,
-    Future<void> Function(List<OcrStudyPage>, String)? onExportPdf,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     final tp = context.read<TextProvider>();
@@ -390,7 +390,6 @@ class OcrFlow {
       allowEmpty: allowEmpty,
       canAddPages: addPages != null && (canAddPages?.call() ?? true),
       canRetryPage: retryPage != null,
-      onExportPdf: onExportPdf,
     );
     if (draft == null || !current()) return false;
     final study = OcrStudyDocument(
@@ -425,7 +424,6 @@ class OcrFlow {
         canAddPages: canAddPages,
         addPages: addPages,
         retryPage: retryPage,
-        onExportPdf: onExportPdf,
       );
     }
     if (draft.action == OcrDraftAction.retryPage && retryPage != null) {
@@ -446,7 +444,6 @@ class OcrFlow {
         canAddPages: canAddPages,
         addPages: addPages,
         retryPage: retryPage,
-        onExportPdf: onExportPdf,
       );
     }
     String manifest;
@@ -499,7 +496,6 @@ class OcrFlow {
           canAddPages: canAddPages,
           addPages: addPages,
           retryPage: retryPage,
-          onExportPdf: onExportPdf,
         );
       }
       return false;
@@ -548,6 +544,34 @@ class OcrFlow {
       ),
     );
     return true;
+  }
+
+  /// Opens the original of the current reader line without replacing its text.
+  /// The manifest is local; page indexes remain stable even when OCR is blank.
+  static Future<void> openCurrentPageSource(BuildContext context) async {
+    final provider = context.read<TextProvider>();
+    final path = provider.currentTextPath;
+    if (provider.currentContextSourceRefType != 'ocrDocument' || path == null) {
+      return;
+    }
+    final line = provider.currentLineIndex < 0 ? 0 : provider.currentLineIndex;
+    final anchor = OcrStudyDocument.parseRef(
+      provider.contextSourceRefForLine(line) ?? path,
+    );
+    try {
+      final study = await OcrStudyStore.instance.load(anchor.path);
+      if (!context.mounted || provider.currentTextPath != path) return;
+      final page = anchor.page ?? 0;
+      if (page < 0 || page >= study.pages.length) {
+        _snack(context, 'Không tìm thấy bản quét đã lưu.');
+        return;
+      }
+      await openOcrPageSource(context, study.pages[page]);
+    } catch (_) {
+      if (context.mounted && provider.currentTextPath == path) {
+        _snack(context, 'Không tìm thấy bản quét đã lưu.');
+      }
+    }
   }
 
   static Future<bool> reopenDocument(BuildContext context, String ref) async {
@@ -606,7 +630,6 @@ class OcrFlow {
     OcrScanSession? session,
     OcrStudyStore? studyStore,
     bool Function()? isCurrent,
-    Future<void> Function(List<OcrStudyPage>, String)? onExportPdf,
   }) async {
     if (_scannerBusy) return false;
     final capture = session ?? OcrScanSession();
@@ -652,7 +675,6 @@ class OcrFlow {
             _addCameraPages(context, capture, driver, script, current, study),
         retryPage: (study, index) =>
             _retryCameraPage(context, driver, script, current, study, index),
-        onExportPdf: onExportPdf,
       );
     } finally {
       try {

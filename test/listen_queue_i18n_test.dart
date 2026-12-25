@@ -11,6 +11,11 @@ void main() {
     'Bài sau',
     'Lùi 10 giây',
     'Tiến 10 giây',
+    // LISTEN-REPEAT-001 — nút lặp ba trạng thái + chip menu cũ.
+    'Không lặp',
+    'Lặp một bài',
+    'Lặp toàn danh sách',
+    'Cả hàng đợi',
     'Đang tải bài',
     'Chỉ giữ bài hiện tại',
     'Dữ liệu cũ chưa xác minh',

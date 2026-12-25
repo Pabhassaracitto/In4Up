@@ -6,9 +6,13 @@
 // vì private identifier là library-scoped. Chỉ di chuyển UI; hành vi không đổi.
 
 import 'package:flutter/services.dart';
-import 'package:in4up/core/language/localized_material.dart';
+// hide RepeatMode: Flutter widgets cũng export `RepeatMode` — chỉ giữ tên
+// của `models/repeat_mode.dart` (một nguồn sự thật của LISTEN-REPEAT-001).
+import 'package:in4up/core/language/localized_material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 import '../../providers/player_provider.dart';
+import '../../models/repeat_mode.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/tab_palette.dart';
 class SlimProgress extends StatelessWidget {
   const SlimProgress();
@@ -70,9 +74,14 @@ class SeekAndPlayRow extends StatelessWidget {
   final PlayerProvider player;
   const SeekAndPlayRow({required this.player});
 
+  // Bốn nút vận chuyển (IconButton ≥48 dp) + nút phát 60 dp = 252 dp.
+  static const double transportWidth = 4 * 48 + 60;
+  static const double repeatWidth = 48;
+  static const double inlineGap = 4;
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final transport = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         TransportButton(
@@ -97,6 +106,104 @@ class SeekAndPlayRow extends StatelessWidget {
           onTap: player.canGoNextTrack ? () => player.nextTrack() : null,
         ),
       ],
+    );
+
+    // LISTEN-REPEAT-001 — nút lặp kẹp cạnh hàng khi đủ chỗ; màn hẹp chuyển
+    // sang hàng phụ thay vì chen ép làm 5 nút cũ hẹp vùng chạm (luật ≥48 dp).
+    return LayoutBuilder(builder: (context, constraints) {
+      final fitsInline =
+          constraints.maxWidth >= transportWidth + inlineGap + repeatWidth;
+      if (fitsInline) {
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          transport,
+          const SizedBox(width: inlineGap),
+          RepeatToggleButton(player: player),
+        ]);
+      }
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        transport,
+        const SizedBox(height: 2),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [RepeatToggleButton(player: player)],
+        ),
+      ]);
+    });
+  }
+}
+
+/// Nút lặp ba trạng thái (LISTEN-REPEAT-001): tắt → một bài → toàn danh
+/// sách → tắt. Icon/màu/badge và tooltip đổi theo TRẠNG THÁI THẬT đọc từ
+/// `PlayerProvider.repeatMode` — một nguồn sự thật với engine và menu cũ,
+/// không giả lập chỉ đổi icon. Vùng chạm 48×48 dp.
+class RepeatToggleButton extends StatelessWidget {
+  final PlayerProvider player;
+  const RepeatToggleButton({super.key, required this.player});
+
+  /// Key ổn định cho test / automation.
+  static const Key buttonKey = Key('listen_repeat_toggle');
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = player.repeatMode;
+    final label = switch (mode) {
+      RepeatMode.off => context.uiText('Không lặp'),
+      RepeatMode.one => context.uiText('Lặp một bài'),
+      RepeatMode.all => context.uiText('Lặp toàn danh sách'),
+    };
+    final icon = mode == RepeatMode.one ? Icons.repeat_one : Icons.repeat;
+    // Off = nút trung tính như hàng vận chuyển; bật = màu trạng thái đang
+    // dùng cho mọi chỉ báo lặp trong app (AppColors.success).
+    final color = mode == RepeatMode.off ? Colors.white70 : AppColors.success;
+    final badge = switch (mode) {
+      RepeatMode.one => '1',
+      RepeatMode.all => '∞',
+      RepeatMode.off => null,
+    };
+    return IconButton(
+      key: buttonKey,
+      tooltip: label,
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        player.cycleRepeatMode();
+      },
+      icon: badge == null
+          ? Icon(icon, size: 26)
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: 26),
+                Positioned(
+                  top: -4,
+                  right: -5,
+                  child: Container(
+                    constraints:
+                        const BoxConstraints(minWidth: 14, minHeight: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        // Sàn typography repo-wide >=11sp (Sprint 4):
+                        // read_listen_understand_owner_requests_test quét lib/.
+                        fontSize: 11,
+                        height: 1,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+      color: color,
+      disabledColor: Colors.white24,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     );
   }
 }

@@ -40,6 +40,7 @@ class PlaybackQueueController {
   Future<void> _tail = Future<void>.value();
 
   List<AudioQueueItem> get items => _items;
+  int get length => _items.length;
   Set<int> get failedIndices => Set<int>.unmodifiable(_failedIndices);
   int get activeIndex => _activeIndex;
   int get cursor => _cursor;
@@ -94,9 +95,22 @@ class PlaybackQueueController {
     return _schedule(_cursor - 1, resumePosition: false);
   }
 
-  /// Natural completion skips unavailable items at most once, never wraps.
-  Future<bool> advanceAfterCompletion() {
-    if (_loading || _activeIndex < 0 || _activeIndex >= _items.length - 1) {
+  /// Natural completion skips unavailable items at most once.
+  ///
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — finishing an item laps the
+  /// queue from the next position: a good track BEFORE the failure (e.g.
+  /// `[A, B done, C load-broken]` → A) is found instead of stopping at the
+  /// end. The lap visits each item at most once, so an all-failing queue
+  /// returns false and never spins.
+  Future<bool> advanceAfterCompletion({bool wrap = false}) {
+    if (_loading || _activeIndex < 0) {
+      return Future<bool>.value(false);
+    }
+    if (wrap) {
+      return _schedule((_activeIndex + 1) % _items.length,
+          resumePosition: false, skipFailures: true, wrap: true);
+    }
+    if (_activeIndex >= _items.length - 1) {
       return Future<bool>.value(false);
     }
     return _schedule(_activeIndex + 1,
@@ -105,11 +119,21 @@ class PlaybackQueueController {
 
   /// A decoder can fail after loading succeeded. Mark that occurrence and try
   /// the remaining items only once, just as for an unavailable file.
-  Future<bool> advanceAfterPlaybackError() {
+  ///
+  /// With [wrap] — repeat-all, LISTEN-REPEAT-001 — the scan laps the queue
+  /// from the failed position, so a good track BEFORE the failure is found
+  /// (the circular "previous") instead of ending the queue. The lap visits
+  /// each item at most once, so an all-failing queue returns false and never
+  /// spins.
+  Future<bool> advanceAfterPlaybackError({bool wrap = false}) {
     if (_loading || _activeIndex < 0) return Future<bool>.value(false);
     final failed = _activeIndex;
     _failedIndices.add(failed);
     _notify();
+    if (wrap) {
+      return _schedule((failed + 1) % _items.length,
+          resumePosition: false, skipFailures: true, wrap: true);
+    }
     if (failed >= _items.length - 1) return Future<bool>.value(false);
     return _schedule(failed + 1, resumePosition: false, skipFailures: true);
   }
@@ -119,6 +143,7 @@ class PlaybackQueueController {
     required bool resumePosition,
     Duration? initialPosition,
     bool skipFailures = false,
+    bool wrap = false,
   }) {
     if (_disposed) return Future<bool>.value(false);
     final generation = ++_generation;
@@ -138,7 +163,13 @@ class PlaybackQueueController {
         // again. This avoids overlapping setAudioSource calls in just_audio.
         await previous;
         if (!isCurrent()) return false;
-        for (var candidate = index; candidate < _items.length; candidate++) {
+        // LISTEN-REPEAT-001: with [wrap] the skipFailures scan laps the queue
+        // once from `index` (each item at most once) so a good track before
+        // the failure is found; without it the scan still ends at the tail.
+        final lap = wrap && skipFailures && _items.isNotEmpty;
+        final tries = lap ? _items.length : _items.length - index;
+        for (var k = 0; k < tries; k++) {
+          final candidate = lap ? (index + k) % _items.length : index + k;
           if (!isCurrent()) return false;
           _cursor = candidate;
           _notify();

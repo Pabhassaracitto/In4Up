@@ -11,7 +11,9 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart' as material;
-import 'package:in4up/core/language/localized_material.dart';
+// hide RepeatMode: Flutter widgets cũng export `RepeatMode`
+// (repeating_animation_builder.dart) — model lặp của task dùng tên đó.
+import 'package:in4up/core/language/localized_material.dart' hide RepeatMode;
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +37,7 @@ import 'package:in4up/widgets/karaoke_transcript_view.dart';
 import 'package:in4up/widgets/karaoke_settings_sheet.dart';
 import 'package:in4up/widgets/lrc_editor_panel.dart';
 
+import '../../models/repeat_mode.dart';
 import '../../models/waveform_data.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/player_provider.dart';
@@ -1982,6 +1985,8 @@ class _RepeatPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // LISTEN-REPEAT-001 — menu cũ đọc CÙNG nguồn sự thật với nút trên thanh
+    // điều khiển (`repeatMode` + số lần hữu hạn), không còn lệch chỉ số.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1994,6 +1999,7 @@ class _RepeatPanel extends StatelessWidget {
           _LoopOptionChip(label: '3×', value: 3, player: player),
           _LoopOptionChip(label: '5×', value: 5, player: player),
           _LoopOptionChip(label: '∞', value: -1, player: player),
+          _RepeatAllOptionChip(player: player),
         ]),
       ],
     );
@@ -2010,11 +2016,45 @@ class _LoopOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = player.maxLoopCount == value;
+    // Chọn theo chế độ lặp + số lần, KHÔNG chỉ theo maxLoopCount:
+    // `maxLoopCount` còn là bộ đếm của A–B, đọc riêng sẽ báo "Tắt" trong khi
+    // lặp toàn danh sách đang bật (mâu thuẫn hai chế độ).
+    final mode = player.repeatMode;
+    final bool isSelected;
+    if (value == 0) {
+      isSelected = mode == RepeatMode.off;
+    } else if (value < 0) {
+      // ∞ = lặp một bài vô hạn (maxLoopCount 0 hoặc -1 đều là vô hạn).
+      isSelected = mode == RepeatMode.one && player.maxLoopCount <= 0;
+    } else {
+      isSelected = mode == RepeatMode.one && player.maxLoopCount == value;
+    }
     return ChoiceChip(
       label: Text(label),
       selected: isSelected,
       onSelected: (_) => player.setLoopCount(value),
+      backgroundColor: Colors.white.withValues(alpha: 0.05),
+      selectedColor: AppColors.success.withValues(alpha: 0.2),
+      labelStyle: TextStyle(
+          color: isSelected ? AppColors.success : Colors.white70),
+    );
+  }
+}
+
+/// Chip "Cả hàng đợi" — trạng thái [RepeatMode.all] trong menu cũ, cùng nguồn
+/// sự thật với nút ba trạng thái (bấm lại để tắt).
+class _RepeatAllOptionChip extends StatelessWidget {
+  final PlayerProvider player;
+  const _RepeatAllOptionChip({required this.player});
+
+  @override
+  Widget build(BuildContext context) {
+    final isSelected = player.repeatMode == RepeatMode.all;
+    return ChoiceChip(
+      label: Text('Cả hàng đợi'),
+      selected: isSelected,
+      onSelected: (_) =>
+          player.setRepeatMode(isSelected ? RepeatMode.off : RepeatMode.all),
       backgroundColor: Colors.white.withValues(alpha: 0.05),
       selectedColor: AppColors.success.withValues(alpha: 0.2),
       labelStyle: TextStyle(

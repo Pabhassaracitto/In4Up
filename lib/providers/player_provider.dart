@@ -8,6 +8,7 @@ import 'package:in4up/audio/audio_backend_support.dart';
 import 'package:in4up/audio/audio_player_service.dart';
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/models/playback_state.dart';
+import 'package:in4up/models/repeat_mode.dart';
 import 'package:in4up/models/segment.dart';
 import 'package:in4up/screens/listen_mode/models/recent_audio.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -127,6 +128,10 @@ class PlayerProvider extends ChangeNotifier
   bool _wantsPlayback = false;
   bool _completionArmed = false;
   int _intentGeneration = 0;
+  // LISTEN-REPEAT-001: số lần QUAY VÒNG do lỗi ở bài cuối khi lặp toàn danh
+  // sách. Reset khi có tiến tự nhiên (hết bài) hoặc người dùng bắt đầu phiên
+  // phát; hết ngân sách mà chưa phát được bài nào ⇒ dừng, không quay vô tận.
+  int _errorWrapLap = 0;
 
   TextProvider? _textProvider; // Thêm tham chiếu đến TextProvider
   UnderstandProvider?
@@ -213,8 +218,18 @@ class PlayerProvider extends ChangeNotifier
   int get queueCursor => _queue.cursor;
   bool get isQueueLoading => _queue.isLoading;
   Set<int> get queueFailedIndices => _queue.failedIndices;
-  bool get canGoPreviousTrack => _queue.canGoPrevious;
-  bool get canGoNextTrack => _queue.canGoNext;
+  /// Hàng đợi là vòng tròn khi [RepeatMode.all]: nút trước/sau đầu-cuối
+  /// quay vòng thay vì tắt. Còn lại giữ đúng ranh giới hàng đợi cũ.
+  bool get canGoPreviousTrack =>
+      _queue.canGoPrevious ||
+      (repeatMode == RepeatMode.all &&
+          _queue.items.isNotEmpty &&
+          _queue.cursor == 0);
+  bool get canGoNextTrack =>
+      _queue.canGoNext ||
+      (repeatMode == RepeatMode.all &&
+          _queue.items.isNotEmpty &&
+          _queue.cursor >= _queue.length - 1);
   @visibleForTesting
   Future<void> get queueIdle => _queue.whenIdle;
 
@@ -377,6 +392,7 @@ class PlayerProvider extends ChangeNotifier
 
     final newlyCompleted = state.status == PlaybackStatus.completed &&
         previousStatus != PlaybackStatus.completed;
+    if (newlyCompleted) _errorWrapLap = 0; // tiến tự nhiên ⇒ hết ngân sách lỗi
     if (newlyCompleted &&
         !hasHandledCompletion &&
         !_queue.isLoading &&
@@ -386,9 +402,17 @@ class PlayerProvider extends ChangeNotifier
       _completionArmed = false;
       hasHandledCompletion = true;
       if (repeatTrack) {
+        // Lặp một bài (RepeatMode.one) — kể cả ở bài cuối của hàng đợi.
         unawaited(_repeatOrAdvance(currentSongPath));
       } else if (_queue.canGoNext) {
-        unawaited(_advanceAfterCompletion());
+        // LISTEN-REPEAT-001: lặp toàn danh sách ⇒ quét vòng cả khi còn bài
+        // phía sau — [A tốt, B xong, C lỗi nạp] phải quay về A, không chết ở
+        // cuối. Không lặp ⇒ giữ hợp đồng cũ (chỉ quét tới cuối).
+        unawaited(_advanceAfterCompletion(
+            wrap: repeatMode == RepeatMode.all));
+      } else if (repeatMode == RepeatMode.all) {
+        // Lặp toàn danh sách: hết bài cuối ⇒ quay về đầu hàng đợi.
+        unawaited(_advanceAfterCompletion(wrap: true));
       } else {
         _wantsPlayback = false;
       }
@@ -417,9 +441,9 @@ class PlayerProvider extends ChangeNotifier
     }
   }
 
-  Future<void> _advanceAfterCompletion() async {
+  Future<void> _advanceAfterCompletion({bool wrap = false}) async {
     final intent = _intentGeneration;
-    final advanced = await _queue.advanceAfterCompletion();
+    final advanced = await _queue.advanceAfterCompletion(wrap: wrap);
     if (!_disposed && !advanced && intent == _intentGeneration &&
         !_queue.isLoading) {
       _wantsPlayback = false;
@@ -429,7 +453,16 @@ class PlayerProvider extends ChangeNotifier
 
   Future<void> _advanceAfterPlaybackError() async {
     final intent = _intentGeneration;
-    final advanced = await _queue.advanceAfterPlaybackError();
+    // LISTEN-REPEAT-001: lỗi khi lặp toàn danh sách ⇒ quét VÒNG (một lượt,
+    // mỗi bài tối đa một lần) từ vị trí lỗi — bài tốt PHÍA TRƯỚC (ví dụ
+    // [A tốt, B lỗi, C lỗi nạp] ⇒ quay A) được tìm thấy thay vì chết ở cuối.
+    // Ngân sách = MỘT vòng không phát được bài nào; reset khi hết bài tự
+    // nhiên hoặc người dùng bấm phát — hết ngân sách ⇒ dừng như hợp đồng cũ,
+    // không quay vô tận. Không lặp toàn danh sách ⇒ giữ hợp đồng cũ.
+    final wrap = repeatMode == RepeatMode.all &&
+        _errorWrapLap < _queue.length;
+    final advanced = await _queue.advanceAfterPlaybackError(wrap: wrap);
+    if (wrap && advanced) _errorWrapLap++;
     if (!_disposed && !advanced && intent == _intentGeneration &&
         !_queue.isLoading) {
       _wantsPlayback = false;
@@ -447,8 +480,32 @@ class PlayerProvider extends ChangeNotifier
       return;
     }
     if (result == TrackRepeatResult.completed) {
+      // Phiên lặp hữu hạn vừa xong: [handleRepeatTrack] đã về
+      // RepeatMode.off — đi tiếp hàng đợi (hoặc dừng ở bài cuối) đúng cũ;
+      // nhánh `all` chỉ là dự phòng nếu người dùng vừa chuyển trạng thái.
       if (_queue.canGoNext) {
         await _advanceAfterCompletion();
+      } else if (repeatMode == RepeatMode.all) {
+        await _advanceAfterCompletion(wrap: true);
+      } else {
+        _wantsPlayback = false;
+        notifyListeners();
+      }
+      return;
+    }
+    if (result == TrackRepeatResult.cancelled) {
+      // Huỷ MÀ vẫn đúng nguồn + ý định phát (guards trên) ⇒ chế độ lặp đổi
+      // giữa chừng (one→all / one→off / setLoopCount(0)) hoặc clearLoop —
+      // không phải đổi bài/pause (đã loại ở trên). Không replay bài cũ:
+      // xử lý lại theo chế độ HIỆN TẠI như thể completion vừa đến.
+      if (repeatTrack) {
+        // Vẫn "một bài" (ví dụ clearLoop đụng phải) — bắt lại hợp đồng:
+        // lặp lại bài hiện tại bằng một vòng mới, generation đã tươi.
+        unawaited(_repeatOrAdvance(source));
+      } else if (_queue.canGoNext) {
+        await _advanceAfterCompletion();
+      } else if (repeatMode == RepeatMode.all) {
+        await _advanceAfterCompletion(wrap: true);
       } else {
         _wantsPlayback = false;
         notifyListeners();
@@ -490,6 +547,7 @@ class PlayerProvider extends ChangeNotifier
   }) {
     if (_disposed) return Future<bool>.value(false);
     _intentGeneration++;
+    _errorWrapLap = 0; // phiên phát mới ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = autoPlay;
     final current = _currentSongPath;
     final source = _currentSourcePath;
@@ -526,6 +584,7 @@ class PlayerProvider extends ChangeNotifier
     if (_disposed) return Future<bool>.value(false);
     if (items.isEmpty) return Future<bool>.value(false);
     _intentGeneration++;
+    _errorWrapLap = 0; // phiên phát mới ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = autoPlay;
     return _watchInitialLoad(
       _queue.replace(
@@ -562,13 +621,33 @@ class PlayerProvider extends ChangeNotifier
   }
 
   Future<bool> nextTrack() {
-    if (_queue.canGoNext) _intentGeneration++;
-    return _queue.next();
+    if (_queue.canGoNext) {
+      _intentGeneration++;
+      return _queue.next();
+    }
+    // Lặp toàn danh sách: ở bài cuối, "bài sau" quay về đầu — chọn trực
+    // tiếp (báo lỗi rõ nếu file đầu không nạp được, như chọn tay).
+    if (repeatMode == RepeatMode.all &&
+        _queue.items.isNotEmpty &&
+        _queue.cursor >= _queue.length - 1) {
+      _intentGeneration++;
+      return _queue.select(0, resumePosition: false);
+    }
+    return Future<bool>.value(false);
   }
 
   Future<bool> previousTrack() {
-    if (_queue.canGoPrevious) _intentGeneration++;
-    return _queue.previous();
+    if (_queue.canGoPrevious) {
+      _intentGeneration++;
+      return _queue.previous();
+    }
+    if (repeatMode == RepeatMode.all &&
+        _queue.items.isNotEmpty &&
+        _queue.cursor == 0) {
+      _intentGeneration++;
+      return _queue.select(_queue.length - 1, resumePosition: false);
+    }
+    return Future<bool>.value(false);
   }
 
   Future<bool> _loadQueueTrack(
@@ -823,6 +902,7 @@ class PlayerProvider extends ChangeNotifier
   Future<void> play() async {
     if (_disposed) return;
     final intent = ++_intentGeneration;
+    _errorWrapLap = 0; // người dùng bấm phát ⇒ ngân sách quay vòng lỗi làm lại
     _wantsPlayback = true;
     if (_queue.isLoading || _currentSongPath == null) {
       notifyListeners();

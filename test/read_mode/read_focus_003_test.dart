@@ -29,11 +29,16 @@ import 'package:in4up/services/ipa_styling.dart';
 import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 
+import 'read_edge_audit_001_test.dart' as read_edge_audit;
+
 void main() {
   // Bắt buộc: file này TRỘN `test()` thuần với `testWidgets()`. Thiếu binding thì
   // `setSurfaceSize`/`pumpWidget` ném "Binding has not yet been initialized" — đúng
   // lỗi làm Agent F tests đỏ ở CI lần đầu 2 test này được chạy.
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Cổng Agent F đã chạy file này theo danh sách cứng; import để READ-EDGE
+  // AUDIT-001 chạy thật ở CI mà không phải sửa workflow nam châm.
+  read_edge_audit.registerReadEdgeAudit001Tests();
   group('readFocusTextSpec — số đo dòng đang đọc vs dòng khác', () {
     const base = 18.0;
 

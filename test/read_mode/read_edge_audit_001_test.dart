@@ -189,21 +189,29 @@ TextProvider _makeDocument() {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  registerReadEdgeAudit001Tests();
+}
 
-  late TranslationService translationService;
+/// Đăng ký riêng để file có thể chạy độc lập hoặc được import vào một cổng CI
+/// đã có danh sách test cứng (workflow là file nam châm, không được sửa).
+void registerReadEdgeAudit001Tests() {
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    translationService = translationTestService(
-      google: RecordingTranslationEngine('google_free'),
-    );
-    TranslationService.debugSetInstance(translationService);
-  });
+  group('READ-EDGE-AUDIT-001', () {
+    late TranslationService translationService;
 
-  tearDown(() {
-    TranslationService.debugSetInstance(null);
-    translationService.dispose();
-  });
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      translationService = translationTestService(
+        google: RecordingTranslationEngine('google_free'),
+      );
+      TranslationService.debugSetInstance(translationService);
+    });
+
+    tearDown(() {
+      TranslationService.debugSetInstance(null);
+      translationService.dispose();
+    });
 
   group('READ-EDGE-AUDIT-001 — vị trí thật theo system inset (mô phỏng shell)',
       () {
@@ -271,6 +279,14 @@ void main() {
       await pumpNav(tester, bottomInset: 34);
       final rect = await navRect(tester);
       expect(rect.bottom, lessThanOrEqualTo(800 - 34 + 0.5));
+    });
+
+    testWidgets('inset 48 (3 nút điều hướng): nút nằm TRÊN dải', (tester) async {
+      await pumpNav(tester, bottomInset: 48);
+      final rect = await navRect(tester);
+      expect(rect.bottom, lessThanOrEqualTo(800 - 48 + 0.5),
+          reason: 'ba nút điều hướng cao 48 dp không được che nút chuyển câu');
+      expect(rect.height, greaterThanOrEqualTo(48));
     });
 
     testWidgets('inset 0 (máy không có thanh điều hướng): không thêm dải',
@@ -472,5 +488,6 @@ void main() {
           isFalse,
           reason: 'không tự cộng tay — một nguồn sự thật là system_insets');
     });
+  });
   });
 }

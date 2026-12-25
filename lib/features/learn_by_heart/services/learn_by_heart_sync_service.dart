@@ -7,6 +7,8 @@
 //   2. Có mạng → `flushPending()` đẩy doc lên Firestore (debounce 5s)
 //   3. Mở app / bật sync → `pullFromFirestore()` kéo doc mới hơn checkpoint
 //      rồi HÒA GIẢI qua [LearnByHeartMerge] (LWW + bia mộ)
+//   Mỗi lượt đẩy/kéo đi qua [CloudSyncQueue]: có hạn chờ, chạy lần lượt, mất
+//   mạng thì báo lỗi và giữ nguyên hàng đợi để thử lại.
 //
 // Schema Firestore (không tạo collection mới ngoài nhánh `users/{uid}`):
 //   users/{uid}/learn_by_heart/{itemId}  = item JSON + updatedAt + deleted
@@ -22,6 +24,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../services/cloud_sync_queue.dart';
 import '../../../services/firebase_rest_auth.dart';
 import '../../../services/firestore_rest_client.dart';
 import '../models/learn_by_heart_item.dart';
@@ -29,7 +32,14 @@ import '../models/learn_by_heart_stats.dart';
 import 'learn_by_heart_merge.dart';
 import 'learn_by_heart_storage.dart';
 
-enum LhbSyncStatus { idle, syncing, success, error }
+enum LhbSyncStatus { idle, syncing, success, error, otherAccount }
+
+/// Những gì một lượt kéo đọc được từ cloud, chưa hòa giải.
+typedef _CloudChanges = ({
+  DateTime? lastSync,
+  List<FirestoreRestDoc> docs,
+  Map<String, dynamic>? stats,
+});
 
 class LearnByHeartSyncService {
   static final LearnByHeartSyncService instance = LearnByHeartSyncService._();
@@ -62,8 +72,24 @@ class LearnByHeartSyncService {
   final ValueNotifier<int> localRevision = ValueNotifier(0);
 
   String? _uid;
-  bool _isSyncing = false;
   bool _statsDirty = false;
+
+  /// Bài bị sửa/xoá SAU khi đã đóng gói vào lệnh ghi đang bay: server xác nhận
+  /// lệnh đó thì vẫn phải giữ id trong hàng đợi để đẩy bản mới.
+  final Set<String> _editedSincePacked = {};
+
+  late final CloudSyncQueue _cloud = CloudSyncQueue(
+    name: 'LHB sync',
+    account: () => _uid,
+    onPhase: _onPhase,
+    onQueuedFlush: () => unawaited(flushPending()),
+    onAccountMerged: () => unawaited(_mergeAccount()),
+  );
+
+  /// Chưa kéo được (mạng hỏng, hoặc dữ liệu trên máy thuộc tài khoản khác) thì
+  /// chưa được đẩy.
+  bool get needsPull => _cloud.needsPull;
+
   Timer? _debounce;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
@@ -93,49 +119,59 @@ class LearnByHeartSyncService {
 
   FirestoreRestClient get _rest => FirestoreRestClient();
 
-  String? get _collectionPath => _uid == null ? null : 'users/$_uid/$_collection';
-
   // ══════════════════════════════════════════════════════════════
   // VÒNG ĐỜI
   // ══════════════════════════════════════════════════════════════
 
+  /// Bắt đầu phiên cho [uid]: kéo cloud về trước, rồi đẩy hàng đợi. Mạng lỗi
+  /// thì [status] là `error`, dữ liệu và hàng đợi trên máy còn nguyên.
   Future<void> initialize(String uid) async {
+    dispose();
     _uid = uid;
+    lastSyncedAt.value = null;
     if (!hasDb && !_restReady) {
       debugPrint(
           '⚠️ LHB sync: không có Firestore plugin & không có phiên REST → chỉ xếp hàng cục bộ');
     }
 
-    _connectivitySub?.cancel();
+    unawaited(_loadCachedCheckpoint());
+    // Lượt kéo phải giữ chỗ TRƯỚC khi nghe mạng: có nền báo trạng thái ngay lúc
+    // đăng ký, và lượt đẩy đó không được chạy trước khi kéo xong.
+    final synced = _pullThenFlush();
+    _listenConnectivity();
+    await synced;
+  }
+
+  void _listenConnectivity() {
     try {
       _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
-        final hasNetwork = results.any((r) =>
-            r == ConnectivityResult.wifi ||
-            r == ConnectivityResult.mobile ||
-            r == ConnectivityResult.ethernet);
-        if (hasNetwork) {
-          unawaited(pullFromFirestore());
-          unawaited(flushPending());
-        }
+        if (hasAnyNetwork(results)) unawaited(_pullThenFlush());
       });
     } catch (e) {
       // Desktop (Linux) có thể không có implementation connectivity → bỏ qua.
       debugPrint('⚠️ LHB sync: connectivity listener không khả dụng: $e');
     }
-
-    await _loadCheckpoint();
-    await pullFromFirestore();
-    await flushPending();
   }
 
+  Future<void> _pullThenFlush() async {
+    await pullFromFirestore();
+    if (!needsPull) await flushPending();
+  }
+
+  Future<void> _mergeAccount() async {
+    await pullFromFirestore(forceAll: true);
+    if (!needsPull) await pushAll();
+  }
+
+  /// Kết thúc phiên (đăng xuất). Hàng đợi trên máy được giữ lại.
   void dispose() {
     _connectivitySub?.cancel();
     _connectivitySub = null;
     _debounce?.cancel();
     _debounce = null;
     _uid = null;
-    _isSyncing = false;
-    status.value = LhbSyncStatus.idle;
+    _editedSincePacked.clear();
+    _cloud.restart();
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -163,12 +199,14 @@ class LearnByHeartSyncService {
 
   Future<void> _markPendingThenSchedule(String id) async {
     await _storage.markPending(id);
+    _editedSincePacked.add(id);
     _scheduleFlush();
   }
 
   Future<void> _markDeletedAsync(String id) async {
     await _storage.addTombstone(id);
     await _storage.markPending(id);
+    _editedSincePacked.add(id);
     _scheduleFlush();
   }
 
@@ -185,21 +223,40 @@ class LearnByHeartSyncService {
   // ══════════════════════════════════════════════════════════════
 
   Future<void> flushPending() async {
-    if (!isEnabled || _isSyncing) return;
-
+    if (!isEnabled) return;
+    final session = _cloud.session;
     final pending = await _storage.loadPendingIds();
+    if (session != _cloud.session) return;
+    if (_cloud.isBusy) {
+      _cloud.queueFlush();
+      return;
+    }
     if (pending.isEmpty && !_statsDirty) {
-      status.value = LhbSyncStatus.idle;
+      _cloud.nothingToFlush();
       return;
     }
-    if (!await _hasNetwork()) return;
+    if (_useRestSync && !_restReady) return;
+    if (_cloud.needsPull) {
+      await pullFromFirestore();
+      if (_cloud.needsPull) return;
+    }
+    await _cloud.run(_useRestSync ? _flushRest : _flushPlugin);
+  }
 
-    if (_useRestSync) {
-      if (!_restReady) return;
-      await _flushRest(pending);
-      return;
+  Future<void> _dequeue(Iterable<String> acknowledged) => _storage.clearPending(
+      acknowledged.where((id) => !_editedSincePacked.contains(id)).toList());
+
+  /// Ghi nhịp học. Lỗi thì đánh dấu lại để lượt sau gửi tiếp.
+  Future<void> _pushStats(
+      Future<void> Function(LearnByHeartStats stats) send) async {
+    if (!_statsDirty) return;
+    _statsDirty = false;
+    try {
+      await send(await _storage.readStats());
+    } catch (_) {
+      _statsDirty = true;
+      rethrow;
     }
-    await _flushPlugin(pending);
   }
 
   /// Đẩy TOÀN BỘ bài cục bộ lên cloud (nút "Đẩy tất cả lên cloud").
@@ -219,269 +276,179 @@ class LearnByHeartSyncService {
     await _storage.savePendingIds(pending);
   }
 
-  Future<void> _flushPlugin(Set<String> pending) async {
-    final uid = _uid;
-    if (uid == null || !hasDb) return;
+  /// Doc cần ghi cho [ids]; id không còn bài lẫn bia mộ thì bỏ qua.
+  Future<Map<String, Map<String, dynamic>>> _pack(List<String> ids) async {
+    _editedSincePacked.removeAll(ids);
+    final byId = {for (final item in await _storage.readItems()) item.id: item};
+    final tombstones = await _storage.loadTombstones();
+    return {
+      for (final id in ids)
+        if (tombstones[id] case final at?)
+          id: _tombstonePayload(id, at)
+        else if (byId[id] case final item?)
+          id: _itemPayload(item),
+    };
+  }
 
-    _isSyncing = true;
-    status.value = LhbSyncStatus.syncing;
-    try {
-      final firestore = FirebaseFirestore.instance;
-      final col =
-          firestore.collection('users').doc(uid).collection(_collection);
+  Future<CloudSyncPhase> _flushPlugin(CloudSyncAttempt attempt) async {
+    final firestore = FirebaseFirestore.instance;
+    final user = firestore.collection('users').doc(_uid);
+    final col = user.collection(_collection);
+    final meta = user.collection(_metaCollection);
+    await attempt.settlePrevious();
 
-      final items = await _storage.readItems();
-      final byId = <String, LearnByHeartItem>{for (final i in items) i.id: i};
-      final tombstones = await _storage.loadTombstones();
-
-      final ids = pending.toList();
-      for (int i = 0; i < ids.length; i += _pluginBatchSize) {
-        final end = (i + _pluginBatchSize) < ids.length
-            ? i + _pluginBatchSize
-            : ids.length;
-        final chunk = ids.sublist(i, end);
-        final batch = firestore.batch();
-        var writes = 0;
-
-        for (final id in chunk) {
-          final at = tombstones[id];
-          if (at != null) {
-            final payload = _tombstonePayload(id, at);
-            payload[_fieldSyncedAt] = FieldValue.serverTimestamp();
-            batch.set(col.doc(id), payload);
-            writes++;
-            continue;
-          }
-          final item = byId[id];
-          if (item == null) continue; // không còn cục bộ, không có bia mộ → bỏ
-          final payload = _itemPayload(item);
-          payload[_fieldSyncedAt] = FieldValue.serverTimestamp();
-          batch.set(col.doc(id), payload);
-          writes++;
-        }
-
-        if (writes > 0) await batch.commit();
-        await _storage.clearPending(chunk);
+    final ids = (await _storage.loadPendingIds()).toList();
+    for (int i = 0; i < ids.length; i += _pluginBatchSize) {
+      final chunk = ids.skip(i).take(_pluginBatchSize).toList();
+      final docs = await _pack(chunk);
+      attempt.ensureCurrent();
+      final batch = firestore.batch();
+      docs.forEach((id, payload) {
+        payload[_fieldSyncedAt] = FieldValue.serverTimestamp();
+        batch.set(col.doc(id), payload);
+      });
+      if (docs.isEmpty) {
+        await _dequeue(chunk);
+        continue;
       }
-
-      if (_statsDirty) {
-        await _pushStatsPlugin(firestore, uid);
-        _statsDirty = false;
-      }
-
-      await firestore
-          .collection('users')
-          .doc(uid)
-          .collection(_metaCollection)
-          .doc(_checkpointDoc)
-          .set({'lastSyncedAt': FieldValue.serverTimestamp()});
-
-      _setSuccess('✅ LHB sync: đẩy ${ids.length} thay đổi');
-    } catch (e) {
-      status.value = LhbSyncStatus.error;
-      debugPrint('⚠️ LHB sync flush error: $e');
-    } finally {
-      _isSyncing = false;
+      await attempt.commit(
+        batch.commit,
+        size: docs.length,
+        onAcknowledged: () => _dequeue(chunk),
+      );
     }
+
+    await _pushStats((stats) => attempt.commit(() => meta.doc(_statsDoc).set({
+          ..._statsPayload(stats),
+          _fieldSyncedAt: FieldValue.serverTimestamp(),
+        })));
+
+    await attempt.commit(() => meta
+        .doc(_checkpointDoc)
+        .set({'lastSyncedAt': FieldValue.serverTimestamp()}));
+
+    return _succeeded('✅ LHB sync: đẩy ${ids.length} thay đổi');
   }
 
-  Future<void> _pushStatsPlugin(FirebaseFirestore firestore, String uid) async {
-    final stats = await _storage.readStats();
-    await firestore
-        .collection('users')
-        .doc(uid)
-        .collection(_metaCollection)
-        .doc(_statsDoc)
-        .set({
-      'streak': stats.streak,
-      'lastActiveDate': stats.lastActiveDate,
-      'updatedAt': DateTime.now().toUtc().toIso8601String(),
-      _fieldSyncedAt: FieldValue.serverTimestamp(),
-    });
-  }
+  Future<CloudSyncPhase> _flushRest(CloudSyncAttempt attempt) async {
+    final meta = 'users/$_uid/$_metaCollection';
+    final collectionPath = 'users/$_uid/$_collection';
+    Future<void> commit(List<Map<String, dynamic>> writes) => attempt
+        .wait(_rest.commitWrites(writes), limit: kCloudCollectionTimeout);
 
-  Future<void> _flushRest(Set<String> pending) async {
-    final uid = _uid;
-    final collectionPath = _collectionPath;
-    if (uid == null || collectionPath == null) return;
-
-    _isSyncing = true;
-    status.value = LhbSyncStatus.syncing;
-    try {
-      final items = await _storage.readItems();
-      final byId = <String, LearnByHeartItem>{for (final i in items) i.id: i};
-      final tombstones = await _storage.loadTombstones();
-
-      final ids = pending.toList();
-      for (int i = 0; i < ids.length; i += _restBatchSize) {
-        final end = (i + _restBatchSize) < ids.length
-            ? i + _restBatchSize
-            : ids.length;
-        final chunk = ids.sublist(i, end);
-        final writes = <Map<String, dynamic>>[];
-
-        for (final id in chunk) {
-          final path = '$collectionPath/$id';
-          final at = tombstones[id];
-          if (at != null) {
-            writes.add(_rest.updateWrite(path, _tombstonePayload(id, at)));
-          } else {
-            final item = byId[id];
-            if (item == null) continue;
-            writes.add(_rest.updateWrite(path, _itemPayload(item)));
-          }
-          writes.add(_rest.serverTimeWrite(path, _fieldSyncedAt));
-        }
-
-        if (writes.isNotEmpty) await _rest.commitWrites(writes);
-        await _storage.clearPending(chunk);
-      }
-
-      if (_statsDirty) {
-        final stats = await _storage.readStats();
-        final path = 'users/$uid/$_metaCollection/$_statsDoc';
-        await _rest.commitWrites([
-          _rest.updateWrite(path, {
-            'streak': stats.streak,
-            'lastActiveDate': stats.lastActiveDate,
-            'updatedAt': DateTime.now().toUtc().toIso8601String(),
-          }),
-          _rest.serverTimeWrite(path, _fieldSyncedAt),
+    final ids = (await _storage.loadPendingIds()).toList();
+    for (int i = 0; i < ids.length; i += _restBatchSize) {
+      final chunk = ids.skip(i).take(_restBatchSize).toList();
+      final docs = await _pack(chunk);
+      attempt.ensureCurrent();
+      if (docs.isNotEmpty) {
+        await commit([
+          for (final MapEntry(key: id, value: payload) in docs.entries) ...[
+            _rest.updateWrite('$collectionPath/$id', payload),
+            _rest.serverTimeWrite('$collectionPath/$id', _fieldSyncedAt),
+          ],
         ]);
-        _statsDirty = false;
       }
-
-      final cpPath = 'users/$uid/$_metaCollection/$_checkpointDoc';
-      await _rest.commitWrites([
-        _rest.updateWrite(cpPath, const <String, dynamic>{}),
-        _rest.serverTimeWrite(cpPath, 'lastSyncedAt'),
-      ]);
-
-      _setSuccess('✅ LHB sync (REST): đẩy ${ids.length} thay đổi');
-    } catch (e) {
-      status.value = LhbSyncStatus.error;
-      debugPrint('⚠️ LHB sync flush (REST) error: $e');
-    } finally {
-      _isSyncing = false;
+      await _dequeue(chunk);
     }
+
+    await _pushStats((stats) => commit([
+          _rest.updateWrite('$meta/$_statsDoc', _statsPayload(stats)),
+          _rest.serverTimeWrite('$meta/$_statsDoc', _fieldSyncedAt),
+        ]));
+
+    await commit([
+      _rest.updateWrite('$meta/$_checkpointDoc', const <String, dynamic>{}),
+      _rest.serverTimeWrite('$meta/$_checkpointDoc', 'lastSyncedAt'),
+    ]);
+
+    return _succeeded('✅ LHB sync (REST): đẩy ${ids.length} thay đổi');
   }
 
   // ══════════════════════════════════════════════════════════════
   // KÉO TỪ CLOUD (+ hòa giải)
   // ══════════════════════════════════════════════════════════════
 
+  /// Kéo doc mới hơn checkpoint (hoặc tất cả khi [forceAll]) rồi hòa giải. Trả
+  /// về số thay đổi đã áp dụng; lỗi mạng thì [status] là `error`.
   Future<int> pullFromFirestore({bool forceAll = false}) async {
-    if (!isEnabled || _isSyncing) return 0;
-    if (!await _hasNetwork()) return 0;
+    if (!isEnabled || (_useRestSync && !_restReady)) return 0;
+    var applied = 0;
+    await _cloud.run(isPull: true, (attempt) async {
+      final hasLocal = (await _storage.readItems()).isNotEmpty;
+      final all = forceAll || !hasLocal;
+      final cloud = _useRestSync
+          ? await _fetchRest(attempt, all)
+          : await _fetchPlugin(attempt, all);
 
-    if (_useRestSync) {
-      if (!_restReady) return 0;
-      return _pullRest(forceAll: forceAll);
-    }
-    return _pullPlugin(forceAll: forceAll);
-  }
-
-  Future<int> _pullPlugin({bool forceAll = false}) async {
-    final uid = _uid;
-    if (uid == null || !hasDb) return 0;
-
-    _isSyncing = true;
-    status.value = LhbSyncStatus.syncing;
-    try {
-      final firestore = FirebaseFirestore.instance;
-      final meta = await firestore
-          .collection('users')
-          .doc(uid)
-          .collection(_metaCollection)
-          .doc(_checkpointDoc)
-          .get();
-      final lastSync = meta.data()?['lastSyncedAt'] as Timestamp?;
-
-      final localItems = await _storage.readItems();
-      Query<Map<String, dynamic>> query =
-          firestore.collection('users').doc(uid).collection(_collection);
-      if (lastSync != null && !forceAll && localItems.isNotEmpty) {
-        query = query.where(_fieldSyncedAt, isGreaterThan: lastSync);
+      final records = [
+        for (final doc in cloud.docs)
+          if (LearnByHeartRemoteRecord.fromFirestoreDoc(doc.id, doc.data)
+              case final record?)
+            record,
+      ];
+      applied = await _applyRecords(records);
+      final stats = cloud.stats;
+      if (stats != null) {
+        await _applyRemoteStats(LearnByHeartStats.fromJson(stats));
       }
-
-      final snapshot = await query.get();
-      final records = <LearnByHeartRemoteRecord>[];
-      for (final doc in snapshot.docs) {
-        final record =
-            LearnByHeartRemoteRecord.fromFirestoreDoc(doc.id, doc.data());
-        if (record != null) records.add(record);
-      }
-
-      final applied = await _applyRecords(records);
-      await _pullStatsPlugin(firestore, uid);
 
       // Lần đầu bật sync cho tài khoản này (chưa có checkpoint) mà cloud trống
       // trong khi máy đã có bài → đẩy toàn bộ lên để không mất dữ liệu.
-      final firstSync = lastSync == null;
-      if (firstSync && records.isEmpty && localItems.isNotEmpty) {
-        await _queuePushAll(localItems);
+      if (cloud.lastSync == null && records.isEmpty && hasLocal) {
+        await _queuePushAll(await _storage.readItems());
       }
-
-      _setSuccess(
+      return _succeeded(
           '✅ LHB sync: kéo ${records.length} doc, áp dụng $applied thay đổi');
-      return applied;
-    } catch (e) {
-      status.value = LhbSyncStatus.error;
-      debugPrint('⚠️ LHB sync pull error: $e');
-      return 0;
-    } finally {
-      _isSyncing = false;
-    }
+    });
+    return applied;
   }
 
-  Future<int> _pullRest({bool forceAll = false}) async {
-    final uid = _uid;
-    if (uid == null) return 0;
+  Future<_CloudChanges> _fetchPlugin(CloudSyncAttempt attempt, bool all) async {
+    final user = FirebaseFirestore.instance.collection('users').doc(_uid);
+    final meta = user.collection(_metaCollection);
+    final checkpoint =
+        await attempt.wait(meta.doc(_checkpointDoc).get(kFromServer));
+    final lastSync = checkpoint.data()?['lastSyncedAt'] as Timestamp?;
+    _adoptCheckpoint(lastSync?.toDate());
 
-    _isSyncing = true;
-    status.value = LhbSyncStatus.syncing;
-    try {
-      final localItems = await _storage.readItems();
-      final meta = await _rest
-          .getDocument('users/$uid/$_metaCollection/$_checkpointDoc');
-      final lastSync = LearnByHeartItem.parseStamp(meta?['lastSyncedAt']);
-
-      final List<FirestoreRestDoc> docs;
-      if (lastSync != null && !forceAll && localItems.isNotEmpty) {
-        docs = await _rest.runQuery(
-          parentPath: 'users/$uid',
-          collectionId: _collection,
-          filterField: _fieldSyncedAt,
-          filterAfter: lastSync,
-        );
-      } else {
-        docs = await _rest.listCollection('users/$uid/$_collection');
-      }
-
-      final records = <LearnByHeartRemoteRecord>[];
-      for (final doc in docs) {
-        final record = LearnByHeartRemoteRecord.fromFirestoreDoc(doc.id, doc.data);
-        if (record != null) records.add(record);
-      }
-
-      final applied = await _applyRecords(records);
-      await _pullStatsRest(uid);
-
-      final firstSync = lastSync == null;
-      if (firstSync && records.isEmpty && localItems.isNotEmpty) {
-        await _queuePushAll(localItems);
-      }
-
-      _setSuccess(
-          '✅ LHB sync (REST): kéo ${records.length} doc, áp dụng $applied thay đổi');
-      return applied;
-    } catch (e) {
-      status.value = LhbSyncStatus.error;
-      debugPrint('⚠️ LHB sync pull (REST) error: $e');
-      return 0;
-    } finally {
-      _isSyncing = false;
+    Query<Map<String, dynamic>> query = user.collection(_collection);
+    if (lastSync != null && !all) {
+      query = query.where(_fieldSyncedAt, isGreaterThan: lastSync);
     }
+    final snapshot = await attempt.wait(query.get(kFromServer),
+        limit: kCloudCollectionTimeout);
+    final stats = await attempt.wait(meta.doc(_statsDoc).get(kFromServer));
+    return (
+      lastSync: lastSync?.toDate(),
+      docs: [
+        for (final doc in snapshot.docs) FirestoreRestDoc(doc.id, doc.data()),
+      ],
+      stats: stats.data(),
+    );
+  }
+
+  Future<_CloudChanges> _fetchRest(CloudSyncAttempt attempt, bool all) async {
+    final user = 'users/$_uid';
+    final checkpoint = await attempt
+        .wait(_rest.getDocument('$user/$_metaCollection/$_checkpointDoc'));
+    final lastSync = LearnByHeartItem.parseStamp(checkpoint?['lastSyncedAt']);
+    _adoptCheckpoint(lastSync);
+
+    final docs = await attempt.wait(
+      lastSync != null && !all
+          ? _rest.runQuery(
+              parentPath: user,
+              collectionId: _collection,
+              filterField: _fieldSyncedAt,
+              filterAfter: lastSync,
+            )
+          : _rest.listCollection('$user/$_collection'),
+      limit: kCloudCollectionTimeout,
+    );
+    final stats = await attempt
+        .wait(_rest.getDocument('$user/$_metaCollection/$_statsDoc'));
+    return (lastSync: lastSync, docs: docs, stats: stats);
   }
 
   /// Áp các doc cloud lên kho cục bộ (hòa giải thuần ở [LearnByHeartMerge]).
@@ -514,25 +481,6 @@ class LearnByHeartSyncService {
     return result.appliedCount;
   }
 
-  Future<void> _pullStatsPlugin(FirebaseFirestore firestore, String uid) async {
-    final doc = await firestore
-        .collection('users')
-        .doc(uid)
-        .collection(_metaCollection)
-        .doc(_statsDoc)
-        .get();
-    final data = doc.data();
-    if (data == null) return;
-    await _applyRemoteStats(LearnByHeartStats.fromJson(data));
-  }
-
-  Future<void> _pullStatsRest(String uid) async {
-    final data =
-        await _rest.getDocument('users/$uid/$_metaCollection/$_statsDoc');
-    if (data == null) return;
-    await _applyRemoteStats(LearnByHeartStats.fromJson(data));
-  }
-
   Future<void> _applyRemoteStats(LearnByHeartStats remote) async {
     if (remote.isEmpty) return;
     final local = await _storage.readStats();
@@ -556,6 +504,12 @@ class LearnByHeartSyncService {
     return data;
   }
 
+  Map<String, dynamic> _statsPayload(LearnByHeartStats stats) => {
+        'streak': stats.streak,
+        'lastActiveDate': stats.lastActiveDate,
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      };
+
   Map<String, dynamic> _tombstonePayload(String id, DateTime at) {
     final iso = at.toUtc().toIso8601String();
     return <String, dynamic>{
@@ -566,62 +520,48 @@ class LearnByHeartSyncService {
     };
   }
 
-  Future<void> _loadCheckpoint() async {
-    final uid = _uid;
-    if (uid == null) return;
-
-    if (_useRestSync) {
-      if (!_restReady) return;
-      try {
-        final doc = await _rest
-            .getDocument('users/$uid/$_metaCollection/$_checkpointDoc');
-        final ts = LearnByHeartItem.parseStamp(doc?['lastSyncedAt']);
-        if (ts != null) lastSyncedAt.value = ts;
-      } catch (e) {
-        debugPrint('⚠️ LHB sync: REST load checkpoint: $e');
-      }
-      return;
-    }
-
+  /// Mốc đồng bộ gần nhất còn trong bản lưu đệm — chỉ để hiện cho người dùng
+  /// khi chưa có mạng; không chạm tới server.
+  Future<void> _loadCachedCheckpoint() async {
     if (!hasDb) return;
+    final session = _cloud.session;
     try {
       final doc = await FirebaseFirestore.instance
           .collection('users')
-          .doc(uid)
+          .doc(_uid)
           .collection(_metaCollection)
           .doc(_checkpointDoc)
-          .get();
-      final ts = doc.data()?['lastSyncedAt'] as Timestamp?;
-      final date = ts?.toDate();
-      if (date != null) lastSyncedAt.value = date;
-    } catch (e) {
-      debugPrint('⚠️ LHB sync: load checkpoint: $e');
-    }
-  }
-
-  /// Connectivity check an toàn đa nền tảng: plugin không có (Linux) → coi như
-  /// online, HTTP tự fail và hàng đợi được giữ nguyên.
-  Future<bool> _hasNetwork() async {
-    try {
-      final conn = await Connectivity().checkConnectivity();
-      return conn.any((r) =>
-          r == ConnectivityResult.wifi ||
-          r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.ethernet);
+          .get(const GetOptions(source: Source.cache));
+      final at = doc.data()?['lastSyncedAt'];
+      if (session == _cloud.session && at is Timestamp) {
+        _adoptCheckpoint(at.toDate());
+      }
     } catch (_) {
-      return true;
+      // Chưa từng lưu đệm: để trống.
     }
   }
 
-  void _setSuccess(String message) {
-    lastSyncedAt.value = DateTime.now();
-    status.value = LhbSyncStatus.success;
-    debugPrint(message);
+  void _adoptCheckpoint(DateTime? at) {
+    final known = lastSyncedAt.value;
+    if (at != null && (known == null || at.isAfter(known))) {
+      lastSyncedAt.value = at;
+    }
+  }
+
+  void _onPhase(CloudSyncPhase phase) {
+    status.value = LhbSyncStatus.values.byName(phase.name);
+    if (phase != CloudSyncPhase.success) return;
     Future.delayed(const Duration(seconds: 3), () {
       if (status.value == LhbSyncStatus.success) {
         status.value = LhbSyncStatus.idle;
       }
     });
+  }
+
+  CloudSyncPhase _succeeded(String message) {
+    lastSyncedAt.value = DateTime.now();
+    debugPrint(message);
+    return CloudSyncPhase.success;
   }
 
   bool _sameIds(Set<String> a, Set<String> b) =>

@@ -275,6 +275,7 @@ class VocabBatchImporter {
     int addedCount = 0;
     int updatedCount = 0;
     int skippedCount = 0;
+    final entryIds = <String>[];
 
     for (final candidate in candidates) {
       if (!candidate.selected) continue;
@@ -316,10 +317,13 @@ class VocabBatchImporter {
 
       if (entry == null) {
         skippedCount++;
-      } else if (existed) {
-        updatedCount++;
       } else {
-        addedCount++;
+        entryIds.add(entry.id);
+        if (existed) {
+          updatedCount++;
+        } else {
+          addedCount++;
+        }
       }
     }
 
@@ -327,6 +331,7 @@ class VocabBatchImporter {
       addedCount: addedCount,
       updatedCount: updatedCount,
       skippedCount: skippedCount,
+      entryIds: entryIds,
     );
   }
 }

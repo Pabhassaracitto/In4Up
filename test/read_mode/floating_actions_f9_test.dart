@@ -27,7 +27,11 @@ void main() {
       expect(source, contains('String get _text => _editCtrl.text.trim();'));
       // Sao nhanh/Lưu đầy đủ/Sao chép dùng chuỗi đã sửa, không text gốc.
       expect(source, contains('text: word,'));
-      expect(source, contains('selectedText: _text'));
+      // VOCAB-SAVE-AUDIT-001: _saveFull bắt chuỗi đã sửa vào biến cục bộ
+      // TRƯỚC khi mở sheet/gỡ thanh nổi — controller của thanh bị dispose
+      // khi gỡ, nên builder không được đọc _text lúc dựng sheet nữa.
+      expect(source, contains('final text = _text;'));
+      expect(source, contains('selectedText: text'));
       expect(source, contains('ClipboardData(text: _text)'));
       // Offset dời theo vết cắt để TextProvider vẫn trúng vùng chữ thật.
       expect(source, contains('selectedInfo.startOffset + lead'));

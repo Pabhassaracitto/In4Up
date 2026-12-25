@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
+import '../../services/cloud_sync_queue.dart';
 
 /// Optional Firebase layer for the browser entrypoint.
 ///
@@ -87,7 +88,7 @@ class WebCloudService extends ChangeNotifier {
       'word': normalized,
       'updatedAt': FieldValue.serverTimestamp(),
       'source': 'web_core',
-    }, SetOptions(merge: true));
+    }, SetOptions(merge: true)).timeout(kCloudRequestTimeout);
   }
 
   Future<List<String>> loadVocabularyWords() async {
@@ -101,7 +102,8 @@ class WebCloudService extends ChangeNotifier {
         .collection('web_core_vocab')
         .orderBy('updatedAt', descending: true)
         .limit(500)
-        .get();
+        .get()
+        .timeout(kCloudRequestTimeout);
 
     return snapshot.docs
         .map((doc) => doc.data()['word'])

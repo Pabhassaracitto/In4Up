@@ -1424,6 +1424,10 @@ class TtsService extends ChangeNotifier {
       throw VieneuEngineNotReadyException(
         message: probe.message,
         blocker: probe.blocker,
+        // THƯ-32: chi tiết phân loại lỗi nạp thư viện (thiếu file / phụ
+        // thuộc / kiến trúc) đi cùng câu dịch — log/issue nêu đúng việc
+        // cần làm thay vì mỗi thứ một câu chung.
+        detail: probe.nativeIssueDetail,
       );
     }
     await engine.init(modelVariant: variant, voiceId: _selectedVoiceId);

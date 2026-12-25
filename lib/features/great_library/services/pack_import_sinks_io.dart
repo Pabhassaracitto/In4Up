@@ -36,7 +36,7 @@ class PrefsInstalledPackStore implements InstalledPackStore {
   Future<Map<String, int>> readAll() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
-    if (raw == null || raw.isEmpty) return <String, int>{};
+    if (raw == null) return <String, int>{};
     final Object? decoded;
     try {
       decoded = jsonDecode(raw);

@@ -249,17 +249,18 @@ void main() {
     expect(vocabulary.findByWord('joy')!.meaning, 'niềm vui');
   });
 
-  test('corrupt installed store blocks import without overwriting the record', () async {
-    const corrupt = '{invalid';
-    SharedPreferences.setMockInitialValues({PrefsInstalledPackStore.key: corrupt});
-    final result = await service.importPack(_pack('retry', 'vi', 'bình an'));
-    expect(result.status, PackImportStatus.failed);
-    expect(result.errorMessage, contains('installed-packs-corrupt'));
-    expect(vocabulary.allWords, isEmpty);
-    expect(Hive.box<String>('vocabulary_v2').isEmpty, isTrue);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(PrefsInstalledPackStore.key), corrupt);
-  });
+  for (final corrupt in ['{invalid', '', '[]', '{"p":0}']) {
+    test('corrupt installed store blocks import: $corrupt', () async {
+      SharedPreferences.setMockInitialValues({PrefsInstalledPackStore.key: corrupt});
+      final result = await service.importPack(_pack('retry', 'vi', 'bình an'));
+      expect(result.status, PackImportStatus.failed);
+      expect(result.errorMessage, contains('installed-packs-corrupt'));
+      expect(vocabulary.allWords, isEmpty);
+      expect(Hive.box<String>('vocabulary_v2').isEmpty, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(PrefsInstalledPackStore.key), corrupt);
+    });
+  }
 
   test('failed install record permits retry without duplicating meanings', () async {
     final failingStore = _FailOnceInstalledStore();

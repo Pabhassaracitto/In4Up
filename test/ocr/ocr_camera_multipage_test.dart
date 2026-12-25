@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
@@ -14,6 +15,7 @@ import 'package:in4up/features/ocr/ocr_script.dart';
 import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up/features/ocr/ocr_study_document.dart';
 import 'package:in4up/features/ocr/ocr_study_store.dart';
+import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/providers/text_device_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
@@ -359,6 +361,18 @@ void main() {
         await tester.runAsync(() => Hive.openBox('settings'));
         addTearDown(() => Hive.box('settings').close());
       }
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const connectivity = MethodChannel(
+        'dev.fluttercommunity.plus/connectivity_status',
+      );
+      messenger.setMockMethodCallHandler(connectivity, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(connectivity, null));
+      final translation = TranslationService.forTest();
+      TranslationService.debugSetInstance(translation);
+      addTearDown(() {
+        TranslationService.debugSetInstance(null);
+        translation.dispose();
+      });
       final input = (await tester.runAsync(() => _images(root, 2)))!;
       final harness = _Harness(root, _CameraFake([]));
       await tester.runAsync(harness.prepare);

@@ -68,6 +68,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `SARA-CHAT-AUDIT-001` | `arena/8386f999-in4up` | THƯ-28: audit Sara chat chậm/sai · linh vật rung khi phiên âm đổi · PDF dock | 🟡 chờ | — | — | — |
 
 | `VIENEU-DESKTOP-AUDIT-001` | `arena/be423b02-in4up` | THƯ-32: phân loại 4 lớp lỗi nạp thư viện native (file/phụ thuộc/kiến trúc/export) + verify Windows beyond grep (arch/import/LoadLibrary) + báo cáo phần chặn Linux | ⏳ đã push — PR **#383**; code/test/báo cáo xong | `ec123ee` + commit cuối | App Analyze 🟢 run `51426903064` (push2) · VieNeu Win build 🔄 | chưa kiểm chạy/nghe trên máy Windows/Linux thật (sandbox không có desktop OS đó) |
+| `SHERPA-CLONE-001` | `arena/bf1dd1f3-in4up` | THƯ-44: thẩm định Go/No-Go clone giọng sherpa-onnx ZipVoice trên Android arm64 (chỉ WP0, không sửa code/dependency) | 🟡 mới nhận — đang làm WP0 | — | — | chờ HUB Go/No-Go WP0 trước mọi WP1+ |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)
 

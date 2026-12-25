@@ -227,19 +227,11 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('shell_landing_');
     Hive.init(tempDir.path);
     await Hive.openBox<dynamic>('settings');
-    // Mồi hàng ghi của Hive NGAY tại đây (vùng THẬT của setUpAll): vòng lặp
-    // ghi của Hive khởi tạo ở lần ghi đầu tiên và neo vào zone của lần ghi
-    // đó. Nếu lần ghi đầu tiên là `put` trong thân `testWidgets` (fake zone),
-    // completer của nó bị bỏ rơi khi FakeAsync của ca kết thúc — mọi lần ghi
-    // xếp sau đều chờ một future không bao giờ hoàn tất. Đo được: chuỗi
-    // `_persistLandingTab` kẹt ở lượt ghi thứ hai (ca bấm nhanh giữ nguyên
-    // `listen`, run 51773693756) và `clear()` ở setUp không áp vào map.
-    // Ghi-rồi-xoá một khoá thử ở đây neo vòng ghi vào vùng thật; các future
-    // ghi tạo từ fake zone sau này hoàn tất vào hàng đợi của fake zone và
-    // được `pump`/`settleRealIo` xả bình thường.
-    final primer = Hive.box<dynamic>('settings');
-    await primer.put(_kLandingKey, 'home');
-    await primer.delete(_kLandingKey);
+    // Lưu ý về hàng ghi của Hive: future hoàn tất của `put` có thể không bao
+    // giờ về nếu đợt ghi bắt đầu trong fake zone của một ca (đo ở run
+    // 51777245448). Suite này KHÔNG dựa vào việc chờ các future đó: `put` cập
+    // nhật map đồng bộ nên giá trị luôn đọc được ngay; chuỗi ghi của shell
+    // cũng không còn await `put` (xem `_persistLandingTab`).
   });
 
   setUp(() {
@@ -929,15 +921,7 @@ void main() {
       await tester.tap(primaryTab(labels['read']!));
       await tester.tap(primaryTab(labels['listen']!));
       await tester.tap(primaryTab(labels['home']!));
-      debugPrint('[rapid-poll] ngay sau tap3 storedTab=${storedTab()}'); // TEMP-DEBUG
-      for (var i = 0; i < 16; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await tester.pump(const Duration(milliseconds: 60));
-        debugPrint('[rapid-poll] turn $i storedTab=${storedTab()}'); // TEMP-DEBUG
-        if (storedTab() == 'home') break;
-      }
+      await settleUntil(tester, () => storedTab() == 'home');
 
       expect(storedTab(), 'home');
       expect(find.byType(HomeScreen), findsOneWidget);

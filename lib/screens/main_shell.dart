@@ -786,8 +786,10 @@ class _MainShellState extends State<MainShell> {
   ///
   /// Thứ tự ghi:
   ///  * Mỗi lần gọi nhận một số thứ tự tăng dần (`_landingWriteSeq`).
-  ///  * Các lần ghi xếp thành MỘT chuỗi (`_landingWriteChain`) — lần sau chỉ
-  ///    chạy khi lần trước xong ⇒ không có hai `put` chồng nhau.
+  ///  * Các callback ghi xếp thành MỘT chuỗi (`_landingWriteChain`) — mỗi
+  ///    callback chỉ GỌI `put` rồi trả về ngay (không await ghi đĩa) ⇒ các
+  ///    lần gọi `put` không chồng nhau và không nghẽn sau một lần ghi chậm;
+  ///    thứ tự trên đĩa do hàng đợi FIFO của Hive giữ.
   ///  * Lần ghi đã bị lựa chọn mới hơn vượt qua (seq < seq hiện tại) thì BỎ
   ///    hẳn, nên chuỗi luôn kết thúc bằng giá trị mới nhất: bấm nhanh
   ///    Home → Đọc → Nghe trong cùng một frame vẫn lưu `listen`.
@@ -797,19 +799,23 @@ class _MainShellState extends State<MainShell> {
   /// State bị `dispose()` vẫn an toàn.
   void _persistLandingTab(_PrimaryTab tab) {
     final seq = ++_landingWriteSeq;
-    debugPrint('[landing-debug] persist tab=${tab.name} seq=$seq'); // TEMP-DEBUG gỡ sau khi đo ca bấm nhanh
-    _landingWriteChain = _landingWriteChain.then((_) async {
-      debugPrint('[landing-debug] cb seq=$seq currentSeq=$_landingWriteSeq tab=${tab.name}'); // TEMP-DEBUG
+    _landingWriteChain = _landingWriteChain.then((_) {
       if (seq < _landingWriteSeq) return; // đã có lựa chọn mới hơn xếp sau
-      try {
-        await _storage.saveSetting(kLandingTabPreferenceKey, tab.name);
-        debugPrint('[landing-debug] cb done seq=$seq tab=${tab.name}'); // TEMP-DEBUG
-        if (seq > _landingWriteAcked) _landingWriteAcked = seq;
-      } catch (e) {
-        // Lỗi lưu không được biến thành lỗi điều hướng: người dùng vẫn ở đúng
-        // tab vừa chọn, chỉ là lần mở sau sẽ về tab cũ.
-        debugPrint('[SHELL-LANDING-001] ghi tab lỗi ($e)');
-      }
+      // KHÔNG await `put`: Hive đã xếp hàng ghi FIFO đúng thứ tự gọi `put`, và
+      // `put` cập nhật map trong bộ nhớ ĐỒNG BỘ trước khi chờ ghi đĩa — nên
+      // giá trị mới nhất thấy ngay trong phiên và thứ tự trên đĩa vẫn đúng.
+      // Await future hoàn tất của `put` chỉ tạo nghẽn đầu hàng: một lần ghi
+      // đĩa chậm sẽ chặn mọi callback sau không được gọi `put` (đo trong
+      // widget test: future hoàn tất của Hive không bao giờ về nếu việc ghi
+      // bắt đầu trong fake zone, run 51777245448 — chuỗi kẹt ở lượt đầu).
+      // Lỗi ghi (Hive đóng/đầy đĩa) chỉ log qua catchError, không ném ra UI.
+      unawaited(
+        _storage.saveSetting(kLandingTabPreferenceKey, tab.name).then((_) {
+          if (seq > _landingWriteAcked) _landingWriteAcked = seq;
+        }).catchError((Object e) {
+          debugPrint('[SHELL-LANDING-001] ghi tab lỗi ($e)');
+        }),
+      );
     });
   }
 

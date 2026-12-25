@@ -440,8 +440,6 @@ jobs:
           # share/intent (router, persist, load) ở các ca đỏ.
           filtered=$(grep -avE 'PlayerProvider restored|VocabularyBridge initialized|Storage: saved|Controller loaded' shell_landing_test.log 2>/dev/null | tail -n 55 | cut -c1-200 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::warning title=SHELL-LANDING-001 filtered log::${filtered:-TRONG}"
-          dbg=$(grep -anE 'landing-debug|rapid-poll' shell_landing_test.log 2>/dev/null | cut -c1-200 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::warning title=SHELL-LANDING-001 landing debug::${dbg:-KHONG_CO_DONG_DEBUG}"
           exit $code
 
       - name: Upload SHELL-LANDING-001 test logs

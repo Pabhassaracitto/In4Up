@@ -13,7 +13,9 @@ import '../../../models/vocab_context.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
+import '../../../services/vocabulary/vocab_context_link.dart';
 import '../../../widgets/vocab_entry_meta.dart';
+import '../../../widgets/vocab_related_word_picker.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/read_text_action_runner.dart';
 import '../sheets/create_segment_sheet.dart';
@@ -168,10 +170,8 @@ class _FloatingBarState extends State<_FloatingBar> {
       return false;
     }
 
-    // Chờ ghi Hive thật (HUB, PR #380): addWithAutoClassify đã thêm vào bộ
-    // nhớ là chưa đủ bằng chứng đã lưu bền — đối chiếu theo chính entry
-    // vừa lưu. Context thuộc OverlayEntry sắp bị gỡ khi lưu thành công —
-    // nắm messenger trước khi await.
+    // Lưu nhanh chỉ lưu đúng đoạn đang chọn — không tự lưu từ liên quan.
+    // Chờ ghi Hive thật theo chính entry (HUB, PR #380).
     final messenger = ScaffoldMessenger.of(context);
     final persisted = await vocabProvider.flushPendingWordSaves(
         entryIds: [savedEntry.id]);
@@ -425,6 +425,9 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
   final _noteCtrl = TextEditingController();
   final _newTopicCtrl = TextEditingController();
   List<WordEntry> _related = [];
+  List<VocabRelatedSpan> _linkSpans = const [];
+  final Set<String> _selectedLinkKeys = <String>{};
+  bool _linkTruncated = false;
 
   // READ-630 parity (txt source): chủ đề + ngôn ngữ như SelectionSaveSheet
   String? _selectedTopic;
@@ -437,6 +440,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
   @override
   void initState() {
     super.initState();
+    _refreshLinkSpans();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadRelated();
     });
@@ -466,6 +470,27 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       _langError = null;
       _showNewLangInput = false;
       _newLangCtrl.clear();
+      _refreshLinkSpans();
+    });
+  }
+
+  void _refreshLinkSpans() {
+    final all = VocabContextLink.suggest(
+      widget.selectedText,
+      language: _selectedLanguage,
+    );
+    _linkTruncated = all.length > VocabContextLink.maxSuggestions;
+    _linkSpans = _linkTruncated
+        ? all.take(VocabContextLink.maxSuggestions).toList(growable: false)
+        : all;
+    final keys = _linkSpans.map(VocabContextLink.selectionKey).toSet();
+    _selectedLinkKeys.removeWhere((key) => !keys.contains(key));
+  }
+
+  void _toggleLinkSpan(VocabRelatedSpan span) {
+    setState(() {
+      final key = VocabContextLink.selectionKey(span);
+      if (!_selectedLinkKeys.add(key)) _selectedLinkKeys.remove(key);
     });
   }
 
@@ -561,6 +586,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
     // (smart-fill của addWithAutoClassify). Ghi lỗi ⇒ báo rõ và giữ sheet
     // để thử lại, thay vì đóng như đã lưu xong.
     final WordEntry savedEntry;
+    List<WordEntry> linked = const [];
     try {
       savedEntry = vocabProvider.addWithAutoClassify(
         text: text,
@@ -569,6 +595,20 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
         language: _selectedLanguage,
         topic: topic,
       );
+      final selected = _linkSpans
+          .where((span) =>
+              _selectedLinkKeys.contains(VocabContextLink.selectionKey(span)))
+          .toList();
+      if (selected.isNotEmpty) {
+        linked = vocabProvider.linkSelectedRelatedWords(
+          parentId: savedEntry.id,
+          sentence: text,
+          selected: selected,
+          parentContext: ctx,
+          language: _selectedLanguage,
+          topic: topic,
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -588,13 +628,12 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       }
     }
 
-    // Chờ ghi Hive thật trước khi báo thành công/đóng sheet (HUB, PR #380):
-    // addWithAutoClassify chỉ chứng minh đã vào bộ nhớ — đối chiếu theo
-    // chính entry (kể cả lượt ghi lỗi đã complete trước lúc chờ). Ghi lỗi
-    // ⇒ giữ sheet mở + báo lỗi để người dùng thử lại.
+    // Chờ ghi Hive thật của câu và các từ đã chọn (HUB, PR #380). Ghi lỗi
+    // ⇒ giữ sheet mở để thử lại.
     _saving = true;
     final persisted = await vocabProvider.flushPendingWordSaves(
-        entryIds: [savedEntry.id]);
+      entryIds: [savedEntry.id, ...linked.map((item) => item.id)],
+    );
     _saving = false;
     if (!mounted) return;
     if (!persisted) {
@@ -885,6 +924,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                           _selectedLanguage = lang;
                           _showNewLangInput = false;
                           _langError = null;
+                          _refreshLinkSpans();
                         });
                       }
                     },
@@ -959,6 +999,14 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               ),
             ],
             const SizedBox(height: 16),
+            VocabRelatedWordPicker(
+              spans: _linkSpans,
+              selectedKeys: _selectedLinkKeys,
+              truncated: _linkTruncated,
+              alreadySaved: (text) =>
+                  context.read<VocabularyProvider>().hasWord(text),
+              onToggle: _toggleLinkSpan,
+            ),
             if (_related.isNotEmpty) ...[
               Row(
                 children: [

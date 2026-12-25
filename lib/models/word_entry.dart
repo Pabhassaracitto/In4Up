@@ -222,7 +222,8 @@ class WordEntry {
   void addTopic(String value) {
     final v = value.trim();
     if (v.isEmpty || topics.contains(v)) return;
-    topics.add(v);
+    // Danh sách có thể là `const []` từ entry cũ — gán lại, không .add.
+    topics = [...topics, v];
     updatedAt = DateTime.now();
   }
 
@@ -243,7 +244,7 @@ class WordEntry {
   void addLanguage(String value) {
     final v = value.trim();
     if (v.isEmpty || languages.contains(v)) return;
-    languages.add(v);
+    languages = [...languages, v];
     if (language.trim().isEmpty) language = v;
     updatedAt = DateTime.now();
   }
@@ -563,14 +564,14 @@ class WordEntry {
 
   void addParent(String parentId) {
     if (!parentIds.contains(parentId)) {
-      parentIds.add(parentId);
+      parentIds = [...parentIds, parentId];
       updatedAt = DateTime.now();
     }
   }
 
   void addChild(String childId) {
     if (!childIds.contains(childId)) {
-      childIds.add(childId);
+      childIds = [...childIds, childId];
       updatedAt = DateTime.now();
     }
   }

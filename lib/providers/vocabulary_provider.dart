@@ -21,6 +21,7 @@ import '../services/storage_service.dart';
 import '../services/vocab_classifier.dart';
 import '../services/vocabulary/vocabulary_form_index.dart';
 import '../services/vocabulary/vocabulary_reconciliation.dart';
+import '../services/vocabulary/vocab_context_link.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
 import 'vocabulary_bridge.dart';
@@ -1364,7 +1365,7 @@ class VocabularyProvider extends ChangeNotifier {
       contexts: context != null ? [context] : [],
       isUnborn: meaning.trim().isEmpty,
       language: language,
-      topics: (topic ?? '').trim().isNotEmpty ? [topic!.trim()] : const [],
+      topics: (topic ?? '').trim().isNotEmpty ? [topic!.trim()] : <String>[],
     );
 
     _words.add(entry);
@@ -1395,15 +1396,27 @@ class VocabularyProvider extends ChangeNotifier {
     required List<String> selectedPhrases,
     required Map<String, String> meanings,
     VocabContext? sharedContext,
+    String language = 'en',
+    String? topic,
+    Map<String, VocabContext>? contextByText,
   }) {
     final created = <WordEntry>[];
+
+    VocabContext? contextFor(String text) {
+      if (contextByText == null) return sharedContext;
+      return contextByText[text] ??
+          contextByText[text.toLowerCase()] ??
+          sharedContext;
+    }
 
     for (final word in selectedWords) {
       final entry = addWithAutoClassify(
         text: word,
-        meaning: meanings[word] ?? '',
+        meaning: meanings[word] ?? meanings[word.toLowerCase()] ?? '',
         forceType: VocabularyType.word,
-        context: sharedContext,
+        context: contextFor(word),
+        language: language,
+        topic: topic,
       );
       _linkParentChild(parentId, entry.id);
       created.add(entry);
@@ -1412,9 +1425,11 @@ class VocabularyProvider extends ChangeNotifier {
     for (final phrase in selectedPhrases) {
       final entry = addWithAutoClassify(
         text: phrase,
-        meaning: meanings[phrase] ?? '',
+        meaning: meanings[phrase] ?? meanings[phrase.toLowerCase()] ?? '',
         forceType: VocabularyType.phrase,
-        context: sharedContext,
+        context: contextFor(phrase),
+        language: language,
+        topic: topic,
       );
       _linkParentChild(parentId, entry.id);
       created.add(entry);
@@ -1422,6 +1437,49 @@ class VocabularyProvider extends ChangeNotifier {
 
     notifyListeners();
     return created;
+  }
+
+  /// VOCAB-CONTEXT-LINK-001: gắn các span người dùng đã chọn vào câu/cụm
+  /// vừa lưu. Không bịa nghĩa. Entry cũ giữ nghĩa và lịch sử ôn; chỉ thêm
+  /// ngữ cảnh, chủ đề và ngôn ngữ đã chọn.
+  List<WordEntry> linkSelectedRelatedWords({
+    required String parentId,
+    required String sentence,
+    required List<VocabRelatedSpan> selected,
+    VocabContext? parentContext,
+    String language = 'en',
+    String? topic,
+  }) {
+    final words = <String>[];
+    final phrases = <String>[];
+    final contexts = <String, VocabContext>{};
+    final sentenceKey = sentence.trim().toLowerCase();
+    for (final span in selected) {
+      final text = span.text.trim();
+      if (text.length < 2 || text.toLowerCase() == sentenceKey) continue;
+      if (span.type == VocabularyType.word) {
+        words.add(text);
+      } else {
+        phrases.add(text);
+      }
+      final ctx = VocabContextLink.contextForRelated(
+        sentence: sentence,
+        span: span,
+        parent: parentContext,
+      );
+      contexts[text] = ctx;
+      contexts[text.toLowerCase()] = ctx;
+    }
+    if (words.isEmpty && phrases.isEmpty) return const [];
+    return saveDecomposeResults(
+      parentId: parentId,
+      selectedWords: words,
+      selectedPhrases: phrases,
+      meanings: const {},
+      language: language,
+      topic: topic,
+      contextByText: contexts,
+    );
   }
 
   void _linkParentChild(String parentId, String childId) {

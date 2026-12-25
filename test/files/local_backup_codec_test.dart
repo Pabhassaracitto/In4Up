@@ -493,7 +493,7 @@ void _restoreTests() {
     test('round-trip production: xuất → giải mã → preview → áp dụng → idempotent', () async {
       final local = _MemoryTarget();
       _seedLocal(local, _sampleRawSections(meaning: 'old meaning'));
-      local.store['settings:font_size'] = 16.0;
+      local.store['safe_settings:font_size'] = 16.0;
 
       final exported = LocalBackupBuilder(now: DateTime.utc(2026, 12, 25)).build(
         rawSections: <String, Map<String, String>>{
@@ -563,9 +563,9 @@ void _restoreTests() {
       expect(result.appliedCount, 2);
       expect(result.skippedCount, greaterThanOrEqualTo(1));
       expect(local.store['vocabulary_v2:word-1'], contains('old meaning'));
-      expect(local.store['settings:font_size'], 16.0); // không ghi đè
-      expect(local.store['settings:reader_line_height'], 1.6);
-      expect(local.store.containsKey('settings:api_key'), isFalse);
+      expect(local.store['safe_settings:font_size'], 16.0); // không ghi đè
+      expect(local.store['safe_settings:reader_line_height'], 1.6);
+      expect(local.store.containsKey('safe_settings:api_key'), isFalse);
       expect(
         File('${tempDir.path}/in4up_restore_journal.json').existsSync(),
         isFalse,

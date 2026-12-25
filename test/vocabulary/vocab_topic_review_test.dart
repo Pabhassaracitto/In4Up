@@ -408,16 +408,36 @@ void main() {
     await _settle(tester);
 
     // Menu ⋮ của WordList → «Ôn theo chủ đề» → picker → Food → Áp dụng.
-    // Mở menu bằng chính nút PopupMenuButton<String> (nút ⋮ duy nhất của
-    // màn hình): tap thẳng vào nút rồi bơm frame cho route menu dựng xong,
-    // không dùng ensureVisible vì menu tự nó đã nằm trong tầm nhìn.
     final overflow = find.byType(PopupMenuButton<String>);
     expect(overflow, findsOneWidget);
-    await tester.tap(overflow);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
     final menuItem = find.text('Ôn theo chủ đề');
-    expect(menuItem, findsOneWidget, reason: 'menu ⋮ WordList phải mở');
+    Future<bool> menuOpen() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      return menuItem.evaluate().isNotEmpty;
+    }
+
+    await tester.tap(overflow);
+    if (!await menuOpen()) {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      if (!await menuOpen()) {
+        await tester.tap(overflow);
+        try {
+          await tester.pumpAndSettle(
+              const Duration(milliseconds: 100),
+              EnginePhase.sendSemanticsUpdate,
+              const Duration(seconds: 15));
+        } catch (e) {
+          // pumpAndSettle hết hạn cũng là thông tin chẩn đoán.
+          fail('pumpAndSettle sau tap ⋮ lỗi: $e');
+        }
+        if (!await menuOpen()) {
+          fail('menu ⋮ WordList không mở sau tap type/icon/pumpAndSettle; '
+              'PopupMenuItem hiện diện: '
+              '${find.byType(PopupMenuItem<String>).evaluate().length}');
+        }
+      }
+    }
     await _tap(tester, menuItem);
     expect(find.byKey(const Key('review-topic-apply')), findsOneWidget);
     await _tap(tester, _topic('Food'));

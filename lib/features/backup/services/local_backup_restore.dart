@@ -177,12 +177,19 @@ class LocalRestoreJournal {
 
   final LocalRestoreJournalStore store;
 
+  static LocalRestoreJournalState? _stateFromName(String name) {
+    for (final value in LocalRestoreJournalState.values) {
+      if (value.name == name) return value;
+    }
+    return null;
+  }
+
   static _ParsedJournal _parse(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! Map) throw const FormatException('journal not an object');
     final stateRaw = decoded['state'];
     if (stateRaw is! String) throw const FormatException('journal state missing');
-    final state = LocalRestoreJournalState.values.asNameMap()[stateRaw];
+    final state = _stateFromName(stateRaw);
     if (state != LocalRestoreJournalState.pending &&
         state != LocalRestoreJournalState.committed &&
         state != LocalRestoreJournalState.aborted) {

@@ -1,38 +1,40 @@
 // lib/features/backup/services/local_backup_restore.dart
 //
-// BACKUP-LOCAL-SAFE-001 · THƯ-33 — Khôi phục CHỈ THÊM MỚI, có nhật ký rollback.
+// BACKUP-LOCAL-SAFE-001 · THƯ-33 — Khôi phục CHỈ THÊM MỚI, fail-closed.
 //
-// Bảo đảm:
-//   * Không bao giờ ghi đè hay xoá một id đã tồn tại trên máy.
-//   * Mọi khoá sẽ thêm được ghi vào nhật ký `in4up_restore_journal.json` TRƯỚC
-//     khi ghi Hive. Nếu lỗi giữa chừng: rollback ngược các khoá vừa thêm trong
-//     cùng phiên; nếu tiến trình chết (restart): lần khởi động/áp dụng tiếp theo
-//     đọc nhật ký và chỉ xoá khoá nào còn đúng nội dung đã ghi (nếu người dùng
-//     đã sửa khoá đó sau khi gián đoạn thì GIỮ NGUYÊN).
-//   * Nhật ký chỉ chứa section/id/dấu vân tay nội dung — KHÔNG chứa dữ liệu
-//     người dùng hay bí mật; tệp nhập đã qua `decodeLocalBackup` (chặn secret).
+// Nguyên tắc an toàn (theo rà soát của HUB 2026-12-25):
+//   * Không bao giờ ghi đè / xoá một id đã tồn tại; trùng & xung đột bỏ qua.
+//   * Nhật ký CHỈ lưu `section`, `id` và dấu vân tay ngắn (<byteLen>:<fnv1a32>)
+//     — KHÔNG lưu JSON chuẩn hoá, nội dung từ vựng hay bí mật (tối thiểu dữ liệu).
+//   * Nhật ký có trạng thái bền vững: `pending` → `committed`; `committed` không
+//     bao giờ được rollback; `pending`/hỏng/lỗi I/O ⇒ FAIL CLOSED: khoá ghi mới
+//     và KHÔNG TỰ XOÁ bất cứ khoá nào (kể cả sau restart).
+//   * Rollback trong cùng phiên chỉ xoá các khoá mà chính phiên này đã `put`
+//     sau khi quan sát `contains == false`, và chỉ khi dấu vân tay hiện tại vẫn
+//     khớp؛ nếu bên khác đã sửa thì fail closed, không xoá.
 
 library;
 
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'local_backup_schema.dart';
 
-/// Đối tượng lưu trữ đích của khôi phục. Mặc định là Hive; có thể thay bằng
-/// fixture trong test để kiểm thử gián đoạn / restart mà không đụng dữ liệu thật.
+/// Đối tượng lưu trữ đích của khôi phục (mặc định là Hive; fixture trong test).
 abstract class LocalBackupTarget {
   Future<bool> contains(String section, String id);
   Future<Object?> read(String section, String id);
   Future<void> put(String section, String id, Object? value);
   Future<void> delete(String section, String id);
   Future<void> flush();
+}
 
-  /// Giá trị hiện tại dạng chuẩn hoá để đối chiếu khi rollback sau restart.
-  Future<String?> readCanonical(String section, String id) async {
-    if (!await contains(section, id)) return null;
-    return canonicalJsonEncode(await read(section, id));
-  }
+/// Dấu vân tay của GIÁ TRỊ LƯU TRONG BOX (không phải bản ghi JSON của tệp).
+/// Chỉ là `<byteLength>:<fnv1a32>` — đủ để đối chiếu trong phiên, không chứa
+/// nội dung người dùng để ghi vào nhật ký.
+String storedValueFingerprint(Object? storedValue) {
+  final bytes = utf8.encode(canonicalJsonEncode(storedValue));
+  return '${bytes.length}:${fnv1a32(bytes).toRadixString(16)}';
 }
 
 /// Giá trị cần ghi vào một kho/box cho một bản ghi đã giải mã.
@@ -47,28 +49,23 @@ Object? storedValueFor(String section, Map<String, Object?> data) {
   }
 }
 
-/// Dạng chuẩn hoá của giá trị lưu trong box — dùng để đối chiếu khi rollback
-/// sau restart (không xoá nếu người dùng đã sửa sau đó).
-String storedCanonicalFor(String section, Map<String, Object?> data) =>
-    canonicalJsonEncode(storedValueFor(section, data));
-
 /// Một bản ghi chỉ được thêm mới sau khi người dùng ĐÃ XÁC NHẬN xem trước.
 class LocalRestoreItem {
   const LocalRestoreItem({
     required this.section,
     required this.id,
     required this.storedValue,
-    required this.storedCanonical,
   });
 
   final String section;
   final String id;
   final Object? storedValue;
-  final String storedCanonical;
+
+  String get fingerprint => storedValueFingerprint(storedValue);
 }
 
 /// Vé xác nhận: chỉ các id MỚI (không trùng, không xung đột), không xoá/không
-/// ghi đè. [preview] vẫn là read-only; vé này mới cho phép ghi.
+/// ghi đè. [LocalBackupPreview] vẫn read-only; vé này mới cho phép ghi.
 class LocalRestoreConfirmation {
   const LocalRestoreConfirmation({
     required this.items,
@@ -101,7 +98,6 @@ LocalRestoreConfirmation buildRestoreConfirmation({
           section: entry.key,
           id: record.id,
           storedValue: storedValueFor(entry.key, record.data),
-          storedCanonical: storedCanonicalFor(entry.key, record.data),
         ),
       );
     }
@@ -114,7 +110,11 @@ LocalRestoreConfirmation buildRestoreConfirmation({
   );
 }
 
-enum LocalRestoreOutcomeKind { applied, recovered, failed, cancelled }
+enum LocalRestoreOutcomeKind {
+  applied,
+  blocked,
+  failed,
+}
 
 class LocalRestoreOutcome {
   const LocalRestoreOutcome({
@@ -122,135 +122,237 @@ class LocalRestoreOutcome {
     required this.appliedCount,
     required this.rolledBackCount,
     required this.skippedCount,
-    required this.recoveredCount,
+    this.rollbackIncomplete = false,
+    this.journalClearFailed = false,
     this.failure,
   });
 
   final LocalRestoreOutcomeKind kind;
   final int appliedCount;
   final int rolledBackCount;
-
-  /// Số id bị bỏ qua vì đã tồn tại (kể cả trùng/xung đột) hoặc không còn khớp
-  /// khi đối chiếu lúc khôi phục sau gián đoạn.
   final int skippedCount;
-  final int recoveredCount;
+  final bool rollbackIncomplete;
+  final bool journalClearFailed;
   final Object? failure;
 
-  bool get isOk =>
-      kind == LocalRestoreOutcomeKind.applied ||
-      kind == LocalRestoreOutcomeKind.recovered;
+  bool get isOk => kind == LocalRestoreOutcomeKind.applied;
+}
+
+/// Trạng thái nhật ký bền vững.
+enum LocalRestoreJournalState {
+  absent,
+  pending,
+  committed,
+  aborted,
+  corrupt,
+  ioError,
+}
+
+/// Kết quả kiểm tra/khôi phục khi mở lại ứng dụng. KHÔNG BAO GIỜ tự xoá dữ liệu.
+class LocalRestoreRecovery {
+  const LocalRestoreRecovery({
+    required this.state,
+    required this.canApplyNewRestore,
+    this.journalCleared = false,
+    this.failure,
+  });
+
+  final LocalRestoreJournalState state;
+  final bool canApplyNewRestore;
+  final bool journalCleared;
+  final Object? failure;
+}
+
+/// Lớp lưu trữ nhật ký có thể thay bằng fixture trong test để tái hiện lỗi
+/// đọc/ghi/xoá tại từng điểm mà không cần chmod hay quyền root.
+abstract class LocalRestoreJournalStore {
+  Future<String?> read();
+  Future<void> write(String contents);
+  Future<bool> delete();
+}
+
+/// Nhật ký tối giản: chỉ `state` + danh sách `{section, id, fingerprint}`.
+class LocalRestoreJournal {
+  LocalRestoreJournal(this.store);
+
+  final LocalRestoreJournalStore store;
+
+  static _ParsedJournal _parse(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) throw const FormatException('journal not an object');
+    final stateRaw = decoded['state'];
+    if (stateRaw is! String) throw const FormatException('journal state missing');
+    final state = LocalRestoreJournalState.values.asNameMap()[stateRaw];
+    if (state != LocalRestoreJournalState.pending &&
+        state != LocalRestoreJournalState.committed &&
+        state != LocalRestoreJournalState.aborted) {
+      throw const FormatException('journal state unknown');
+    }
+    final entriesRaw = decoded['entries'];
+    if (entriesRaw is! List) throw const FormatException('journal entries bad');
+    final entries = <_JournalEntry>[];
+    for (final item in entriesRaw) {
+      if (item is! Map) throw const FormatException('journal entry bad');
+      final section = item['section'];
+      final id = item['id'];
+      final fingerprint = item['fingerprint'];
+      if (section is! String ||
+          id is! String ||
+          fingerprint is! String ||
+          !LocalBackupSection.values.any((s) => s.id == section) ||
+          !RegExp(r'^\d+:[0-9a-f]{1,8}$').hasMatch(fingerprint)) {
+        throw const FormatException('journal entry invalid');
+      }
+      entries.add(
+        _JournalEntry(section: section, id: id, fingerprint: fingerprint),
+      );
+    }
+    return _ParsedJournal(state, entries);
+  }
+
+  static String _encode(
+    LocalRestoreJournalState state,
+    List<_JournalEntry> entries,
+  ) =>
+      jsonEncode(<String, Object?>{
+        'state': state.name,
+        'entries': [for (final e in entries) e.toJson()],
+      });
+
+  /// Đọc trạng thái nhật ký; mọi lỗi được phân loại rõ, không nuốt.
+  Future<LocalRestoreJournalState> inspect() async {
+    try {
+      final parsed = await _readParsed();
+      return parsed == null ? LocalRestoreJournalState.absent : parsed.state;
+    } catch (_) {
+      return LocalRestoreJournalState.ioError;
+    }
+  }
+
+  Future<_ParsedJournal?> _readParsed() async {
+    final raw = await store.read();
+    if (raw == null) return null;
+    final parsed = _parse(raw);
+    return parsed.entries.isEmpty ? null : parsed;
+  }
+
+  /// Ghi trạng thái `pending` TRƯỚC khi sửa bất kỳ khoá Hive nào.
+  Future<void> start(List<LocalRestoreItem> planned) async {
+    if (planned.isEmpty) return;
+    await store.write(
+      _encode(
+        LocalRestoreJournalState.pending,
+        [
+          for (final item in planned)
+            _JournalEntry(
+              section: item.section,
+              id: item.id,
+              fingerprint: item.fingerprint,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Đánh dấu phiên đã cam kết sau khi flush thành công.
+  Future<void> markCommitted() async {
+    final parsed = await _readParsed();
+    if (parsed == null) return;
+    await store.write(_encode(LocalRestoreJournalState.committed, parsed.entries));
+  }
+
+  /// Đánh dấu phiên thất bại (để lần sau biết phải fail closed).
+  Future<void> markAborted() async {
+    try {
+      final parsed = await _readParsed();
+      if (parsed == null) return;
+      await store.write(
+        _encode(LocalRestoreJournalState.aborted, parsed.entries),
+      );
+    } catch (_) {
+      // Giữ nguyên trạng thái pending — vẫn fail closed ở lần sau.
+    }
+  }
+
+  /// Xoá nhật ký; trả `false` nếu không xoá được (KHÔNG nuốt lỗi).
+  Future<bool> tryClear() => store.delete();
+
+  /// Kiểm tra khi mở lại ứng dụng:
+  ///   * `committed` → KHÔNG xoá khoá nào, chỉ dọn tệp nhật ký nếu có thể.
+  ///   * `pending`/`aborted`/`corrupt`/`ioError` → FAIL CLOSED, không xoá,
+  ///     khoá ghi mới; người dùng phải xác nhận bỏ qua nhật ký (giữ dữ liệu).
+  Future<LocalRestoreRecovery> recoverOnRestart() async {
+    _ParsedJournal? parsed;
+    try {
+      parsed = await _readParsed();
+    } catch (error) {
+      final isIo = error is! FormatException;
+      return LocalRestoreRecovery(
+        state: isIo
+            ? LocalRestoreJournalState.ioError
+            : LocalRestoreJournalState.corrupt,
+        canApplyNewRestore: false,
+        failure: error,
+      );
+    }
+    if (parsed == null) {
+      return LocalRestoreRecovery(
+        state: LocalRestoreJournalState.absent,
+        canApplyNewRestore: true,
+        journalCleared: true,
+      );
+    }
+    if (parsed.state == LocalRestoreJournalState.committed) {
+      // Đã cam kết ⇒ tuyệt đối không xoá bản ghi đã khôi phục thành công,
+      // kể cả khi tryClear() thất bại (lần sau overwrite nhật ký mới).
+      final cleared = await tryClear();
+      return LocalRestoreRecovery(
+        state: LocalRestoreJournalState.committed,
+        canApplyNewRestore: true,
+        journalCleared: cleared,
+      );
+    }
+    return LocalRestoreRecovery(
+      state: parsed.state,
+      canApplyNewRestore: false,
+      journalCleared: false,
+    );
+  }
+
+/// Người dùng chủ động bỏ qua nhật ký gián đoạn: xoá nhật ký, KHÔNG đụng dữ liệu.
+  Future<bool> acknowledgeInterrupted() => tryClear();
+}
+
+class _ParsedJournal {
+  const _ParsedJournal(this.state, this.entries);
+
+  final LocalRestoreJournalState state;
+  final List<_JournalEntry> entries;
 }
 
 class _JournalEntry {
   const _JournalEntry({
     required this.section,
     required this.id,
-    required this.storedCanonical,
+    required this.fingerprint,
   });
 
   final String section;
   final String id;
-  final String storedCanonical;
+  final String fingerprint;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'section': section,
         'id': id,
-        'storedCanonical': storedCanonical,
+        'fingerprint': fingerprint,
       };
-
-  static _JournalEntry? fromJson(Object? raw) {
-    if (raw is! Map) return null;
-    final section = raw['section'];
-    final id = raw['id'];
-    final canonical = raw['storedCanonical'];
-    if (section is! String || id is! String || canonical is! String) {
-      return null;
-    }
-    if (!LocalBackupSection.values.any((s) => s.id == section)) {
-      return null;
-    }
-    return _JournalEntry(
-      section: section,
-      id: id,
-      storedCanonical: canonical,
-    );
-  }
 }
 
-/// Nhật ký ghi trước khi sửa Hive (tệp tạm `.part` → flush → rename).
-class LocalRestoreJournal {
-  LocalRestoreJournal(this.directory)
-      : _file = File('${directory.path}/in4up_restore_journal.json');
-
-  final Directory directory;
-  final File _file;
-
-  Future<void> write(List<LocalRestoreItem> planned) async {
-    if (planned.isEmpty) {
-      await clear();
-      return;
-    }
-    await directory.create(recursive: true);
-    final temp = File('${_file.path}.part');
-    final body = jsonEncode(<String, Object?>{
-      'entries': [
-        for (final item in planned)
-          <String, Object?>{
-            'section': item.section,
-            'id': item.id,
-            'storedCanonical': item.storedCanonical,
-          },
-      ],
-    });
-    await temp.writeAsString(body, flush: true);
-    await temp.rename(_file.path);
-  }
-
-  Future<List<_JournalEntry>> read() async {
-    if (!_file.existsSync()) return const <_JournalEntry>[];
-    try {
-      final decoded = jsonDecode(await _file.readAsString());
-      if (decoded is! Map || decoded['entries'] is! List) return const [];
-      return (decoded['entries'] as List)
-          .map(_JournalEntry.fromJson)
-          .whereType<_JournalEntry>()
-          .toList();
-    } catch (_) {
-      // Nhật ký hỏng ⇒ không đoán xoá gì cả; chỉ bỏ qua nhật ký.
-      return const <_JournalEntry>[];
-    }
-  }
-
-  Future<void> clear() async {
-    try {
-      if (_file.existsSync()) await _file.delete();
-    } catch (_) {
-      // Không xoá được nhật ký thì lần sau vẫn đối chiếu an toàn theo nội dung.
-    }
-  }
-
-  /// Khôi phục sau gián đoạn/restart: chỉ xoá khoá do phiên trước thêm vào và
-  /// vẫn giữ nguyên nội dung y hệt; khoá đã bị người dùng sửa sau đó được GIỮ.
-  Future<int> recover(LocalBackupTarget target, {String? onlySection}) async {
-    final entries = await read();
-    if (entries.isEmpty) return 0;
-    var deleted = 0;
-    for (final entry in entries.reversed) {
-      if (onlySection != null && entry.section != onlySection) continue;
-      try {
-        if (!await target.contains(entry.section, entry.id)) continue;
-        final raw = await target.readCanonical(entry.section, entry.id);
-        if (raw != entry.storedCanonical) continue;
-        await target.delete(entry.section, entry.id);
-        deleted++;
-      } catch (_) {
-        // Không xoá được thì dừng, giữ lại nhật ký cho lần thử sau.
-        return deleted;
-      }
-    }
-    await target.flush();
-    if (onlySection == null) await clear();
-    return deleted;
+/// Extension (không phải thành viên interface) để adapter/test không bị bắt
+/// triển khai thêm phương thức phụ trợ.
+extension LocalBackupTargetInspect on LocalBackupTarget {
+  Future<String?> canonicalOf(String section, String id) async {
+    if (!await contains(section, id)) return null;
+    return canonicalJsonEncode(await read(section, id));
   }
 }
-

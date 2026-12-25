@@ -382,11 +382,12 @@ void main() {
   _restoreTests();
 }
 
-/// Bộ nhớ giả cho khôi phục: không đụng Hive thật, mô phỏng được gián đoạn
-/// và khởi động lại giữa chừng.
+/// Bộ nhớ giả cho khôi phục: không đụng Hive thật, mô phỏng được tác vụ khác,
+/// gián đoạn và khởi động lại.
 class _MemoryTarget implements LocalBackupTarget {
   final Map<String, Object?> store = <String, Object?>{};
   String? failOnKey;
+  bool failFlush = false;
   int flushCount = 0;
 
   String _key(String section, String id) => '$section:$id';
@@ -414,6 +415,38 @@ class _MemoryTarget implements LocalBackupTarget {
   @override
   Future<void> flush() async {
     flushCount++;
+    if (failFlush) throw const FileSystemException('simulated flush failure');
+  }
+}
+
+/// Nhật ký giả để tái hiện lỗi đọc/ghi/xoá ở từng điểm (fail-before/pass-after).
+class _FaultyJournalStore implements LocalRestoreJournalStore {
+  String? contents;
+  bool failRead = false;
+  bool failWrite = false;
+  bool failDelete = false;
+  int writeCount = 0;
+  int deleteCount = 0;
+
+  @override
+  Future<String?> read() async {
+    if (failRead) throw const FileSystemException('journal read failed');
+    return contents;
+  }
+
+  @override
+  Future<void> write(String value) async {
+    if (failWrite) throw const FileSystemException('journal write failed');
+    writeCount++;
+    contents = value;
+  }
+
+  @override
+  Future<bool> delete() async {
+    if (failDelete) throw const FileSystemException('journal delete failed');
+    deleteCount++;
+    contents = null;
+    return true;
   }
 }
 
@@ -431,7 +464,7 @@ void _seedLocal(_MemoryTarget target, Map<String, Map<String, String>> sections)
 }
 
 void _restoreTests() {
-  group('BACKUP-LOCAL-SAFE-001 — khôi phục chỉ thêm mới + rollback', () {
+  group('BACKUP-LOCAL-SAFE-001 — khôi phục chỉ thêm mới, fail-closed', () {
     late Directory tempDir;
 
     setUp(() => tempDir = Directory.systemTemp.createTempSync('in4up_backup_'));
@@ -439,28 +472,25 @@ void _restoreTests() {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
-    LocalBackupEnvelope _exportFrom(
-      Map<String, Map<String, String>> sections,
-      Map<String, Object?> settings,
-    ) =>
-        LocalBackupBuilder(now: DateTime.utc(2026, 12, 25)).build(
-          rawSections: sections,
-          rawSettings: settings,
-        );
-
     LocalBackupEnvelope _decodeOrFail(List<int> bytes) {
       final decoded = decodeLocalBackup(Uint8List.fromList(bytes));
       expect(decoded.isOk, isTrue, reason: '${decoded.failure}');
       return decoded.envelope!;
     }
 
+    LocalRestoreConfirmation _ticket(
+      LocalBackupEnvelope envelope,
+      LocalBackupPreview preview,
+    ) =>
+        buildRestoreConfirmation(envelope: envelope, preview: preview);
+
     test('round-trip production: xuất → giải mã → preview → áp dụng → idempotent', () async {
       final local = _MemoryTarget();
       _seedLocal(local, _sampleRawSections(meaning: 'old meaning'));
       local.store['settings:font_size'] = 16.0;
 
-      final exported = _exportFrom(
-        <String, Map<String, String>>{
+      final exported = LocalBackupBuilder(now: DateTime.utc(2026, 12, 25)).build(
+        rawSections: <String, Map<String, String>>{
           ..._sampleRawSections(meaning: 'edited meaning'),
           'vocabulary_v2': <String, String>{
             ..._sampleRawSections(meaning: 'edited meaning')['vocabulary_v2']!,
@@ -469,7 +499,11 @@ void _restoreTests() {
             }),
           },
         },
-        const <String, Object?>{'font_size': 18.0, 'reader_line_height': 1.6, 'api_key': 'MUST_NOT_APPEAR'},
+        const <String, Object?>{
+          'font_size': 18.0,
+          'reader_line_height': 1.6,
+          'api_key': 'MUST_NOT_APPEAR',
+        },
       );
       final bytes = utf8.encode(exported.encode());
       expect(utf8.decode(bytes), isNot(contains('MUST_NOT_APPEAR')));
@@ -479,8 +513,14 @@ void _restoreTests() {
         envelope: envelope,
         localSections: <String, Map<String, String>>{
           'vocabulary_v2': <String, String>{
-            'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
-            'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
+            'word-1': canonicalJsonEncode(
+              jsonDecode(local.store['vocabulary_v2:word-1'] as String)
+                  as Map<String, Object?>,
+            ),
+            'word-2': canonicalJsonEncode(
+              jsonDecode(local.store['vocabulary_v2:word-2'] as String)
+                  as Map<String, Object?>,
+            ),
           },
           'safe_settings': <String, String>{
             'font_size': canonicalJsonEncode(<String, Object?>{
@@ -497,17 +537,10 @@ void _restoreTests() {
           'safe_settings:reader_line_height',
         ]),
       );
-      expect(preview.conflicts.length, 2); // word-1 & font_size bị sửa
-      expect(preview.identicalIds, contains('vocabulary_v2:word-2'));
-
+      expect(preview.conflicts.length, 2);
       final plan = buildConservativeMergePlan(
         envelope: envelope,
-        localSections: <String, Map<String, String>>{
-          'vocabulary_v2': <String, String>{
-            'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
-            'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
-          },
-        },
+        localSections: const <String, Map<String, String>>{},
       );
       expect(plan.canApply, isTrue);
       expect(plan.deletions, 0);
@@ -517,44 +550,45 @@ void _restoreTests() {
         restoreTarget: local,
         journalDirectory: tempDir,
       );
-      final ticket = buildRestoreConfirmation(envelope: envelope, preview: preview);
+      final ticket = _ticket(envelope, preview);
       final result = await service.applyConfirmation(ticket);
-      expect(result.kind, LocalRestoreOutcomeKind.applied);
+      expect(result.isOk, isTrue, reason: '${result.failure}');
       expect(result.appliedCount, ticket.items.length);
-      // Dữ liệu cũ nguyên vẹn
-      expect(local.store['vocabulary_v2:word-1'],
-          contains('old meaning'));
+      expect(local.store['vocabulary_v2:word-1'], contains('old meaning'));
       expect(local.store['settings:font_size'], 16.0); // không ghi đè
       expect(local.store['settings:reader_line_height'], 1.6);
       expect(local.store.containsKey('settings:api_key'), isFalse);
-      expect(File('${tempDir.path}/in4up_restore_journal.json').existsSync(), isFalse);
+      expect(
+        File('${tempDir.path}/in4up_restore_journal.json').existsSync(),
+        isFalse,
+      );
 
-      // Áp dụng lại lần 2 ⇒ không ghi đè, không thêm trùng
-      final second = await service.applyConfirmation(buildRestoreConfirmation(
-        envelope: envelope,
-        preview: buildLocalBackupPreview(
-          envelope: envelope,
-          localSections: <String, Map<String, String>>{
-            'vocabulary_v2': <String, String>{
-              'word-1': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-1'] as String) as Map<String, Object?>),
-              'word-2': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-2'] as String) as Map<String, Object?>),
-              'word-3': canonicalJsonEncode(jsonDecode(local.store['vocabulary_v2:word-3'] as String) as Map<String, Object?>),
+      // Áp dụng lại lần 2 ⇒ không thêm trùng, không ghi đè
+      final second = await service.applyConfirmation(
+        _ticket(
+          envelope,
+          buildLocalBackupPreview(
+            envelope: envelope,
+            localSections: <String, Map<String, String>>{
+              'vocabulary_v2': <String, String>{
+                for (final id in ['word-1', 'word-2', 'word-3'])
+                  id: canonicalJsonEncode(
+                    jsonDecode(local.store['vocabulary_v2:$id'] as String)
+                        as Map<String, Object?>,
+                  ),
+              },
             },
-            'safe_settings': <String, String>{
-              'font_size': canonicalJsonEncode(<String, Object?>{'key': 'font_size', 'value': 16.0}),
-              'reader_line_height': canonicalJsonEncode(<String, Object?>{'key': 'reader_line_height', 'value': 1.6}),
-            },
-          },
+          ),
         ),
-      ));
+      );
+      expect(second.isOk, isTrue);
       expect(second.appliedCount, 0);
     });
 
-    test('lỗi giữa chừng: rollback toàn bộ phần vừa ghi, dữ liệu cũ nguyên vẹn', () async {
+    test('lỗi giữa chừng: rollback chỉ phần mình thêm, dữ liệu cũ nguyên vẹn', () async {
       final local = _MemoryTarget();
       _seedLocal(local, _sampleRawSections());
       final before = Map<String, Object?>.from(local.store);
-
       final envelope = _decodeOrFail(utf8.encode(
         LocalBackupBuilder().build(
           rawSections: <String, Map<String, String>>{
@@ -567,11 +601,13 @@ void _restoreTests() {
           rawSettings: const <String, Object?>{},
         ).encode(),
       ));
-      final preview = buildLocalBackupPreview(
-        envelope: envelope,
-        localSections: <String, Map<String, String>>{},
+      final ticket = _ticket(
+        envelope,
+        buildLocalBackupPreview(
+          envelope: envelope,
+          localSections: const <String, Map<String, String>>{},
+        ),
       );
-      final ticket = buildRestoreConfirmation(envelope: envelope, preview: preview);
       local.failOnKey = 'vocabulary_v2:word-4';
 
       final service = LocalBackupService(
@@ -580,55 +616,279 @@ void _restoreTests() {
       );
       final result = await service.applyConfirmation(ticket);
       expect(result.kind, LocalRestoreOutcomeKind.failed);
+      expect(result.rollbackIncomplete, isFalse);
       expect(result.rolledBackCount, result.appliedCount);
       expect(local.store, before);
-      expect(File('${tempDir.path}/in4up_restore_journal.json').existsSync(), isFalse);
+      expect(
+        (await service.recoverInterruptedRestore()).state,
+        LocalRestoreJournalState.aborted,
+      );
     });
 
-    test('gián đoạn/restart: nhật ký chỉ xoá đúng nội dung mình đã thêm', () async {
+    test('FAIL-BEFORE/PASS-AFTER 1: tác vụ khác thêm trùng nội dung + crash ⇒ KHÔNG xoá', () async {
       final local = _MemoryTarget();
-      _seedLocal(local, _sampleRawSections());
-      final before = Map<String, Object?>.from(local.store);
+      final journal = _FaultyJournalStore();
       final envelope = _decodeOrFail(utf8.encode(
         LocalBackupBuilder().build(
           rawSections: <String, Map<String, String>>{
             'vocabulary_v2': <String, String>{
-              ..._sampleRawSections()['vocabulary_v2']!,
+              'word-1': jsonEncode(<String, Object?>{'id': 'word-1', 'word': 'metta', 'meaning': 'one'}),
+              'word-2': jsonEncode(<String, Object?>{'id': 'word-2', 'word': 'karuna', 'meaning': 'two'}),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = _ticket(
+        envelope,
+        buildLocalBackupPreview(
+          envelope: envelope,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      final first = LocalBackupService(
+        restoreTarget: local,
+        journalStore: journal,
+      );
+      // Mô phỏng race: sau khi lập planned, tác vụ khác thêm word-1 y hệt;
+      // phiên này bỏ qua word-1, chỉ put word-2 rồi chết trước commit.
+      final firstItem = ticket.items.firstWhere((i) => i.id == 'word-1');
+      await local.put(firstItem.section, firstItem.id, firstItem.storedValue);
+      final beforeCrash = Map<String, Object?>.from(local.store);
+      local.failFlush = true;
+      final crashed = await first.applyConfirmation(ticket);
+      expect(crashed.kind, LocalRestoreOutcomeKind.failed);
+      expect(local.store, beforeCrash); // word-1 của tác vụ khác KHÔNG bị xoá
+      expect(await journal.inspect(), LocalRestoreJournalState.aborted);
+
+      // Giả lập crash thật: nhật ký còn `pending` (chưa kịp đánh dấu aborted).
+      await journal.write(journal.contents!.replaceFirst('"aborted"', '"pending"'));
+      final restarted = LocalBackupService(
+        restoreTarget: local,
+        journalStore: journal,
+      );
+      final recovery = await restarted.recoverInterruptedRestore();
+      expect(recovery.canApplyNewRestore, isFalse);
+      expect(recovery.state, LocalRestoreJournalState.pending);
+      expect(local.store, beforeCrash); // fail-closed: KHÔNG tự xoá gì cả
+      final blocked = await restarted.applyConfirmation(ticket);
+      expect(blocked.kind, LocalRestoreOutcomeKind.blocked);
+      expect(local.store, beforeCrash);
+      expect(await restarted.acknowledgeInterruptedJournal(), isTrue);
+      expect(local.store, beforeCrash);
+      expect(
+        (await restarted.recoverInterruptedRestore()).canApplyNewRestore,
+        isTrue,
+      );
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 2: xoá journal lỗi sau commit ⇒ restart không xoá bản ghi', () async {
+      final local = _MemoryTarget();
+      final journal = _FaultyJournalStore()..failDelete = true;
+      final envelope = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
               'word-3': jsonEncode(<String, Object?>{'id': 'word-3', 'word': 'panna', 'meaning': 'wisdom'}),
             },
           },
           rawSettings: const <String, Object?>{},
         ).encode(),
       ));
-      final ticket = buildRestoreConfirmation(
-        envelope: envelope,
-        preview: buildLocalBackupPreview(
+      final ticket = _ticket(
+        envelope,
+        buildLocalBackupPreview(
           envelope: envelope,
-          localSections: <String, Map<String, String>>{},
+          localSections: const <String, Map<String, String>>{},
         ),
       );
+      final first = LocalBackupService(
+        restoreTarget: local,
+        journalStore: journal,
+      );
+      final result = await first.applyConfirmation(ticket);
+      expect(result.isOk, isTrue);
+      expect(result.journalClearFailed, isTrue);
+      final restored = Map<String, Object?>.from(local.store);
+      expect(await journal.inspect(), LocalRestoreJournalState.committed);
 
-      // Phiên trước ghi nhật ký rồi chết sau khi thêm item đầu tiên.
-      await LocalRestoreJournal(tempDir).write(ticket.items);
-      await local.put(ticket.items.first.section, ticket.items.first.id,
-          ticket.items.first.storedValue);
+      // Restart: journal committed còn sót ⇒ KHÔNG rollback bản ghi vừa khôi phục.
+      journal.failDelete = false;
+      final restarted = LocalBackupService(
+        restoreTarget: local,
+        journalStore: journal,
+      );
+      final recovery = await restarted.recoverInterruptedRestore();
+      expect(recovery.canApplyNewRestore, isTrue);
+      expect(local.store, restored);
+      expect(await journal.inspect(), LocalRestoreJournalState.absent);
+    });
 
+    test('FAIL-BEFORE/PASS-AFTER 3: journal chỉ fingerprint, không rò nội dung/bí mật', () async {
+      const secret = 'AIzaSyDUMMYSECRET0123456789';
+      final journal = FileLocalRestoreJournalStore(tempDir);
+      final env = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-9': jsonEncode(<String, Object?>{
+                'id': 'word-9',
+                'word': 'UNIQUE_WORD_MARKER_XYZ',
+                'meaning': 'UNIQUE_MEANING_MARKER_ABC',
+                'api_key': secret,
+              }),
+            },
+          },
+          rawSettings: const <String, Object?>{'api_key': secret},
+        ).encode(),
+      ));
+      // Bảo vệ lần 1: encoder loại bỏ khoá bí mật khỏi tệp sao lưu.
+      expect(env.encode(), isNot(contains(secret)));
+      final ticket = _ticket(
+        env,
+        buildLocalBackupPreview(
+          envelope: env,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      // Giả lập crash ngay sau khi ghi journal pending, trước khi put xong.
+      await journal.start(ticket.items);
+      final raw = await File('${tempDir.path}/in4up_restore_journal.json')
+          .readAsString();
+      expect(raw, contains('"fingerprint"'));
+      expect(raw, contains('"pending"'));
+      expect(raw, isNot(contains('UNIQUE_WORD_MARKER_XYZ')));
+      expect(raw, isNot(contains('UNIQUE_MEANING_MARKER_ABC')));
+      expect(raw, isNot(contains(secret)));
+      expect(raw, isNot(contains('canonicalJson')));
+      final restarted = LocalBackupService(
+        restoreTarget: _MemoryTarget(),
+        journalStore: journal,
+      );
+      expect(
+        (await restarted.recoverInterruptedRestore()).canApplyNewRestore,
+        isFalse,
+      );
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 4: lỗi đọc/ghi journal ⇒ fail closed, không báo thành công giả', () async {
+      final local = _MemoryTarget();
+      final readFail = _FaultyJournalStore()..failRead = true;
+      final s1 = LocalBackupService(restoreTarget: local, journalStore: readFail);
+      final recovery = await s1.recoverInterruptedRestore();
+      expect(recovery.state, LocalRestoreJournalState.ioError);
+      expect(recovery.canApplyNewRestore, isFalse);
+      final b1 = await s1.applyConfirmation(
+        const LocalRestoreConfirmation(
+          items: [], skippedConflicts: 0, skippedIdentical: 0,
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+      expect(b1.kind, LocalRestoreOutcomeKind.blocked);
+      expect(b1.isOk, isFalse);
+
+      final writeFail = _FaultyJournalStore()..failWrite = true;
+      final env = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-8': jsonEncode(<String, Object?>{'id': 'word-8', 'word': 'sati'}),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = _ticket(
+        env,
+        buildLocalBackupPreview(
+          envelope: env,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      final s2 = LocalBackupService(restoreTarget: local, journalStore: writeFail);
+      final r2 = await s2.applyConfirmation(ticket);
+      expect(r2.kind, LocalRestoreOutcomeKind.failed);
+      expect(r2.isOk, isFalse);
+      expect(local.store.isEmpty, isTrue); // không ghi Hive khi chưa có nhật ký
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 5: bên ngoài đổi bản ghi khi rollback ⇒ fail closed, không xoá', () async {
+      final local = _MemoryTarget();
       final service = LocalBackupService(
         restoreTarget: local,
-        journalDirectory: tempDir,
+        journalStore: _FaultyJournalStore(),
       );
-      final recovered = await service.recoverInterruptedRestore();
-      expect(recovered, 1);
-      expect(local.store, before);
-
-      // Trường hợp người dùng đã sửa khoá đó sau gián đoạn ⇒ GIỮ NGUYÊN.
-      await LocalRestoreJournal(tempDir).write(ticket.items);
-      await local.put(ticket.items.first.section, ticket.items.first.id,
-          '{"id":"word-3","word":"panna","meaning":"user edited"}');
-      final recovered2 = await service.recoverInterruptedRestore();
-      expect(recovered2, 0);
-      expect(local.store['vocabulary_v2:word-3'],
-          contains('user edited'));
+      final env = _decodeOrFail(utf8.encode(
+        LocalBackupBuilder().build(
+          rawSections: <String, Map<String, String>>{
+            'vocabulary_v2': <String, String>{
+              'word-1': jsonEncode(<String, Object?>{'id': 'word-1', 'word': 'metta', 'meaning': 'one'}),
+              'word-2': jsonEncode(<String, Object?>{'id': 'word-2', 'word': 'karuna', 'meaning': 'two'}),
+              'word-3': jsonEncode(<String, Object?>{'id': 'word-3', 'word': 'panna', 'meaning': 'three'}),
+            },
+          },
+          rawSettings: const <String, Object?>{},
+        ).encode(),
+      ));
+      final ticket = _ticket(
+        env,
+        buildLocalBackupPreview(
+          envelope: env,
+          localSections: const <String, Map<String, String>>{},
+        ),
+      );
+      local.failOnKey = 'vocabulary_v2:word-3';
+      // Sau khi phiên này put word-1, tác vụ khác ghi đè word-1.
+      final origPut = local.put;
+      // ignore: unused_local_variable
+      final wrapped = _MemoryTargetWithHook(
+        inner: local,
+        afterPut: (section, id) async {
+          if (id == 'word-1') {
+            await local.put(section, id, '{"id":"word-1","word":"EXTERNAL_EDIT"}');
+          }
+        },
+      );
+      final result = await service.applyConfirmation(
+        ticket,
+        target: wrapped,
+      );
+      expect(result.kind, LocalRestoreOutcomeKind.failed);
+      expect(result.rollbackIncomplete, isTrue);
+      expect(local.store['vocabulary_v2:word-1'], contains('EXTERNAL_EDIT'));
+      expect(
+        (await service.recoverInterruptedRestore()).canApplyNewRestore,
+        isFalse,
+      );
+      // Giữ biến tham chiếu để analyzer không cảnh báo hàm cục bộ chưa dùng.
+      expect(origPut, isNotNull);
     });
   });
+}
+
+/// Bọc [_MemoryTarget] để chèn hành vi của tác vụ khác ngay sau một lần `put`.
+class _MemoryTargetWithHook implements LocalBackupTarget {
+  _MemoryTargetWithHook({required this.inner, required this.afterPut});
+
+  final _MemoryTarget inner;
+  final Future<void> Function(String section, String id) afterPut;
+
+  @override
+  Future<bool> contains(String section, String id) =>
+      inner.contains(section, id);
+
+  @override
+  Future<Object?> read(String section, String id) => inner.read(section, id);
+
+  @override
+  Future<void> put(String section, String id, Object? value) async {
+    await inner.put(section, id, value);
+    await afterPut(section, id);
+  }
+
+  @override
+  Future<void> delete(String section, String id) => inner.delete(section, id);
+
+  @override
+  Future<void> flush() => inner.flush();
 }

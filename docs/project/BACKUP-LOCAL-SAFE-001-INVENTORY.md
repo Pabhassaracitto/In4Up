@@ -21,12 +21,16 @@ trọn vững từ/cụm + lịch sử ôn + chủ đề + cài đặt. Vì vậ
 - **Khôi phục thật (đã mở theo yêu cầu HUB 2026-12-25, CHỈ THÊM MỚI)**: sau khi
   xem trước và bấm xác nhận, `LocalBackupService.applyConfirmation` chỉ ghi các
   id **chưa tồn tại**, kiểm lại ngay trước khi ghi (không ghi đè), ghi nhật ký
-  `in4up_restore_journal.json` trước khi đụng Hive; lỗi giữa chừng rollback ngược
-  các khoá vừa thêm; restart/gián đoạn do `recoverInterruptedRestore()` dọn dẹp
-  **chỉ những khoá còn đúng nội dung đã tự thêm** (nếu người dùng đã sửa thì giữ
-  nguyên). `deletions = 0`, `overwrites = 0`; bản trùng/xung đột luôn bỏ qua,
-  không tự chọn bản thắng. `LocalBackupPreview.restoreWriteEnabled` vẫn `false`
-  (xem trước là read-only); chỉ vé `LocalRestoreConfirmation` mới cho phép ghi.
+  `in4up_restore_journal.json` **chỉ chứa `state`/`section`/`id`/dấu vân tay ngắn**
+  trước khi đụng Hive. Nhật ký có trạng thái bền vững `pending → committed`:
+  lỗi giữa chừng rollback trong phiên **chỉ các khoá chính phiên này đã thêm và
+  còn đúng dấu vân tay**; sau `flush` mới đánh dấu `committed` rồi xoá nhật ký.
+  **Fail-closed khi restart**: `committed` không bao giờ rollback (kể cả xoá tệp
+  nhật ký lỗi); `pending`/hỏng/lỗi I/O khoá ghi mới và **KHÔNG TỰ XOÁ** bất cứ
+  khoá nào — người dùng bấm «Bỏ qua nhật ký (giữ nguyên dữ liệu)» để mở lại.
+  `deletions = 0`, `overwrites = 0`; bản trùng/xung đột luôn bỏ qua, không tự
+  chọn bản thắng. `LocalBackupPreview.restoreWriteEnabled` vẫn `false` (xem trước
+  là read-only); chỉ vé `LocalRestoreConfirmation` mới cho phép ghi.
 - **Không tải lên mạng**: toàn bộ luồng là tệp cục bộ; không import `package:http`,
   `HttpClient`, Firebase trong `local_backup_service.dart`.
 

@@ -41,6 +41,7 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
   LocalBackupEnvelope? _envelope;
   String? _inlineError;
   bool _busy = false;
+  bool _restoreBlocked = false;
 
   @override
   void initState() {
@@ -49,12 +50,32 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
   }
 
   Future<void> _loadSession() async {
-    // Dọn phần ghi dở của phiên trước sau gián đoạn / restart (chỉ xoá nội
-    // dung y hệt những gì phiên trước đã tự thêm; không đụng dữ liệu người dùng).
-    await _service.recoverInterruptedRestore();
+    // Fail-closed: nhật ký pending/hỏng khoá ghi mới và KHÔNG tự xoá dữ liệu.
+    final recovery = await _service.recoverInterruptedRestore();
     final session = await _destinationService.openSession();
     if (!mounted) return;
-    setState(() => _session = session);
+    setState(() {
+      _session = session;
+      _restoreBlocked = !recovery.canApplyNewRestore;
+      if (_restoreBlocked) {
+        _inlineError = context.uiText(
+          'Phiên khôi phục trước gián đoạn — đã khoá ghi mới; dữ liệu không bị xoá.',
+        );
+      }
+    });
+  }
+
+  Future<void> _acknowledgeJournal() async {
+    setState(() => _busy = true);
+    final cleared = await _service.acknowledgeInterruptedJournal();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _restoreBlocked = !cleared;
+      _inlineError = cleared
+          ? null
+          : context.uiText('Không xoá được nhật ký; vẫn khoá ghi mới');
+    });
   }
 
   String _errorMessage(BuildContext context, LocalBackupOutcome outcome) {
@@ -116,14 +137,16 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
 
   Future<void> _applyRestore(LocalBackupPreview preview) async {
     final envelope = _envelope;
-    if (envelope == null || _busy || preview.newIds.isEmpty) return;
+    if (envelope == null || _busy || _restoreBlocked || preview.newIds.isEmpty) {
+      return;
+    }
     final confirmed = await showAppGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.uiText('Xác nhận khôi phục')),
         content: Text(
           context.uiText(
-            'Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi.',
+            'Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi. Không bao phủ PDF/âm thanh/ảnh/model/từ điển.',
           ),
         ),
         actions: [
@@ -153,18 +176,27 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
     setState(() {
       _busy = false;
       _preview = refreshed;
-      if (result.kind != LocalRestoreOutcomeKind.applied &&
-          result.kind != LocalRestoreOutcomeKind.recovered) {
-        _inlineError = context.uiText('Khôi phục thất bại, đã rollback');
+      if (!result.isOk) {
+        _restoreBlocked = result.kind == LocalRestoreOutcomeKind.blocked;
+        _inlineError = result.kind == LocalRestoreOutcomeKind.blocked
+            ? context.uiText(
+                'Nhật ký chưa xử lý — đã khoá ghi mới, dữ liệu không bị xoá.',
+              )
+            : result.rollbackIncomplete
+                ? context.uiText(
+                    'Khôi phục lỗi; có bản ghi đã đổi ngoài phiên này nên không tự xoá',
+                  )
+                : context.uiText('Khôi phục thất bại, đã rollback');
       } else {
-        _inlineError = null;
+        _inlineError = result.journalClearFailed
+            ? context.uiText('Đã thêm bản ghi mới; còn tệp nhật ký cũ')
+            : null;
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          result.kind == LocalRestoreOutcomeKind.applied ||
-                  result.kind == LocalRestoreOutcomeKind.recovered
+          result.isOk
               ? context.uiText('Đã thêm các bản ghi mới')
               : context.uiText('Khôi phục thất bại, đã rollback'),
         ),
@@ -323,12 +355,22 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
                     fontSize: 12,
                   ),
                 ),
+                if (_restoreBlocked) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _acknowledgeJournal,
+                    child: Text(
+                      context.uiText('Bỏ qua nhật ký (giữ nguyên dữ liệu)'),
+                    ),
+                  ),
+                ],
               ],
               if (preview != null) ...[
                 const SizedBox(height: 16),
                 _PreviewCard(
                   preview: preview!,
                   isApplying: _busy,
+                  restoreBlocked: _restoreBlocked,
                   onApply: preview!.newIds.isEmpty
                       ? null
                       : () => _applyRestore(preview!),
@@ -346,11 +388,13 @@ class _PreviewCard extends StatelessWidget {
   const _PreviewCard({
     required this.preview,
     required this.isApplying,
+    required this.restoreBlocked,
     required this.onApply,
   });
 
   final LocalBackupPreview preview;
   final bool isApplying;
+  final bool restoreBlocked;
   final VoidCallback? onApply;
 
   @override

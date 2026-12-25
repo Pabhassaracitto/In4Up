@@ -4656,7 +4656,6 @@
   "Bản ghi bỏ qua khi xuất: {value0}": "Records skipped on export: {value0}",
   "Bản ghi mới: {value0}": "New records: {value0}",
   "Chỉ thêm bản ghi mới sau khi bạn xác nhận; Bản trùng/xung đột không tự thay thế dữ liệu hiện có.": "Only new records are added after confirmation; conflicts never replace existing data.",
-  "Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi.": "Only new records are added. Conflicts are never overwritten or deleted; changes roll back on error.",
   "Dữ liệu được xuất": "Included",
   "Hết dung lượng lưu": "Not enough storage space",
   "Khôi phục thất bại, đã rollback": "Restore failed; changes rolled back",
@@ -4690,5 +4689,12 @@
   "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo khoảng.": "Synced lyrics are now available — the next repeat tap will follow the interval.",
   "Đã có lời đồng bộ — vùng hiện tại đang ở câu cuối nhận diện được.": "Synced lyrics are now available — the current region is in the last recognized sentence.",
   "Đã thêm các bản ghi mới": "New records added",
-  "Đã ở câu cuối của bài": "Already at the last sentence of this track"
+  "Đã ở câu cuối của bài": "Already at the last sentence of this track",
+  "Phiên khôi phục trước gián đoạn — đã khoá ghi mới; dữ liệu không bị xoá.": "Previous restore was interrupted — new writes are locked; no data was deleted.",
+  "Bỏ qua nhật ký (giữ nguyên dữ liệu)": "Dismiss journal (keep data)",
+  "Không xoá được nhật ký; vẫn khoá ghi mới": "Could not clear journal; new writes remain locked",
+  "Nhật ký chưa xử lý — đã khoá ghi mới, dữ liệu không bị xoá.": "Unresolved journal — new writes are locked; no data was deleted.",
+  "Khôi phục lỗi; có bản ghi đã đổi ngoài phiên này nên không tự xoá": "Restore error; an externally changed record was kept untouched",
+  "Đã thêm bản ghi mới; còn tệp nhật ký cũ": "New records added; a stale journal file remains",
+  "Chỉ thêm bản ghi mới. Không xoá, không ghi đè bản trùng hoặc xung đột; tự rollback nếu có lỗi. Không bao phủ PDF/âm thanh/ảnh/model/từ điển.": "Only new records are added. Conflicts are never overwritten or deleted; changes roll back on error. PDFs/audio/images/models/dictionaries are not covered."
 }

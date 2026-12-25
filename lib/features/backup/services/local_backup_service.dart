@@ -4,7 +4,7 @@
 //
 // Chỉ đọc các kho Hive được phép, chỉ ghi qua cổng xuất ADR-0029
 // (`ExportDestinationService`: `.part` → flush → rename, không đè tệp cũ),
-// chỉ xem trước tệp nhập và KHÔNG BAO GIỜ ghi khôi phục, KHÔNG gọi mạng.
+// khôi phục CHỈ THÊM MỚI sau xác nhận, có nhật ký fail-closed, KHÔNG gọi mạng.
 
 library;
 
@@ -37,6 +37,7 @@ class LocalBackupOutcome {
   const LocalBackupOutcome.exported(this.savedFile)
       : kind = LocalBackupOutcomeKind.exported,
         preview = null,
+        envelope = null,
         failure = null;
   const LocalBackupOutcome.preview(this.preview, {this.envelope})
       : kind = LocalBackupOutcomeKind.preview,
@@ -61,9 +62,9 @@ class LocalBackupOutcome {
 /// Đích khôi phục mặc định: các box Hive đã mở (không mở box bí mật).
 class HiveLocalBackupTarget implements LocalBackupTarget {
   static const _allowedSections = <String>[
-    ..._readableJsonBoxes,
-    _vocabularyMetaBox,
-    _settingsBox,
+    ...LocalBackupService.readableJsonBoxes,
+    LocalBackupService.vocabularyMetaBox,
+    LocalBackupService.settingsBox,
   ];
 
   Box<dynamic>? _box(String section) {
@@ -105,44 +106,82 @@ class HiveLocalBackupTarget implements LocalBackupTarget {
   }
 }
 
+/// Nhật ký trên đĩa, nằm trong thư mục riêng của app (KHÔNG phải nơi xuất công
+/// khai), chỉ chứa `{state, section, id, fingerprint}` — không chứa nội dung.
+/// Ghi nguyên tử qua `.part` → flush → rename.
+class FileLocalRestoreJournalStore implements LocalRestoreJournalStore {
+  FileLocalRestoreJournalStore(this.directory)
+      : _file = File('${directory.path}/in4up_restore_journal.json');
+
+  final Directory directory;
+  final File _file;
+
+  @override
+  Future<String?> read() async {
+    if (!_file.existsSync()) return null;
+    return _file.readAsString();
+  }
+
+  @override
+  Future<void> write(String contents) async {
+    await directory.create(recursive: true);
+    final temp = File('${_file.path}.part');
+    await temp.writeAsString(contents, flush: true);
+    await temp.rename(_file.path);
+  }
+
+  @override
+  Future<bool> delete() async {
+    if (!_file.existsSync()) return true;
+    await _file.delete();
+    return true;
+  }
+}
+
 class LocalBackupService {
   LocalBackupService({
     ExportDestinationService? destinationService,
     Future<Directory> Function()? tempDirProvider,
     LocalBackupTarget? restoreTarget,
     Directory? journalDirectory,
+    LocalRestoreJournalStore? journalStore,
   })  : _destinationService =
             destinationService ?? ExportDestinationService.instance,
         _tempDirProvider =
             tempDirProvider ?? getApplicationDocumentsDirectory,
         _restoreTarget = restoreTarget ?? HiveLocalBackupTarget(),
-        _journalDirectory = journalDirectory;
+        _journalDirectory = journalDirectory,
+        _journalStore = journalStore;
 
   final ExportDestinationService _destinationService;
   final Future<Directory> Function() _tempDirProvider;
   final LocalBackupTarget _restoreTarget;
   final Directory? _journalDirectory;
+  final LocalRestoreJournalStore? _journalStore;
 
   Future<LocalRestoreJournal> _journal() async => LocalRestoreJournal(
-        _journalDirectory ?? await _tempDirProvider(),
+        _journalStore ??
+            FileLocalRestoreJournalStore(
+              _journalDirectory ?? await _tempDirProvider(),
+            ),
       );
 
   /// Các kho Hive được phép đọc. KHÔNG mở `firebase_rest_auth`, `ai_provider*`
   /// hay bất kỳ kho nào chứa khoá/token.
-  static const List<String> _readableJsonBoxes = <String>[
+  static const List<String> readableJsonBoxes = <String>[
     'vocabulary_v2',
     'concept_nodes_v1',
     'saved_words',
   ];
 
-  static const String _vocabularyMetaBox = 'vocabulary_meta';
-  static const String _settingsBox = 'settings';
+  static const String vocabularyMetaBox = 'vocabulary_meta';
+  static const String settingsBox = 'settings';
 
   /// Chụp các kho dạng `id → rawJson` (đã bỏ qua bản ghi hỏng).
   Map<String, Map<String, String>> collectRawSections() {
     final result = <String, Map<String, String>>{};
 
-    for (final boxName in _readableJsonBoxes) {
+    for (final boxName in readableJsonBoxes) {
       final box = _safeBox<String>(boxName);
       if (box == null) continue;
       final section = <String, String>{};
@@ -162,7 +201,7 @@ class LocalBackupService {
 
     // `vocabulary_meta` lưu các tập hợp dạng JSON list (`custom_languages`,
     // `custom_topics`) — chuẩn hoá thành bản ghi `{key, values}` để cùng lược đồ.
-    final meta = _safeBox<String>(_vocabularyMetaBox);
+    final meta = _safeBox<String>(vocabularyMetaBox);
     if (meta != null) {
       final section = <String, String>{};
       for (final entry in meta.toMap().entries) {
@@ -183,7 +222,7 @@ class LocalBackupService {
           <String, Object?>{'key': entry.key.toString(), 'values': values},
         );
       }
-      result[_vocabularyMetaBox] = section;
+      result[vocabularyMetaBox] = section;
     }
 
     return result;
@@ -191,7 +230,7 @@ class LocalBackupService {
 
   /// Chụp cài đặt thô; [LocalBackupBuilder] lọc qua danh sách TRẮNG.
   Map<String, Object?> collectRawSettings() {
-    final box = _safeBox(_settingsBox);
+    final box = _safeBox(settingsBox);
     if (box == null) return const <String, Object?>{};
     return box.toMap().map(
           (key, value) => MapEntry(key.toString(), value),
@@ -408,46 +447,50 @@ class LocalBackupService {
     }
   }
 
-  /// Được gọi khi mở màn hình / trước khi áp dụng: dọn phần ghi dở của phiên
-  /// trước sau gián đoạn hoặc restart, chỉ xoá đúng nội dung đã tự thêm.
-  Future<int> recoverInterruptedRestore({
-    LocalBackupTarget? target,
-  }) async {
-    try {
-      final journal = await _journal();
-      return await journal.recover(target ?? _restoreTarget);
-    } catch (_) {
-      return 0;
-    }
-  }
+  /// Kiểm tra nhật ký khi mở màn hình / trước khi áp dụng.
+  /// FAIL CLOSED: trạng thái `pending`/`aborted`/`corrupt`/`ioError` khoá ghi mới
+  /// và KHÔNG tự xoá dữ liệu; `committed` chỉ dọn tệp nhật ký, không đụng khoá.
+  Future<LocalRestoreRecovery> recoverInterruptedRestore() =>
+      _journal().then((journal) => journal.recoverOnRestart());
+
+  /// Người dùng chủ động bỏ qua nhật ký gián đoạn: xoá nhật ký, GIỮ NGUYÊN dữ liệu.
+  Future<bool> acknowledgeInterruptedJournal() =>
+      _journal().then((journal) => journal.acknowledgeInterrupted());
 
   /// Áp dụng vé xác nhận: CHỈ thêm các id mới, không ghi đè, không xoá dữ liệu
-  /// có sẵn. Ghi nhật ký trước khi sửa Hive; rollback ngược khi có lỗi giữa
-  /// chừng và để lại nhật ký nếu rollback không xong để lần sau tự hồi phục.
+  /// có sẵn. Nhật ký `pending` được ghi trước khi đụng Hive; lỗi giữa chừng
+  /// rollback CHỈ các khoá chính phiên này đã thêm và còn đúng dấu vân tay;
+  /// sau flush thành công mới đánh dấu `committed` rồi xoá nhật ký.
   Future<LocalRestoreOutcome> applyConfirmation(
     LocalRestoreConfirmation confirmation, {
     LocalBackupTarget? target,
   }) async {
     final store = target ?? _restoreTarget;
     final journal = await _journal();
-    final recovered = await journal.recover(store);
-    if (confirmation.isEmpty) {
+    final recovery = await journal.recoverOnRestart();
+    final skippedBase =
+        confirmation.skippedConflicts + confirmation.skippedIdentical;
+    if (!recovery.canApplyNewRestore) {
       return LocalRestoreOutcome(
-        kind: LocalRestoreOutcomeKind.recovered,
+        kind: LocalRestoreOutcomeKind.blocked,
         appliedCount: 0,
         rolledBackCount: 0,
-        skippedCount: confirmation.skippedConflicts +
-            confirmation.skippedIdentical,
-        recoveredCount: recovered,
+        skippedCount: skippedBase,
+        failure: recovery.failure ?? recovery.state.name,
+      );
+    }
+    if (confirmation.isEmpty) {
+      return LocalRestoreOutcome(
+        kind: LocalRestoreOutcomeKind.applied,
+        appliedCount: 0,
+        rolledBackCount: 0,
+        skippedCount: skippedBase,
       );
     }
 
     final applied = <LocalRestoreItem>[];
-    var skipped = confirmation.skippedConflicts +
-        confirmation.skippedIdentical;
+    var skipped = skippedBase;
     try {
-      // Ghi nhật ký MỘT LẦN trước bất kỳ thay đổi Hive nào (O(1) file I/O).
-      // Các id đã có từ trước bị loại khỏi nhật ký ⇒ không bao giờ bị xoá.
       final planned = <LocalRestoreItem>[];
       for (final item in confirmation.items) {
         if (await store.contains(item.section, item.id)) {
@@ -456,10 +499,10 @@ class LocalBackupService {
           planned.add(item);
         }
       }
-      await journal.write(planned);
+      await journal.start(planned);
       for (final item in planned) {
-        // Kiểm lại ngay trước khi ghi: nếu tiến trình khác vừa thêm id này thì
-        // bỏ qua, TUYỆT ĐỐI không ghi đè.
+        // Kiểm lại ngay trước khi ghi: nếu tác vụ khác vừa thêm id này thì bỏ
+        // qua, TUYỆT ĐỐI không ghi đè.
         if (await store.contains(item.section, item.id)) {
           skipped++;
           continue;
@@ -468,47 +511,56 @@ class LocalBackupService {
         applied.add(item);
       }
       await store.flush();
-      await journal.clear();
+      await journal.markCommitted();
+      bool cleared = false;
+      try {
+        cleared = await journal.tryClear();
+      } catch (_) {
+        // Đã commit bền vững: lỗi xoá tệp nhật ký KHÔNG rollback dữ liệu đã
+        // khôi phục; lần mở sau thấy `committed` sẽ chỉ dọn tệp, không xoá khoá.
+        cleared = false;
+      }
       return LocalRestoreOutcome(
         kind: LocalRestoreOutcomeKind.applied,
         appliedCount: applied.length,
         rolledBackCount: 0,
         skippedCount: skipped,
-        recoveredCount: recovered,
+        journalClearFailed: !cleared,
       );
     } catch (error) {
       var rolledBack = 0;
+      var mismatch = false;
       for (final item in applied.reversed) {
         try {
           if (!await store.contains(item.section, item.id)) continue;
-          final current = await store.readCanonical(item.section, item.id);
-          if (current != item.storedCanonical) continue;
+          final current = await store.read(item.section, item.id);
+          // Chỉ xoá khi chính nội dung mình vừa ghi vẫn còn nguyên; nếu bên
+          // khác đã sửa ⇒ fail closed, KHÔNG xoá dữ liệu lạ.
+          if (storedValueFingerprint(current) != item.fingerprint) {
+            mismatch = true;
+            break;
+          }
           await store.delete(item.section, item.id);
           rolledBack++;
         } catch (_) {
-          // Giữ lại nhật ký để recoverInterruptedRestore xử lý lần sau.
-          return LocalRestoreOutcome(
-            kind: LocalRestoreOutcomeKind.failed,
-            appliedCount: applied.length - rolledBack,
-            rolledBackCount: rolledBack,
-            skippedCount: skipped,
-            recoveredCount: recovered,
-            failure: error,
-          );
+          mismatch = true;
+          break;
         }
       }
-      try {
-        await store.flush();
-        await journal.clear();
-      } catch (_) {
-        // Nhật ký còn sót lại cũng vô hại: recover chỉ xoá nội dung khớp y hệt.
+      if (!mismatch) {
+        try {
+          await store.flush();
+        } catch (_) {
+          mismatch = true;
+        }
       }
+      await journal.markAborted();
       return LocalRestoreOutcome(
         kind: LocalRestoreOutcomeKind.failed,
         appliedCount: applied.length - rolledBack,
         rolledBackCount: rolledBack,
         skippedCount: skipped,
-        recoveredCount: recovered,
+        rollbackIncomplete: mismatch,
         failure: error,
       );
     }

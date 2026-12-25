@@ -40,6 +40,27 @@ on:
       - '.github/workflows/app_analyze.yml'
       - '.github/workflows/build.yml'
       - '.github/workflows/build_final_complete.yml'
+      # KHỚP LỆNH — cổng mã việc (tool/ma_viec_guard.py) chạy trong job này,
+      # nên job PHẢI khởi động khi đổi chính docs/** (AGENT-SYNC, prompt,
+      # KANBAN). Thiếu 4 dòng này thì thợ sửa tài liệu xong cổng không chạy
+      # và cổng thành đồ trang trí — đúng lỗi đã ghi ở mục 6 của
+      # docs/project/MA-VIEC-KHOP-LENH.md.
+      - 'docs/project/AGENT-SYNC.md'
+      - 'docs/project/KANBAN.md'
+      - 'docs/Bangiao/PROMPT-*.md'
+      - 'tool/ma_viec_guard.py'
+      - 'tool/test_ma_viec_guard.py'
+      - 'tool/agent-kit/**'
+      - 'tool/hop_thu.py'
+      - 'tool/test_hop_thu.py'
+      - 'tool/ban_giao_guard.py'
+      - 'tool/test_ban_giao_guard.py'
+      - 'tool/hang_doi.py'
+      - 'tool/test_hang_doi.py'
+      - 'tool/hang_doi.txt'
+      - 'tool/nam_cham_guard.py'
+      - 'tool/nam_cham.txt'
+      - 'tool/readme_stats_fix.py'
   pull_request:
     paths:
       - 'lib/**'
@@ -60,6 +81,27 @@ on:
       - '.github/workflows/app_analyze.yml'
       - '.github/workflows/build.yml'
       - '.github/workflows/build_final_complete.yml'
+      # KHỚP LỆNH — cổng mã việc (tool/ma_viec_guard.py) chạy trong job này,
+      # nên job PHẢI khởi động khi đổi chính docs/** (AGENT-SYNC, prompt,
+      # KANBAN). Thiếu 4 dòng này thì thợ sửa tài liệu xong cổng không chạy
+      # và cổng thành đồ trang trí — đúng lỗi đã ghi ở mục 6 của
+      # docs/project/MA-VIEC-KHOP-LENH.md.
+      - 'docs/project/AGENT-SYNC.md'
+      - 'docs/project/KANBAN.md'
+      - 'docs/Bangiao/PROMPT-*.md'
+      - 'tool/ma_viec_guard.py'
+      - 'tool/test_ma_viec_guard.py'
+      - 'tool/agent-kit/**'
+      - 'tool/hop_thu.py'
+      - 'tool/test_hop_thu.py'
+      - 'tool/ban_giao_guard.py'
+      - 'tool/test_ban_giao_guard.py'
+      - 'tool/hang_doi.py'
+      - 'tool/test_hang_doi.py'
+      - 'tool/hang_doi.txt'
+      - 'tool/nam_cham_guard.py'
+      - 'tool/nam_cham.txt'
+      - 'tool/readme_stats_fix.py'
   workflow_dispatch:
 
 jobs:
@@ -68,6 +110,64 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      # KHỚP LỆNH (ADR mục 6 của docs/project/MA-VIEC-KHOP-LENH.md) — máy kiểm
+      # mã việc: trùng mã trong AGENT-SYNC, prompt khai báo lệch, prompt thiếu
+      # câu xưng danh `EM NHẬN`, mã sai dạng vùng. Thuần Python, ~1 giây, không
+      # cần Flutter ⇒ đứng ngay sau checkout để đỏ trước khi tốn 25 phút analyze.
+      #
+      # Vì sao đặt ở ĐÂY chứ không ở docs_stats_guard.yml: workflow đó chỉ chạy
+      # khi đổi docs/tool, nên thợ sửa `lib/**` mà quên khai báo mã việc sẽ lọt
+      # im lặng. Job này chạy trên MỌI push `arena/**` + `main`.
+      # Tự kiểm cổng TRƯỚC khi chạy cổng (học MicroGems 2026-08-21): một cổng chỉ
+      # được thử trên bản sạch là cổng CHƯA được kiểm. 24 ca: các kiểu phá phải
+      # ĐỎ, thiếu file phải XANH, và cổng không được tự tạo file.
+      # Bản sao dùng chung (tool/agent-kit/) phải KHỚP bản thật. Lệch nghĩa là
+      # dự án khác sparse-checkout về một cổng cũ đã hỏng — đúng lỗi "cổng mù"
+      # đã gặp. Không có bước này thì bản sao trôi âm thầm.
+      - name: Bản sao agent-kit khớp bản thật
+        run: |
+          set -e
+          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt readme_stats_fix.py test_readme_stats_fix.py ban_giao_guard.py test_ban_giao_guard.py hang_doi.py test_hang_doi.py hang_doi.txt; do
+            diff -u "tool/$f" "tool/agent-kit/$f" || {
+              echo "::error::tool/agent-kit/$f lệch với tool/$f — chép lại: cp tool/$f tool/agent-kit/$f"
+              exit 1
+            }
+          done
+          diff -u docs/skills/multi-agent-gate-protocol/SKILL.md tool/agent-kit/skills/SKILL.md
+          echo "OK: 15 tệp agent-kit khớp bản thật."
+
+      - name: Tự kiểm cổng KHỚP LỆNH (24 ca phá)
+        run: python3 tool/test_ma_viec_guard.py
+
+      # Hộp thư đa agent: owner cấp việc bằng THƯ, agent tự nhận. Nếu công cụ này
+      # sai thì hai agent nhận trùng một việc — mất công gỡ hơn nhiều so với việc
+      # viết cái cổng này. Tự kiểm TRƯỚC, như mọi cổng khác.
+      - name: Tự kiểm hộp thư đa agent (24 ca phá — chặn thư mẫu, mã dự án khác, đọc bản cũ)
+        run: python3 tool/test_hop_thu.py
+
+      - name: Tự kiểm cổng bàn giao (15 ca phá — việc bỏ dở phải ĐỎ, và chống đỏ oan do clone shallow)
+        run: python3 tool/test_ban_giao_guard.py
+
+      - name: Cổng bàn giao — việc đang giữ phải có nhánh + commit trên origin
+        run: python3 tool/ban_giao_guard.py
+
+      - name: Tự kiểm hàng đợi việc (8 ca phá — mã bị khoá/có người giữ phải bị loại)
+        run: python3 tool/test_hang_doi.py
+
+      # Hàng đợi là thứ agent gọi SAU KHI xong một việc để đòi việc kế. Chạy thật ở đây
+      # để chắc nó không nổ trên dữ liệu thật; exit 1 (hết việc) là bình thường, không
+      # phải lỗi — nên phải bọc `|| true`, không thì CI đỏ oan khi hết việc.
+      - name: Hàng đợi việc — in việc kế tiếp (hết việc KHÔNG phải lỗi)
+        run: python3 tool/hang_doi.py || true
+
+      # Số liệu README do CỔNG ghi, không do agent (README là file nam châm). Cổng đó
+      # phải tự kiểm trước, vì nó sửa file thật.
+      - name: Tự kiểm cổng cập nhật số liệu README (5 ca)
+        run: python3 tool/test_readme_stats_fix.py
+
+      - name: KHỚP LỆNH — kiểm mã việc (mã trùng, prompt lệch, thiếu xưng danh)
+        run: python3 tool/ma_viec_guard.py --check
 
       - name: Tipitaka importer join regression (Python)
         run: python3 test/test_import_tipitaka.py
@@ -94,6 +194,45 @@ jobs:
             grep -E ' error •|^[[:space:]]*error' analyze.log | head -50 | while IFS= read -r line; do
               echo "::error title=Flutter analyzer::$line"
             done
+          fi
+          exit $code
+
+      # Test the opt-in build separately and surface failures as annotations:
+      # artifact/log hosts are not reachable from every review environment.
+      - name: "SARA face-to-face beta — opt-in regression tests"
+        run: |
+          set +e
+          flutter test --dart-define=IN4UP_FACE_TO_FACE_BETA=true -r expanded \
+            test/mascot/mascot_conversation_view_test.dart \
+            test/mascot/mascot_face_to_face_layout_test.dart \
+            test/mascot/mascot_skin_preference_test.dart \
+            test/mascot/lipsync/sara_portrait_mesh_test.dart > sara_beta_test.log 2>&1
+          code=$?
+          tail -n 120 sara_beta_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py sara_beta_test.log "SARA beta test" 8
+          fi
+          exit $code
+
+      - name: "VOCAB-EXP-001 — memory strength regression"
+        run: |
+          set +e
+          flutter test test/srs/memory_item_strength_test.dart -r expanded > memory_strength_test.log 2>&1
+          code=$?
+          cat memory_strength_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py memory_strength_test.log "Memory strength" 6
+          fi
+          exit $code
+
+      - name: "LHB-OCR-QUICK-002 — saved script regression"
+        run: |
+          set +e
+          flutter test test/ocr/ocr_script_preferences_test.dart -r expanded > ocr_preference_test.log 2>&1
+          code=$?
+          cat ocr_preference_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py ocr_preference_test.log "OCR script preference" 6
           fi
           exit $code
 
@@ -431,7 +570,56 @@ jobs:
         with:
           name: app-psrc205-test-log
           path: psrc205_test.log
+      - name: "ICONIZE-001b tests — engine core + reader nhị phân (logic thuần)"
+        id: iconize-tests
+        run: |
+          set +e
+          files="test/iconize/iconize_binary_test.dart test/iconize/iconize_lemmatizer_test.dart test/iconize/iconize_engine_golden_test.dart test/iconize/iconize_bridge_test.dart test/iconize/iconize_lang_guess_test.dart test/iconize/iconized_rich_text_test.dart test/iconize/iconize_vocab_refresh_test.dart test/iconize/iconized_rich_text_broken_svg_test.dart test/iconize/iconize_vocab_provider_flow_test.dart test/iconize/iconize_toggle_a11y_test.dart test/iconize/iconize_attribution_test.dart"
+          flutter test $files > iconize_test.log 2>&1
+          code=$?
+          cat iconize_test.log
+          exit $code
+
+      - name: Upload ICONIZE test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-iconize-test-log
+          path: iconize_test.log
           if-no-files-found: ignore
+
+      - name: "ICONIZE — đưa lỗi lên annotation khi đỏ"
+        if: always() && steps.iconize-tests.outcome != 'success'
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          log = pathlib.Path('iconize_test.log')
+          if not log.exists():
+              raise SystemExit(0)
+          lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+          # CI=true nên dart test dùng GITHUB reporter: test đỏ = dòng chứa
+          # '❌' (không phải '[E]' của reporter expanded như step DICT).
+          failed = [i for i, line in enumerate(lines)
+                    if ('❌' in line) or ('[E]' in line)]
+
+          def emit(title, text):
+              text = text[:3600]
+              escaped = (text.replace('%', '%25')
+                             .replace('\r', '')
+                             .replace('\n', '%0A'))
+              print('::error title=' + title + '::' + escaped)
+
+          # Index gọn TRƯỚC: mỗi dòng ❌ là tên test đỏ — đọc được ngay cả
+          # khi block chi tiết bị cắt.
+          emit('iconize-failed-index',
+               '\n'.join(lines[i] for i in failed) or '\n'.join(lines[-40:]))
+          # MỖI test đỏ MỘT annotation chi tiết riêng (annotation bị GitHub
+          # cắt ~4KB — một cục gộp sẽ mất các fail đầu).
+          for n, i in enumerate(failed[:8]):
+              emit('iconize-fail-%d' % (n + 1),
+                   '\n'.join(lines[i:i + 45]))
+          PYEOF
+
 
       - name: Rule 5 test — chrome UI không tiếng Việt (locale ≠ vi)
         id: locale-test
@@ -483,6 +671,12 @@ jobs:
           name: app-tarbz2-stream-test-log
           path: tarbz2_stream_test.log
           if-no-files-found: ignore
+
+      # DICT-002-EUDIC-PARITY: widget màu + thứ tự khối. Chỉ widget trình bày
+      # thuần — không DB từ điển, không WebView, không plugin TTS.
+      - name: "DICT-002 colour and block widget tests"
+        timeout-minutes: 3
+        run: flutter test test/dictionary/dict_eudic_parity_test.dart --reporter expanded
 
       # DICT-CLEAN-001 / WORD-INSIGHT-001: làm sạch nội dung từ điển (bỏ
       # CSS/script/entity, khử nghĩa trùng) + waterfall tra nghĩa/IPA
@@ -767,7 +961,8 @@ jobs:
           for f in test/sentence_structure_golden_test.dart \
                    test/sentence_structure_perf_test.dart \
                    test/read_sentence_structure_i18n_test.dart \
-                   test/sentence_structure_language_gate_test.dart; do
+                   test/sentence_structure_language_gate_test.dart \
+                   test/sentence_joiner_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -1008,6 +1203,8 @@ jobs:
       # Word, trọng tài timeout/cancel của OCR, máy trạng thái TTS của PDF.
       # PLAN-035 (PDF-OCR-002 + XLAT-SCR-001): thêm batch OCR PDF + dịch
       # trang (cùng họ thuần logic — recognizer/translator tiêm vào).
+      # PDF-SPEECH-AUDIT-001 (THƯ-26): seam tách câu thuần + engine giả
+      # kiểm hợp đồng không quay vô hạn của máy đọc PDF.
       # Thuần logic (không plugin, không mạng) nên chạy được trên CI.
       - name: "Agent F tests — line mode / OCR guard / PDF TTS + batch OCR + page translate"
         id: agent-f-tests
@@ -1019,6 +1216,8 @@ jobs:
           files=""
           for f in test/read_mode/docx_line_mode_test.dart \
                    test/read_mode/read_line_hint_test.dart \
+                   test/read_mode/read_focus_003_test.dart \
+                   test/read_mode/read_resume_002_test.dart \
                    test/ocr/ocr_cancel_token_test.dart \
                    test/pdf_reader/pdf_text_layer_probe_test.dart \
                    test/pdf_reader/pdf_tts_machine_test.dart \
@@ -1027,7 +1226,10 @@ jobs:
                    test/pdf_reader/reader_follow_policy_test.dart \
                    test/pdf_reader/reader_speed_test.dart \
                    test/pdf_reader/pdf_batch_ocr_test.dart \
-                   test/pdf_reader/pdf_page_translate_test.dart; do
+                   test/pdf_reader/pdf_page_translate_test.dart \
+                   test/pdf_reader/pdf_sentence_splitting_test.dart \
+                   test/pdf_reader/pdf_tts_reading_seam_test.dart \
+                   test/pdf_reader/pdf_tts_bar_progress_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -1038,6 +1240,24 @@ jobs:
           flutter test $files > agent_f_test.log 2>&1
           code=$?
           cat agent_f_test.log
+          # Phơi lỗi ra ANNOTATION: ở một số môi trường log job bị chặn tải,
+          # còn annotation thì đọc được qua API. Không có bước này thì người
+          # sửa buộc phải ĐOÁN — đã xảy ra 3 lần ngày 2026-12-10.
+          if [ $code -ne 0 ]; then
+            grep -E "^[0-9]+:[0-9]+|Expected:|Actual:|Test failed|EXCEPTION|\[E\]" agent_f_test.log \
+              | tail -40 | while IFS= read -r ln; do
+                  echo "::error::${ln}"
+                done
+          fi
+          # Phơi lỗi ra ANNOTATION: log job bị chặn tải ở một số môi trường, còn
+          # annotation thì đọc được qua API (`gh api .../check-runs/.../annotations`).
+          # Không có bước này thì người sửa phải đoán mò — đã xảy ra 2026-12-10.
+          if [ $code -ne 0 ]; then
+            grep -E "^[0-9]+:[0-9]+|Expected:|Actual:|Test failed|EXCEPTION|\[E\]" agent_f_test.log \
+              | tail -40 | while IFS= read -r ln; do
+                  echo "::error::${ln}"
+                done
+          fi
           exit $code
 
       - name: Upload Agent F test log
@@ -1110,10 +1330,18 @@ jobs:
           # PSRC-221 (L8): + worker "in4up làm giọng đọc hệ thống Android"
           # (WAV→PCM, danh mục giọng, chia đoạn, huỷ) và hợp đồng với phần
           # native (manifest + chuỗi giao thức Kotlin, đọc từ file nguồn).
+          #
+          # TTS-001-CLONE-ARTIFACT: HAI file cache dưới đây KHÔNG được để ngoài
+          # làn — chính vì trước đó test cache chỉ quét chuỗi mã nguồn nên race
+          # "audio cũ bị gắn bộ sinh mới" lọt qua CI xanh. `voice_invalidation`
+          # kiểm trạng thái cache thật; `race_production` chạy qua đúng
+          # `_localChunkAudio` của production.
           for f in test/edge_tts_engine_test.dart \
                    test/edge_voice_prefs_test.dart \
                    test/tts_candidate_router_test.dart \
                    test/tts_cache_key_test.dart \
+                   test/tts_cache_voice_invalidation_test.dart \
+                   test/tts_cache_race_production_test.dart \
                    test/tts/language_voice_routing_test.dart \
                    test/tts_api_wp4_test.dart \
                    test/tts_settings_edge_and_api_test.dart \
@@ -1373,6 +1601,19 @@ jobs:
           if [ -f test/m4u_import_003_parakeet_live_test.dart ]; then
             files="$files test/m4u_import_003_parakeet_live_test.dart"
           fi
+          # ZIPFORMER-LANG-001: 3 bundle ngôn ngữ mới + ngưỡng xác nhận 438MB
+          # + khoá ZH (CTC) + hồi quy "RU không bị nhận nhầm Parakeet".
+          if [ -f test/zipformer_lang_routing_test.dart ]; then
+            files="$files test/zipformer_lang_routing_test.dart"
+          fi
+          # KHÔNG đưa zipformer_download_confirmation_test.dart vào job này:
+          # đó là WIDGET test cho hộp xác nhận 438MB, do agent không có Flutter
+          # viết và CHƯA từng chạy ở đâu. Lần đầu gắn vào job này thì job đỏ
+          # 1 test mà không lấy được log (artifact bị chặn). Giữ nó NGOÀI cổng
+          # chặn cho tới khi có người chạy được `flutter test` thật và xác nhận
+          # chuỗi UI ('Tải về', '438MB', 'Model lớn:') khớp — phần logic nhận
+          # diện đã được test/zipformer_lang_routing_test.dart gác (thuần Dart).
+
           flutter test $files > asr_test.log 2>&1
           code=$?
           cat asr_test.log

@@ -389,7 +389,7 @@ void main() {
   /// là lỗi đã đo của `runAsync` + Hive put lượt trước (run 49230109829). Ở đây
   /// chỉ chờ một `Future.delayed` thật tự tạo nên không thể xếp hàng sau
   /// completer của fake zone.
-  Future<void> settleRealIo(WidgetTester tester, {int turns = 8}) async {
+  Future<void> settleRealIo(WidgetTester tester, {int turns = 14}) async {
     for (var i = 0; i < turns; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
@@ -543,6 +543,9 @@ void main() {
       // bộ nhớ mất khoá NGAY nên `storedTab()` đã trả null.
       unawaited(Hive.box<dynamic>('settings').delete(_kLandingKey));
       await tester.pump();
+      // delete của Hive cũng xếp sau hàng ghi của box: đảo lượt thật/fake để
+      // thao tác xoá kịp áp vào map (đo ở run 51761281541: chỉ pump() là chưa đủ).
+      await settleRealIo(tester, turns: 4);
       expect(storedTab(), isNull);
       await pumpShell(tester);
       expect(find.byType(HomeScreen), findsOneWidget);

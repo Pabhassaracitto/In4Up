@@ -423,10 +423,17 @@ jobs:
           # Đo lượt trước cho thấy chỉ cần hai kênh này là đủ định vị ca lỗi:
           #   • mọi dòng tiến trình `+N` (và 20 dòng cuối), và
           #   • 30 dòng ĐẦU — chỗ `flutter` ghi lỗi khởi động trước khi có reporter.
-          prog=$(grep -anE '^[0-9]{2}:[0-9]{2} \+[0-9]' shell_landing_test.log 2>/dev/null | tail -n 25 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          prog=$(grep -anE '^[0-9]{2}:[0-9]{2} \+[0-9]' shell_landing_test.log 2>/dev/null | head -n 80 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           first=$(head -n 30 shell_landing_test.log 2>/dev/null | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::warning title=SHELL-LANDING-001 progress (exit $code)::${prog:-KHONG_CO_DONG_TIEN_TRINH_NAO=suite khong toi duoc ca dau}"
           echo "::warning title=SHELL-LANDING-001 head of log::${first:-TRONG}"
+          # Dòng lỗi + đuôi log: annotation tiến trình chỉ nói "ca nào đỏ",
+          # muốn biết VÌ SAO phải có dòng Expected/Actual/ngoại lệ và đoạn cuối
+          # (suite có kết thúc bằng summary không, hay chết giữa chừng).
+          fails=$(grep -anE 'EXCEPTION CAUGHT|TestFailure|assertion was thrown|Expected:|Actual:|Which:|timed out|MissingPluginException|FileSystemException|Uncaught|Zone' shell_landing_test.log 2>/dev/null | head -n 40 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 failure detail::${fails:-KHONG_CO_DONG_LOI}"
+          last=$(tail -n 30 shell_landing_test.log 2>/dev/null | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning title=SHELL-LANDING-001 tail of log::${last:-TRONG}"
           exit $code
 
       - name: Upload SHELL-LANDING-001 test logs

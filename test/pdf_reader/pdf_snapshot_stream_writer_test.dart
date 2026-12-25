@@ -4,6 +4,7 @@
 //  2. Bỏ qua một trang render lỗi ⇒ /Count và /Kids chỉ có trang thành công,
 //     không sinh trang trắng giả.
 //  3. Xref vẫn trỏ đúng vào "<n> 0 obj" và /Size khớp.
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

@@ -117,7 +117,7 @@ class _LocalBackupScreenState extends State<LocalBackupScreen> {
   Future<void> _applyRestore(LocalBackupPreview preview) async {
     final envelope = _envelope;
     if (envelope == null || _busy || preview.newIds.isEmpty) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.uiText('Xác nhận khôi phục')),

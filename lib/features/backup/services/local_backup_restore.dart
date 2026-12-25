@@ -166,7 +166,9 @@ class _JournalEntry {
     if (section is! String || id is! String || canonical is! String) {
       return null;
     }
-    if (!LocalBackupSection.ids.contains(section)) return null;
+    if (!LocalBackupSection.values.any((s) => s.id == section)) {
+      return null;
+    }
     return _JournalEntry(
       section: section,
       id: id,

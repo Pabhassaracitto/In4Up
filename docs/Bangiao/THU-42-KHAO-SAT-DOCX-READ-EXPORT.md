@@ -234,3 +234,54 @@ không chạy dưới đồng hồ giả ⇒ treo tới hạn. Cách sửa: ghi 
 `setUp` (async thật), body test chỉ `tester.runAsync` + `pump` có số nhịp,
 mỗi test có `Timeout(Duration(minutes: 2))` để hỏng thì **fail nhanh**.
 | Không tự merge/release | Không merge, không release, không force-push | — |
+
+## 13. Gia cố trần giải nén ZIP (HUB rà 25/12 — lỗ hổng thật, đã sửa)
+
+### 13.1 HUB bắt đúng chỗ nào
+Trần cũ được kiểm **sau** khi đã giải nén:
+`ZipDecoder().decodeBytes(bytes)` → `f.content` → `utf8.decode(...)` rồi mới so
+`mainXml.codeUnits.length`. Các phần phụ (`styles`, `numbering`, `rels`,
+header/footer) đọc qua `_readOptional`/`_readPart` **không có trần nào trước khi
+giải nén**. Cuối `parse` còn gọi `TextSourceLoader.docxToPlainText(bytes)` —
+đường **giải nén thứ hai** trên cùng tệp. Và `_importDocx` gọi
+`TextProvider.loadTextFile` → `TextSourceLoader.docxToPlainText` → đường **thứ
+ba**. Ba đường này đều có thể phình bộ nhớ trước khi kịp từ chối.
+
+### 13.2 Đã sửa bằng gì
+| Lớp | File | Cơ chế |
+|---|---|---|
+| Soi bảng mục lục ZIP **trước khi giải nén** | **mới** `lib/core/files/zip_safety_guard.dart` | Đọc End of Central Directory + Central Directory: số mục, kích thước nén/khai báo từng mục, tổng, tỉ lệ nén. **Không giải nén byte nào**, không cấp phát theo số khai báo |
+| Giải nén **có trần cứng** (chặn giữa dòng) | cùng tệp — `ZipSafetyGuard.cappedInflate` | `ZLibDecoder(...).startChunkedConversion` vào sink có trần: chạm trần là ném và dừng, bỏ dữ liệu đã nhận |
+| Parser | `docx_rich_parser.dart` | Gọi guard **trước** `ZipDecoder`; từ chối bằng `DocxIssue.tooLarge` (bảng mục lục hỏng → `corrupt`) |
+| Đường văn bản thuần | `text_source_loader.dart` (`docxToPlainText`) | Cùng guard + `cappedInflate` cho mọi lần inflate ⇒ `TextProvider.loadTextFile` (đường thứ ba của `_importDocx`) cũng bị chặn |
+| Bỏ lần giải nén thứ hai trong `parse` | `docx_rich_parser.dart` | `plainText` dựng từ `docxXmlToPlainText(mainXml)` — hàm chuỗi thuần, **không chạm ZIP** (trước đây mở ZIP lần nữa) |
+| Ảnh | `docx_rich_parser.dart` | Kiểm `f.size` khai báo **trước** khi lấy `f.content`; trần số ảnh `maxImages = 2000` |
+
+### 13.3 Trần thực tế (đây là con số, không phải "an toàn" chung chung)
+| Trần | Giá trị | Ghi chú |
+|---|---|---|
+| Tệp trên đĩa (đã nén) | 80 MiB | `maxFileBytes` |
+| Số mục trong gói | 20.000 | `maxEntries` |
+| Một phần sau giải nén | 64 MiB | `maxPartUncompressedBytes` / `maxDocumentXmlBytes` |
+| Tổng sau giải nén (mọi phần) | 128 MiB | `maxTotalUncompressedBytes` |
+| Tỉ lệ nén một mục | 200× | bom ZIP thường ≥ 1000× |
+| Tỉ lệ nén cả gói | 100× | |
+| Một ảnh | 32 MiB | |
+| Số ảnh | 2.000 | |
+| Trần cứng khi inflate | 64 MiB/phần | áp dụng cả khi số khai báo bị giả mạo |
+
+### 13.4 Bằng chứng (CI)
+`test/docx_reader/docx_zip_safety_test.dart`:
+- Gói bình thường → `ok` (không chặn nhầm), vẫn đọc ra chữ ở **cả** đường parser và đường `TextSourceLoader`.
+- **Kích thước giả mạo 1 GiB** trong Central Directory → `tooLarge` ngay; `parse` ném `tooLarge` trong **< 1,5 s** (nếu có giải nén 1 GiB thì phép đo này không thể đạt) ⇒ chứng minh từ chối **trước khi cấp phát**.
+- Phần phụ khai báo 100 MiB (`word/styles.xml`) → `tooLarge`.
+- Khai báo 20.001 mục trong EOCD → `tooLarge`.
+- **Bom nén thật** (8 MiB chữ lặp, gói trên đĩa < 200 KB, tỉ lệ ~1000×) → bị chặn ở guard; `TextSourceLoader.docxToPlainText` trả `null`.
+- Màn đọc mở tệp bom → hiện **"Tệp Word quá lớn để mở an toàn."**, không trắng màn hình, không treo (widget test có `Timeout(2')`).
+
+### 13.5 Giới hạn của cách sửa này (không tuyên bố quá)
+- Kích thước khai báo **có thể bị giả mạo**: nếu kẻ xấu khai nhỏ mà dữ liệu thật lớn, guard không thấy — nhưng lần giải nén vẫn đi qua `cappedInflate` (trần cứng 64 MiB/phần) nên **không phình quá trần**, chỉ bị từ chối.
+- **ZIP64** (kích thước > 4 GiB) và ZIP streaming không có Central Directory → guard trả `unverified`; `.docx` thật trong phạm vi app không dùng hai dạng này, và bộ giải nén vẫn bị chặn cứng.
+- Trần là hằng số trong mã; chưa có cấu hình theo thiết bị (máy RAM thấp vẫn có thể chậm với tài liệu 60–80 MiB dù không vượt trần).
+- **Chưa đo RAM thật trên Android** cho các ca này (sandbox không có thiết bị): bằng chứng hiện có là *từ chối trước khi cấp phát* + thời gian chạy, không phải số đo RSS.
+

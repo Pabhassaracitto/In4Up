@@ -271,3 +271,113 @@ List<int> encryptedOleDoc() {
     ...List<int>.filled(64, 0),
   ];
 }
+
+// ── Fixture tấn công/bất thường cho bộ chặn ZIP (HUB 25/12) ────
+//
+// Ba nhóm dưới đây KHÔNG phải tài liệu hợp lệ về nội dung — chúng dựng đúng
+// hình dạng tệp để kiểm bộ chặn *trước khi giải nén* và bộ giải nén *có trần*.
+
+/// **Bom nén thật**: một `word/document.xml` gồm toàn byte lặp, nén cực cao.
+///
+/// `megabytes = 8` ⇒ gói vài chục KB nhưng giải nén 8 MiB (tỉ lệ ~1000×),
+/// vượt trần tỉ lệ 200× của `ZipSafetyGuard` ⇒ phải bị từ chối TRƯỚC khi
+/// giải nén, không cấp phát 8 MiB.
+List<int> zipBombDocx({int megabytes = 8}) {
+  final filler = String.fromCharCodes(
+    List<int>.filled(megabytes * 1024 * 1024, 0x41),
+  );
+  final xml = wrapDocument('<w:p><w:r><w:t>$filler</w:t></w:r></w:p>');
+  final archive = Archive();
+  final xmlBytes = utf8.encode(xml);
+  archive.addFile(
+    ArchiveFile('word/document.xml', xmlBytes.length, xmlBytes),
+  );
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null) throw StateError('fixture-zip-failed');
+  return encoded;
+}
+
+/// Vị trí (offset) của một mục trong Central Directory; `-1` nếu không thấy.
+int _cdEntryOffset(List<int> bytes, String entryName) {
+  int u16(int i) => bytes[i] | (bytes[i + 1] << 8);
+  int u32(int i) =>
+      bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24);
+
+  var eocd = -1;
+  for (var i = bytes.length - 22; i >= 0 && i > bytes.length - 22 - 0xFFFF; i--) {
+    if (bytes[i] == 0x50 &&
+        bytes[i + 1] == 0x4B &&
+        bytes[i + 2] == 0x05 &&
+        bytes[i + 3] == 0x06) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return -1;
+  final cdOffset = u32(eocd + 16);
+  var pos = cdOffset;
+  while (pos + 46 <= bytes.length) {
+    if (bytes[pos] != 0x50 || bytes[pos + 1] != 0x4B) break;
+    final nameLen = u16(pos + 28);
+    final extraLen = u16(pos + 30);
+    final commentLen = u16(pos + 32);
+    final name = utf8.decode(
+      bytes.sublist(pos + 46, pos + 46 + nameLen),
+      allowMalformed: true,
+    );
+    if (name == entryName) return pos;
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return -1;
+}
+
+void _putU32(List<int> bytes, int offset, int value) {
+  bytes[offset] = value & 0xFF;
+  bytes[offset + 1] = (value >> 8) & 0xFF;
+  bytes[offset + 2] = (value >> 16) & 0xFF;
+  bytes[offset + 3] = (value >> 24) & 0xFF;
+}
+
+/// Gói hợp lệ nhưng **kích thước khai báo bị giả mạo** ở Central Directory.
+///
+/// Đây là ca HUB nêu: "kích thước giả mạo" — bộ chặn phải bắt được từ bảng mục
+/// lục, trước khi giải nén, và không được cấp phát theo con số khai báo.
+List<int> fakeDeclaredSizeDocx({
+  String entry = 'word/document.xml',
+  int declaredUncompressed = 1024 * 1024 * 1024,
+}) {
+  final bytes = List<int>.from(vietnameseRichDocx());
+  final pos = _cdEntryOffset(bytes, entry);
+  if (pos < 0) throw StateError('fixture: không thấy mục $entry');
+  _putU32(bytes, pos + 24, declaredUncompressed);
+  return bytes;
+}
+
+/// Gói khai báo **số mục khổng lồ** trong End of Central Directory.
+List<int> fakeEntryCountDocx({int declaredEntries = 20001}) {
+  final bytes = List<int>.from(vietnameseRichDocx());
+  var eocd = -1;
+  for (var i = bytes.length - 22; i >= 0; i--) {
+    if (bytes[i] == 0x50 &&
+        bytes[i + 1] == 0x4B &&
+        bytes[i + 2] == 0x05 &&
+        bytes[i + 3] == 0x06) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw StateError('fixture: không thấy EOCD');
+  bytes[eocd + 8] = declaredEntries & 0xFF;
+  bytes[eocd + 9] = (declaredEntries >> 8) & 0xFF;
+  bytes[eocd + 10] = declaredEntries & 0xFF;
+  bytes[eocd + 11] = (declaredEntries >> 8) & 0xFF;
+  return bytes;
+}
+
+/// Gói có **phần phụ khai báo cực lớn** (`word/styles.xml`).
+List<int> hugeAuxPartDocx({int declaredUncompressed = 100 * 1024 * 1024}) {
+  return fakeDeclaredSizeDocx(
+    entry: 'word/styles.xml',
+    declaredUncompressed: declaredUncompressed,
+  );
+}

@@ -1279,7 +1279,8 @@ jobs:
           files=""
           for f in test/docx_reader/docx_rich_parser_test.dart \
                    test/docx_reader/docx_writer_test.dart \
-                   test/docx_reader/docx_open_flow_test.dart; do
+                   test/docx_reader/docx_open_flow_test.dart \
+                   test/docx_reader/docx_zip_safety_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

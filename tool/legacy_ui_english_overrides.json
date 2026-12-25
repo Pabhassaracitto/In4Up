@@ -4644,5 +4644,18 @@
   "Xem văn bản thuần": "View plain text",
   "Xem gần nguyên bản": "View near-original layout",
   "Tệp này không có chữ để tra — chuyển sang chế độ gần nguyên bản để xem ảnh.": "This file has no text to look up — switch to near-original layout to see images.",
-  "Tệp này không có văn bản để tra trong chế độ văn bản.": "This file has no text to look up in text mode."
+  "Tệp này không có văn bản để tra trong chế độ văn bản.": "This file has no text to look up in text mode.",
+  "Theo khoảng": "By interval",
+  "Sẽ lặp theo câu": "Will repeat by sentence",
+  "Sẽ lặp theo khoảng": "Will repeat by interval",
+  "Sẽ lặp theo khoảng — chưa có lời đồng bộ hợp lệ": "Will repeat by interval — no valid synced lyrics yet",
+  "Theo câu: chưa có lời đồng bộ hợp lệ trên bài này": "By sentence: this track has no valid synced lyrics",
+  "Đã ở câu cuối của bài": "Already at the last sentence of this track",
+  "Đã chạm cuối bài": "Reached the end of this track",
+  "Vùng A–B chưa hợp lệ": "The A–B region is not valid yet",
+  "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo câu.": "Synced lyrics are now available — the next repeat tap will follow sentences.",
+  "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo khoảng.": "Synced lyrics are now available — the next repeat tap will follow the interval.",
+  "Đã có lời đồng bộ — vùng hiện tại đang ở câu cuối nhận diện được.": "Synced lyrics are now available — the current region is in the last recognized sentence.",
+  "Sẽ lặp theo khoảng — mốc câu chưa đủ tin cậy trên bài này": "Will repeat by interval — sentence markers are not reliable enough on this track",
+  "Theo câu: mốc câu chưa đủ tin cậy trên bài này": "By sentence: sentence markers are not reliable enough on this track"
 }

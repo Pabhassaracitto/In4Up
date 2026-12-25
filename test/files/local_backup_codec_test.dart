@@ -744,7 +744,6 @@ void _restoreTests() {
                 'id': 'word-9',
                 'word': 'UNIQUE_WORD_MARKER_XYZ',
                 'meaning': 'UNIQUE_MEANING_MARKER_ABC',
-                'api_key': secret,
               }),
             },
           },

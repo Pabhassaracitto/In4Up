@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:in4up/models/cabin_source_anchor.dart';
 import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/models/word_entry.dart';
+import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 
 import '../models/cabin_session.dart';
@@ -67,10 +68,14 @@ class CabinVocabBridge {
   /// Reuse the provider's additive, non-rating save path. Existing definitions,
   /// IPA, examples and the three independent skill histories remain intact.
   WordEntry save({required VocabularyProvider provider, required CabinVocabCapture capture,
-      String meaning = '', String phonetic = '', String example = '', String? canonicalText}) {
+      String meaning = '', String phonetic = '', String example = '', String? canonicalText,
+      VocabularyType? forceType, bool applyTypeToExisting = false,
+      bool forceIndependent = false}) {
     if (provider.isLoading) throw StateError('Vocabulary is still loading');
     final word = provider.addWithAutoClassify(text: capture.text, canonicalText: canonicalText,
         meaning: meaning.trim(), phonetic: phonetic.trim().isEmpty ? null : phonetic.trim(),
+        forceType: forceType, applyTypeToExisting: applyTypeToExisting,
+        forceIndependent: forceIndependent,
         context: capture.context, language: capture.language);
     if ((word.example ?? '').trim().isEmpty && example.trim().isNotEmpty) {
       provider.updateWord(word.id, example: example.trim());

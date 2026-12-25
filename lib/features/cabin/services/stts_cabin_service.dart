@@ -287,6 +287,7 @@ class SttsCabinService extends ChangeNotifier {
   CabinAudioSource get audioSource => _audioSource;
   bool get systemOverlay => _systemOverlay;
   bool get isStartingSystemAudio => _systemStarting;
+  bool get isStarting => _starting || _systemStarting;
   bool get supportsSystemAudio => !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
        defaultTargetPlatform == TargetPlatform.windows);
@@ -927,6 +928,7 @@ class SttsCabinService extends ChangeNotifier {
   Future<bool> _tryStartSystemEngine() async {
     if (_starting) return false;
     _starting = true;
+    notifyListeners();
     try {
       final sttLocale = _mapToSttLocale(sourceLanguage);
       bool started = false;
@@ -964,6 +966,7 @@ class SttsCabinService extends ChangeNotifier {
       return started;
     } finally {
       _starting = false;
+      notifyListeners();
     }
   }
 

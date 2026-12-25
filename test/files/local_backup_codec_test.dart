@@ -753,7 +753,7 @@ void _restoreTests() {
         ),
       );
       // Giả lập crash ngay sau khi ghi journal pending, trước khi put xong.
-      await journal.start(ticket.items);
+      await LocalRestoreJournal(journal).start(ticket.items);
       final raw = await File('${tempDir.path}/in4up_restore_journal.json')
           .readAsString();
       expect(raw, contains('"fingerprint"'));
@@ -780,7 +780,7 @@ void _restoreTests() {
       expect(recovery.state, LocalRestoreJournalState.ioError);
       expect(recovery.canApplyNewRestore, isFalse);
       final b1 = await s1.applyConfirmation(
-        const LocalRestoreConfirmation(
+        LocalRestoreConfirmation(
           items: [], skippedConflicts: 0, skippedIdentical: 0,
           createdAt: DateTime.utc(2026),
         ),

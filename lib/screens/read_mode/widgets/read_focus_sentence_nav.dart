@@ -100,36 +100,36 @@ class _FocusNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     final accent = TabPalette.read.color;
-    return SizedBox(
-      height: readFocusNavButtonSize,
-      child: TextButton.icon(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          // Viền + nền nhạt: nút phụ, KHÔNG tranh màu với dòng đang đọc.
-          backgroundColor: accent.withValues(alpha: enabled ? 0.10 : 0.04),
-          foregroundColor: enabled
-              ? accent
-              : accent.withValues(alpha: 0.35),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: accent.withValues(alpha: enabled ? 0.30 : 0.12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth : readFocusMinTouchTarget;
+        return SizedBox(
+          width: width, height: readFocusNavButtonSize,
+          child: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              backgroundColor: accent.withValues(alpha: enabled ? 0.10 : 0.04),
+              foregroundColor: enabled ? accent : accent.withValues(alpha: 0.35),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: accent.withValues(alpha: enabled ? 0.30 : 0.12)),
+              ),
+              minimumSize: const Size(readFocusMinTouchTarget, readFocusNavButtonSize),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 22), const SizedBox(width: 6),
+                Expanded(child: Text(
+                  label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                )),
+              ],
             ),
           ),
-          minimumSize: const Size(
-            readFocusMinTouchTarget,
-            readFocusNavButtonSize,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-        ),
-        icon: Icon(icon, size: 22),
-        label: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
-      ),
+        );
+      },
     );
   }
 }

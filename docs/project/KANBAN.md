@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**340 card** — 🔨 **120** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**342 card** — 🔨 **120** đang làm · 📋 **61** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **105** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (105) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -240,8 +240,10 @@ Cờ ⏳ **105** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (59)
+### 📋 Đề xuất (chưa nhận) (61)
 
+- **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
+- **VIENEU-VOICE-INFO-001** — Thông tin giới tính, miền và phong cách để chọn giọng đọc
 - **SHERPA-CLONE-001** — Thẩm định clone giọng sherpa-onnx ZipVoice trên Android
 - **TTS-MP3-EXPORT-001** — Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp
 - **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
@@ -324,6 +326,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 📋 proposed — chờ nhận THU-46; WP0 Go/No-Go | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) |
+| VIENEU-VOICE-INFO-001 | Thông tin giới tính, miền và phong cách để chọn giọng đọc | 📋 proposed — chờ nhận THU-45; thử qua beta | [THU-45](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) |
 | SHERPA-CLONE-001 | Thẩm định clone giọng sherpa-onnx ZipVoice trên Android | 📋 proposed — chờ nhận THU-44; WP0 Go/No-Go | [THU-44](../Bangiao/THU-44-SHERPA-CLONE-001.md) |
 | TTS-MP3-EXPORT-001 | Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp | 📋 proposed — chờ nhận THU-43; thử qua beta | [THU-43](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) |
 | WORD-READ-EXPORT-001 | Đọc Word gần nguyên bản và xuất Word | 📋 proposed — chờ nhận THU-42; sau sửa lỗi | [THU-42](../Bangiao/THU-42-WORD-READ-EXPORT-001.md) |

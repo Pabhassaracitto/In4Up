@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/utils/system_insets.dart';
 
 /// Khung nhìn PDF luôn giữ `viewer` ở đúng một nhánh của tree. Bật/tắt panel
 /// chỉ đẩy một lớp phủ trượt vào/ra bên phải, tránh unmount `PdfViewer` rồi
@@ -41,7 +42,10 @@ class PdfReaderViewportShell extends StatelessWidget {
               duration: animationDuration,
               curve: animationCurve,
               top: 0,
-              bottom: 0,
+              // SAFE-EDGE-001: panel từ vựng/ghi chú neo đáy phải chừa thanh
+              // điều hướng hệ thống — route PDF không có bottom nav của shell,
+              // nên `bottom: 0` khiến hàng nút cuối nằm sau gesture bar.
+              bottom: systemBottomInset(context),
               right: showSidePanel ? 0 : -panelWidth,
               width: panelWidth,
               child: IgnorePointer(

@@ -8,6 +8,7 @@ import 'package:in4up_core/vocab_level_difficulty.dart';
 
 import '../../../models/vocab_context.dart';
 import '../../../models/word_entry.dart';
+import '../../../models/vocabulary_type.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../dictionary/services/dict_text_cleaner.dart';
 import '../../dictionary/widgets/dict_definition_view.dart';
@@ -1085,17 +1086,25 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
       phonetic: _phonetic ?? '',
       example: sourceContext,
       sourceContext: sourceContext,
+      initialType: provider.resolveSurfaceForm(widget.word)?.vocabType,
     );
     if (details == null || !mounted) return;
 
     final entry = provider.addWithAutoClassify(
       text: widget.word,
       canonicalText: details.canonicalText,
+      forceType: details.type,
+      applyTypeToExisting: details.applyTypeToExisting,
+      forceIndependent: details.type != VocabularyType.word,
       meaning: details.meaning,
       phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
       phoneticSource: details.phonetic.trim().isEmpty ? null : 'user',
       context: _context,
     );
+    // VOCAB-IMG-002: lưu ảnh người dùng chọn trong sheet (xem Cabin).
+    if ((details.imageUrl ?? '').isNotEmpty) {
+      provider.updateImageUrl(entry.id, details.imageUrl);
+    }
     if (details.example.trim().isNotEmpty &&
         (entry.example ?? '').trim().isEmpty) {
       provider.updateWord(entry.id, example: details.example.trim());
@@ -1206,9 +1215,14 @@ class _QuickSaveButton extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+            Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
           ],
         ),
       ),
@@ -1296,9 +1310,14 @@ class _ActionBtn extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 16),
             const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+            Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
           ],
         ),
       ),

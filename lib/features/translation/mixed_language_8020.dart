@@ -176,11 +176,17 @@ const List<List<String>> _reliablePairs = <List<String>>[
 /// Độ dài cụm dài nhất trong [_reliablePairs] (số token VI).
 const int _maxPhraseTokens = 2;
 
-/// Chuẩn hoá từ Anh về dạng gốc (bỏ -s/-es/-ed/-ing/-ly/-er/-est) để
-/// so sánh tương đương nghĩa («answered» ≡ «answer», «correctly» ≡ «correct»).
+/// Chuẩn hoá từ Anh về dạng gốc (bỏ -s/-es/-ed/-ing/-ly) để so sánh
+/// tương đương nghĩa («answered» ≡ «answer», «correctly» ≡ «correct»).
+///
+/// KHÔNG có quy tắc -er/-est: quy tắc đó sẽ làm sai nghĩa và phá vỡ
+/// chính sách cặp từ — «answer»→«answ», «water»→«wat», «teacher»→
+/// «teach» (trùng với «dạy»). Chỉ bỏ quy tắc có hại, giữ các quy tắc
+/// an toàn cho các dạng thường gặp trong từ điển cặp.
 String _stemEn(String word) {
   var s = word.toLowerCase();
   if (s.endsWith('ies') && s.length > 4) return '${s.substring(0, s.length - 3)}y';
+  if (s.endsWith('ied') && s.length > 4) return '${s.substring(0, s.length - 3)}y';
   if (s.endsWith('es') && s.length > 3) return s.substring(0, s.length - 2);
   if (s.endsWith('s') && !s.endsWith('ss') && s.length > 2) {
     return s.substring(0, s.length - 1);
@@ -188,8 +194,6 @@ String _stemEn(String word) {
   if (s.endsWith('ed') && s.length > 4) return s.substring(0, s.length - 2);
   if (s.endsWith('ing') && s.length > 5) return s.substring(0, s.length - 3);
   if (s.endsWith('ly') && s.length > 4) return s.substring(0, s.length - 2);
-  if (s.endsWith('er') && s.length > 4) return s.substring(0, s.length - 2);
-  if (s.endsWith('est') && s.length > 5) return s.substring(0, s.length - 3);
   return s;
 }
 
@@ -235,18 +239,21 @@ List<String> _selectKeywords(
 
 /// Xác định các cặp tương ứng ĐÁNG TIN CẬY giữa nền và ngôn ngữ mới.
 ///
-/// Quay lặp các token nền; tại mỗi vị trí thử khớp cụm dài nhất trước
-/// (theo [_reliablePairs]). Chỉ tạo cặp khi:
-///   * cụm nền có tương đương trong bảng VI↔Anh, và
-///   * tương đương đó CÓ MẶT trong ngôn ngữ mới (theo dạng gốc đã
-///     chuẩn hoá — «answered» tính là «answer»).
-/// Không khớp ⇒ bỏ qua (giữ nguyên nền), không đoán theo vị trí.
-/// Còn lại — cụm nền là tiếng Anh và tìm được cụm Việt tương đương
-/// liên tiếp trong ngôn ngữ mới (hướng ngược).
+/// ALIGNMENT THEO VỊ TÍCH (monotonic, không lùi): hai con trỏ — [i] trên
+/// nền, [j] trên ngôn ngữ mới — chỉ TIÊN MẠO. Tại mỗi vị trí nền thử
+/// khớp cụm dài nhất trước (theo [_reliablePairs]); tương đương phải
+/// xuất hiện trong ngôn ngữ mới TẠI VỊ TÍCH j HOẶC SAU j — không tìm
+/// tuỳ ý ở vị trí bất kỳ (tránh thay chức từ/sai vị trí làm sai nghĩa,
+/// ví dụ «must» bị thay bằng «hỏi» chỉ vì «hỏi» có mặt đâu đó trong
+/// bản dịch). Không khớp ⇒ bỏ qua (giữ nguyên nền), không đoán theo
+/// vị trí.
+///
+/// Hướng VI nền: cụm nền là VI, tìm EN trong ngôn ngữ mới. Hướng EN
+/// nền: token nền là EN, tìm cụm VI tương đương liên tiếp trong ngôn
+/// ngữ mới (hướng ngược).
 List<_ReliablePair> _findReliablePairs(
   List<String> backgroundTokens,
   List<String> insertTokens,
-  Set<String> insertBases,
 ) {
   // Bảng ánh xạ: cụm VI (normalized) → các dạng gốc EN.
   final viToEn = <String, Set<String>>{};
@@ -261,10 +268,14 @@ List<_ReliablePair> _findReliablePairs(
 
   final lowerInsert = insertTokens.map((t) => t.toLowerCase()).toList();
   final pairs = <_ReliablePair>[];
-  var i = 0;
-  while (i < backgroundTokens.length) {
+
+  // Con trỏ ngôn ngữ mới: chỉ TIÊN MẠO, không lùi — đảm bảo các cặp
+  // được giữ theo thứ tự xuất hiện trong cả nền lẫn ngôn ngữ mới.
+  var j = 0;
+  for (var i = 0; i < backgroundTokens.length; i++) {
     var matched = false;
-    // Dài nhất trước: cụm đa âm tiết («câu hỏi», «trả lời»).
+
+    // Hướng VI nền: cụm dài nhất trước («câu hỏi», «trả lời»).
     for (var len = _maxPhraseTokens; len >= 1; len--) {
       if (i + len > backgroundTokens.length) continue;
       final seg = backgroundTokens
@@ -272,58 +283,56 @@ List<_ReliablePair> _findReliablePairs(
           .map((t) => t.toLowerCase())
           .join(' ');
 
-      // Hướng VI nền: cụm nền là VI, tìm EN trong ngôn ngữ mới.
       final enEqs = viToEn[seg];
-      if (enEqs != null) {
-        final hit =
-            insertBases.firstWhere((b) => enEqs.contains(b), orElse: () => '');
-        if (hit.isNotEmpty) {
-          // Lấy chính tả gốc của từ mới (ví dụ «answered» giữ nguyên).
-          final original = insertTokens.firstWhere(
-            (t) => _stemEn(t) == hit,
-            orElse: () => hit,
-          );
-          pairs.add(_ReliablePair(i, i + len, original));
-          i += len;
+      if (enEqs == null) continue;
+
+      // Tương đương EN phải xuất hiện tại/sau j — không tìm tuỳ ý.
+      for (var k = j; k < insertTokens.length; k++) {
+        if (enEqs.contains(_stemEn(insertTokens[k].toLowerCase()))) {
+          pairs.add(_ReliablePair(i, i + len, insertTokens[k]));
+          j = k + 1;
+          i += len - 1; // for-loop i++ ⇒ nhảy hết cụm nền.
           matched = true;
           break;
         }
       }
+      if (matched) break;
+    }
+    if (matched) continue;
 
-      // Hướng EN nền: token nền là EN (chỉ xét len == 1), tìm cụm VI
-      // tương đương liên tiếp trong ngôn ngữ mới.
-      if (len == 1) {
-        final enBase = _stemEn(backgroundTokens[i]);
-        final viEqs = enToVi[enBase];
-        if (viEqs != null) {
-          for (final viPhrase in viEqs) {
-            final viTokens = viPhrase.split(' ');
-            if (viTokens.length > lowerInsert.length) continue;
-            outer:
-            for (var k = 0; k + viTokens.length <= lowerInsert.length; k++) {
-              var ok = true;
-              for (var m = 0; m < viTokens.length; m++) {
-                if (lowerInsert[k + m] != viTokens[m]) {
-                  ok = false;
-                  break;
-                }
-              }
-              if (ok) {
-                final original = insertTokens
-                    .sublist(k, k + viTokens.length)
-                    .join(' ');
-                pairs.add(_ReliablePair(i, i + 1, original));
-                i += 1;
-                matched = true;
-                break outer;
-              }
+    // Hướng EN nền: token nền là EN (chỉ xét len == 1), tìm cụm VI
+    // tương đương liên tiếp trong ngôn ngữ mới tại/sau j (dài nhất trước).
+    final enBase = _stemEn(backgroundTokens[i].toLowerCase());
+    final viEqs = enToVi[enBase];
+    if (viEqs != null) {
+      final viPhrases = viEqs.toList()..sort((a, b) => b.length - a.length);
+      for (final viPhrase in viPhrases) {
+        final viTokens = viPhrase.split(' ');
+        if (viTokens.length > insertTokens.length - j) continue;
+        for (var k = j; k + viTokens.length <= insertTokens.length; k++) {
+          var ok = true;
+          for (var m = 0; m < viTokens.length; m++) {
+            if (lowerInsert[k + m] != viTokens[m]) {
+              ok = false;
+              break;
             }
           }
-          if (matched) break;
+          if (ok) {
+            final original = insertTokens
+                .sublist(k, k + viTokens.length)
+                .join(' ');
+            pairs.add(_ReliablePair(i, i + 1, original));
+            j = k + viTokens.length;
+            matched = true;
+            break;
+          }
         }
+        if (matched) break;
       }
     }
-    if (!matched) i += 1;
+
+    // Không khớp: j KHÔNG tiến (từ ngôn ngữ mới tại j có thể tương
+    // ứng với token nền khác chưa xét) — chỉ i tiến.
   }
   return pairs;
 }
@@ -377,19 +386,12 @@ MixedLanguage8020Result buildMixed8020(
       backgroundWords.map((w) => w.toLowerCase()).toSet();
 
   final keywords = _selectKeywords(inserted, backgroundWordsLower);
-  if (keywords.isEmpty) {
-    return MixedLanguage8020Result(text: background, keywords: const []);
-  }
-
-  // Số từ cần chèn: nền × ratio/(1−ratio) ⇒ tổng = nền + chèn đạt đúng
-  // tỷ lệ. Ví dụ nền 20 từ ⇒ 5 từ chèn (25% nền, 20% tổng).
-  final targetCount = (backgroundWords.length * ratioClamped /
-          (1 - ratioClamped))
-      .round()
-      .clamp(1, keywords.length.clamp(1, maxKeywords));
 
   // Chế độ THAY THẾ: chỉ thay khi có cặp tương ứng ĐÁNG TIN CẬY (từ
   // điển cặp từ), không đoán theo vị trí; không chắc ⇒ giữ nguyên nền.
+  // REPLACE dùng TOÀN BỘ token ngôn ngữ mới (không qua lọc trợ từ) —
+  // tương đương đáng tin cậy có thể là từ được từ điển cặp chuẩn
+  // thừa nhận («cần»↔«must»), lọc trợ từ sẽ bỏ sót cặp đúng nghĩa.
   if (replace) {
     final bgTokens = <String>[];
     final bgMatches = <Match>[];
@@ -405,10 +407,8 @@ MixedLanguage8020Result buildMixed8020(
     for (final match in _word.allMatches(inserted)) {
       insTokens.add(match.group(0)!);
     }
-    final insertBases =
-        keywords.map((w) => _stemEn(w)).toSet();
 
-    final pairs = _findReliablePairs(bgTokens, insTokens, insertBases);
+    final pairs = _findReliablePairs(bgTokens, insTokens);
     if (pairs.isEmpty) {
       // Không xác định được tương ứng đáng tin cậy ⇒ giữ nguyên nền.
       return MixedLanguage8020Result(text: background, keywords: const []);
@@ -467,6 +467,19 @@ MixedLanguage8020Result buildMixed8020(
     );
   }
 
+  // CHÈN: không có từ khóa đáng chèn ⇒ trả nguyên nền (không chèn bậy
+  // trợ từ hay từ đã quen thuộc).
+  if (keywords.isEmpty) {
+    return MixedLanguage8020Result(text: background, keywords: const []);
+  }
+
+  // Số từ cần chèn: nền × ratio/(1−ratio) ⇒ tổng = nền + chèn đạt đúng
+  // tỷ lệ. Ví dụ nền 20 từ ⇒ 5 từ chèn (25% nền, 20% tổng).
+  final targetCount = (backgroundWords.length * ratioClamped /
+          (1 - ratioClamped))
+      .round()
+      .clamp(1, keywords.length.clamp(1, maxKeywords));
+
   // Điểm chèn: cuối mỗi từ của nền (tránh vị trí đầu tiên khi chèn nhiều —
   // ngữ cảnh quen phải đi trước cái xa lạ).
   final anchors = <int>[];
@@ -504,8 +517,11 @@ MixedLanguage8020Result buildMixed8020(
     }
     buffer.write(background.substring(base, anchor));
     final keyword = keywords[i % keywords.length];
+    // Khoảng trắng chèn nằm NGOẠI span — span chỉ bao phủ từ khóa
+    // (highlight không dính khoảng trắng, substring(span) == từ khóa).
+    buffer.write(' ');
     final start = buffer.length;
-    buffer.write(' $keyword');
+    buffer.write(keyword);
     spans.add(MixedKeywordSpan(
       start: start,
       end: buffer.length,

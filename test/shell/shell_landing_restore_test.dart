@@ -227,6 +227,19 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('shell_landing_');
     Hive.init(tempDir.path);
     await Hive.openBox<dynamic>('settings');
+    // Mồi hàng ghi của Hive NGAY tại đây (vùng THẬT của setUpAll): vòng lặp
+    // ghi của Hive khởi tạo ở lần ghi đầu tiên và neo vào zone của lần ghi
+    // đó. Nếu lần ghi đầu tiên là `put` trong thân `testWidgets` (fake zone),
+    // completer của nó bị bỏ rơi khi FakeAsync của ca kết thúc — mọi lần ghi
+    // xếp sau đều chờ một future không bao giờ hoàn tất. Đo được: chuỗi
+    // `_persistLandingTab` kẹt ở lượt ghi thứ hai (ca bấm nhanh giữ nguyên
+    // `listen`, run 51773693756) và `clear()` ở setUp không áp vào map.
+    // Ghi-rồi-xoá một khoá thử ở đây neo vòng ghi vào vùng thật; các future
+    // ghi tạo từ fake zone sau này hoàn tất vào hàng đợi của fake zone và
+    // được `pump`/`settleRealIo` xả bình thường.
+    final primer = Hive.box<dynamic>('settings');
+    await primer.put(_kLandingKey, 'home');
+    await primer.delete(_kLandingKey);
   });
 
   setUp(() {
@@ -607,6 +620,9 @@ void main() {
   group('SHELL-LANDING-001 — lưu và khôi phục tab', () {
     testWidgets('chọn tab Đọc ⇒ lưu `read` (không phải lưu `home`)',
         (tester) async {
+      // Seed tường minh điểm khởi đầu Home thay vì dựa vào `clear()` ở setUp
+      // (clear của Hive xếp sau hàng ghi — xem chú thích ở setUpAll).
+      await setStoredTab(tester, 'home');
       await pumpShell(tester);
       final labels = shellLabels(tester);
 
@@ -904,6 +920,7 @@ void main() {
   // ───────────────────────────────────────────────────────────────────────
   group('SHELL-LANDING-001 — ghi preference an toàn', () {
     testWidgets('bấm nhanh nhiều tab ⇒ lưu giá trị MỚI NHẤT', (tester) async {
+      await setStoredTab(tester, 'home');
       await pumpShell(tester);
       final labels = shellLabels(tester);
 
@@ -927,6 +944,7 @@ void main() {
 
     testWidgets('dispose ngay sau khi chạm tab ⇒ không lỗi, vẫn lưu',
         (tester) async {
+      await setStoredTab(tester, 'home');
       await pumpShell(tester);
       final labels = shellLabels(tester);
 

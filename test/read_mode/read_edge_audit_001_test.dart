@@ -37,7 +37,6 @@ import 'package:in4up/models/read_chrome_layout.dart';
 import 'package:in4up/models/word_analysis.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
-import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/screens/read_mode/read_mode_screen.dart';
 import 'package:in4up/screens/read_mode/controllers/read_mode_controller.dart';
 import 'package:in4up/screens/read_mode/models/playback_recipe.dart';
@@ -703,11 +702,9 @@ void registerReadEdgeAudit001Tests() {
       final text = _makeDocument(translationService);
       final playback = _Playback();
       final player = _Player();
-      final vocabulary = VocabularyProvider();
       addTearDown(() {
         playback.dispose();
         player.dispose();
-        vocabulary.dispose();
         text.dispose();
       });
 
@@ -718,9 +715,6 @@ void registerReadEdgeAudit001Tests() {
             ChangeNotifierProvider<TextProvider>.value(value: text),
             ChangeNotifierProvider<PlayerProvider>.value(value: player),
             ChangeNotifierProvider<PlaybackController>.value(value: playback),
-            ChangeNotifierProvider<VocabularyProvider>.value(
-              value: vocabulary,
-            ),
           ],
           child: ReadModeScreen(
             chromeLayout: layout,

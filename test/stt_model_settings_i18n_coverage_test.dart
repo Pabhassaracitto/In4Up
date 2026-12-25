@@ -53,6 +53,8 @@ void main() {
     final files = [
       File('lib/screens/settings/stt_model_settings_screen.dart'),
       File('lib/features/screen_translate/screen_translate_card.dart'),
+      // AI-MODEL-002: nhãn mới trong bảng chọn model local cũng thuộc rule #5.
+      File('lib/screens/ai_chat/ai_model_options_sheet.dart'),
     ].where((f) => f.existsSync()).toList();
     expect(files, isNotEmpty, reason: 'không tìm thấy file màn cài đặt model');
 

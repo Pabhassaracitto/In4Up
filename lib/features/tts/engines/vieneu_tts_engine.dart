@@ -23,6 +23,7 @@ import './tts_engine.dart';
 import '../tts_text_chunker.dart' show kVieneuTtsChunkChars;
 import '../vieneu_speed_stats.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
+import 'package:in4up_stt/tts/vieneu_sample_normalizer.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
@@ -74,6 +75,8 @@ class VieneuEngineProbe {
     this.variant,
     this.modelProblem,
     this.modelBytes = 0,
+    this.nativeIssue,
+    this.nativeIssueDetail,
   });
 
   /// `null` = đủ 3 mảnh, engine nạp được.
@@ -82,6 +85,15 @@ class VieneuEngineProbe {
   final VieneuModelVariant? variant;
   final VieneuModelFileProblem? modelProblem;
   final int modelBytes;
+
+  /// THƯ-32: khi [blocker] là do thư viện native không nạp được, đây là
+  /// lớp lỗi đã phân loại (thiếu file / phụ thuộc / kiến trúc / export) —
+  /// `null` ở các blocker khác hoặc khi dò chưa chạy.
+  final VieneuNativeLibraryIssue? nativeIssue;
+
+  /// Câu chi tiết thuần cho [nativeIssue] (hiển thị kèm nhãn "Lỗi:" —
+  /// cùng kênh với lỗi native nguyên văn, không qua khóa i18n).
+  final String? nativeIssueDetail;
 
   bool get ready => blocker == null;
 
@@ -281,6 +293,14 @@ class VieneuTtsEngine implements TtsEngine {
       variant: variant,
       modelProblem: report.problem,
       modelBytes: report.bytes,
+      // THƯ-32: đính kèm lớp lỗi nạp thư viện đã phân loại (nếu dò thất
+      // bại) — UI/log nói được thiếu file hay thiếu phụ thuộc hay sai kiến
+      // trúc thay vì mỗi thứ một câu chung.
+      nativeIssue:
+          nativeBundled ? null : VieneuTtsCore.nativeLibraryIssue,
+      nativeIssueDetail: nativeBundled
+          ? null
+          : VieneuTtsCore.nativeLibraryIssueDetail,
     );
   }
 
@@ -599,6 +619,10 @@ class VieneuTtsEngine implements TtsEngine {
         VieneuEngineBlocker.noNativeLibrary,
         engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
       );
+      // THƯ-32: giữ chi tiết đã phân loại (thiếu file / phụ thuộc / kiến
+      // trúc) — cùng kênh với lỗi native nguyên văn (`lastInitError`) để
+      // TtsService fallback, log và UI «Khởi tạo» nêu đúng nguyên nhân.
+      _lastInitError = VieneuTtsCore.nativeLibraryIssueDetail;
       return;
     }
 
@@ -676,7 +700,10 @@ class VieneuTtsEngine implements TtsEngine {
         _blockingReason = e.message;
       } else {
         final blocker = classifyVieneuNativeLoadError(_lastInitError!);
-        _blockingReason = vieneuEngineBlockerMessage(blocker);
+        _blockingReason = vieneuEngineBlockerMessage(
+          blocker,
+          engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
+        );
       }
     }
   }
@@ -698,19 +725,23 @@ class VieneuTtsEngine implements TtsEngine {
     final voiceDir = p.dirname(sample);
     final tempDir = Directory(p.join(voiceDir, '_encode_sample'));
     try {
-      await tempDir.create(recursive: true);
-      await File(sample).copy(p.join(tempDir.path, p.basename(sample)));
+      final prepared = await prepareAndWriteVieneuVoiceSamples(
+        samplePaths: <String>[sample],
+        targetSamplesDir: tempDir,
+      );
       final out = await _core.cloneVoice(
         voiceId: files.id,
         samplesDir: tempDir.path,
       );
       // cloneVoice writes codes under cloned_voices/<id>, not beside the
-      // imported sample. Keep a real WAV there for the speaker encoder after
-      // the temporary encoding folder is removed.
+      // imported sample. Keep the normalized 48 kHz mono WAV there so native
+      // synthesis and future speaker-encoder conditioning use clean audio.
       final originals = Directory(p.join(p.dirname(out), 'samples'));
       await originals.create(recursive: true);
-      final original = File(p.join(originals.path, 'sample.wav'));
-      if (!await original.exists()) await File(sample).copy(original.path);
+      final original = File(
+        p.join(originals.path, kVieneuNormalizedReferenceFileName),
+      );
+      await original.writeAsBytes(prepared.wavBytes, flush: true);
       final resolved = _voiceIndex[files.id];
       if (resolved != null) _voiceIndex[files.id] = resolved.withRefCodes(out);
       debugPrint('✅ VieNeu: đã mã hoá mẫu của giọng "${files.id}" → $out');

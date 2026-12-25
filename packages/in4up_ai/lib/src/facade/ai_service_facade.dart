@@ -637,16 +637,16 @@ class AiServiceFacade extends ChangeNotifier {
   }
 
   /// Nội dung user đưa vào prompt của RIÊNG lượt này = ngữ cảnh một lần (nếu
-  /// có) + câu hỏi, đã clip trong ngân sách. Lịch sử (`prior`) vẫn chỉ chứa
+  /// có) + câu hỏi, đã clip trong ngân sách ([maxChars], mặc định native).
+  /// Câu hỏi luôn được giữ; chỉ ngữ cảnh bị cắt (SARA-CHAT-AUDIT-001). Lịch sử (`prior`) vẫn chỉ chứa
   /// `text` thuần của các tin trước ⇒ ngữ cảnh một lần KHÔNG bị lặp lại ở các
   /// lượt sau (PSRC-264).
-  String _composeUserPrompt(_PendingChat item) {
-    final text = item.message.text.trim();
-    final contextText = (item.message.oneShotContext ?? '').trim();
-    final combined =
-        contextText.isEmpty ? text : '$contextText\n\nCâu hỏi: $text';
-    return _chatContext.clipQuestion(combined);
-  }
+  String _composeUserPrompt(_PendingChat item, {int? maxChars}) =>
+      _chatContext.composePrompt(
+        item.message.text,
+        item.message.oneShotContext ?? '',
+        maxChars: maxChars,
+      );
 
   /// Xử lý 1 tin bằng engine LOCAL (Gemma thật hoặc mock — giữ nguyên toàn bộ
   /// semantics AI-CHAT-01/02). Trả về:
@@ -858,7 +858,11 @@ class AiServiceFacade extends ChangeNotifier {
       final messages = <AiChatMessage>[
         const AiChatMessage('system', _remoteChatSystemPrompt),
         for (final m in history) AiChatMessage(m.role.name, m.text),
-        AiChatMessage('user', _composeUserPrompt(item)),
+        AiChatMessage(
+          'user',
+          _composeUserPrompt(item,
+              maxChars: _chatContext.maxRemotePromptChars),
+        ),
       ];
       await for (final chunk in remote.chatStream(
         messages: messages,

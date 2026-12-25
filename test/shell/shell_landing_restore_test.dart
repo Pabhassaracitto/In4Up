@@ -340,6 +340,13 @@ void main() {
   Future<void> closeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 20));
+    // Xả các Timer một lần (hint 900ms, SnackBar 4s...) còn sót sau khi cây bị
+    // tháo: không xả thì binding ném "A Timer is still pending even after the
+    // widget tree was disposed" ở invariant cuối ca (đo ở ca điều hướng shell,
+    // run 51768236876). Shell đã dispose nên các timer của nó đều đã cancel;
+    // phần còn lại là timer của messenger/hint phía trên route.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
     // `debugDefaultTargetPlatformOverride` phải trả lại TRƯỚC khi thân ca kết thúc:
     // `TestWidgetsFlutterBinding._verifyInvariants` chạy ngay sau thân ca (trước
     // tearDown) và ném "The value of a foundation debug variable was changed by the
@@ -396,6 +403,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 60));
     }
+    // CƯỚI VÒNG phải là lượt THẬT rồi mới pump: pump cuối của vòng lặp có thể
+    // mới KÍCH HOẠT chặng IO cuối (vd chuỗi ghi của `_persistLandingTab` ở ca
+    // bấm nhanh) — không có lượt thật sau đó thì IO ấy chưa hoàn tất khi ca
+    // kiểm tra (đo: Actual 'listen' thay vì 'home', run 51768236876).
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 60));
     await tester.pump(const Duration(milliseconds: 40));
   }
 

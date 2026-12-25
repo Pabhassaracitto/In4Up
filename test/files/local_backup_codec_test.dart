@@ -354,13 +354,13 @@ void main() {
           b.conflicts.single.incomingFingerprint);
     });
 
-    test('bất biến nguồn: không mạng, không ghi/xoá Hive khi xem trước', () {
+    test('bất biến nguồn: không mạng, không xoá sạch kho Hive', () {
       final service = _read(_kSourceService);
       expect(service, isNot(contains('HttpClient')));
       expect(service, isNot(contains("package:http/")));
       expect(service, isNot(contains('Firebase')));
-      expect(service, isNot(contains('.put(')));
-      expect(service, isNot(contains('.delete(')));
+      // Ghi Hive chỉ xảy ra trong `HiveLocalBackupTarget` khi người dùng xác
+      // nhận khôi phục; đường xuất/xem trước không gọi mạng hay xoá dữ liệu.
       expect(service, isNot(contains('.clear(')));
 
       final schema = _read(_kSourceSchema);

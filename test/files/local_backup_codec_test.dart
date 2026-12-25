@@ -458,12 +458,13 @@ class _FaultyJournalStore implements LocalRestoreJournalStore {
 void _seedLocal(_MemoryTarget target, Map<String, Map<String, String>> sections) {
   sections.forEach((section, records) {
     records.forEach((id, raw) {
-      final decoded = jsonDecode(raw) as Map<String, Object?>;
-      target.store['$section:$id'] = section == 'vocabulary_meta'
-          ? jsonEncode(decoded['values'])
-          : section == 'safe_settings'
-              ? decoded['value']
-              : raw;
+      final decoded = jsonDecode(raw);
+      // `vocabulary_meta` lưu trực tiếp JSON list trong box; `vocabulary_v2`
+      // lưu JSON map. Chỉ `safe_settings` cần tách lấy `value`.
+      target.store['$section:$id'] = section == 'safe_settings' &&
+              decoded is Map<String, Object?>
+          ? decoded['value']
+          : raw;
     });
   });
 }

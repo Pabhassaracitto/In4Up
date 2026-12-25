@@ -11,10 +11,14 @@
 //      khóa prefs, restore chạy trong `initState`, và mọi đường ý định tường minh
 //      đều khai `_declareTabIntent()` TRƯỚC `await` đầu tiên.
 //
-// Vì sao cần file này: bản widget (28 ca) đã TREO 10 phút ở lượt CI đầu tiên
-// (run 49207277890, bước `SHELL-LANDING-001`, chạm `timeout` 10m) nên chưa có ca
-// nào chạy được. File này KHÔNG thay thế bản widget — nó giữ cho tính năng còn
-// được nối và còn đúng hình dạng trong lúc bản widget được sửa cho hết treo.
+// Vì sao cần file này: bản widget (25 ca widget + 1 ca thuần) từng TREO/TREO-
+// ÂM-THOẢI trên CI ở các lượt đầu (run 49207277890 chạm timeout 10m) và được
+// để ADVISORY một thời gian. Run 49232705004 đo rõ suite thực ra CHẠY (ca 1–3
+// xanh trong 1 s) — các ca sau đỏ/treo vì lỗi của fixture (thiếu `closeApp`,
+// `await` IO Hive trong fake-async, IO router share cần vùng real-async),
+// không phải treo mù. Sau khi sửa các lỗi đó, HUB yêu cầu (2026-12-14/25) bỏ
+// lớp che kết quả: bản widget giờ là GATE thật. File này KHÔNG thay thế bản
+// widget — nó pin cả việc nối CI lẫn tính GATE đó.
 //
 // Chạy: flutter test test/shell/shell_landing_wiring_test.dart  (vài giây)
 //
@@ -95,20 +99,22 @@ void main() {
           reason: 'Bước phải tự bọc `timeout` để không treo tới hết job.');
     });
 
-    test('tầng widget là ADVISORY có chủ đích, không phải bị bỏ quên', () {
-      // Treo trên CI (run 49207277890 + 49209430800, ~10 phút, --timeout vô hiệu).
-      // Nếu ai đó bỏ `continue-on-error` mà chưa sửa được chỗ treo thì cổng sẽ
-      // đỏ vĩnh viễn; nếu ai đó XOÁ bước này thì tính năng mất phòng vệ âm thầm.
-      // Pin cả hai chiều.
+    test('tầng widget là GATE thật: không che kết quả suite', () {
+      // HUB (2026-12-14 + 2026-12-25): "Oracle xanh không chứng minh test hành
+      // vi đạt" — cấm che lỗi bằng cờ bỏ qua hoặc ép exit 0. Pin cả hai chiều:
+      // bước phải CÒN, phải truyền thẳng exit code của suite, và có trần treo.
       final block = _stepBlock(workflow, 'shell-landing-widget-tests');
       expect(block, isNotEmpty,
-          reason: 'Phải còn bước chạy bản widget (dù advisory) — xoá là mất '
-              'phòng vệ mà không ai thấy.');
-      expect(block.contains('continue-on-error: true'), isTrue,
-          reason: 'Bản widget treo trên CI ⇒ phải advisory cho tới khi sửa xong. '
-              'Bỏ cờ này mà chưa sửa chỗ treo = cổng đỏ vĩnh viễn.');
-      expect(block.contains('timeout -k 10s 4m'), isTrue,
-          reason: 'Phải chặn trần cái treo để không ăn hết ngân sách job.');
+          reason: 'Phải còn bước chạy bản widget — xoá là mất phòng vệ mà '
+              'không ai thấy đỏ.');
+      expect(block.contains('continue-on-error: true'), isFalse,
+          reason: 'CẤM gắn cờ bỏ qua lỗi cho tầng hành vi: đỏ là phải đỏ '
+              '(yêu cầu HUB 2026-12-14/25).');
+      expect(block.contains(r'exit $code'), isTrue,
+          reason: 'Bước phải kết thúc bằng exit code của suite, không ép 0.');
+      expect(block.contains('timeout -k 10s 6m'), isTrue,
+          reason: 'Phải chặn trần cái treo để không ăn hết ngân sách job; '
+              'chạm trần cho exit 124 ≠ 0 nên vẫn là đỏ thật.');
     });
 
     test('có phép thử phân biệt "treo khi nạp" và "treo trong ca"', () {

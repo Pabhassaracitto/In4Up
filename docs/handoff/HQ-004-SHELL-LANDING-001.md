@@ -339,6 +339,24 @@ Bài học đắt: bản sửa `runAsync` ở lượt trước **chính là th�
 Chỉ log mới nói được điều đó — vì vậy việc bắn log vào annotation là bước bắt buộc, không
 phải phụ.
 
+### ĐỢT SỬA THEO PHẢN HỒI HUB 2026-12-14/25 — bỏ che kết quả, sửa 3 lỗi fixture
+
+HUB chốt: "Oracle xanh không chứng minh test hành vi đạt"; cấm che lỗi bằng
+`continue-on-error`/`exit 0`; cần test hành vi chạy thật (cold start, prefs xấu,
+intent/share PDF/text/audio ưu tiên, chọn tab nhanh, dispose) và CI trên SHA cuối
+báo rõ số ca chạy/đạt + thời gian + lỗi còn lại. Đợt này:
+
+| Hạng mục | Việc đã làm | Bằng chứng |
+|---|---|---|
+| Đồng bộ HUB | Rebase lên base mới nhất (`4d05512`), bỏ 2 commit máy README (cổng tự ghi lại sau push), hợp nhất vùng `SHELL` vào `VALID_AREAS` cùng các vùng base mới (`GLIB`/`SYNC`/`PDF`/`MEMORY`) | PR hết CONFLICTING; guard mã việc xanh |
+| Lỗi fixture 1 | 14 ca thiếu `closeApp` ⇒ invariant foundation đỏ giả | Đo ở run `49232705004` (ca 4); đã thêm `closeApp` cuối mọi ca widget |
+| Lỗi fixture 2 | Ca plain + ca "khóa bị xoá" `await` IO Hive trong fake-async ⇒ treo đúng timeout | Đo: plain treo 15 s, ca 8 im lặng tới khi `timeout` ngoài cắt; đã bỏ await (map cập nhật đồng bộ) |
+| Lỗi fixture 3 | Ca share: giai đoạn 1 của router là IO thật nhưng chạy trong fake zone ⇒ không bao giờ hoàn tất | Đã chạy `enqueue` trong `runAsync` khi shell chưa dựng (future tạo ở vùng thật; khác lần đo treo cũ là bọc Hive `put`), phía shell đảo lượt bằng `settleRealIo` — không await future của fake zone từ vùng thật |
+| Bỏ che kết quả | Bước widget: bỏ `continue-on-error`, kết thúc bằng `exit $code`, chạm trần 6 phút cho exit 124 (đỏ thật); pin wiring đảo chiều tương ứng | `shell_landing_wiring_test.dart` pin "GATE thật" (mô phỏng Python cục bộ: 29/29 đạt trên cây sau rebase) |
+
+Số ca chạy/đạt + thời gian + lỗi còn lại của SHA này: bổ sung ngay sau khi CI đo
+xong (mục dưới). QA máy thật (THƯ-22) vẫn chưa kiểm — không tuyên bố đã kiểm.
+
 ### Việc còn lại (cần người có Flutter SDK)
 
 Chạy ở máy dev:

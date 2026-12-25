@@ -429,9 +429,15 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
-      body: Column(
-        children: [
-          _buildHeader(),
+      // SAFE-EDGE-001: màn này KHÔNG có `AppBar` (header tự dựng) và được mở
+      // như route toàn màn hình ⇒ trước đây không có gì chừa status bar: tiêu
+      // đề «🎧 Thư viện nghe» và nút Quay lại nằm dưới vùng giờ/pin. Chừa đúng
+      // một lần ở đây (header bên trong KHÔNG tự chừa nữa).
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _buildHeader(),
           if (showBack) _buildActivePlaybackBanner(),
           Consumer<PlayerProvider>(builder: (context, player, _) {
             if (player.queueItems.isEmpty || player.currentSongPath != null) {
@@ -471,6 +477,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
             ),
           ),
         ],
+        ),
       ),
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,

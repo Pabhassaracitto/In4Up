@@ -1,0 +1,35 @@
+name: Mixed 80-20 published beta tests
+on:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths: ['.github/workflows/mixed_8020_beta_test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c90768c5c29d882a3bdf2136730c79e7eb6e84a8
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Mixed replacement, widget, and preference tests
+        run: |
+          set +e
+          flutter test --concurrency=1 -r expanded \
+            test/translation/mixed_language_8020_test.dart \
+            test/translation/mixed_8020_replace_preference_test.dart \
+            test/read_mode/translation_mixed_8020_test.dart > mixed-test.log 2>&1
+          code=$?
+          cat mixed-test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py mixed-test.log "Mixed 80-20 tests" 8
+          fi
+          exit "$code"

@@ -82,6 +82,135 @@ const Set<String> _vietnameseStopwords = <String>{
 final RegExp _word = RegExp(r"[\p{L}\p{M}'’\-]+", unicode: true);
 final RegExp _space = RegExp(r'\s', unicode: true);
 
+/// Cặp từ Việt ↔ Anh ĐÁNG TIN CẬY dùng cho chế độ THAY THẾ.
+///
+/// Replace KHÔNG đoán theo vị trí (slot i ↔ slot i) — chỉ thay khi từ/cụm
+/// nền có tương đương nghĩa trong bản dịch. [_reliablePairs] xây hai bảng
+/// ánh xạ từ khai thác cặp này; những từ không có trong bảng (trợ từ,
+/// động từ quá cụ thể, danh từ hiếm…) được GIỮ NGUYÊN — không thay bừa.
+///
+/// Các cụm đa âm tiết được ghi rõ («câu hỏi» ↔ «question», «trả lời» ↔
+/// «answer») để tránh thay từng âm tiết làm sai nghĩa.
+const List<List<String>> _reliablePairs = <List<String>>[
+  // ── câu hỏi / hỏi ────────────────────────────────────────────────
+  ['câu hỏi', 'question'],
+  ['câu', 'question'],
+  ['hỏi', 'question'],
+  // ── đại từ / chỉ định ────────────────────────────────────────────
+  ['này', 'this'],
+  ['kia', 'that'],
+  ['đó', 'that'],
+  ['đây', 'this'],
+  ['tôi', 'i'],
+  ['bạn', 'you'],
+  ['họ', 'they'],
+  ['anh ấy', 'he'],
+  ['cô ấy', 'she'],
+  // ── trợ động từ / động từ thường ─────────────────────────────────
+  ['cần', 'must'],
+  ['phải', 'must'],
+  ['có thể', 'can'],
+  ['được', 'may'],
+  ['sẽ', 'will'],
+  ['đã', 'did'],
+  ['đang', 'is'],
+  ['là', 'is'],
+  ['có', 'have'],
+  ['không', 'not'],
+  ['không', 'no'],
+  // ── động từ học thuật thường gặp ─────────────────────────────────
+  ['trả lời', 'answer'],
+  ['đọc', 'read'],
+  ['viết', 'write'],
+  ['nói', 'speak'],
+  ['nghe', 'listen'],
+  ['thấy', 'see'],
+  ['học', 'learn'],
+  ['dạy', 'teach'],
+  ['chơi', 'play'],
+  ['làm', 'make'],
+  ['tìm', 'find'],
+  ['giúp', 'help'],
+  ['biết', 'know'],
+  ['nghĩ', 'think'],
+  ['đi', 'go'],
+  ['đến', 'come'],
+  ['cho', 'give'],
+  ['lấy', 'take'],
+  ['sống', 'live'],
+  ['cảm ơn', 'thanks'],
+  ['xin', 'please'],
+  // ── tính từ / trạng từ ────────────────────────────────────────────
+  ['đúng', 'correct'],
+  ['tốt', 'good'],
+  ['xấu', 'bad'],
+  ['lớn', 'big'],
+  ['nhỏ', 'small'],
+  ['mới', 'new'],
+  ['cũ', 'old'],
+  ['nhanh', 'fast'],
+  ['chậm', 'slow'],
+  ['dễ', 'easy'],
+  ['khó', 'hard'],
+  ['rất', 'very'],
+  // ── danh từ thường gặp ───────────────────────────────────────────
+  ['từ', 'word'],
+  ['câu', 'sentence'],
+  ['sách', 'book'],
+  ['ngày', 'day'],
+  ['thời gian', 'time'],
+  ['ban', 'friend'],
+  ['nước', 'water'],
+  ['thức ăn', 'food'],
+  ['nhà', 'house'],
+  ['trường', 'school'],
+  ['học sinh', 'student'],
+  ['giáo viên', 'teacher'],
+  ['yêu', 'love'],
+  ['thích', 'like'],
+  ['muốn', 'want'],
+  ['công việc', 'work'],
+  ['câu hỏi', 'questions'],
+];
+
+/// Độ dài cụm dài nhất trong [_reliablePairs] (số token VI).
+const int _maxPhraseTokens = 2;
+
+/// Chuẩn hoá từ Anh về dạng gốc (bỏ -s/-es/-ed/-ing/-ly/-er/-est) để
+/// so sánh tương đương nghĩa («answered» ≡ «answer», «correctly» ≡ «correct»).
+String _stemEn(String word) {
+  var s = word.toLowerCase();
+  if (s.endsWith('ies') && s.length > 4) return '${s.substring(0, s.length - 3)}y';
+  if (s.endsWith('es') && s.length > 3) return s.substring(0, s.length - 2);
+  if (s.endsWith('s') && !s.endsWith('ss') && s.length > 2) {
+    return s.substring(0, s.length - 1);
+  }
+  if (s.endsWith('ed') && s.length > 4) return s.substring(0, s.length - 2);
+  if (s.endsWith('ing') && s.length > 5) return s.substring(0, s.length - 3);
+  if (s.endsWith('ly') && s.length > 4) return s.substring(0, s.length - 2);
+  if (s.endsWith('er') && s.length > 4) return s.substring(0, s.length - 2);
+  if (s.endsWith('est') && s.length > 5) return s.substring(0, s.length - 3);
+  return s;
+}
+
+/// Cấu trúc một cặp tương ứng đáng tin cậy đã xác định trong nền.
+class _ReliablePair {
+  const _ReliablePair(
+    this.tokenStart,
+    this.tokenEnd,
+    this.replacement,
+  );
+
+  /// Chỉ số token nền đầu tiên (inclusive) của vùng bị thay thế.
+  final int tokenStart;
+
+  /// Chỉ số token nền cuối (exclusive).
+  final int tokenEnd;
+
+  /// Từ/cụm thay thế (giữ chính tả gốc của ngôn ngữ mới).
+  final String replacement;
+}
+
 /// Lọc từ khóa từ [insertText]: bỏ trợ từ, bỏ từ đã có trong nền.
 /// Trả rỗng khi không còn từ nào đáng chèn (để caller trả nguyên nền,
 /// không chèn bậy trợ từ hay từ đã quen thuộc).
@@ -89,17 +218,114 @@ List<String> _selectKeywords(
   String insertText,
   Set<String> backgroundWordsLower,
 ) {
-  final stopwords = _englishStopwords..addAll(_vietnameseStopwords);
   final filtered = <String>[];
   for (final match in _word.allMatches(insertText)) {
     final word = match.group(0)!;
     if (word.length < 2) continue;
     final lower = word.toLowerCase();
-    if (stopwords.contains(lower)) continue;
+    if (_englishStopwords.contains(lower) ||
+        _vietnameseStopwords.contains(lower)) {
+      continue;
+    }
     if (backgroundWordsLower.contains(lower)) continue;
     filtered.add(word);
   }
   return filtered;
+}
+
+/// Xác định các cặp tương ứng ĐÁNG TIN CẬY giữa nền và ngôn ngữ mới.
+///
+/// Quay lặp các token nền; tại mỗi vị trí thử khớp cụm dài nhất trước
+/// (theo [_reliablePairs]). Chỉ tạo cặp khi:
+///   * cụm nền có tương đương trong bảng VI↔Anh, và
+///   * tương đương đó CÓ MẶT trong ngôn ngữ mới (theo dạng gốc đã
+///     chuẩn hoá — «answered» tính là «answer»).
+/// Không khớp ⇒ bỏ qua (giữ nguyên nền), không đoán theo vị trí.
+/// Còn lại — cụm nền là tiếng Anh và tìm được cụm Việt tương đương
+/// liên tiếp trong ngôn ngữ mới (hướng ngược).
+List<_ReliablePair> _findReliablePairs(
+  List<String> backgroundTokens,
+  List<String> insertTokens,
+  Set<String> insertBases,
+) {
+  // Bảng ánh xạ: cụm VI (normalized) → các dạng gốc EN.
+  final viToEn = <String, Set<String>>{};
+  // Bảng ánh xạ: dạng gốc EN → các cụm VI (normalized, có dấu cách).
+  final enToVi = <String, Set<String>>{};
+  for (final pair in _reliablePairs) {
+    final vi = pair[0].toLowerCase();
+    final enBase = _stemEn(pair[1]);
+    viToEn.putIfAbsent(vi, () => <String>{}).add(enBase);
+    enToVi.putIfAbsent(enBase, () => <String>{}).add(vi);
+  }
+
+  final lowerInsert = insertTokens.map((t) => t.toLowerCase()).toList();
+  final pairs = <_ReliablePair>[];
+  var i = 0;
+  while (i < backgroundTokens.length) {
+    var matched = false;
+    // Dài nhất trước: cụm đa âm tiết («câu hỏi», «trả lời»).
+    for (var len = _maxPhraseTokens; len >= 1; len--) {
+      if (i + len > backgroundTokens.length) continue;
+      final seg = backgroundTokens
+          .sublist(i, i + len)
+          .map((t) => t.toLowerCase())
+          .join(' ');
+
+      // Hướng VI nền: cụm nền là VI, tìm EN trong ngôn ngữ mới.
+      final enEqs = viToEn[seg];
+      if (enEqs != null) {
+        final hit =
+            insertBases.firstWhere((b) => enEqs.contains(b), orElse: () => '');
+        if (hit.isNotEmpty) {
+          // Lấy chính tả gốc của từ mới (ví dụ «answered» giữ nguyên).
+          final original = insertTokens.firstWhere(
+            (t) => _stemEn(t) == hit,
+            orElse: () => hit,
+          );
+          pairs.add(_ReliablePair(i, i + len, original));
+          i += len;
+          matched = true;
+          break;
+        }
+      }
+
+      // Hướng EN nền: token nền là EN (chỉ xét len == 1), tìm cụm VI
+      // tương đương liên tiếp trong ngôn ngữ mới.
+      if (len == 1) {
+        final enBase = _stemEn(backgroundTokens[i]);
+        final viEqs = enToVi[enBase];
+        if (viEqs != null) {
+          for (final viPhrase in viEqs) {
+            final viTokens = viPhrase.split(' ');
+            if (viTokens.length > lowerInsert.length) continue;
+            outer:
+            for (var k = 0; k + viTokens.length <= lowerInsert.length; k++) {
+              var ok = true;
+              for (var m = 0; m < viTokens.length; m++) {
+                if (lowerInsert[k + m] != viTokens[m]) {
+                  ok = false;
+                  break;
+                }
+              }
+              if (ok) {
+                final original = insertTokens
+                    .sublist(k, k + viTokens.length)
+                    .join(' ');
+                pairs.add(_ReliablePair(i, i + 1, original));
+                i += 1;
+                matched = true;
+                break outer;
+              }
+            }
+          }
+          if (matched) break;
+        }
+      }
+    }
+    if (!matched) i += 1;
+  }
+  return pairs;
 }
 
 /// Dựng dòng trộn 80/20.
@@ -108,15 +334,27 @@ List<String> _selectKeywords(
 /// (20%). Tỷ lệ chèn theo công thức: số từ chèn = nền × ratio / (1 − ratio),
 /// với [ratio] mặc định 0.2 ⇒ 20% tổng số từ là từ mới.
 ///
+/// Hai chế độ:
+///   * [replace] = false (mặc định) — CHÈN: từ mới được chèn vào cạnh từ
+///     nền, nền giữ nguyên (macaronic blending). Tỷ lệ: số từ chèn =
+///     nền × ratio/(1−ratio) ⇒ từ mới chiếm đúng [ratio] tổng số từ.
+///   * [replace] = true — THAY THẾ: từ mới ghi đè lên từ nền CHỈ KHI có
+///     tương đương nghĩa đáng tin cậy (từ điển cặp từ [_reliablePairs]);
+///     từ không xác định được tương ứng được GIỮ NGUYÊN — không đoán
+///     theo vị trí. Tỷ lệ: số từ thay thế = nền × ratio ⇒ từ mới chiếm
+///     đúng [ratio] tổng số từ (20 từ ⇒ thay 4 từ = 20%). Dấu câu, khoảng
+///     trắng và viết hoa đầu câu được giữ nguyên.
+///
 /// Quy tắc an toàn:
 ///   * nền rỗng hoặc không có từ ⇒ trả nguyên nền (không chèn bậy);
 ///   * không từ khóa nào đáng chèn ⇒ trả nguyên nền;
-///   * các từ khóa được chèn đều nhau trên nền, tránh chèn đè lên nhau.
+///   * replace: không có cặp tương ứng đáng tin cậy nào ⇒ trả nguyên nền.
 MixedLanguage8020Result buildMixed8020(
   String backgroundText,
   String insertText, {
   double ratio = 0.2,
   int maxKeywords = 12,
+  bool replace = false,
 }) {
   final background = backgroundText.trim();
   final inserted = insertText.trim();
@@ -149,6 +387,85 @@ MixedLanguage8020Result buildMixed8020(
           (1 - ratioClamped))
       .round()
       .clamp(1, keywords.length.clamp(1, maxKeywords));
+
+  // Chế độ THAY THẾ: chỉ thay khi có cặp tương ứng ĐÁNG TIN CẬY (từ
+  // điển cặp từ), không đoán theo vị trí; không chắc ⇒ giữ nguyên nền.
+  if (replace) {
+    final bgTokens = <String>[];
+    final bgMatches = <Match>[];
+    for (final match in _word.allMatches(background)) {
+      bgTokens.add(match.group(0)!);
+      bgMatches.add(match);
+    }
+    if (bgTokens.isEmpty) {
+      return MixedLanguage8020Result(text: background, keywords: const []);
+    }
+
+    final insTokens = <String>[];
+    for (final match in _word.allMatches(inserted)) {
+      insTokens.add(match.group(0)!);
+    }
+    final insertBases =
+        keywords.map((w) => _stemEn(w)).toSet();
+
+    final pairs = _findReliablePairs(bgTokens, insTokens, insertBases);
+    if (pairs.isEmpty) {
+      // Không xác định được tương ứng đáng tin cậy ⇒ giữ nguyên nền.
+      return MixedLanguage8020Result(text: background, keywords: const []);
+    }
+
+    // Tỷ lệ thay thế: số từ thay thế = tổng từ × ratio (20 từ ⇒ 4 thay
+    // = 20% tổng), không dùng công thức chèn n/(1−ratio) (sẽ thành 25%).
+    final replaceCount =
+        (bgTokens.length * ratioClamped).round().clamp(0, pairs.length);
+    if (replaceCount <= 0) {
+      return MixedLanguage8020Result(text: background, keywords: const []);
+    }
+
+    // Nếu số cặp tìm được vượt giới hạn tỷ lệ, chọn đều nhau trong các
+    // cặp (floor ⇒ chỉ số tăng nghiêm ngặt, không đè lên nhau).
+    final chosen = <_ReliablePair>[];
+    if (replaceCount >= pairs.length) {
+      chosen.addAll(pairs);
+    } else {
+      for (var i = 0; i < replaceCount; i++) {
+        final idx = (((i + 0.5) * pairs.length / replaceCount)).toInt();
+        chosen.add(pairs[idx.clamp(0, pairs.length - 1)]);
+      }
+    }
+
+    // Ghi đè vùng nền bằng từ/cụm mới. Dấu câu / khoảng trắng nằm ngoài
+    // từ nên được giữ nguyên; viết hoa đầu câu của nền được truyền sang
+    // từ mới.
+    final buffer = StringBuffer();
+    final spans = <MixedKeywordSpan>[];
+    var base = 0;
+    for (final pair in chosen) {
+      final firstMatch = bgMatches[pair.tokenStart];
+      final lastMatch = bgMatches[pair.tokenEnd - 1];
+      // Giữ viết hoa: từ đầu của vùng bị thay thế là chữ hoa ⇒ từ mới
+      // lên hoa đầu (ví dụ «Question» đầu câu thay thế «Câu hỏi»).
+      final firstChar = firstMatch.group(0)![0];
+      final replacement = firstChar.toUpperCase() == firstChar
+          ? '${pair.replacement[0].toUpperCase()}${pair.replacement.substring(1)}'
+          : pair.replacement;
+      buffer.write(background.substring(base, firstMatch.start));
+      final spanStart = buffer.length;
+      buffer.write(replacement);
+      spans.add(MixedKeywordSpan(
+        start: spanStart,
+        end: spanStart + replacement.length,
+        word: replacement,
+      ));
+      base = lastMatch.end;
+    }
+    buffer.write(background.substring(base));
+
+    return MixedLanguage8020Result(
+      text: buffer.toString().trim(),
+      keywords: spans,
+    );
+  }
 
   // Điểm chèn: cuối mỗi từ của nền (tránh vị trí đầu tiên khi chèn nhiều —
   // ngữ cảnh quen phải đi trước cái xa lạ).

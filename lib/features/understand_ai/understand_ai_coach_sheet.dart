@@ -14,7 +14,11 @@
 
 // NOTE: chỉ import localized_material.dart (export material + Text shim +
 // uiText). Import thêm material trực tiếp sẽ làm tên `Text` ambiguous.
+import 'dart:async';
+
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/orchestrator/study_orchestrator.dart';
+import 'package:in4up/core/orchestrator/workflow_state.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 
@@ -84,6 +88,14 @@ class UnderstandAiCoachSheet extends StatefulWidget {
 class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
   late int _focusIndex;
 
+  // ORCH-001: lượt chuẩn bị ngữ cảnh/câu hỏi chạy qua StudyOrchestrator
+  // tuần tự (có timeout + mã lỗi + retry cục bộ). Trạng thái từng bước
+  // hiện trong sheet ở [_WorkflowStatusPanel] — không spinner toàn màn.
+  StudyOrchestrator? _orchestrator;
+  StudyWorkflow? _workflow;
+  UnderstandAiQuickAction? _pendingAction;
+  bool _running = false;
+
   @override
   void initState() {
     super.initState();
@@ -110,11 +122,86 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
     setState(() => _focusIndex = next);
   }
 
+  // ORCH-001: dựng context + prompt thành hai bước tuần tự qua
+  // StudyOrchestrator. Bước nào lỗi thì sheet giữ nguyên trạng thái của
+  // bước đó (kèm mã lỗi trong workflow) và hiện nút thử lại — retry chỉ
+  // chạy lại từ bước failed, output của bước đã completed được dùng lại.
+  // Cả hai bước này đều nhẹ (thuần text) nên không khai báo heavyKind;
+  // tác vụ AI nặng ở lượt chat vẫn do AiServiceFacade tự bọc
+  // HeavyTaskMonitor như trước.
+  Future<void> _handleAsk(UnderstandAiQuickAction action) async {
+    if (_running) return;
+    final orchestrator = StudyOrchestrator(
+      onChanged: (workflow) {
+        if (mounted) setState(() => _workflow = workflow);
+      },
+    );
+    _orchestrator = orchestrator;
+    setState(() {
+      _pendingAction = action;
+      _running = true;
+    });
+    final workflow = await orchestrator.run(
+      id: 'understand-ai-${action.name}',
+      steps: [
+        StudyStepDefinition(
+          id: 'build_context',
+          body: (outputs) async {
+            final aiContext = _currentContext();
+            outputs['build_context'] = aiContext;
+            return aiContext;
+          },
+        ),
+        StudyStepDefinition(
+          id: 'build_prompt',
+          body: (outputs) async {
+            final aiContext = outputs['build_context'] as UnderstandAiContext;
+            final prompt = buildUnderstandQuickPrompt(action, aiContext);
+            outputs['build_prompt'] = prompt;
+            return prompt;
+          },
+        ),
+      ],
+    );
+    if (!mounted) return;
+    setState(() => _running = false);
+    // Còn bước failed: ở lại sheet để người dùng bấm thử lại.
+    if (workflow.hasFailure) return;
+    _openChatFromOutputs(action, orchestrator);
+  }
+
+  /// Retry cục bộ: chỉ chạy lại từ bước failed đầu tiên của lượt vừa rồi.
+  Future<void> _handleRetry() async {
+    final orchestrator = _orchestrator;
+    if (orchestrator == null || _running) return;
+    setState(() => _running = true);
+    final workflow = await orchestrator.retryFailed();
+    if (!mounted) return;
+    setState(() => _running = false);
+    if (workflow == null || workflow.hasFailure) return;
+    final action = _pendingAction;
+    if (action == null) return;
+    _openChatFromOutputs(action, orchestrator);
+  }
+
+  void _openChatFromOutputs(
+    UnderstandAiQuickAction action,
+    StudyOrchestrator orchestrator,
+  ) {
+    _openChat(
+      action,
+      orchestrator.outputs['build_context'] as UnderstandAiContext,
+      orchestrator.outputs['build_prompt'] as String,
+    );
+  }
+
   // Đóng sheet rồi mở chat. Navigator được giữ TRƯỚC khi pop để không phải
   // giữ context của sheet sau khi nó bị dispose.
-  void _handleAsk(UnderstandAiQuickAction action) {
-    final aiContext = _currentContext();
-    final prompt = buildUnderstandQuickPrompt(action, aiContext);
+  void _openChat(
+    UnderstandAiQuickAction action,
+    UnderstandAiContext aiContext,
+    String prompt,
+  ) {
     final callback = widget.onAsk;
     final navigator = Navigator.of(context);
     navigator.pop();
@@ -147,8 +234,10 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
   Widget build(BuildContext context) {
     final aiContext = _currentContext();
     // Quick action cần lyric thì chỉ bật khi context có text; gợi ý luôn bật.
+    // Khi orchestrator đang chạy thì khóa mọi quick action để không mở hai
+    // lượt chuẩn bị chồng nhau trong cùng một sheet.
     bool enabledFor(UnderstandAiQuickAction action) =>
-        !action.requiresLyrics || aiContext.hasText;
+        !_running && (!action.requiresLyrics || aiContext.hasText);
 
     return SafeArea(
       top: false,
@@ -206,14 +295,26 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
                 focusIndex: _focusIndex,
                 onMoveFocus: _moveFocus,
               ),
+              // ORCH-001: trạng thái theo bước hiện ngay trong sheet (khu
+              // vực của chính sheet, không spinner toàn màn). Panel chỉ
+              // xuất hiện sau lượt chuẩn bị đầu tiên; nút thử lại chỉ
+              // hiện khi có bước failed.
+              if (_workflow != null) ...[
+                const SizedBox(height: 14),
+                _WorkflowStatusPanel(
+                  workflow: _workflow!,
+                  running: _running,
+                  onRetry: _handleRetry,
+                ),
+              ],
               const SizedBox(height: 14),
               _QuickActionTile(
                 icon: Icons.lightbulb_outline,
                 label: context.uiText('Giải thích câu này'),
                 color: AppColors.jade,
                 enabled: enabledFor(UnderstandAiQuickAction.explainSentence),
-                onTap: () => _handleAsk(
-                  UnderstandAiQuickAction.explainSentence,
+                onTap: () => unawaited(
+                  _handleAsk(UnderstandAiQuickAction.explainSentence),
                 ),
               ),
               const SizedBox(height: 8),
@@ -222,8 +323,8 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
                 label: context.uiText('Tóm tắt đoạn vừa nghe'),
                 color: const Color(0xFF7DD3FC),
                 enabled: enabledFor(UnderstandAiQuickAction.summarizeRecent),
-                onTap: () => _handleAsk(
-                  UnderstandAiQuickAction.summarizeRecent,
+                onTap: () => unawaited(
+                  _handleAsk(UnderstandAiQuickAction.summarizeRecent),
                 ),
               ),
               const SizedBox(height: 8),
@@ -232,8 +333,8 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
                 label: context.uiText('Kiểm tra hiểu bài'),
                 color: const Color(0xFF4ADE80),
                 enabled: enabledFor(UnderstandAiQuickAction.checkComprehension),
-                onTap: () => _handleAsk(
-                  UnderstandAiQuickAction.checkComprehension,
+                onTap: () => unawaited(
+                  _handleAsk(UnderstandAiQuickAction.checkComprehension),
                 ),
               ),
               const SizedBox(height: 8),
@@ -242,7 +343,8 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
                 label: context.uiText('Cho tôi một gợi ý'),
                 color: AppColors.warning,
                 enabled: enabledFor(UnderstandAiQuickAction.giveHint),
-                onTap: () => _handleAsk(UnderstandAiQuickAction.giveHint),
+                onTap: () =>
+                    unawaited(_handleAsk(UnderstandAiQuickAction.giveHint)),
               ),
               const SizedBox(height: 8),
               Center(
@@ -489,6 +591,123 @@ class _ContextChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// ORCH-001: trạng thái từng bước của lượt chuẩn bị (context → prompt),
+/// hiện ngay trong sheet. Nút "Thử lại" chỉ xuất hiện khi workflow có
+/// bước failed; retry chạy lại từ bước đó (xem StudyOrchestrator).
+class _WorkflowStatusPanel extends StatelessWidget {
+  final StudyWorkflow workflow;
+  final bool running;
+  final VoidCallback onRetry;
+
+  const _WorkflowStatusPanel({
+    required this.workflow,
+    required this.running,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.elevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final step in workflow.steps) _stepRow(context, step),
+          if (workflow.canRetry) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: running ? null : onRetry,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: Text(context.uiText('Thử lại')),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stepRow(BuildContext context, WorkflowStep step) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          _statusIcon(step.status),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.uiText(_stepLabel(step.id)),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            context.uiText(_statusLabel(step.status)),
+            style: TextStyle(
+              color: _statusColor(step.status),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusIcon(WorkflowStatus status) => switch (status) {
+        WorkflowStatus.running => const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        WorkflowStatus.completed => const Icon(Icons.check_circle_outline,
+            size: 16, color: AppColors.success),
+        WorkflowStatus.failed =>
+          const Icon(Icons.error_outline, size: 16, color: AppColors.danger),
+        WorkflowStatus.skipped => const Icon(Icons.skip_next_outlined,
+            size: 16, color: Colors.white38),
+        WorkflowStatus.pending => const Icon(Icons.circle_outlined,
+            size: 16, color: Colors.white38),
+      };
+
+  // Màu theo token AppColors (design_lint cấm hex "gào" ngoài baseline).
+  Color _statusColor(WorkflowStatus status) => switch (status) {
+        WorkflowStatus.completed => AppColors.success,
+        WorkflowStatus.failed => AppColors.danger,
+        WorkflowStatus.running => AppColors.accentPrimary,
+        _ => Colors.white38,
+      };
+
+  // Nhãn bước theo id ổn định của orchestrator; mọi chữ hiển thị đều qua
+  // uiText ở nơi dựng (xem _stepRow).
+  String _stepLabel(String stepId) => switch (stepId) {
+        'build_context' => 'Chuẩn bị ngữ cảnh',
+        'build_prompt' => 'Chuẩn bị câu hỏi',
+        _ => stepId,
+      };
+
+  String _statusLabel(WorkflowStatus status) => switch (status) {
+        WorkflowStatus.pending => 'Đang chờ',
+        WorkflowStatus.running => 'Đang chuẩn bị',
+        WorkflowStatus.completed => 'Đã xong',
+        WorkflowStatus.failed => 'Thất bại',
+        WorkflowStatus.skipped => 'Bỏ qua',
+      };
 }
 
 class _QuickActionTile extends StatelessWidget {

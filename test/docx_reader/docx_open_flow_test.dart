@@ -120,13 +120,23 @@ void main() {
           home: DocxReaderScreen(filePath: path),
         ),
       );
-      // 3 nhịp: cho IO hoàn tất → dựng lại sau setState → ổn định layout.
-      for (var i = 0; i < 3; i++) {
+      await tester.pump();
+      // Vòng lặp CÓ ĐIỀU KIỆN DỪNG: mỗi await của `_open()` cần một cửa sổ
+      // `runAsync` (IO thật) rồi một `pump` (chạy microtask của đồng hồ giả).
+      // Dừng khi màn đọc thôi hiện spinner — tức đã có tài liệu hoặc có lỗi.
+      final spinner = find.byType(CircularProgressIndicator);
+      for (var i = 0; i < 80; i++) {
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 120)),
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-        await tester.pump(const Duration(milliseconds: 40));
+        await tester.pump(const Duration(milliseconds: 20));
+        if (tester.any(spinner) == false) break;
       }
+      expect(
+        tester.any(spinner),
+        isFalse,
+        reason: 'màn đọc vẫn đang nạp — IO/parse chưa xong sau 1,6 s thật',
+      );
     }
 
     testWidgets(

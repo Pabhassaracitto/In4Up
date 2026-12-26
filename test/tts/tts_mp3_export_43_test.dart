@@ -241,7 +241,7 @@ void main() {
       );
       expect(result, isNull);
       expect(File(out).existsSync(), isFalse);
-      debugPrint('THU43DIAG Error: cut-test-done');
+      print('THU43DIAG Error: cut-test-done');
     });
 
     test('giải mã thử thất bại → từ chối dù mã hoá báo thành công', () async {
@@ -644,5 +644,5 @@ void main() {
       }
     });
   });
-  tearDownAll(() => debugPrint('THU43DIAG Error: file-complete'));
+  tearDownAll(() => print('THU43DIAG Error: file-complete'));
 }

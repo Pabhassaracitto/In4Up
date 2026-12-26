@@ -280,18 +280,22 @@ void main() {
           outputPath: mp3,
           expectedDurationMs: 10000,
           runner: runner);
+      print('::error title=THU43DIAG::m1-encoded=$encoded');
       expect(encoded, mp3);
       final mp3Bytes = File(mp3).readAsBytesSync();
       expect(hasMp3Header(mp3Bytes), isTrue);
       expect(hasWavHeader(mp3Bytes), isFalse);
+      print('::error title=THU43DIAG::m2-header-ok');
       expect(
           await probeAudioFile(mp3, 'mp3',
               expectedDurationMs: 10000, runner: runner),
           isTrue);
+      print('::error title=THU43DIAG::m3-probe-mp3-done');
 
       // Fixture giả: thẻ ID3, không frame → giải mã thật phải từ chối.
       final fake = File('${dir.path}/fake.mp3')..writeAsBytesSync(_id3OnlyBytes());
       expect(await probeAudioFile(fake.path, 'mp3', runner: runner), isFalse);
+      print('::error title=THU43DIAG::m4-fake-done');
 
       // MP3 thật bị cắt cụt còn ~1/4 → đối chiếu thời lượng phải từ chối.
       final cut = File('${dir.path}/cut.mp3')
@@ -301,6 +305,7 @@ void main() {
           await probeAudioFile(cut.path, 'mp3',
               expectedDurationMs: 10000, runner: runner),
           isFalse);
+      print('::error title=THU43DIAG::m5-cut-done');
 
       final back = '${dir.path}/back.wav';
       final decoded = await convertAudioToWav(
@@ -309,6 +314,7 @@ void main() {
           expectedDurationMs: 10000,
           runner: runner);
       expect(decoded, back);
+      print('::error title=THU43DIAG::m6-decoded=$decoded dur=${wavDurationMs(File(back).readAsBytesSync())}');
       expect(wavDurationMs(File(back).readAsBytesSync()),
           inInclusiveRange(8000, 12000));
     }, timeout: const Timeout(Duration(minutes: 2)));

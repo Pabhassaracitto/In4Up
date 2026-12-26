@@ -5,8 +5,11 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../models/review_topic_scope.dart';
+import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../controllers/memory_controller.dart';
+import '../models/memory_topic_filter.dart';
 import '../models/review_session.dart';
 import '../services/memory_vocab_audio.dart';
 import '../sheets/memory_stats_sheet.dart';
@@ -19,6 +22,26 @@ class MemoryTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<MemoryController>();
     final stats = controller.stats;
+    final vocab = context.watch<VocabularyProvider?>();
+    final scope = vocab?.reviewTopicScope ?? const ReviewTopicScope.all();
+    final inScope = memoryTopicFilter(vocab?.allWords ?? const [], scope);
+
+    // VOCAB-TOPIC-REVIEW-001: nút ôn nhanh dùng cùng phạm vi chủ đề với Cài
+    // đặt ôn tập; hàng rỗng thì nói rõ thay vì không phản hồi.
+    void startReview(ReviewMode mode, {int? maxCards}) {
+      HapticFeedback.mediumImpact();
+      if (controller.countReviewCards(mode, where: inScope) > 0) {
+        controller.startReview(mode: mode, maxCards: maxCards, where: inScope);
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(!scope.isAll && mode == ReviewMode.spaced
+              ? 'Không có từ nào đến hạn trong chủ đề đã chọn.'
+              : 'Không có thẻ nào để ôn với lựa chọn này.'),
+        ));
+    }
 
     return Container(
       height: 48,
@@ -45,34 +68,25 @@ class MemoryTopBar extends StatelessWidget {
                     icon: Icons.water_drop,
                     label: 'SRS',
                     color: AppColors.success,
-                    count: stats.dueToday,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      controller.startReview(mode: ReviewMode.spaced);
-                    },
+                    count: scope.isAll
+                        ? stats.dueToday
+                        : controller.countReviewCards(ReviewMode.spaced,
+                            where: inScope),
+                    onTap: () => startReview(ReviewMode.spaced),
                   ),
                   const SizedBox(width: 6),
                   _ReviewChip(
                     icon: Icons.local_fire_department,
                     label: 'Ôn nhanh',
                     color: AppColors.warning,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      controller.startReview(
-                        mode: ReviewMode.cram,
-                        maxCards: 20,
-                      );
-                    },
+                    onTap: () => startReview(ReviewMode.cram, maxCards: 20),
                   ),
                   const SizedBox(width: 6),
                   _ReviewChip(
                     icon: Icons.warning_amber,
                     label: 'Khó',
                     color: AppColors.danger,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      controller.startReview(mode: ReviewMode.difficult);
-                    },
+                    onTap: () => startReview(ReviewMode.difficult),
                   ),
                   const SizedBox(width: 6),
                   _TopBarIconBtn(
@@ -111,28 +125,10 @@ class MemoryTopBar extends StatelessWidget {
           _TopBarIconBtn(
             key: const Key('memory-top-review-settings'),
             icon: Icons.tune_rounded,
+            active: !scope.isAll,
             tooltip: context.uiText('Cài đặt ôn tập'),
             onTap: () {
-              ReviewSettingsSheet.show(
-                context,
-                totalDue: stats.dueToday,
-                totalItems: stats.totalItems,
-                stageDistribution: stats.stageDistribution,
-                initialShowMeaningFirst: controller.showMeaningFirst,
-                initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
-                onShowMeaningFirstChanged: controller.setShowMeaningFirst,
-                onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
-                onStart: (settings) {
-                  controller.startReview(
-                    mode: settings.mode,
-                    maxCards: settings.maxCards,
-                    stageFilter: settings.stageFilter,
-                    shuffle: settings.shuffle,
-                    showMeaningFirst: settings.showMeaningFirst,
-                    allowRateBeforeFlip: settings.allowRateBeforeFlip,
-                  );
-                },
-              );
+              ReviewSettingsSheet.show(context, controller);
             },
           ),
           const SizedBox(width: 4),

@@ -4,14 +4,24 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../../models/review_topic_scope.dart';
+import '../../../providers/vocabulary_provider.dart';
+import '../../../widgets/review_topic_picker.dart';
+import '../controllers/memory_controller.dart';
+import '../models/memory_item.dart';
+import '../models/memory_topic_filter.dart';
 import '../models/review_session.dart';
 import '../models/memory_stage.dart';
 
 /// Cài đặt trước khi bắt đầu ôn tập (hoặc tinh chỉnh ngay trong phiên ôn)
 class ReviewSettingsSheet extends StatefulWidget {
-  final int totalDue;
-  final int totalItems;
-  final Map<MemoryStage, int> stageDistribution;
+  /// Chủ đề → số từ (từ WordList).
+  final Map<String, int> topicCounts;
+  final ReviewTopicScope initialTopicScope;
+
+  /// Số thẻ của một chế độ trong phạm vi chủ đề đang chọn.
+  final int Function(ReviewMode mode, ReviewTopicScope scope) countCards;
   final bool initialShowMeaningFirst;
   final bool initialAllowRateBeforeFlip;
   final ValueChanged<bool>? onShowMeaningFirstChanged;
@@ -20,9 +30,9 @@ class ReviewSettingsSheet extends StatefulWidget {
 
   const ReviewSettingsSheet({
     super.key,
-    required this.totalDue,
-    required this.totalItems,
-    required this.stageDistribution,
+    this.topicCounts = const {},
+    this.initialTopicScope = const ReviewTopicScope.all(),
+    required this.countCards,
     this.initialShowMeaningFirst = false,
     this.initialAllowRateBeforeFlip = true,
     this.onShowMeaningFirstChanged,
@@ -30,17 +40,13 @@ class ReviewSettingsSheet extends StatefulWidget {
     required this.onStart,
   });
 
-  static void show(
-    BuildContext context, {
-    required int totalDue,
-    required int totalItems,
-    required Map<MemoryStage, int> stageDistribution,
-    bool initialShowMeaningFirst = false,
-    bool initialAllowRateBeforeFlip = true,
-    ValueChanged<bool>? onShowMeaningFirstChanged,
-    ValueChanged<bool>? onAllowRateBeforeFlipChanged,
-    required ValueChanged<ReviewSettings> onStart,
-  }) {
+  /// Mở cài đặt và bắt đầu phiên ôn trên [controller]. Lựa chọn chủ đề chỉ
+  /// được ghi nhận khi bấm «Bắt đầu ôn tập»; đóng bảng là hủy.
+  static void show(BuildContext context, MemoryController controller) {
+    final vocab = Provider.of<VocabularyProvider?>(context, listen: false);
+    bool Function(MemoryItem) filterFor(ReviewTopicScope scope) =>
+        memoryTopicFilter(vocab?.allWords ?? const [], scope);
+
     showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -48,14 +54,27 @@ class ReviewSettingsSheet extends StatefulWidget {
       builder: (_) => SafeArea(
         top: false,
         child: ReviewSettingsSheet(
-          totalDue: totalDue,
-          totalItems: totalItems,
-          stageDistribution: stageDistribution,
-          initialShowMeaningFirst: initialShowMeaningFirst,
-          initialAllowRateBeforeFlip: initialAllowRateBeforeFlip,
-          onShowMeaningFirstChanged: onShowMeaningFirstChanged,
-          onAllowRateBeforeFlipChanged: onAllowRateBeforeFlipChanged,
-          onStart: onStart,
+          topicCounts: vocab?.topicWordCounts ?? const {},
+          initialTopicScope:
+              vocab?.reviewTopicScope ?? const ReviewTopicScope.all(),
+          countCards: (mode, scope) =>
+              controller.countReviewCards(mode, where: filterFor(scope)),
+          initialShowMeaningFirst: controller.showMeaningFirst,
+          initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+          onShowMeaningFirstChanged: controller.setShowMeaningFirst,
+          onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
+          onStart: (settings) {
+            vocab?.setReviewTopicScope(settings.topicScope);
+            controller.startReview(
+              mode: settings.mode,
+              maxCards: settings.maxCards,
+              stageFilter: settings.stageFilter,
+              shuffle: settings.shuffle,
+              showMeaningFirst: settings.showMeaningFirst,
+              allowRateBeforeFlip: settings.allowRateBeforeFlip,
+              where: filterFor(settings.topicScope),
+            );
+          },
         ),
       ),
     );
@@ -70,6 +89,8 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
   int _maxCards = 20;
   MemoryStage? _stageFilter;
   bool _shuffleOrder = false;
+  late ReviewTopicScope _topicScope;
+  late Map<ReviewMode, int> _cardCounts;
   late bool _showMeaningFirst;
 
   /// PSRC-197 — mặc định bật: chấm điểm được ngay khi thẻ chưa lật.
@@ -78,12 +99,27 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
   @override
   void initState() {
     super.initState();
+    _setTopicScope(widget.initialTopicScope);
     _showMeaningFirst = widget.initialShowMeaningFirst;
     _allowRateBeforeFlip = widget.initialAllowRateBeforeFlip;
   }
 
+  void _setTopicScope(ReviewTopicScope scope) {
+    _topicScope = scope;
+    _cardCounts = {
+      for (final mode in const [
+        ReviewMode.spaced,
+        ReviewMode.cram,
+        ReviewMode.difficult,
+        ReviewMode.random,
+      ])
+        mode: widget.countCards(mode, scope),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasCards = (_cardCounts[_mode] ?? 0) > 0;
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -134,6 +170,26 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                 ),
                 const SizedBox(height: 20),
 
+                // ===== TOPIC SCOPE =====
+                Text(
+                  'Chủ đề ôn tập',
+                  style: TextStyle(
+                    color: Colors.grey[400],
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Material(
+                  type: MaterialType.transparency,
+                  child: ReviewTopicScopeButton(
+                    scope: _topicScope,
+                    topicCounts: widget.topicCounts,
+                    onChanged: (scope) =>
+                        setState(() => _setTopicScope(scope)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
                 // ===== MODE SELECTION =====
                 Text(
                   'Chế độ',
@@ -152,7 +208,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                       mode: ReviewMode.spaced,
                       label: 'SRS',
                       emoji: '💧',
-                      desc: '${widget.totalDue} cần ôn',
+                      desc: '${_cardCounts[ReviewMode.spaced]} cần ôn',
                       isSelected: _mode == ReviewMode.spaced,
                       onTap: () => setState(() => _mode = ReviewMode.spaced),
                     ),
@@ -160,7 +216,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                       mode: ReviewMode.cram,
                       label: 'Ôn nhanh',
                       emoji: '🔥',
-                      desc: 'Tất cả ${widget.totalItems} từ',
+                      desc: 'Tất cả ${_cardCounts[ReviewMode.cram]} từ',
                       isSelected: _mode == ReviewMode.cram,
                       onTap: () => setState(() => _mode = ReviewMode.cram),
                     ),
@@ -241,11 +297,22 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
 
                 const SizedBox(height: 24),
 
+                if (!hasCards)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Không có thẻ nào để ôn với lựa chọn này.',
+                      key: Key('review-settings-empty'),
+                      style: TextStyle(color: AppColors.warning, fontSize: 13),
+                    ),
+                  ),
+
                 // ===== START BUTTON =====
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () {
+                    key: const Key('review-settings-start'),
+                    onPressed: !hasCards ? null : () {
                       HapticFeedback.mediumImpact();
                       Navigator.pop(context);
                       widget.onStart(ReviewSettings(
@@ -255,6 +322,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                         shuffle: _shuffleOrder,
                         showMeaningFirst: _showMeaningFirst,
                         allowRateBeforeFlip: _allowRateBeforeFlip,
+                        topicScope: _topicScope,
                       ));
                     },
                     icon: const Icon(Icons.play_arrow),
@@ -294,6 +362,9 @@ class ReviewSettings {
   /// PSRC-197 — cho phép chấm điểm khi thẻ chưa lật (mặc định bật).
   final bool allowRateBeforeFlip;
 
+  /// Phạm vi chủ đề của phiên ôn (mặc định tất cả).
+  final ReviewTopicScope topicScope;
+
   const ReviewSettings({
     this.mode = ReviewMode.spaced,
     this.maxCards = 20,
@@ -301,6 +372,7 @@ class ReviewSettings {
     this.shuffle = false,
     this.showMeaningFirst = false,
     this.allowRateBeforeFlip = true,
+    this.topicScope = const ReviewTopicScope.all(),
   });
 }
 

@@ -256,7 +256,9 @@ void main() {
 
   group('THƯ-43v2 — encode/giải mã THẬT bằng FFmpeg trên host', () {
     test('WAV→MP3→WAV thật; fixture ID3-giả và MP3 cụt bị từ chối', () async {
-      if (!await _hostHasFfmpeg()) {
+      final hasFf = await _hostHasFfmpeg();
+      print('::error title=THU43DIAG::hostffmpeg=$hasFf usrbin=${File('/usr/bin/ffmpeg').existsSync()} path=${Platform.environment['PATH']}');
+      if (!hasFf) {
         if (Platform.environment['CI'] == 'true') {
           fail('CI thiếu binary ffmpeg — ca encode thật không được skip '
               'im lặng (runner ubuntu-latest có ffmpeg).');

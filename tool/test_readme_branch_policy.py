@@ -20,6 +20,14 @@ class ReadmeBranchPolicyTests(unittest.TestCase):
         self.assertIn('r.ghi(r.measure()); sys.exit(r.chay_check())', text)
         self.assertIn('python3 tool/refresh_readme_stats.py --check', text)
 
+    def test_roadmap_counts_follow_kanban(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tool'))
+        import readme_stats_fix as fixer
+        counts = {'kanban_status': {'doing': 121}}
+        self.assertIn('**121** cards in flight', fixer.DONG_EN[16](counts))
+        self.assertIn('**121** thẻ đang làm', fixer.DONG_VI[16](counts))
+
     def test_readmes_still_protected(self):
         rules = (ROOT / 'tool/nam_cham.txt').read_text()
         for path in ('README.md', 'README.vi.md'):

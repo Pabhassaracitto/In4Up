@@ -13,7 +13,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 - **1175** file Dart; **489.669** dòng trong `lib/`; **635** file `*_test.dart`.
 - **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **32** module nghiệp vụ; **700 file** trong features; **7.822** dòng native; 30 workflow.
-- Lộ trình: **120** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **121** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto ngôn ngữ đã code/CI xanh; còn QA thiết bị và các đợt OCR kế tiếp.

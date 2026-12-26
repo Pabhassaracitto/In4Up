@@ -108,6 +108,7 @@ DONG_EN = {
                  f"**{s['arb_catalogues']}** ARB catalogues; **{s['en_keys']}** message keys.",
     15: lambda s: f"- **{s['features_modules']}** self-contained domain modules; **{s['features_files']} files** in features; "
                  f"**{fmt_en(s['native_lines'])}** lines native; {s['workflows']} workflows.",
+    16: lambda s: f"- Roadmap: **{s['kanban_status'].get('doing', 0)}** cards in flight; CI/review/device gates remain per card.",
     87: lambda s: f"| Work cards on the board | **{s['kanban_rows']}** rows — ✅ **{s['kanban_status'].get('done', 0)}** done · "
                  f"🔨 **{s['kanban_status'].get('doing', 0)}** in flight · 📋 **{s['kanban_status'].get('proposed', 0)}** proposed · "
                  f"🚫 **{s['kanban_status'].get('blocked', 0)}** blocked · ⏳ **100** awaiting device |",
@@ -132,6 +133,7 @@ DONG_VI = {
                  f"**{s['arb_catalogues']}** bộ ARB; **{s['en_keys']}** key.",
     15: lambda s: f"- **{s['features_modules']}** module nghiệp vụ; **{s['features_files']} file** trong features; "
                  f"**{fmt_vi(s['native_lines'])}** dòng native; {s['workflows']} workflow.",
+    16: lambda s: f"- Lộ trình: **{s['kanban_status'].get('doing', 0)}** thẻ đang làm; CI/review/QA theo từng thẻ.",
     87: lambda s: f"| Thẻ việc trên bảng | **{s['kanban_rows']}** dòng — ✅ **{s['kanban_status'].get('done', 0)}** xong · "
                  f"🔨 **{s['kanban_status'].get('doing', 0)}** đang làm · 📋 **{s['kanban_status'].get('proposed', 0)}** đề xuất · "
                  f"🚫 **{s['kanban_status'].get('blocked', 0)}** nghẽn · ⏳ **100** chờ nghiệm thu máy |",

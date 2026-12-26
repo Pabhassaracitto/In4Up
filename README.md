@@ -13,7 +13,7 @@ target-branch snapshot numbers in the overview below; they are not device accept
 - **1175** Dart files; **489,669** lines in `lib/`; **635** `*_test.dart` files.
 - **127** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
 - **32** self-contained domain modules; **700 files** in features; **7,822** lines native; 30 workflows.
-- Roadmap: **120** cards in flight; CI/review/device gates remain per card.
+- Roadmap: **121** cards in flight; CI/review/device gates remain per card.
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.

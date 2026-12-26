@@ -256,12 +256,12 @@ void main() {
 
   group('THƯ-43v2 — encode/giải mã THẬT bằng FFmpeg trên host', () {
     test('WAV→MP3→WAV thật; fixture ID3-giả và MP3 cụt bị từ chối', () async {
-      final hasFf = await _hostHasFfmpeg();
-      print('::error title=THU43DIAG::hostffmpeg=$hasFf usrbin=${File('/usr/bin/ffmpeg').existsSync()} path=${Platform.environment['PATH']}');
-      if (!hasFf) {
+      if (!await _hostHasFfmpeg()) {
         if (Platform.environment['CI'] == 'true') {
           fail('CI thiếu binary ffmpeg — ca encode thật không được skip '
-              'im lặng (runner ubuntu-latest có ffmpeg).');
+              'im lặng. Runner ubuntu-latest mặc định KHÔNG có ffmpeg '
+              '(đã đo 2026-12-26) nên workflow cần bước cài ffmpeg trước '
+              'bước VieNeu contract — đề xuất vá đã ghi ở PR #400.');
         }
         markTestSkipped('Máy dev không có ffmpeg — bỏ qua encode thật '
             '(CI sẽ chạy và bắt buộc có ffmpeg).');
@@ -282,22 +282,18 @@ void main() {
           outputPath: mp3,
           expectedDurationMs: 10000,
           runner: runner);
-      print('::error title=THU43DIAG::m1-encoded=$encoded');
       expect(encoded, mp3);
       final mp3Bytes = File(mp3).readAsBytesSync();
       expect(hasMp3Header(mp3Bytes), isTrue);
       expect(hasWavHeader(mp3Bytes), isFalse);
-      print('::error title=THU43DIAG::m2-header-ok');
       expect(
           await probeAudioFile(mp3, 'mp3',
               expectedDurationMs: 10000, runner: runner),
           isTrue);
-      print('::error title=THU43DIAG::m3-probe-mp3-done');
 
       // Fixture giả: thẻ ID3, không frame → giải mã thật phải từ chối.
       final fake = File('${dir.path}/fake.mp3')..writeAsBytesSync(_id3OnlyBytes());
       expect(await probeAudioFile(fake.path, 'mp3', runner: runner), isFalse);
-      print('::error title=THU43DIAG::m4-fake-done');
 
       // MP3 thật bị cắt cụt còn ~1/4 → đối chiếu thời lượng phải từ chối.
       final cut = File('${dir.path}/cut.mp3')
@@ -307,7 +303,6 @@ void main() {
           await probeAudioFile(cut.path, 'mp3',
               expectedDurationMs: 10000, runner: runner),
           isFalse);
-      print('::error title=THU43DIAG::m5-cut-done');
 
       final back = '${dir.path}/back.wav';
       final decoded = await convertAudioToWav(
@@ -316,7 +311,6 @@ void main() {
           expectedDurationMs: 10000,
           runner: runner);
       expect(decoded, back);
-      print('::error title=THU43DIAG::m6-decoded=$decoded dur=${wavDurationMs(File(back).readAsBytesSync())}');
       expect(wavDurationMs(File(back).readAsBytesSync()),
           inInclusiveRange(8000, 12000));
     }, timeout: const Timeout(Duration(minutes: 2)));

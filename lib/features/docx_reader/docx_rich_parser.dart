@@ -1,17 +1,20 @@
 // lib/features/docx_reader/docx_rich_parser.dart
 //
 // WORD-READ-EXPORT-001 · THƯ-42 — Phân tích OOXML (.docx) thành khối dựng
-// bằng widget Flutter. Không thêm dependency: dùng `archive` (đã có trong
-// pubspec, MIT) để đọc ZIP và một bộ quét thẻ tự viết, cùng triết lý với
-// `TextSourceLoader.docxXmlToPlainText` và ADR-0103 (đọc EPUB tự phân tích,
-// không WebView).
+// bằng widget Flutter. Không thêm dependency: ZIP đọc bằng `ZipCappedReader`
+// của chính repo (`core/files/zip_safety_guard.dart`), phần XML quét bằng bộ
+// quét thẻ tự viết — cùng triết lý với `TextSourceLoader.docxXmlToPlainText`
+// và ADR-0103 (đọc EPUB tự phân tích, không WebView).
 //
 // Trần an toàn (kiểu `EpubLimits` của THƯ-37): tệp, số mục, kích thước phần
 // chính, kích thước ảnh — vượt trần ⇒ DocxException(tooLarge), không cố đọc.
+//
+// HUB rà 26/12 (đúng): KHÔNG đọc nội dung qua `ArchiveFile.content` nữa. Mọi
+// phần XML/ảnh đi qua `ZipCappedReader` — trần áp **trong** lúc inflate, không
+// tin kích thước khai báo, fail-closed khi không kiểm được (mã hoá, khai báo
+// lệch độ dài thật, phương thức nén lạ).
 
 import 'dart:convert';
-
-import 'package:archive/archive.dart';
 
 import 'package:in4up/core/files/zip_safety_guard.dart';
 import 'package:in4up/services/text_source_loader.dart';
@@ -74,32 +77,26 @@ class DocxRichParser {
       throw const DocxException(DocxIssue.tooLarge);
     }
 
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(bytes);
-    } on Object {
-      throw const DocxException(DocxIssue.corrupt);
-    }
-    if (archive.files.length > maxEntries) {
+    // Bộ đọc CÓ TRẦN: trần áp trong inflate + đối chiếu khai báo.
+    final reader = ZipCappedReader.open(bytes, limits: zipLimits);
+    if (reader == null) throw const DocxException(DocxIssue.corrupt);
+    if (reader.entryCount > maxEntries) {
       throw const DocxException(DocxIssue.tooLarge);
     }
 
-    final mainXml = _readMainPart(archive);
+    final mainXml = _readMainPart(reader);
     if (mainXml == null) throw const DocxException(DocxIssue.corrupt);
-    if (mainXml.codeUnits.length > maxDocumentXmlBytes) {
-      throw const DocxException(DocxIssue.tooLarge);
-    }
 
-    final headingStyles = _parseHeadingStyles(_readOptional(archive, 'word/styles.xml'));
+    final headingStyles = _parseHeadingStyles(_readOptional(reader, 'word/styles.xml'));
     final orderedNumIds = _parseOrderedNumbering(
-      _readOptional(archive, 'word/numbering.xml'),
+      _readOptional(reader, 'word/numbering.xml'),
     );
     final rels = _parseRelationships(
-      _readOptional(archive, 'word/_rels/document.xml.rels'),
+      _readOptional(reader, 'word/_rels/document.xml.rels'),
     );
 
     final scanner = _BodyScanner(
-      archive: archive,
+      reader: reader,
       headingStyles: headingStyles,
       orderedNumIds: orderedNumIds,
       rels: rels,
@@ -107,8 +104,8 @@ class DocxRichParser {
     final result = scanner.scan(mainXml);
 
     // Header/footer của phần đầu (sectPr) — đọc phần phụ nếu có.
-    final headerXml = _resolvePartXml(archive, rels, scanner.headerRelIds);
-    final footerXml = _resolvePartXml(archive, rels, scanner.footerRelIds);
+    final headerXml = _resolvePartXml(reader, rels, scanner.headerRelIds);
+    final footerXml = _resolvePartXml(reader, rels, scanner.footerRelIds);
     final headers = headerXml == null
         ? const <DocxParagraph>[]
         : _scanStandaloneParagraphs(
@@ -140,37 +137,38 @@ class DocxRichParser {
 
   // ── ZIP helpers ─────────────────────────────────────────────
 
-  static String? _readPart(Archive archive, String name) {
-    final lower = name.toLowerCase();
-    for (final f in archive.files) {
-      if (f.isFile && f.name.toLowerCase() == lower) {
-        try {
-          // Kích thước KHAI BÁO đã được soi trước; đây là chốt thứ hai cho
-          // trường hợp bảng mục lục bị giả mạo (giải nén thật > trần).
-          if (f.size > maxDocumentXmlBytes) return null;
-          final content = f.content;
-          if (content is List<int>) {
-            if (content.length > maxDocumentXmlBytes) return null;
-            return utf8.decode(content, allowMalformed: true);
-          }
-        } on Object {
-          return null;
-        }
-      }
+  /// Đọc một phần XML qua bộ đọc CÓ TRẦN.
+  ///
+  /// * `tooLarge` ⇒ ném `DocxException(tooLarge)` (fail-closed, không cố đọc).
+  /// * `corrupt`/`missing`/`unsupported` ⇒ `null` (coi như không có phần đó).
+  ///
+  /// Đây là chốt thật cho ca "khai nhỏ, dữ liệu lớn": trần được áp TRONG lúc
+  /// inflate, nên dữ liệu không bao giờ được cấp phát quá trần của mục.
+  static String? _readPart(
+    ZipCappedReader reader,
+    String name, {
+    bool strictSize = true,
+  }) {
+    final result = reader.read(name, maxBytes: maxDocumentXmlBytes);
+    if (result.isOk) {
+      return utf8.decode(result.bytes, allowMalformed: true);
+    }
+    if (result.status == ZipReadStatus.tooLarge && strictSize) {
+      throw const DocxException(DocxIssue.tooLarge);
     }
     return null;
   }
 
-  static String? _readOptional(Archive archive, String name) =>
-      _readPart(archive, name);
+  static String? _readOptional(ZipCappedReader reader, String name) =>
+      _readPart(reader, name, strictSize: false);
 
   /// Tìm phần chính: `word/document.xml`, hoặc qua `[Content_Types].xml`
   /// (Strict OOXML / Google Docs hay đặt tên khác), hoặc qua `_rels/.rels`.
-  static String? _readMainPart(Archive archive) {
-    final standard = _readPart(archive, _mainPart);
+  static String? _readMainPart(ZipCappedReader reader) {
+    final standard = _readPart(reader, _mainPart);
     if (standard != null) return standard;
 
-    final contentTypes = _readPart(archive, '[Content_Types].xml');
+    final contentTypes = _readPart(reader, '[Content_Types].xml');
     if (contentTypes != null) {
       final overrideRe = RegExp(
         r'<Override\b[^>]*\bPartName\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*'
@@ -180,12 +178,12 @@ class DocxRichParser {
       final match = overrideRe.firstMatch(contentTypes);
       final part = match?.group(1);
       if (part != null && part.isNotEmpty) {
-        final xml = _readPart(archive, _normalize(part));
+        final xml = _readPart(reader, _normalize(part));
         if (xml != null) return xml;
       }
     }
 
-    final rels = _readPart(archive, '_rels/.rels');
+    final rels = _readPart(reader, '_rels/.rels');
     if (rels != null) {
       final relRe = RegExp(
         r'<Relationship\b[^>]*\bType\s*=\s*["\x27][^"\x27]*/officeDocument["\x27][^>]*'
@@ -195,7 +193,7 @@ class DocxRichParser {
       final match = relRe.firstMatch(rels);
       final target = match?.group(1);
       if (target != null && target.isNotEmpty) {
-        return _readPart(archive, _normalize(target));
+        return _readPart(reader, _normalize(target));
       }
     }
     return null;
@@ -214,7 +212,7 @@ class DocxRichParser {
 
   /// Đọc phần header/footer đầu tiên trỏ tới bởi `r:id` đã thu.
   static String? _resolvePartXml(
-    Archive archive,
+    ZipCappedReader reader,
     Map<String, String> rels,
     List<String> relIds,
   ) {
@@ -225,7 +223,7 @@ class DocxRichParser {
       final path = target.startsWith('/') || target.contains('://')
           ? _normalize(target)
           : _normalize('word/$target');
-      final xml = _readPart(archive, path);
+      final xml = _readPart(reader, path, strictSize: false);
       if (xml != null) return xml;
     }
     return null;
@@ -351,7 +349,7 @@ class DocxRichParser {
     required Set<int> orderedNumIds,
   }) {
     final scanner = _BodyScanner(
-      archive: null,
+      reader: null,
       headingStyles: headingStyles,
       orderedNumIds: orderedNumIds,
       rels: const {},
@@ -410,13 +408,13 @@ class _TableBuilder {
 
 class _BodyScanner {
   _BodyScanner({
-    required this.archive,
+    required this.reader,
     required this.headingStyles,
     required this.orderedNumIds,
     required this.rels,
   });
 
-  final Archive? archive;
+  final ZipCappedReader? reader;
   final Map<String, int> headingStyles;
   final Set<int> orderedNumIds;
   final Map<String, String> rels;
@@ -668,33 +666,28 @@ class _BodyScanner {
     final target = rels[relId];
     if (target == null) return;
     final path = target.startsWith('/') ? target.substring(1) : 'word/$target';
-    final arch = archive;
-    if (arch == null) return;
+    final r = reader;
+    if (r == null) return;
     if (imageCount >= DocxRichParser.maxImages) return; // đủ trần số ảnh
-    for (final f in arch.files) {
-      if (!f.isFile || f.name.toLowerCase() != path.toLowerCase()) continue;
-      // Kích thước KHAI BÁO kiểm trước khi giải nén ảnh.
-      if (f.size > DocxRichParser.maxImageBytes) return;
-      try {
-        final content = f.content;
-        if (content is! List<int>) return;
-        if (content.length > DocxRichParser.maxImageBytes) return; // chốt 2
-        // Text còn sót trong đoạn → flush trước để thứ tự gần Word.
-        if (_para.runs.isNotEmpty) _flushParagraph();
-        _target.add(
-          DocxImage(
-            bytes: content,
-            fileName: f.name.split('/').last,
-            widthEmu: _drawingCx,
-            heightEmu: _drawingCy,
-          ),
-        );
-        _pHadFlush = true;
-        imageCount++;
-      } on Object {
-        // Ảnh hỏng → bỏ qua, không hỏng cả tài liệu.
-      }
-      return;
+    // Ảnh đọc qua bộ đọc CÓ TRẦN (trần 32 MiB áp TRONG lúc inflate): ảnh khai
+    // nhỏ mà dữ liệu lớn bị cắt ở trần và bị bỏ, không cấp phát 32 MiB+.
+    final result = r.read(path, maxBytes: DocxRichParser.maxImageBytes);
+    if (!result.isOk || result.bytes.isEmpty) return;
+    try {
+      // Text còn sót trong đoạn → flush trước để thứ tự gần Word.
+      if (_para.runs.isNotEmpty) _flushParagraph();
+      _target.add(
+        DocxImage(
+          bytes: result.bytes,
+          fileName: path.split('/').last,
+          widthEmu: _drawingCx,
+          heightEmu: _drawingCy,
+        ),
+      );
+      _pHadFlush = true;
+      imageCount++;
+    } on Object {
+      // Ảnh hỏng → bỏ qua, không hỏng cả tài liệu.
     }
   }
 

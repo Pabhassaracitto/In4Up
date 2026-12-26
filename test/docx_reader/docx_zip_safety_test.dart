@@ -13,9 +13,16 @@
 //      `TextProvider.loadTextFile` dùng) bị chặn cùng trần ⇒ luồng import
 //      không văng app.
 //   4. Màn đọc hiện đúng câu "quá lớn" thay vì trắng màn hình/treo.
+//
+// HUB rà 26/12 (đúng): soi bảng mục lục vẫn chưa đủ nếu nơi đọc còn dùng
+// `ArchiveFile.content`. Nhóm test thứ 5 khoá lại đường đọc mới
+// (`ZipCappedReader`): trần áp TRONG lúc inflate + đối chiếu khai báo, với
+// fixture **khai nhỏ hơn dữ liệu thật** ở cả Central Directory lẫn local
+// header. Bằng chứng "không cấp phát quá trần" là `producedBytes` (số byte bộ
+// giải nén đã sinh ra) — không chỉ là đo thời gian.
 
+import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,17 +88,108 @@ void main() {
       expect(report.verdict, ZipSafetyVerdict.tooLarge, reason: '$report');
     });
 
-    test('cappedInflate: cắt đúng trần, không trả dữ liệu vượt', () {
-      // deflate raw của 4096 byte 0x41.
-      final raw = Uint8List.fromList(vietnameseRichDocx());
-      final report = ZipSafetyGuard.inspect(raw);
-      expect(report.verdict, ZipSafetyVerdict.ok);
-      // Trần 8 byte ⇒ hàm phải trả null thay vì cấp phát cả phần.
-      final tiny = ZipSafetyGuard.cappedInflate(
-        <int>[0x73, 0x74, 0x72, 0x65, 0x61, 0x6D],
-        maxBytes: 4,
+    test('cappedInflateChecked: chạm trần là dừng, báo số byte đã sinh', () {
+      // Dữ liệu nén thật của một phần tử trong gói chuẩn.
+      final bom = zipBombDocx(megabytes: 1);
+      final reader = ZipCappedReader.open(bom, limits: const ZipSafetyLimits());
+      expect(reader, isNotNull);
+      // Trần 4 KiB trong khi phần giải nén ~1 MiB ⇒ phải cắt ở trần.
+      final result = reader!.read('word/document.xml', maxBytes: 4096);
+      expect(result.status, ZipReadStatus.tooLarge, reason: '$result');
+      expect(result.bytes, isEmpty, reason: 'không được trả dữ liệu đã cắt');
+      // Bằng chứng bộ nhớ: chỉ hơn trần đúng một khối của bộ giải nén.
+      expect(result.producedBytes, lessThanOrEqualTo(4096 + 64 * 1024));
+      expect(
+        ZipSafetyGuard.cappedInflate(
+          <int>[0x41, 0x42, 0x43],
+          maxBytes: 1,
+        ),
+        isNull,
       );
-      expect(tiny, isNull);
+    });
+  });
+
+  group('ZipCappedReader — trần áp TRONG lúc giải nén (HUB 26/12)', () {
+    test('gói bình thường: đọc được phần chính, nội dung nguyên vẹn', () {
+      final reader = ZipCappedReader.open(vietnameseRichDocx());
+      expect(reader, isNotNull);
+      final r = reader!.read('word/document.xml');
+      expect(r.status, ZipReadStatus.ok, reason: '$r');
+      expect(utf8.decode(r.bytes), contains('Thử nghiệm Đọc Word'));
+      expect(r.producedBytes, r.bytes.length);
+    });
+
+    test('khai nhỏ 1 KiB / dữ liệu 8 MiB: guard nói ok, reader cắt ở trần', () {
+      final bytes = lyingSizeDocx(declaredUncompressed: 1024, megabytes: 8);
+      // Chứng minh soi bảng mục lục KHÔNG đủ — đúng điều HUB nói.
+      final report = ZipSafetyGuard.inspect(bytes);
+      expect(report.verdict, ZipSafetyVerdict.ok, reason: '$report');
+
+      final reader = ZipCappedReader.open(bytes);
+      expect(reader, isNotNull);
+      final r = reader!.read('word/document.xml');
+      expect(r.status, ZipReadStatus.tooLarge, reason: '$r');
+      expect(r.bytes, isEmpty);
+      // Trần hiệu dụng là con số khai báo (1 KiB) ⇒ không thể cấp phát 8 MiB.
+      expect(r.producedBytes, lessThanOrEqualTo(1024 + 64 * 1024));
+      expect(r.declaredBytes, 1024);
+      expect(r.detail, contains('đã dừng giữa dòng'));
+    });
+
+    test('mục khai báo 1 GiB: từ chối theo khai báo, chưa giải nén byte nào', () {
+      final reader = ZipCappedReader.open(vietnameseRichDocx());
+      final fake = ZipCappedReader.open(fakeDeclaredSizeDocx());
+      expect(reader, isNotNull);
+      expect(fake, isNotNull);
+      final r = fake!.read('word/document.xml');
+      expect(r.status, ZipReadStatus.tooLarge, reason: '$r');
+      expect(r.producedBytes, 0, reason: 'phải từ chối trước khi inflate');
+    });
+
+    test('mục không tồn tại → missing; ZIP không có bảng mục lục → null', () {
+      final reader = ZipCappedReader.open(vietnameseRichDocx())!;
+      expect(reader.read('word/khong-co.xml').status, ZipReadStatus.missing);
+      // 40 byte rác: không có EOCD ⇒ không mở được (nơi gọi fail-closed).
+      expect(
+        ZipCappedReader.open(List<int>.filled(40, 0x41)),
+        isNull,
+      );
+    });
+
+    test('ảnh khai nhỏ 512 B / dữ liệu 4 MiB: trần ảnh cắt trong inflate', () {
+      final bytes = lyingSizeImageDocx(declaredUncompressed: 512, megabytes: 4);
+      expect(ZipSafetyGuard.inspect(bytes).verdict, ZipSafetyVerdict.ok);
+      final reader = ZipCappedReader.open(bytes)!;
+      final r = reader.read('word/media/image1.png', maxBytes: 32 * 1024 * 1024);
+      expect(r.status, ZipReadStatus.tooLarge, reason: '$r');
+      expect(r.bytes, isEmpty);
+      expect(r.producedBytes, lessThanOrEqualTo(512 + 64 * 1024));
+    });
+  });
+
+  group('DocxRichParser — metadata giả nhỏ, không cấp phát quá trần', () {
+    test('document.xml khai 1 KiB / 8 MiB → DocxException, chạy nhanh', () {
+      final bytes = lyingSizeDocx(declaredUncompressed: 1024, megabytes: 8);
+      final sw = Stopwatch()..start();
+      expect(
+        () => DocxRichParser.parse(bytes),
+        throwsA(
+          isA<DocxException>().having((e) => e.issue, 'issue', DocxIssue.tooLarge),
+        ),
+      );
+      sw.stop();
+      expect(sw.elapsedMilliseconds, lessThan(1500));
+    });
+
+    test('ảnh khai 512 B / 4 MiB → bỏ ảnh, chữ trước/sau vẫn còn', () {
+      final bytes = lyingSizeImageDocx(declaredUncompressed: 512, megabytes: 4);
+      final sw = Stopwatch()..start();
+      final doc = DocxRichParser.parse(bytes);
+      sw.stop();
+      expect(doc.imageCount, 0, reason: 'ảnh vượt trần phải bị bỏ');
+      expect(doc.plainText, contains('Trước ảnh'));
+      expect(doc.plainText, contains('Sau ảnh'));
+      expect(sw.elapsedMilliseconds, lessThan(2000));
     });
   });
 
@@ -133,6 +231,10 @@ void main() {
 
     test('kích thước giả mạo → null', () {
       expect(TextSourceLoader.docxToPlainText(fakeDeclaredSizeDocx()), isNull);
+    });
+
+    test('metadata giả NHỎ (1 KiB khai / 8 MiB thật) → null', () {
+      expect(TextSourceLoader.docxToPlainText(lyingSizeDocx()), isNull);
     });
 
     test('gói bình thường vẫn ra chữ (không chặn nhầm)', () {

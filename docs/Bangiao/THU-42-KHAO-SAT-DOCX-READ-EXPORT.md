@@ -285,3 +285,50 @@ ba**. Ba đường này đều có thể phình bộ nhớ trước khi kịp t�
 - Trần là hằng số trong mã; chưa có cấu hình theo thiết bị (máy RAM thấp vẫn có thể chậm với tài liệu 60–80 MiB dù không vượt trần).
 - **Chưa đo RAM thật trên Android** cho các ca này (sandbox không có thiết bị): bằng chứng hiện có là *từ chối trước khi cấp phát* + thời gian chạy, không phải số đo RSS.
 
+## 14. HUB rà lại 26/12 — trần phải nằm TRONG lúc inflate, không chỉ ở bảng mục lục
+
+### 14.1 HUB bắt đúng điều gì
+§13 mới chặn ở **khai báo**. Nơi đọc vẫn là `ZipDecoder().decodeBytes(bytes)` rồi `f.content`
+(`docx_rich_parser.dart` ~dòng 151 và ~679 cho ảnh). So `f.size` (khai báo) trước và `content.length`
+sau khi truy cập **không** chứng minh có trần trong lúc giải nén: nếu metadata bị **giả nhỏ**, khai báo
+nằm trong mọi trần nên `inspect` nói `ok`, và dữ liệu thật vẫn được giải nén.
+
+### 14.2 Hành vi thật của `archive` 4.7.1 (bản đang pin — đã đọc mã nguồn, không đoán)
+| Câu hỏi của HUB | Trả lời kiểm chứng |
+|---|---|
+| `decodeBytes` có giải nén eager? | **Không.** `ZipDecoder._decode` chỉ tạo `ArchiveFile` giữ `_rawContent`; inflate xảy ra khi đọc `.content` (`ArchiveFile.readBytes` → `ZipFile.getStream`) |
+| Vậy `.content` có trần không? | **Trần của nó CHÍNH LÀ con số khai báo**: `_outputLimit => uncompressedSize`, truyền làm `maxOutputSize` của `ZLibDecoder`, rồi `_checkSize` so bằng đúng khai báo ⇒ vẫn tin metadata, đúng thứ có thể bị giả nhỏ |
+| Khi hỏng thì báo lỗi hay im? | `decodeBytes` mặc định `verify: false, throwOnError: false` ⇒ `guardDecode` **nuốt** `ArchiveException` và trả nội dung **rỗng**: hỏng âm thầm, **không** fail-closed |
+| Có cấp phát theo khai báo? | Có: `zipDecodeBufferSize(...)` cấp đệm trước tới `min(khai báo, nén×1032, 500 MB)` |
+
+⇒ Kết luận: không thể dựa vào `ArchiveFile.content` để có trần "thật". Đã **bỏ hẳn** đường này cho `.docx`.
+
+### 14.3 Đã thay bằng gì
+| Lớp | File | Cơ chế |
+|---|---|---|
+| **Bộ đọc mục ZIP có trần** | `lib/core/files/zip_safety_guard.dart` — mới `ZipCappedReader` / `ZipEntryRef` / `ZipReadResult` | Tự đọc EOCD + Central Directory → tự tìm local header → cắt vùng dữ liệu nén → inflate vào sink **có trần của mình** (`cappedInflateChecked`) |
+| Trần hiệu dụng | cùng tệp | `min(trần nơi gọi, kích thước khai báo, ngân sách tổng còn lại)`: mục khai 1 KiB mà dữ liệu 8 MiB bị cắt ở ~1 KiB ⇒ **không thể** cấp phát theo dữ liệu thật |
+| Đối chiếu khai báo | cùng tệp | Độ dài giải nén ≠ khai báo ⇒ `corrupt` (fail-closed). Lưu thô: `compSize ≠ declared` cũng `corrupt` |
+| Fail-closed | cùng tệp | Mục **mã hoá** → `corrupt`; phương thức nén lạ (bzip2/lzma/zstd) → `unsupported`; local header sai chữ ký/vượt tệp → `corrupt`; **không** trả byte nào |
+| Parser bố cục | `docx_rich_parser.dart` | Bỏ `ZipDecoder`/`ArchiveFile.content`. Mọi phần XML qua `reader.read(name, maxBytes: maxDocumentXmlBytes)`; `tooLarge` ⇒ `DocxException(tooLarge)` |
+| Ảnh | `docx_rich_parser.dart` | `reader.read(path, maxBytes: maxImageBytes)` — trần 32 MiB áp **trong** inflate; ảnh vượt trần bị bỏ, tài liệu vẫn đọc được |
+| Đường văn bản thuần | `text_source_loader.dart` | `_extractMainDocxXml` dùng `ZipCappedReader` khi có bảng mục lục; quét local header chỉ còn là dự phòng cho ZIP tối giản, và vẫn đi qua `cappedInflate` |
+
+### 14.4 Bằng chứng mới — "khai nhỏ, dữ liệu lớn" (fixture ở cả Central Directory **và** local header)
+| Fixture | `ZipSafetyGuard.inspect` | `ZipCappedReader.read` | Parser / Loader |
+|---|---|---|---|
+| `lyingSizeDocx()` — `word/document.xml` khai **1 KiB**, giải nén **8 MiB** | `ok` (chứng minh soi khai báo **không đủ**) | `tooLarge`, `producedBytes ≤ 1 KiB + 64 KiB`, `bytes` rỗng | `DocxRichParser.parse` → `DocxIssue.tooLarge`, **< 1,5 s**; `docxToPlainText` → `null` |
+| `lyingSizeImageDocx()` — ảnh khai **512 B**, giải nén **4 MiB** | `ok` | `tooLarge`, `producedBytes ≤ 512 + 64 KiB` | parse **thành công**, `imageCount == 0`, chữ "Trước ảnh"/"Sau ảnh" vẫn còn |
+| `fakeDeclaredSizeDocx()` — khai **1 GiB** | `tooLarge` | `tooLarge` với `producedBytes == 0` (chưa inflate byte nào) | `parse` → `tooLarge` |
+| gói thường `vietnameseRichDocx()` | `ok` | `ok`, `producedBytes == bytes.length` | vẫn đọc ra chữ (không chặn nhầm) |
+
+Bằng chứng định lượng cho "không cấp phát quá trần" là **`producedBytes`** — số byte bộ giải nén đã sinh
+ra — chứ không chỉ là đo thời gian: sink chỉ giữ tối đa trần, chạm trần là ném **giữa dòng**.
+
+### 14.5 Giới hạn còn lại (vẫn không tuyên bố quá)
+- CRC32 **không** được kiểm trong bộ đọc mới (đối chiếu độ dài + cấu trúc thay thế). Tệp hỏng bit vẫn có
+  thể đọc ra nội dung sai — nhưng **không** phình bộ nhớ.
+- ZIP64 / ZIP không có Central Directory → `ZipCappedReader.open` trả `null`; parser coi là `corrupt`,
+  loader rơi về đường quét local header (vẫn có trần khi inflate). `.docx` thật không dùng dạng này.
+- Metadata giả **lớn hơn** thật (khai 1 GiB, dữ liệu 1 KiB) bị từ chối hơi chặt — chấp nhận được: fail-closed.
+- **Chưa đo RSS** trên Android/máy thật; **chưa mở tệp xuất bằng Word/LibreOffice**. QA Android chưa kiểm.

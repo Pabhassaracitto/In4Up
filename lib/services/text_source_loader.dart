@@ -285,13 +285,27 @@ class TextSourceLoader {
   }
 
   static String? _extractMainDocxXml(List<int> bytes) {
+    // HUB rà 26/12: khi có Central Directory thì đọc qua `ZipCappedReader` —
+    // trần áp TRONG lúc inflate, đối chiếu khai báo, fail-closed. Đường quét
+    // local header (dưới) chỉ còn là dự phòng cho ZIP tối giản không có bảng
+    // mục lục, và vẫn đi qua `cappedInflate`.
+    final reader = ZipCappedReader.open(bytes);
+    String? read(String name) {
+      if (reader != null) {
+        final r = reader.read(name, maxBytes: _maxInflatedPartBytes);
+        // tooLarge/corrupt/thiếu mục ⇒ fail-closed: không trả chữ nào.
+        return r.isOk ? utf8.decode(r.bytes, allowMalformed: true) : null;
+      }
+      return _readZipEntry(bytes, name);
+    }
+
     // 1. Đường chuẩn phổ biến nhất: word/document.xml
-    final standard = _readZipEntry(bytes, 'word/document.xml');
+    final standard = read('word/document.xml');
     if (standard != null) return standard;
 
     // 2. Dò qua [Content_Types].xml (vd Strict OOXML / Google Docs / Pandoc
     //    đặt tên word/document2.xml hoặc main.xml).
-    final contentTypes = _readZipEntry(bytes, '[Content_Types].xml');
+    final contentTypes = read('[Content_Types].xml');
     if (contentTypes != null) {
       final overrideRe = RegExp(
         r'<Override\b[^>]*\bPartName\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*'
@@ -307,13 +321,13 @@ class TextSourceLoader {
           overrideRe.firstMatch(contentTypes) ?? reverseRe.firstMatch(contentTypes);
       final partName = match?.group(1);
       if (partName != null && partName.isNotEmpty) {
-        final byType = _readZipEntry(bytes, _normalizeZipPath(partName));
+        final byType = read(_normalizeZipPath(partName));
         if (byType != null) return byType;
       }
     }
 
     // 3. Dò qua _rels/.rels (Type=".../officeDocument").
-    final rels = _readZipEntry(bytes, '_rels/.rels');
+    final rels = read('_rels/.rels');
     if (rels != null) {
       final relRe = RegExp(
         r'<Relationship\b[^>]*\bType\s*=\s*["\x27][^"\x27]*/officeDocument["\x27][^>]*'
@@ -328,7 +342,7 @@ class TextSourceLoader {
       final match = relRe.firstMatch(rels) ?? revRelRe.firstMatch(rels);
       final target = match?.group(1);
       if (target != null && target.isNotEmpty) {
-        final byRel = _readZipEntry(bytes, _normalizeZipPath(target));
+        final byRel = read(_normalizeZipPath(target));
         if (byRel != null) return byRel;
       }
     }

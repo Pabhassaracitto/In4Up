@@ -331,6 +331,12 @@ int _cdEntryOffset(List<int> bytes, String entryName) {
   return -1;
 }
 
+int _u32At(List<int> bytes, int offset) =>
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24);
+
 void _putU32(List<int> bytes, int offset, int value) {
   bytes[offset] = value & 0xFF;
   bytes[offset + 1] = (value >> 8) & 0xFF;
@@ -380,4 +386,102 @@ List<int> hugeAuxPartDocx({int declaredUncompressed = 100 * 1024 * 1024}) {
     entry: 'word/styles.xml',
     declaredUncompressed: declaredUncompressed,
   );
+}
+
+// ── Metadata GIẢ NHỎ (HUB rà 26/12) ────────────────────────────
+//
+// Khác `fakeDeclaredSizeDocx` (khai 1 GiB ⇒ bắt được ngay từ bảng mục lục):
+// hai fixture dưới đây khai **nhỏ hơn thật** — bảng mục lục nằm trong trần nên
+// `ZipSafetyGuard.inspect` nói `ok`. Chỉ bộ đọc có trần TRONG lúc inflate mới
+// chặn được, và phải chặn bằng cách cắt giữa dòng, không cấp phát theo dữ liệu
+// thật.
+
+/// Ghi đè kích thước khai báo của [entry] ở **cả** Central Directory lẫn local
+/// file header — "giả mạo nhất quán", kiểu tấn công khó bắt nhất.
+void _patchDeclaredSize(List<int> bytes, String entry, int declared) {
+  final cd = _cdEntryOffset(bytes, entry);
+  if (cd < 0) throw StateError('fixture: không thấy mục $entry');
+  _putU32(bytes, cd + 24, declared); // Central Directory
+  final localOffset = _u32At(bytes, cd + 42);
+  if (localOffset >= 0 &&
+      localOffset + 30 <= bytes.length &&
+      bytes[localOffset] == 0x50 &&
+      bytes[localOffset + 1] == 0x4B &&
+      bytes[localOffset + 2] == 0x03 &&
+      bytes[localOffset + 3] == 0x04) {
+    _putU32(bytes, localOffset + 22, declared); // local file header
+  }
+}
+
+/// `word/document.xml` khai [declaredUncompressed] nhưng giải nén ra
+/// [megabytes] MiB.
+///
+/// `inspect` ⇒ `ok` (khai báo nhỏ nằm trong mọi trần). `ZipCappedReader` ⇒
+/// `tooLarge` sau khi cắt ở trần, `producedBytes` chỉ hơn trần vài KiB.
+List<int> lyingSizeDocx({
+  int declaredUncompressed = 1024,
+  int megabytes = 8,
+}) {
+  final filler = String.fromCharCodes(
+    List<int>.filled(megabytes * 1024 * 1024, 0x41),
+  );
+  final xml = wrapDocument('<w:p><w:r><w:t>$filler</w:t></w:r></w:p>');
+  final archive = Archive();
+  final xmlBytes = utf8.encode(xml);
+  archive.addFile(
+    ArchiveFile('word/document.xml', xmlBytes.length, xmlBytes),
+  );
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null) throw StateError('fixture-zip-failed');
+  final out = List<int>.from(encoded);
+  _patchDeclaredSize(out, 'word/document.xml', declaredUncompressed);
+  return out;
+}
+
+/// Ảnh nhúng `word/media/image1.png` khai [declaredUncompressed] nhưng dữ liệu
+/// giải nén ra [megabytes] MiB — tài liệu vẫn có chữ trước/sau ảnh.
+///
+/// Trần ảnh của parser (32 MiB) phải áp TRONG lúc inflate; ảnh bị bỏ, tài liệu
+/// vẫn đọc được, không cấp phát theo dữ liệu thật.
+List<int> lyingSizeImageDocx({
+  int declaredUncompressed = 512,
+  int megabytes = 4,
+}) {
+  const body =
+      '<w:p><w:r><w:t>Trước ảnh</w:t></w:r></w:p>'
+      '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="952500"/>'
+      '<a:graphic><a:graphicData><a:blip r:embed="rIdImg"/></a:graphicData>'
+      '</a:graphic></wp:inline></w:drawing></w:r></w:p>'
+      '<w:p><w:r><w:t>Sau ảnh</w:t></w:r></w:p>';
+  const rels =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rIdImg" '
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+      'Target="media/image1.png"/>'
+      '</Relationships>';
+
+  final archive = Archive();
+  void addText(String name, String xml) {
+    final bytes = utf8.encode(xml);
+    archive.addFile(ArchiveFile(name, bytes.length, bytes));
+  }
+
+  addText(
+    '[Content_Types].xml',
+    _contentTypesHead +
+        '<Override PartName="/word/media/image1.png" ContentType="image/png"/>' +
+        _contentTypesTail,
+  );
+  addText('_rels/.rels', _relsRoot);
+  addText('word/document.xml', wrapDocument(body));
+  addText('word/_rels/document.xml.rels', rels);
+  final big = List<int>.filled(megabytes * 1024 * 1024, 0x41);
+  archive.addFile(ArchiveFile('word/media/image1.png', big.length, big));
+
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null) throw StateError('fixture-zip-failed');
+  final out = List<int>.from(encoded);
+  _patchDeclaredSize(out, 'word/media/image1.png', declaredUncompressed);
+  return out;
 }

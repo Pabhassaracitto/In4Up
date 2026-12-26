@@ -1386,6 +1386,45 @@ jobs:
           path: agent_f_test.log
           if-no-files-found: ignore
 
+      # WORD-READ-EXPORT-001 (THƯ-42): PoC đọc .docx (parser OOXML tự viết,
+      # trần an toàn) + bộ xuất .docx (round-trip, Unicode, escape XML).
+      # Thuần logic, không plugin, không mạng → chạy được trên CI.
+      # Tự bỏ qua nếu nhánh chưa có file (workflow dùng chung nhiều nhánh).
+      - name: "Word read + export tests — THƯ-42 (parser/writer thuần)"
+        id: word-read-export-tests
+        run: |
+          set +e
+          files=""
+          for f in test/docx_reader/docx_rich_parser_test.dart \
+                   test/docx_reader/docx_writer_test.dart \
+                   test/docx_reader/docx_open_flow_test.dart \
+                   test/docx_reader/docx_zip_safety_test.dart; do
+            [ -f "$f" ] && files="$files $f"
+          done
+          if [ -z "$files" ]; then
+            echo "Không có test WORD-READ-EXPORT-001 trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          echo "Chạy:$files"
+          flutter test $files > word_read_export_test.log 2>&1
+          code=$?
+          cat word_read_export_test.log
+          if [ $code -ne 0 ]; then
+            grep -E "^[0-9]+:[0-9]+|Expected:|Actual:|Test failed|EXCEPTION|\[E\]" word_read_export_test.log \
+              | tail -40 | while IFS= read -r ln; do
+                  echo "::error::${ln}"
+                done
+          fi
+          exit $code
+
+      - name: Upload Word read + export test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-word-read-export-test-log
+          path: word_read_export_test.log
+          if-no-files-found: ignore
+
       # OCR-SCAN-CRASH-001 (audit 2026-10-07): "Quét ảnh ▸ Chụp & quét tài
       # liệu" làm sập app. Máy bắt cho phần QUYẾT ĐỊNH của lớp an toàn —
       # precheck Google Play services/RAM trước khi mở máy quét, và trọng tài

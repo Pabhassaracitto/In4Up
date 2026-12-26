@@ -62,6 +62,9 @@ VALID_AREAS = {
     # THU-30 (MEMORY-REVIEW-AUDIT-001): HUB cấp mã việc mới cho lane Nhớ/SRS
     # — đăng ký vùng `MEMORY` theo đúng mục 'Bảng quyết định' của cổng.
     "MEMORY",
+    # THƯ-42 (WORD-READ-EXPORT-001): HUB cấp mã ở thư nhưng vùng chưa có
+    # ở base f6b588f — lane đăng ký theo tiền lệ PDF/MEMORY (PR #382).
+    "WORD",
     # SHELL-LANDING-001 (THƯ-22): repo đã dùng mã vùng SHELL từ trước
     # (SHELL-001, SHELL-GEAR-001, SHELL-MINI-002 trong lib/ + test/) nên thiếu
     # vùng này là danh sách cũ, không phải mã rác. Thiếu nó ⇒ THƯ-22 không nhánh

@@ -46,6 +46,7 @@ import 'widgets/read_top_bar.dart';
 import 'widgets/smart_playback_bar.dart';
 import 'widgets/text_line_widget.dart';
 import 'widgets/word_mini_pop.dart';
+import '../../features/docx_reader/docx_open_seam.dart';
 import '../../core/theme/tab_palette.dart';
 import '../../utils/system_insets.dart';
 class ReadModeScreen extends StatefulWidget {
@@ -571,6 +572,29 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                   // trên văn bản không phải tiếng Anh. Tự ẩn khi không có
                   // gì để nói; không phụ thuộc bố cục dock / thanh trên.
                   if (!isFocusMode) const RoleSwapStatusStrip(),
+                  // THƯ-42 · WORD-READ-EXPORT-001 — tệp .docx đang đọc: lối
+                  // sang bố cục Word (gần nguyên bản). Chế độ chữ ở đây vẫn
+                  // là pipeline cũ (tra từ / đọc to / chọn câu) — người dùng
+                  // chuyển qua lại rõ ràng, không mất vị trí đọc.
+                  if (!isFocusMode &&
+                      (textProvider.docxSourcePath?.isNotEmpty ?? false))
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('read-docx-open-layout'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () {
+                          final path = textProvider.docxSourcePath;
+                          if (path == null || path.isEmpty) return;
+                          Navigator.of(context)
+                              .push(DocxOpenSeam.routeFor(path));
+                        },
+                        icon: const Icon(Icons.description_outlined),
+                        label: Text(context.uiText('Xem gần nguyên bản')),
+                      ),
+                    ),
                   if (!isFocusMode &&
                       textProvider.currentContextSourceRefType == 'ocrDocument')
                     Align(

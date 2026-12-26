@@ -351,6 +351,44 @@ Future<bool> publishAudioToReserved({
   }
 }
 
+/// Xoá im lặng (best-effort) các file trong [files] — chỉ dùng cho file do
+/// chính lượt hiện tại sở hữu (placeholder đã đặt chỗ / thư mục công việc).
+Future<void> discardFilesQuietly(Iterable<File> files) async {
+  for (final f in files) {
+    try {
+      await f.delete();
+    } catch (_) {}
+  }
+}
+
+/// Bọc vòng đời của bộ file đã đặt chỗ [reservedFiles] (THƯ-43 vòng 4):
+/// chạy [body]; nếu [body] hoàn thành bình thường thì coi như ĐÃ PHÁT HÀNH
+/// (giữ nguyên các file). Mọi ném lỗi — assemble/encode/publish hỏng, huỷ
+/// giữa chừng — đều thu hồi: xoá đúng các file đã đặt chỗ và [workDir] (nếu
+/// có), rồi ném tiếp nguyên lỗi. Nhờ vậy không còn đường ném lỗi nào sót
+/// lại placeholder rỗng trong thư mục người dùng.
+Future<T> runWithReservedOutputs<T>({
+  required List<File> reservedFiles,
+  Directory? workDir,
+  required Future<T> Function() body,
+}) async {
+  var published = false;
+  try {
+    final result = await body();
+    published = true;
+    return result;
+  } finally {
+    if (!published) {
+      await discardFilesQuietly(reservedFiles);
+      if (workDir != null) {
+        try {
+          await workDir.delete(recursive: true);
+        } catch (_) {}
+      }
+    }
+  }
+}
+
 // ── Chuyển đổi ─────────────────────────────────────────────────────────────
 
 /// Ước lượng dung lượng MP3 (byte) cho [durationMs] ở [kbps] — để báo trước

@@ -27,7 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/generated_priority_native_pack.dart';
 import 'package:in4up/features/tts/audio_file_convert.dart';
 import 'package:in4up/features/tts/vieneu_render/vieneu_render_service.dart'
-    show VieneuRenderService;
+    show RenderRunLock, VieneuRenderService;
 import 'package:in4up/features/tts/vieneu_render/vieneu_render_timeline.dart';
 import 'package:in4up/features/tts/vieneu_speed_stats.dart' show wavDurationMs;
 import 'package:in4up/features/web_reader/web_reader_controller.dart'
@@ -366,6 +366,131 @@ void main() {
     });
   });
 
+  group('THƯ-43v4 — vòng đời reserved trong guard: ném lỗi không sót file',
+      () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('mp3guard'));
+    tearDown(() async => dir.delete(recursive: true));
+
+    Future<({String baseName, File audio, File lrc, File srt})>
+        _reservedWithSentinels() async {
+      for (final ext in ['mp3', 'lrc', 'srt']) {
+        File('${dir.path}/bai.$ext').writeAsStringSync('GIU NGUYEN $ext');
+      }
+      return VieneuRenderService.reserveRenderOutputs(
+          dir: dir, stem: 'bai', audioExt: 'mp3');
+    }
+
+    void _expectSentinelsIntact() {
+      for (final ext in ['mp3', 'lrc', 'srt']) {
+        expect(File('${dir.path}/bai.$ext').readAsStringSync(),
+            'GIU NGUYEN $ext');
+      }
+    }
+
+    test('ném ở assemble → thu hồi placeholder + workDir, sentinel nguyên',
+        () async {
+      final r = await _reservedWithSentinels();
+      final work = Directory('${dir.path}/work-x')..createSync();
+      await expectLater(
+        runWithReservedOutputs<String>(
+          reservedFiles: [r.audio, r.lrc, r.srt],
+          workDir: work,
+          body: () async {
+            File('${work.path}/assembled.wav').writeAsBytesSync([1, 2, 3]);
+            throw StateError('assemble failed');
+          },
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(r.audio.existsSync(), isFalse);
+      expect(r.lrc.existsSync(), isFalse);
+      expect(r.srt.existsSync(), isFalse);
+      expect(work.existsSync(), isFalse);
+      _expectSentinelsIntact();
+    });
+
+    test('ném ở encode (sau khi có file tạm) → thu hồi toàn bộ', () async {
+      final r = await _reservedWithSentinels();
+      final work = Directory('${dir.path}/work-x')..createSync();
+      await expectLater(
+        runWithReservedOutputs<String>(
+          reservedFiles: [r.audio, r.lrc, r.srt],
+          workDir: work,
+          body: () async {
+            File('${work.path}/encoded.mp3').writeAsBytesSync(_id3OnlyBytes());
+            throw StateError('encode failed');
+          },
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(r.audio.existsSync(), isFalse);
+      expect(work.existsSync(), isFalse);
+      _expectSentinelsIntact();
+    });
+
+    test('huỷ giữa publish (sau khi chép audio) → thu hồi cả file đã chép',
+        () async {
+      final r = await _reservedWithSentinels();
+      final work = Directory('${dir.path}/work-x')..createSync();
+      await expectLater(
+        runWithReservedOutputs<String>(
+          reservedFiles: [r.audio, r.lrc, r.srt],
+          workDir: work,
+          body: () async {
+            // Đã publish audio thật vào placeholder…
+            await r.audio.writeAsBytes(_id3OnlyBytes(), flush: true);
+            // …rồi huỷ đến giữa chừng trước publish sidecar.
+            throw StateError('cancelled');
+          },
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(r.audio.existsSync(), isFalse);
+      expect(r.lrc.existsSync(), isFalse);
+      expect(r.srt.existsSync(), isFalse);
+      _expectSentinelsIntact();
+    });
+
+    test('thành công → bộ file được giữ nguyên với nội dung đã chép', () async {
+      final r = await _reservedWithSentinels();
+      final work = Directory('${dir.path}/work-x')..createSync();
+      final value = await runWithReservedOutputs<String>(
+        reservedFiles: [r.audio, r.lrc, r.srt],
+        workDir: work,
+        body: () async {
+          await r.audio.writeAsBytes(_id3OnlyBytes(), flush: true);
+          await r.lrc.writeAsString('[00:00.00]Xin chào', flush: true);
+          await r.srt.writeAsString('1\n00:00:00,000 --> 00:00:01,000\nXin chào',
+              flush: true);
+          return 'done';
+        },
+      );
+      expect(value, 'done');
+      expect(r.audio.readAsBytesSync(), _id3OnlyBytes());
+      expect(r.lrc.readAsStringSync(), contains('Xin chào'));
+      _expectSentinelsIntact();
+    });
+  });
+
+  group('THƯ-43v4 — RenderRunLock dùng chung mọi instance', () {
+    tearDown(() => RenderRunLock.release());
+
+    test('instance thứ hai bị loại trừ trong lúc instance đầu đang giữ khoá',
+        () {
+      // render() của MỌI instance đều giành cùng khoá tĩnh này (không khởi
+      // tạo instance thật để tránh chạm engine/plugin trong unit test).
+      expect(RenderRunLock.isHeld, isFalse);
+      expect(RenderRunLock.tryAcquire(), isTrue);
+      expect(RenderRunLock.isHeld, isTrue);
+      // Lượt thứ hai không giành được khoá:
+      expect(RenderRunLock.tryAcquire(), isFalse);
+      RenderRunLock.release();
+      expect(RenderRunLock.isHeld, isFalse);
+      expect(RenderRunLock.tryAcquire(), isTrue);
+    });
+  });
+
   group('THƯ-43v2 — không cắt ngầm bài dài ở Web Reader', () {
     test('ngắn hơn giới hạn giữ nguyên; dài hơn cắt ở ranh giới câu ≤ giới hạn',
         () {
@@ -404,10 +529,13 @@ void main() {
       expect(service,
           isNot(contains('Đã chọn MP3 nhưng máy không mã hóa được MP3')));
       expect(service, contains('Không ghi được phụ đề cho bản đọc'));
-      // Vòng 3: đặt chỗ độc quyền cả bộ, bản ghép trong thư mục job riêng,
-      // không còn kiểm-tên-trước-ghi-sau (_uniqueBaseName/writeAsString thẳng).
+      // Vòng 3+4: đặt chỗ độc quyền cả bộ trong guard có finally thu hồi,
+      // bản ghép trong thư mục công việc riêng, kiểm huỷ giữa publish,
+      // khoá tĩnh chung mọi instance, không còn _uniqueBaseName.
       expect(service, contains('reserveRenderOutputs('));
-      expect(service, contains('discardReserved'));
+      expect(service, contains('runWithReservedOutputs<'));
+      expect(service, contains('throwIfCancelled()'));
+      expect(service, contains('RenderRunLock.tryAcquire()'));
       expect(service, contains("'assembled.wav'"));
       expect(service, isNot(contains('_uniqueBaseName')));
       // Lỗi phải được ném TRƯỚC khi ghi phụ đề (không sinh kết quả nửa vời).

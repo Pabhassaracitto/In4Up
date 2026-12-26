@@ -438,7 +438,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **646 file** |
-| `lib/features/` | **31** module nghiệp vụ độc lập — **665 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **32** module nghiệp vụ độc lập — **700 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **646 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **646 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **646 file** |
@@ -587,7 +587,7 @@ In4Up không phát hành qua các chợ ứng dụng.
 
 ## Lộ trình
 
-Theo dõi trực tiếp trên bảng Kanban (**120** thẻ đang làm, **61** đề xuất, **105** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
+Theo dõi trực tiếp trên bảng Kanban (**121** thẻ đang làm, **60** đề xuất, **105** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
 
 **Đang làm (code thường đã xanh — chờ nghiệm thu máy hoặc chủ dự án review)**
 

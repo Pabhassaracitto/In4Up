@@ -160,17 +160,11 @@ DONG_VI = {
 # (số dòng, chuỗi con CẦN TÌM, hàm tạo chuỗi thay thế)
 THAY_SO_EN = [
     (93, "lines C/C++ (DSP + FFI glue)", lambda s: f"lines C/C++ (DSP + FFI glue)"),
-    (447, "self-contained domain modules — **665 files**",
-     lambda s: f"self-contained domain modules — **{s['features_files']} files**"),
     (452, "26 ARB catalogues ×", lambda s: f"{s['arb_catalogues']} ARB catalogues ×"),
-    (616, "**118** cards in flight, **34** proposed",
-     lambda s: f"**{s['kanban_status'].get('doing', 0)}** cards in flight, **{s['kanban_status'].get('proposed', 0)}** proposed"),
 ]
 THAY_SO_VI = [
     (446, "26 bộ ARB ×", lambda s: f"{s['arb_catalogues']} bộ ARB ×"),
     (447, "· **7.822** dòng C/C++ tự viết", lambda s: f"· **{fmt_vi(s['native_lines'])}** dòng C/C++ tự viết"),
-    (590, "**118** thẻ đang làm, **34** đề xuất",
-     lambda s: f"**{s['kanban_status'].get('doing', 0)}** thẻ đang làm, **{s['kanban_status'].get('proposed', 0)}** đề xuất"),
     # Ghi chú: dòng 631 của bản VI là MÃ LỆNH (`grep ... # dòng C/C++ tự viết`), KHÔNG
     # phải số liệu. Đã thử thêm rồi bỏ — cổng báo "không thấy", đúng như thiết kế.
 ]
@@ -178,19 +172,25 @@ THAY_SO_VI = [
 # Các mục cần thay cả dòng nhưng con số nằm trong danh sách dài: chỉ thay đúng con số
 # đi kèm nhãn của nó, không đụng phần còn lại của dòng.
 def _so_trong_dong(s: dict) -> dict:
-    k = s["kanban_status"]
-    return {
-        15: [("**665 files**", f"**{s['features_files']} files**"),
-             ("**7,822** lines native", f"**{fmt_en(s['native_lines'])}** lines native"),
-             (f"**31** self-contained", f"**{s['features_modules']}** self-contained")],
-        }
+    # Dòng 15 đã được DONG_EN sinh toàn bộ; không thay lại số cũ lần hai.
+    return {}
+
+
 def _so_trong_dong_vi(s: dict) -> dict:
-    k = s["kanban_status"]
-    return {
-        15: [("**665 file**", f"**{s['features_files']} file**"),
-             ("**7.822** dòng native", f"**{fmt_vi(s['native_lines'])}** dòng native"),
-             (f"**31** module", f"**{s['features_modules']}** module")],
-        }
+    return {}
+
+
+def _cap_nhat_dong_co_nhan(lines: list[str], so: int, pattern: str,
+                          replacement: str, warnings: list[str]) -> None:
+    # Mẫu neo toàn dòng, chỉ tại vị trí cố định; không quét tài liệu.
+    if so > len(lines):
+        warnings.append(f"dòng {so}: tệp quá ngắn")
+        return
+    updated, count = re.subn(pattern, replacement, lines[so - 1])
+    if count != 1:
+        warnings.append(f"dòng {so}: không khớp đúng nhãn cố định")
+        return
+    lines[so - 1] = updated
 
 
 def ap_dung(s: dict, path: Path, dong: dict, thay_so: list, thay_trong_dong: dict | None = None) -> list[str]:
@@ -228,6 +228,24 @@ def ap_dung(s: dict, path: Path, dong: dict, thay_so: list, thay_trong_dong: dic
                 canh_bao.append(f"dòng {so}: không thấy `{can_tim[:40]}`")
                 continue
             lines[so - 1] = lines[so - 1].replace(can_tim, thay, 1)
+
+    # Hai câu có phần chữ/giá trị không thuộc số liệu cần giữ nguyên. Chỉ sửa
+    # đúng dòng và đúng cấu trúc, từ chối nếu câu chữ thay đổi.
+    k = s['kanban_status']
+    if path.name == 'README.md':
+        _cap_nhat_dong_co_nhan(lines, 447,
+            r'^(\| `lib/features/` \| )\*\*\d+\*\*( self-contained domain modules — )\*\*\d+( files\*\*.*)$',
+            rf"\g<1>**{s['features_modules']}**\g<2>**{s['features_files']}\g<3>", canh_bao)
+        _cap_nhat_dong_co_nhan(lines, 616,
+            r'^(Tracked live on the Kanban board \()\*\*\d+\*\*( cards in flight, )\*\*\d+\*\*( proposed, .*\).*)$',
+            rf"\g<1>**{k.get('doing', 0)}**\g<2>**{k.get('proposed', 0)}**\g<3>", canh_bao)
+    elif path.name == 'README.vi.md':
+        _cap_nhat_dong_co_nhan(lines, 441,
+            r'^(\| `lib/features/` \| )\*\*\d+\*\*( module nghiệp vụ độc lập — )\*\*\d+( file\*\*.*)$',
+            rf"\g<1>**{s['features_modules']}**\g<2>**{s['features_files']}\g<3>", canh_bao)
+        _cap_nhat_dong_co_nhan(lines, 590,
+            r'^(Theo dõi trực tiếp trên bảng Kanban \()\*\*\d+\*\*( thẻ đang làm, )\*\*\d+\*\*( đề xuất, .*\).*)$',
+            rf"\g<1>**{k.get('doing', 0)}**\g<2>**{k.get('proposed', 0)}**\g<3>", canh_bao)
 
     path.write_text("\n".join(lines), encoding="utf-8")
     return canh_bao

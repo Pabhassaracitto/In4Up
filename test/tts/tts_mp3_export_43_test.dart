@@ -241,7 +241,6 @@ void main() {
       );
       expect(result, isNull);
       expect(File(out).existsSync(), isFalse);
-      print('::error title=THU43DIAG::cut-test-done');
     });
 
     test('giải mã thử thất bại → từ chối dù mã hoá báo thành công', () async {
@@ -296,19 +295,18 @@ void main() {
             mp3Bytes.sublist(0, (mp3Bytes.length * 0.25).floor()));
       expect(
           await probeAudioFile(cut.path, 'mp3',
-              expectedDurationMs: 1000, runner: runner),
+              expectedDurationMs: 10000, runner: runner),
           isFalse);
 
       final back = '${dir.path}/back.wav';
       final decoded = await convertAudioToWav(
           inputPath: mp3,
           outputPath: back,
-          expectedDurationMs: 1000,
+          expectedDurationMs: 10000,
           runner: runner);
       expect(decoded, back);
       expect(wavDurationMs(File(back).readAsBytesSync()),
-          inInclusiveRange(800, 1200));
-      print('::error title=THU43DIAG::real-ffmpeg-done');
+          inInclusiveRange(8000, 12000));
     }, timeout: const Timeout(Duration(minutes: 2)));
   });
 
@@ -645,5 +643,4 @@ void main() {
       }
     });
   });
-  tearDownAll(() => print('::error title=THU43DIAG::file-complete'));
 }

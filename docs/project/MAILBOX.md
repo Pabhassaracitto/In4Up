@@ -90,7 +90,7 @@
 | THU-28 | `SARA-CHAT-AUDIT-001` | [Sara: phản hồi chậm/sai và rung khi đọc](../Bangiao/THU-28-SARA-CHAT-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
 | THU-27 | `SYNC-OFFLINE-AUDIT-001` | [Đồng bộ: mất mạng tải mãi](../Bangiao/THU-27-SYNC-OFFLINE-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
 | THU-26 | `PDF-SPEECH-AUDIT-001` | [PDF: đọc câu bị tải mãi và khựng khi xuống dòng](../Bangiao/THU-26-PDF-SPEECH-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
-| THU-25 | `READ-EDGE-AUDIT-001` | [Đọc: nội dung chìm dưới thanh điều hướng](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) | 📬 CHỜ NHẬN · lỗi audit 1.40.7+52 |
+| THU-25 | `READ-EDGE-AUDIT-001` | [Đọc: nội dung chìm dưới thanh điều hướng](../Bangiao/THU-25-READ-EDGE-AUDIT-001.md) | 🔨 ĐÃ NHẬP #381 · chờ QA Android |
 | THU-24 | `SARA-BACKGROUND-READ-001` | [Sara đọc nền và bong bóng Android — rà phương án, chưa code](../Bangiao/THU-24-SARA-BACKGROUND-READ-001.md) | 📬 CHỜ NHẬN · chờ Owner chốt |
 | THU-23 | `GLIB-CONTRIBUTOR-001` | [Cộng tác viên soạn pack và chuẩn bị công bố Thư Viện Chung](../Bangiao/THU-23-GLIB-CONTRIBUTOR-001.md) | 📬 CHỜ NHẬN · chờ tài liệu |
 | THU-22 | `SHELL-LANDING-001` | [Khôi phục tab chính; ngoại lệ file shell có giới hạn](../Bangiao/THU-22-SHELL-LANDING-001.md) | 🔨 ĐÃ NHẬP PR #366 · chờ QA máy thật |

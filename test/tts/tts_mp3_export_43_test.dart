@@ -267,14 +267,18 @@ void main() {
       }
       final dir = await Directory.systemTemp.createTemp('mp3real');
       addTearDown(() => dir.delete(recursive: true));
-      final wav = File('${dir.path}/in.wav')..writeAsBytesSync(_sineWav());
+      // Fixture 10 giây (không phải 1 giây): file bị cắt còn ~1/4 ≈ 2,5s —
+      // lệch khỏi kỳ vọng 10s tới ~7,5s, vượt xa dung sai tối thiểu 2s; ở
+      // thang 1s thì phần cụt vẫn nằm trong dung sai và ca test vô nghĩa.
+      final wav = File('${dir.path}/in.wav')
+        ..writeAsBytesSync(_sineWav(seconds: 10));
       final mp3 = '${dir.path}/out.mp3';
       final runner = _realProcessRunner();
 
       final encoded = await convertAudioToMp3(
           inputPath: wav.path,
           outputPath: mp3,
-          expectedDurationMs: 1000,
+          expectedDurationMs: 10000,
           runner: runner);
       expect(encoded, mp3);
       final mp3Bytes = File(mp3).readAsBytesSync();
@@ -282,7 +286,7 @@ void main() {
       expect(hasWavHeader(mp3Bytes), isFalse);
       expect(
           await probeAudioFile(mp3, 'mp3',
-              expectedDurationMs: 1000, runner: runner),
+              expectedDurationMs: 10000, runner: runner),
           isTrue);
 
       // Fixture giả: thẻ ID3, không frame → giải mã thật phải từ chối.

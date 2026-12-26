@@ -92,6 +92,41 @@ class WebHistoryEntry {
       );
 }
 
+/// Giới hạn ký tự của đường lưu âm thanh trực tiếp (một lần tổng hợp,
+/// không chia đoạn/ghép như «Tạo bản đọc»). Vượt giới hạn này, màn hình
+/// phải CHẶN HỎI trước khi tạo và báo rõ chỉ lưu một phần (THƯ-43 vòng 2)
+/// — không bao giờ cắt ngầm rồi báo đã lưu cả bài.
+const int kWebReaderDirectAudioCharLimit = 20000;
+
+/// Cắt [text] xuống tối đa [limit] ký tự theo ranh giới an toàn (thuần, để
+/// test): không cắt giữa cặp surrogate của ký tự ngoài BMP (emoji), ưu tiên
+/// ranh giới dòng/câu cuối trong giới hạn khi ranh giới đó còn giữ được hơn
+/// nửa độ dài cho phép, và bỏ khoảng trắng cuối. Ngắn hơn giới hạn thì giữ
+/// nguyên. Hàm này KHÔNG tự quyết thay người dùng — màn hình gọi nó chỉ sau
+/// khi đã hỏi xác nhận lưu một phần.
+String capArticleTextForDirectAudio(
+  String text, {
+  int limit = kWebReaderDirectAudioCharLimit,
+}) {
+  if (text.length <= limit) return text;
+  var end = limit;
+  while (end > 0) {
+    final unit = text.codeUnitAt(end - 1);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      end--; // high-surrogate chưa có cặp đi kèm trong giới hạn
+      continue;
+    }
+    break;
+  }
+  var best = -1;
+  for (final sep in const ['\n', '. ', '! ', '? ', ' ']) {
+    final idx = text.lastIndexOf(sep, end);
+    if (idx > best) best = idx;
+  }
+  final cut = best > (limit * 0.5).floor() ? best : end;
+  return text.substring(0, cut).trimRight();
+}
+
 class WebReaderController extends ChangeNotifier {
   static const _storageBoxName = 'web_reader_history';
   static const _historyKey = 'history';
@@ -773,13 +808,19 @@ class WebReaderController extends ChangeNotifier {
   /// Xuất văn bản thành file âm thanh (TTS → file, không phát) — dùng cho
   /// "Lưu bài đọc thành âm thanh" ở Web Reader. Trả về đường dẫn file đầy đủ
   /// (có extension), null nếu thất bại. Dùng tốc độ đọc hiện tại của user.
+  /// [outputExtension] ('mp3' | 'wav', THƯ-43): định dạng người dùng chọn
+  /// chủ động; null = định dạng gốc của engine như trước. Khi đã chọn, file
+  /// trả về luôn đúng định dạng đó (chuyển đổi thật khi cần), null khi
+  /// không chuyển được — không trả WAV trá hình MP3.
   Future<String?> synthesizeTextToFile(
     String text, {
     required String pathWithoutExtension,
+    String? outputExtension,
   }) async {
     return _tts.synthesizeToFile(
       text, reader: TtsReader.web, language: 'auto',
       pathWithoutExtension: pathWithoutExtension,
+      outputExtension: outputExtension,
     );
   }
 

@@ -1894,6 +1894,64 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     );
   }
 
+  /// THƯ-43 — chọn định dạng file âm thanh trước khi lưu bài đọc tại Web
+  /// Reader: 'mp3' (khuyến nghị, nhỏ, mở được ở mọi máy nghe nhạc) hoặc
+  /// 'wav' (không mất dữ liệu, file lớn). Null = người dùng huỷ.
+  Future<String?> _askAudioFormat() {
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Lưu bài đọc thành âm thanh')),
+        content: Text(
+          dialogContext.uiText(
+              'Chọn định dạng file âm thanh. MP3 nhỏ và mở được ở mọi nơi.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('wav'),
+            child: Text(dialogContext.uiText('WAV · không mất dữ liệu')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('mp3'),
+            child: Text(dialogContext.uiText('MP3 (khuyến nghị)')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// THƯ-43 vòng 2 — bài vượt giới hạn lưu trực tiếp: hỏi rõ trước khi tạo
+  /// rằng chỉ phần đầu sẽ được lưu. True = người dùng đồng ý lưu một phần.
+  Future<bool?> _confirmPartialAudioSave(int totalChars) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Lưu bài đọc thành âm thanh')),
+        content: Text(
+          dialogContext
+              .uiText(
+                  'Bài có {value0} ký tự — vượt giới hạn lưu trực tiếp {value1} ký tự. Chỉ phần đầu của bài sẽ được lưu thành âm thanh.')
+              .replaceAll('{value0}', '$totalChars')
+              .replaceAll('{value1}', '$kWebReaderDirectAudioCharLimit'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Lưu phần đầu')),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Lưu cả bài đọc hiện tại thành file âm thanh (TTS → file, không phát),
   /// rồi có thể mở trong tab Nghe để học với tốc độ chậm / A-B loop.
   Future<void> _saveArticleAsAudio() async {
@@ -1911,20 +1969,42 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     final title = _controller.pageTitle.trim().isEmpty
         ? _controller.currentUrl
         : _controller.pageTitle.trim();
-    // Piper/Edge có giới hạn độ dài — cắt ở 20.000 ký tự cho an toàn
-    final capped = text.length > 20000 ? text.substring(0, 20000) : text;
+    // Piper/Edge có giới hạn độ dài của một lần tổng hợp trực tiếp. Bài dài
+    // hơn giới hạn: hỏi rõ TRƯỚC khi tạo và chỉ lưu phần đầu khi người dùng
+    // đồng ý (THƯ-43 vòng 2) — không cắt ngầm rồi báo đã lưu cả bài. Muốn
+    // lưu trọn bài dài, lối đúng là «Tạo bản đọc» (chia đoạn/ghép ở tab Đọc).
+    final isPartial = text.length > kWebReaderDirectAudioCharLimit;
+    if (isPartial) {
+      final confirmed = await _confirmPartialAudioSave(text.length);
+      if (!mounted || confirmed != true) return;
+    }
+    final capped = capArticleTextForDirectAudio(text);
+    // THƯ-43: người dùng chủ động chọn MP3/WAV. synthesizeToFile chỉ trả
+    // file đúng định dạng đã chọn (chuyển đổi thật khi engine gốc khác
+    // định dạng) và null khi không chuyển được — không bao giờ báo MP3 cho
+    // file WAV.
+    final format = await _askAudioFormat();
+    if (!mounted || format == null) return;
     final path = await _controller.synthesizeTextToFile(
       capped,
       pathWithoutExtension: '${dir.path}/${_sanitizeFileName(title)}',
+      outputExtension: format,
     );
     if (!mounted) return;
     if (path == null) {
       _showSnack(context.uiText('Không lưu được file âm thanh'));
       return;
     }
+    final ext = path.contains('.') ? '.${path.split('.').last}' : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.uiText('Đã lưu âm thanh bài đọc')),
+        content: Text(isPartial
+            ? context
+                .uiText('Đã lưu một phần bài đọc ({value0})')
+                .replaceAll('{value0}', ext)
+            : context
+                .uiText('Đã lưu âm thanh bài đọc ({value0})')
+                .replaceAll('{value0}', ext)),
         action: SnackBarAction(
           label: context.uiText('Mở trong tab Nghe'),
           onPressed: () {

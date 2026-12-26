@@ -67,6 +67,33 @@ Future<bool> _hostHasFfmpeg() async {
   }
 }
 
+/// Runner chạy `ffmpeg` THẬT của host qua [Process] — dùng cho nhóm
+/// encode/giải mã thật trên CI. Không đi qua `FfmpegRunner` (plugin/locator
+/// của app) vì môi trường `flutter test` headless không đảm bảo locator tìm
+/// thấy binary hệ thống; nhưng lệnh chạy vẫn là ffmpeg thật với đúng tham số
+/// mã hoá/giải mã của cổng chuyển đổi, nên kết quả vẫn chứng minh được MP3
+/// mã hoá/giải mã được chứ không phải giả lập.
+AudioConvertRunner _realProcessRunner() {
+  return (args, {token}) async {
+    final proc = await Process.start('ffmpeg', args);
+    final chunks = <int>[];
+    final stdoutDone = proc.stdout.listen(chunks.addAll).asFuture();
+    final stderrDone = proc.stderr.listen(chunks.addAll).asFuture();
+    token?.onCancel(() => proc.kill());
+    final exitCode = await proc.exitCode;
+    await Future.wait([stdoutDone, stderrDone]);
+    final output = String.fromCharCodes(chunks);
+    // Giữ tối đa ~40 dòng cuối — đủ cho parse mốc thời gian + log lỗi.
+    final lines = output.split('\n');
+    final tail = lines.length > 40 ? lines.sublist(lines.length - 40) : lines;
+    return FfmpegRunResult(
+      success: exitCode == 0,
+      cancelled: token?.isCancelled ?? false,
+      output: tail.join('\n'),
+    );
+  };
+}
+
 /// Runner giả biết phân biệt lệnh mã hoá và lệnh giải mã thử (`-f null`).
 AudioConvertRunner _fakeRunner(
   Uint8List Function() produce, {
@@ -242,34 +269,45 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
       final wav = File('${dir.path}/in.wav')..writeAsBytesSync(_sineWav());
       final mp3 = '${dir.path}/out.mp3';
+      final runner = _realProcessRunner();
 
       final encoded = await convertAudioToMp3(
-          inputPath: wav.path, outputPath: mp3, expectedDurationMs: 1000);
+          inputPath: wav.path,
+          outputPath: mp3,
+          expectedDurationMs: 1000,
+          runner: runner);
       expect(encoded, mp3);
       final mp3Bytes = File(mp3).readAsBytesSync();
       expect(hasMp3Header(mp3Bytes), isTrue);
       expect(hasWavHeader(mp3Bytes), isFalse);
-      expect(await probeAudioFile(mp3, 'mp3', expectedDurationMs: 1000), isTrue);
+      expect(
+          await probeAudioFile(mp3, 'mp3',
+              expectedDurationMs: 1000, runner: runner),
+          isTrue);
 
       // Fixture giả: thẻ ID3, không frame → giải mã thật phải từ chối.
       final fake = File('${dir.path}/fake.mp3')..writeAsBytesSync(_id3OnlyBytes());
-      expect(await probeAudioFile(fake.path, 'mp3'), isFalse);
+      expect(await probeAudioFile(fake.path, 'mp3', runner: runner), isFalse);
 
       // MP3 thật bị cắt cụt còn ~1/4 → đối chiếu thời lượng phải từ chối.
       final cut = File('${dir.path}/cut.mp3')
         ..writeAsBytesSync(
             mp3Bytes.sublist(0, (mp3Bytes.length * 0.25).floor()));
       expect(
-          await probeAudioFile(cut.path, 'mp3', expectedDurationMs: 1000),
+          await probeAudioFile(cut.path, 'mp3',
+              expectedDurationMs: 1000, runner: runner),
           isFalse);
 
       final back = '${dir.path}/back.wav';
       final decoded = await convertAudioToWav(
-          inputPath: mp3, outputPath: back, expectedDurationMs: 1000);
+          inputPath: mp3,
+          outputPath: back,
+          expectedDurationMs: 1000,
+          runner: runner);
       expect(decoded, back);
       expect(wavDurationMs(File(back).readAsBytesSync()),
           inInclusiveRange(800, 1200));
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 
   group('THƯ-43v3 — đặt chỗ bộ đầu ra «Tạo bản đọc» (audio + sidecar)', () {

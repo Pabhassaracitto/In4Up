@@ -1,29 +1,37 @@
-# THU-46 / VIENEU-NANO-001 — WP1 trạng thái (cổng license chưa đạt)
+# THU-46 / VIENEU-NANO-001 — WP1 trạng thái
 
-Ngày: 2026-12-25. Nhánh: `arena/2aac3558-in4up`. Cơ sở: WP0 (`020e581`).
+Cập nhật: 2026-12-26 (UTC). Nhánh: `arena/2aac3558-in4up`. Cơ sở WP0: `020e581`.
 
-## 1. Điều kiện HUB đã duyệt
-HUB: "Được, hãy nhận nơi licence minh bạch" — chỉ lấy trọng số Nano từ **nơi/mirror có license minh bạch**, KHÔNG lấy trực tiếp từ HF `pnnbao-ump/VieNeu-TTS-v3-Nano`.
+## 1. Quyết định của HUB (nguồn duy nhất)
+Tất cả quyết định dưới đây nằm trong PR #402, không có nguồn nào khác:
+- 06:19 UTC: HUB nêu chưa có quyết định Go/No-Go bằng văn bản cho WP1; yêu cầu sửa câu “HUB đã duyệt” không có nguồn; tạm dừng WP1 và không phân phối model khi license chưa xác minh.
+- 07:06 UTC: HUB chưa cấp Go cho WP1; chưa cho tải trọng số từ nguồn chưa xác minh.
+- 07:11 UTC: HUB đọc model card chính chủ (`pnnbao-ump/VieNeu-TTS-v3-Nano`) và báo có tuyên bố Apache-2.0 cho graph, config, constants và preset.
+- 07:18 UTC: **GO CÓ ĐIỀU KIỆN cho spike WP1** (nghiên cứu/tích hợp thử, không phải nghiệm thu hay duyệt phát hành). Điều kiện: pin revision và chứng cứ license/NOTICE; không commit weights vào Git; không nhúng model trong APK; không tự tải khi mở app; Turbo vẫn mặc định.
 
-## 2. Kết quả kiểm tra nguồn (chỉ đọc, không tải trọng số)
+Căn cứ: https://github.com/Pabhassaracitto/In4Up/pull/402#issuecomment-8087335952 (07:11) và comment 07:18 trên PR #402.
 
-| Nguồn | Nội dung | License | Kết luận |
-|---|---|---|---|
-| `pnnbao97/VieNeu-TTS` (GitHub, code gốc) | catalog `voices_v3_nano.json` 11 giọng | Apache-2.0 (repo) | Dùng được cho **catalog giọng**. Đã xác nhận cấu trúc: 11 preset, mỗi preset `speaker_emb` 192 số, `style` 50×256, default Minh Quân. |
-| `thanh-tl/vieneu-nano-rs` (GitHub, Rust + ORT) | code + `models/voices_v3_nano.json` + `config.json` + `NOTICE` | Apache-2.0 (repo) | **KHÔNG phải mirror trọng số.** `scripts/prepare_models.py` tải 4 graph ONNX từ **chính repo HF** `pnnbao-ump/VieNeu-TTS-v3-Nano` (`hf_hub_download`). `NOTICE` ghi "software and models developed by Pham Nguyen Ngoc Bao", **không nêu license riêng cho model**. ⇒ Không đạt điều kiện. |
-| HF `pnnbao-ump/VieNeu-TTS-v3-Nano` | 4 graph ONNX | **chưa xác minh** | Sandbox không truy cập được huggingface.co (ngoài allowlist) nên không đọc được model card / license. |
+## 2. Kiểm chứng do agent thực hiện (2026-12-26)
 
-Không tìm thấy mirror trọng số Nano có license minh bạch trên GitHub/PyPI (tìm kiếm: `vieneu v3 nano onnx`, PyPI `vieneu`/`vieneu-nano`/`vieneu-tts` — các gói PyPI là Apache-2.0 nhưng là SDK, không phải trọng số Nano).
+| Mục | Kết quả | Mức xác minh |
+|---|---|---|
+| Model card HF chính chủ | Đọc được qua công cụ fetch: mục “Usage Rights & Licensing FAQ” và phần License ghi Apache-2.0 cho toàn bộ artifact, gồm graph, config, constants và preset. | ✅ Đã đọc trực tiếp nội dung trang. **Chưa đối chiếu revision/commit cụ thể.** |
+| Mâu thuẫn trong model card | Phần giới thiệu ghi “6 built-in preset voices”, bảng ghi 11. Default ghi **Adam**, còn catalog `voices_v3_nano.json` của `pnnbao97/VieNeu-TTS@2e3532fd` ghi default **Minh Quân**. Card ghi `constants.npz`; release mirror có `constants.json` (đã chuyển đổi). | ✅ Đã thấy mâu thuẫn. Chưa xác định bản nào đúng. |
+| Truy cập `huggingface.co` từ sandbox | Không kết nối được (exit 35). Không tải được graph từ HF. | ❌ Chưa xác minh được tệp thật. |
+| Gói mirror `hieuka001/sachnoi-offline` tag `vieneu-nano-v1` | Repo license: **none** (GitHub không nhận diện license; mô tả release ghi Apache-2.0 nhưng đây là lời tự khai). Release có 7 tệp, digest SHA-256 theo API GitHub: `config.json` `3762f171…`, `constants.json` `6f4b9a49…`, `voices_v3_nano.json` `2ca4cbf4…`, các graph đều có digest. | ⚠️ Chỉ đọc được metadata API. Tải tệp bị chặn: redirect tới `objects.githubusercontent.com` không kết nối được. **Chưa tải, chưa kiểm digest thực tế.** |
+| sea-g2p | Repo `pnnbao97/sea-g2p` license **Apache-2.0**; commit `dae5ca8` tồn tại (2026-09-23); PyPI `sea-g2p` 0.13.0 ghi Apache Software License. | ✅ Đã xác minh metadata. Chưa kiểm tương thích với Nano. |
+| Parser catalog Nano (`packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart`) | Đã viết và có test fixture tổng hợp (`test/tts/vieneu_nano_catalog_test.dart`). Không gọi từ app, không đưa vào assets. | ⚠️ **Chưa chạy test** (sandbox không có Flutter/Dart). Chờ CI đúng SHA. Chưa nghiệm thu. |
 
-## 3. Việc chưa làm (có chủ đích)
-- **Không tải** 4 graph ONNX (vì nguồn duy nhất là HF, chưa đạt điều kiện).
-- **Không đo** RTF, kích thước ORT AAR, kích thước graph trên Android: `chưa đo được` (không có Flutter/Android SDK, không có thiết bị, không có trọng số).
-- **Không thêm** `assets/tts/vieneu/voices_v3_nano.json` vào repo: file 2.3 MB sẽ đi vào APK. Catalog giữ ở nguồn ngoài đến khi có quyết định.
-- Namespace đề xuất: `nano/<id>`. Lưu ý kỹ thuật: `sanitizeVieneuVoiceId` cấm ký tự `/` trong id, nên id trên đĩa phải dùng tiền tố an toàn (ví dụ `nano__<id>`); id logic vẫn hiển thị là `nano/<id>`.
+## 3. Chưa làm được / chưa đo
+- **Spike ONNX 16 bước**: chưa chạy được vì không có graph (HF và objects.githubusercontent.com không truy cập được). Không khẳng định Nano 16 bước hoạt động.
+- **Nano 8 bước + sway −1**: chưa kiểm. Chỉ đổi tham số trên cùng graph theo model card; chưa có bằng chứng từ chạy thật.
+- **Kích thước**: model card ghi ~280 MB khi chạy; mirror metadata cộng ~282 MB cho 4 graph. Chưa xác minh bằng tệp thật.
+- **ORT arm64 AAR, ABI, chi phí tích hợp**: chưa đo.
+- **RTF, chất lượng, WAV 24 kHz, VieneuSpeedStats trên Android**: chưa đo (không có thiết bị và SDK). Số trong model card (RTF 0.22/0.11) là số của tác giả trên một CPU desktop, không phải số của dự án.
+- **Đồng bộ**: lịch sử nhánh đã được fast-forward về `23bccce`; không force-push.
 
-## 4. Lựa chọn cần HUB/Owner quyết định
-1. Cung cấp địa chỉ một mirror trọng số có license minh bạch (ví dụ release/repo ghi rõ license cho model) → WP1 tiếp tục tải graph và spike ORT.
-2. Hoặc cho phép tiến hành phần **code không cần trọng số** trước (parser catalog Nano 192-d + style 50×256, namespace `nano/<id>`, test bằng fixture nhỏ tổng hợp), để trọng số chờ mirror.
-3. Hoặc dừng WP1 ở đây và báo No-Go tạm thời cho đến khi có mirror.
-
-Turbo vẫn là mặc định; không đổi `kVieneuDefaultVoiceId`.
+## 4. Việc tiếp theo
+1. Sandbox không kết nối được HF hay objects.githubusercontent.com. Cần Owner/HUB cung cấp tệp hoặc mở đường mạng để agent tải và kiểm digest.
+2. Khi có tệp: xác nhận revision, so sánh `constants.json` với `constants.npz`, và chạy spike Python `onnxruntime` trên Linux (PyPI có thể truy cập) để xác minh graph 16 bước trước khi làm Android.
+3. Chờ CI đúng SHA cho parser; không gộp vào sản phẩm.
+4. Giữ Turbo làm mặc định. Không đổi `kVieneuDefaultVoiceId`.

@@ -114,3 +114,24 @@ Xác minh trực tiếp từ mã nguồn upstream — **khớp giả thuyết th
 - PR khai báo sớm: #402 (draft, base `arena/01a0251e-in4up`)
 
 **Dừng ở đây — chờ HUB duyệt Go/No-Go bằng văn bản trước WP1. Chưa sửa code/dependency sản phẩm.**
+
+---
+
+## Cập nhật 2026-12-26 — đối chiếu nguồn sau phản hồi HUB
+
+Nguồn quyết định: PR #402, comment HUB 07:11 và 07:18 UTC (GO có điều kiện cho spike WP1; không phải nghiệm thu).
+
+| Mục | Trạng thái | Ghi chú |
+|---|---|---|
+| Model card `pnnbao-ump/VieNeu-TTS-v3-Nano` | ✅ đã đọc trực tiếp | Mục Usage Rights & Licensing FAQ + License: Apache-2.0 cho graph, config, constants, preset. Chưa đối chiếu revision/commit. |
+| Mâu thuẫn model card | ⚠️ ghi nhận | Intro “6 preset voices” vs bảng “11”; default ghi `Adam` vs catalog `voices_v3_nano.json` default `Minh Quân`; card ghi `constants.npz` vs release mirror `constants.json`. |
+| HF truy cập từ sandbox | ❌ không kết nối được | Không tải được graph/weights từ HF. |
+| Mirror `hieuka001/sachnoi-offline` `vieneu-nano-v1` | ⚠️ chỉ metadata | Repo license “none”; release tự khai Apache-2.0; 7 tệp có digest SHA-256 theo API; tải bị chặn (redirect tới objects.githubusercontent.com không kết nối được). Chưa tải, chưa kiểm digest thực tế. |
+| `pnnbao97/sea-g2p` | ✅ Apache-2.0 | Commit `dae5ca8` tồn tại (2026-09-23); PyPI `sea-g2p` 0.13.0 (Apache Software License). Chưa kiểm tương thích với Nano. |
+| `pnnbao97/VieNeu-TTS` (catalog 11 giọng) | ✅ Apache-2.0 (repo) | Đã xác nhận cấu trúc 192-d + 50×256 ở WP0; default Minh Quân khác model card. |
+| Nano 16 bước / 8 bước + sway −1 | ⚠️ chưa chạy | Model card ghi 16 bước mặc định, 8 bước + sway −1 là tùy chọn trên cùng graph. Chưa kiểm được vì không có graph. |
+| Kích thước graph | ⚠️ ước tính | Model card ~280 MB khi chạy; metadata mirror cộng ~282 MB cho 4 graph. Chưa đo tệp thật. |
+| RTF / chất lượng | ❌ chưa đo | Số 0.22 (16 bước) và 0.11 (8 bước) là số của tác giả trên một CPU desktop, không phải của dự án; không áp dụng cho Android. |
+| ORT arm64 ABI / chi phí | ❌ chưa đo | |
+
+Kết luận cập nhật: điều kiện license cho spike đã có chứng cứ công khai từ model card (đọc trực tiếp) nhưng chưa pin revision; việc tải tệp và kiểm digest đang bị chặn bởi mạng của sandbox. Chưa có số đo Android. Turbo vẫn mặc định.

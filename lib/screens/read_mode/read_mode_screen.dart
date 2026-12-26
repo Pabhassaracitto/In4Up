@@ -495,6 +495,17 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           // toàn bộ chrome cũ cho người dùng đã quen (opt-in trong Cài đặt).
           final layout = widget.chromeLayout;
           final useDock = layout.useBottomDock;
+          // READ-EDGE-AUDIT-001 (THƯ 25): đáy màn Đọc nằm SAU cụm đáy của
+          // shell (`extendBody`) — chrome đáy tự chừa bằng SafeArea, nhưng khi
+          // KHÔNG có chrome nào bên dưới (mặc định ẩn chrome, ẩn Công cụ, chế
+          // độ Focus) thì chính vùng nội dung phải tự chừa; nếu không, dòng
+          // cuối và nút nằm dưới thanh điều hướng. Chừa ĐÚNG MỘT lần: có
+          // chrome bên dưới ⇒ chrome đã chừa, vùng nội dung không cộng thêm.
+          final focusTitleAtBottom =
+              isFocusMode && _focusTitlePosition == 'bottom';
+          final bottomChromePresent = focusTitleAtBottom ||
+              (!isFocusMode &&
+                  (useDock ? !layout.toolsHidden : _readerChromeVisible));
 
           // READ-IPA-006: panel màu IPA — dải thông tin tương tác ngay dưới
           // TopBar, ẩn được (yêu cầu mục 2). Chỉ có nghĩa khi có IPA + tô màu.
@@ -601,7 +612,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                     ),
                   Expanded(
                     child: _showWordlistPanel
-                        ? _buildSplitView(textProvider)
+                        ? _buildSplitView(textProvider,
+                            bottomChromePresent: bottomChromePresent)
                         : GestureDetector(
                             onTap: () {
                               if (isFocusMode) {
@@ -632,7 +644,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                                     !_controller.isFocusMode,
                               );
                             },
-                            child: _buildTextList(textProvider, isFocusMode),
+                            child: _buildTextList(textProvider, isFocusMode,
+                                bottomChromePresent: bottomChromePresent),
                           ),
                   ),
                   // READ-UI-120: dock đáy LUÔN có 1 hàng (kể cả lúc cuộn).
@@ -673,6 +686,9 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                     ReadFocusTitleBar(
                       tp: textProvider,
                       controller: _controller,
+                      // READ-EDGE-AUDIT-001: thanh tiêu đề nằm CUỐI cột khi
+                      // chọn «Dưới» ⇒ tự chừa cụm đáy + thanh điều hướng.
+                      applyBottomInset: true,
                     ),
                   // IN4-31: cụm đáy đã gập hẳn khi ẩn (chiều cao 0) ⇒
                   // không cần spacer 8px nữa (trước đó để chừa chỗ cho
@@ -844,7 +860,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
     );
   }
 
-  Widget _buildSplitView(TextProvider tp) {
+  Widget _buildSplitView(TextProvider tp, {required bool bottomChromePresent}) {
     final title = tp.currentDocument?.title ?? 'Text Studio';
     return Row(
       children: [
@@ -852,25 +868,35 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           flex: 65,
           child: GestureDetector(
             onTap: () => _controller.removeFloatingMenu(),
-            child: _buildTextList(tp, false),
+            child: _buildTextList(tp, false,
+                bottomChromePresent: bottomChromePresent),
           ),
         ),
         Expanded(
           flex: 35,
-          child: _StoryWordlistPanel(storyTitle: title),
+          child: _StoryWordlistPanel(
+            storyTitle: title,
+            bottomChromePresent: bottomChromePresent,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildTextList(TextProvider textProvider, bool isFocusMode) {
+  Widget _buildTextList(TextProvider textProvider, bool isFocusMode,
+      {required bool bottomChromePresent}) {
     if (_controller.singleLineMode) {
       // READ-FOCUS-003 — «Một dòng» nay là chế độ TẬP TRUNG thật: dòng đang
       // đọc 1.6× + nền/viền đậm; dòng phụ giữ tương phản (không phủ alpha);
       // dòng chính luôn ở giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
       // chỉ dựng đúng một dòng kèm hai IconButton ở TRÊN — không khác gì
       // danh sách thường ngoài việc ngừng tự cuộn.
-      return const ReadFocusView();
+      //
+      // READ-EDGE-AUDIT-001 (THƯ 25): khi KHÔNG có chrome đáy bên dưới, cả
+      // khối Focus tự chừa — dải chừa nằm TRONG nền đọc nên không lộ màu khác.
+      return bottomChromePresent
+          ? const ReadFocusView()
+          : const ReadFocusView(bottomChromePresent: false);
     }
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -911,7 +937,12 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
         child: ListView.builder(
           controller: _scrollController,
-          padding: const EdgeInsets.all(16),
+          // READ-EDGE-AUDIT-001 (THƯ 25): không có chrome đáy bên dưới ⇒ dòng
+          // cuối phải nằm TRÊN cụm đáy + thanh điều hướng (dải chừa nằm trong
+          // nền đọc, cuộn tới đâu cũng thấy đủ khoảng trống).
+          padding: bottomChromePresent
+              ? const EdgeInsets.all(16)
+              : bottomInsetExtra(context, const EdgeInsets.all(16)),
           itemCount: textProvider.lines.length,
           cacheExtent: 300,
           itemBuilder: (context, index) {
@@ -1101,7 +1132,14 @@ class _GrammarLegendStrip extends StatelessWidget {
 class _StoryWordlistPanel extends StatelessWidget {
   final String storyTitle;
 
-  const _StoryWordlistPanel({required this.storyTitle});
+  /// READ-EDGE-AUDIT-001 (THƯ 25): panel nằm cuối cột màn Đọc — khi không
+  /// có chrome đáy bên dưới thì danh sách từ phải tự chừa cụm đáy.
+  final bool bottomChromePresent;
+
+  const _StoryWordlistPanel({
+    required this.storyTitle,
+    required this.bottomChromePresent,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1163,7 +1201,12 @@ class _StoryWordlistPanel extends StatelessWidget {
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        // READ-EDGE-AUDIT-001: dòng từ cuối không được nằm
+                        // dưới thanh điều hướng khi chrome đáy đang ẩn.
+                        padding: bottomChromePresent
+                            ? const EdgeInsets.symmetric(vertical: 4)
+                            : bottomInsetExtra(
+                                context, const EdgeInsets.symmetric(vertical: 4)),
                         itemCount: words.length,
                         itemBuilder: (_, i) {
                           final w = words[i];

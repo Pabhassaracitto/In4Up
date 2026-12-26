@@ -155,7 +155,7 @@ class ReadBottomDock extends StatelessWidget {
               child: Row(
                 children: [
                   // 1) Cụm Phát + Mở ngăn Âm thanh & Giọng đọc (Split Pill)
-                  Flexible(
+                  Expanded(
                     child: _PlaySplitPill(
                       playing: playing,
                       layout: layout,
@@ -179,7 +179,7 @@ class ReadBottomDock extends StatelessWidget {
                       },
                     ),
                   ),
-                  const Spacer(),
+                  SizedBox(width: compactWidth ? 2 : 6),
 
                   // 2) Bản dịch song ngữ — MỘT nút, BA trạng thái (READ-TRANSLATE-003):
                   //    • chưa có bản dịch  → bấm: dịch ngay + hiện (1 chạm = 2 việc)
@@ -413,7 +413,7 @@ class _PlaySplitPill extends StatelessWidget {
                       ),
                       if (!compact) ...[
                         const SizedBox(width: 5),
-                        Container(
+                        Flexible(child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 5,
                             vertical: 1,
@@ -424,13 +424,13 @@ class _PlaySplitPill extends StatelessWidget {
                           ),
                           child: Text(
                             scopeTag,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFB8B5FF),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ),
+                          ))),
                       ],
                     ],
                   ),

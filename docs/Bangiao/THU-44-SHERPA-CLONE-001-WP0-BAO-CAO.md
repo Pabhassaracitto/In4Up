@@ -111,3 +111,29 @@ Khuyến nghị tổng: **Go có điều kiện cho WP1 ở `1.13.8`, phạm vi 
 - Không tải model vào repo, không nhúng vào APK/assets, không auto-download.
 - Chỉ thêm dòng AGENT-SYNC (dấu nhận) và file báo cáo này.
 - Không tuyên bố Go; không suy Go từ CI xanh hay PR mở.
+
+## 9. Bổ sung WP0 theo prompt mục 6 (2026-12-25, vẫn chỉ điều tra)
+
+Cùng quy ước: "đã xác minh" = đọc được source/API; "chưa xác minh" = không tìm thấy hoặc không đọc được nguồn. Không có thay đổi code.
+
+| # | Điểm cần thẩm định | Kết quả | Mức |
+|---|---|---|---|
+| 9.1 | Pattern Dart `piper-lexicon.dart` và `piper-phonemize.dart` (sherpa 2.0.4) | `piper-lexicon.dart` nạp `OfflineTtsVitsModelConfig(model, tokens, lexicon)`, `rule-fsts` tùy chọn, **không dùng espeak**. `piper-phonemize.dart` tạo `phonemeCodepoints` bằng gói `piper_phonemize` (espeak) **bên ngoài** sherpa. → Với In4Up, nhánh **lexicon** là nhánh không kéo espeak vào app; nhánh phonemize kéo GPL vào. | Đã xác minh (source) |
+| 9.2 | Nguyên tắc phonemize ngoài sherpa của readeck (#187) | PR #187 của `MartinCa/readeck-audiobook` có thật (merged, nâng sherpa 2.0.1 cho Kokoro/Python). Mô tả PR **không** nói về khóa espeak, bỏ mảnh rỗng hay log một lần; chưa đọc code để xác nhận. | Chưa xác minh chi tiết |
+| 9.3 | ZipVoice không nhận `phoneme_codepoints`; thứ tự token = reference trước, text đích sau | **Đúng.** `offline-tts-zipvoice-impl.h` (v2.0.4): khi có `phoneme_codepoints` thì log *"GenerationConfig.phoneme_codepoints is not supported by ZipVoice models and is ignored. Use lexicon or GenerationConfig.tokens"* — tức **bị bỏ qua, không báo lỗi**, nên nguy cơ thật là audio sai âm thầm. Chú thích source: `tokens[0]` dùng cho reference text, `tokens[1..]` cho văn bản sinh. | Đã xác minh (source) |
+| 9.4 | `HasTextFrontend()` trong Dart | **Chưa có.** PR k2-fsa/sherpa-onnx#4384 đang **closed, không merge**. `tts.dart` ở `v2.0.4` và `master` không có chuỗi `HasTextFrontend`. → Validator WP2 phải tự kiểm theo metadata/cấu hình, không dựa vào API này. | Đã xác minh (PR + source) |
+| 9.5 | Phonemizer không GPL: `floravox-capi` | **Không tìm thấy** trên GitHub search, PyPI (404) và npm (404). Không xác minh được. | Chưa xác minh (không tồn tại trong nguồn kiểm được) |
+| 9.6 | Phonemizer không GPL: `voicegarden-lexicons` | Tồn tại: `AACTools/voicegarden-lexicons`. README: dữ liệu lấy chủ yếu từ **Wiktionary → CC BY-SA 4.0** (yêu cầu ghi công và chia sẻ tương tự; cần luật riêng khi đóng gói app); phần mã build Apache-2.0/MIT; không có GPL. `langs.json` có `vie`. **Chưa kiểm** bộ `vie` có khớp tập phoneme của `tokens.txt` các giọng `vi_VN-*` hay không, vì file tokens nằm ở release assets không tải được. GitHub API không nhận diện license của repo (trả `None`). | Đã xác minh (README, langs.json); khớp phoneme chưa xác minh |
+| 9.7 | Lexicon tiếng Việt upstream (`lexicon-vi.txt`, `vietnamese-tn.tar.bz2`) | Có trong sherpa 2.0.x: `scripts/piper/vi/generate-lexicon-vi.py` (PR #4373, tác giả Tran Hoai Phu). **Script này dùng `piper_phonemize` với voice `vi` của espeak-ng** để sinh phoneme cho từng âm tiết, tức là **phụ thuộc GPL ở bước sinh lexicon**. Các ví dụ dart/rust/c dùng file này. `vietnamese-tn.tar.bz2` là rule FST, license chưa xác minh. | Đã xác minh (source) |
+| 9.8 | Khớp lexicon với 15 giọng `vi_VN-*` trong catalog | Catalog hiện có **15 id** (đếm được): 25hours_single-low, adam1, calmwoman3688, kinhphat, maiphuong, manhdung, minhthu, mytam2, ngochuyen, ngochuyennew, ngocngan3701, vais1000-medium, vivos-x_low, vunga, yannew. **Chưa có bằng chứng** lexicon nào khớp convention phoneme của cả 15 giọng (cần tokens.txt từ release, không tải được). | Chưa xác minh |
+| 9.9 | Tiền lệ sidevoice / audiolab / rust-tts-wrapper | `AACTools/rust-tts-wrapper#65` (merged): nâng `1.13.8 → 2.0.1`, mô tả "GPL-free, lexicon front-end", nêu lý do espeak bị gỡ (có thật). `deeeed/audiolab#510` (merged): nâng sherpa-onnx rn lên 2.0.1 (có thật). `sidevoice/sidevoice-engine` README nhắc "sherpa-onnx 1.13.8" nhưng **không tìm thấy PR #132** và không có chứng cứ "espeak câm tiếng". Chưa xác minh chi tiết việc audiolab buộc tải lại model. | Một phần đã xác minh |
+| 9.10 | Tương thích ngược thư mục `sherpa_piper_models/` | Đây là **yêu cầu thiết kế**, không phải kết quả điều tra. Cần ràng buộc cho WP2/WP3: chỉ thêm file, không đổi tên/xóa file cũ; giọng đã tải phải đọc được sau khi cập nhật app. | Yêu cầu |
+
+### Hệ quả cho quyết định Go/No-Go
+
+1. **Đường Piper Việt trên 2.x bắt buộc đổi sang lexicon.** Lexicon chính thức được sinh bằng GPL (espeak). Nếu In4Up muốn tránh GPL trong app, cần một lexicon thay thế có chứng minh khớp phoneme của 15 giọng. Hiện **chưa có**. Nếu không, đường 2.x kéo GPL vào hoặc phải dùng lexicon chưa kiểm chứng.
+2. **ZipVoice phải dùng `tokens`/`lexicon`, không dùng `phonemeCodepoints`.** Nếu code đưa nhầm trường này, sherpa bỏ qua và phát audio sai mà không báo lỗi. Đây là rủi ro WP2 cần test trực tiếp.
+3. **Không có `HasTextFrontend` trong Dart.** Validator phải tự kiểm lexicon/tokens/metadata trước khi tạo `OfflineTts`.
+4. **Giữ 1.13.8 vẫn là phương án có bằng chứng nhất** (ZipVoice đã có API, Piper Việt không phải đổi đường). Tiền lệ rust-tts-wrapper/audiolab nâng 2.0.1 nhưng không chứng minh được Piper Việt giữ nguyên chất lượng.
+
+**Khuyến nghị không đổi:** Go có điều kiện cho WP1 chỉ ở `1.13.8` và phạm vi EN/ZH, sau khi Owner xác nhận phạm vi và HUB quyết định bằng văn bản. Bổ sung mục 9 không đủ để cấp Go cho tiếng Việt hay cho nâng 2.x.

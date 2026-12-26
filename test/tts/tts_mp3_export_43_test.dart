@@ -241,7 +241,7 @@ void main() {
       );
       expect(result, isNull);
       expect(File(out).existsSync(), isFalse);
-      print('THU43DIAG Error: cut-test-done');
+      print('::error title=THU43DIAG::cut-test-done');
     });
 
     test('giải mã thử thất bại → từ chối dù mã hoá báo thành công', () async {
@@ -308,6 +308,7 @@ void main() {
       expect(decoded, back);
       expect(wavDurationMs(File(back).readAsBytesSync()),
           inInclusiveRange(800, 1200));
+      print('::error title=THU43DIAG::real-ffmpeg-done');
     }, timeout: const Timeout(Duration(minutes: 2)));
   });
 
@@ -644,5 +645,5 @@ void main() {
       }
     });
   });
-  tearDownAll(() => print('THU43DIAG Error: file-complete'));
+  tearDownAll(() => print('::error title=THU43DIAG::file-complete'));
 }

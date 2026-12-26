@@ -99,13 +99,13 @@ void main() {
       expect(result.bytes, isEmpty, reason: 'không được trả dữ liệu đã cắt');
       // Bằng chứng bộ nhớ: chỉ hơn trần đúng một khối của bộ giải nén.
       expect(result.producedBytes, lessThanOrEqualTo(4096 + 64 * 1024));
-      expect(
-        ZipSafetyGuard.cappedInflate(
-          <int>[0x41, 0x42, 0x43],
-          maxBytes: 1,
-        ),
-        isNull,
+      // Dữ liệu không phải deflate ⇒ phải trả null (fail-closed), không được
+      // "thành công với nội dung rỗng".
+      final garbage = ZipSafetyGuard.cappedInflateChecked(
+        <int>[0x41, 0x42, 0x43],
+        maxBytes: 1024,
       );
+      expect(garbage.isOk, isFalse);
     });
   });
 

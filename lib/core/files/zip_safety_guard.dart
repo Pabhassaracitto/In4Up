@@ -337,6 +337,15 @@ class ZipSafetyGuard {
       final conversion = _decoder(raw: raw).startChunkedConversion(sink);
       conversion.add(data);
       conversion.close();
+      // Có đầu vào mà không sinh ra byte nào ⇒ dữ liệu nén vô nghĩa. Không
+      // được coi là "thành công với nội dung rỗng" (fail-closed).
+      if (data.isNotEmpty && sink.produced == 0) {
+        return const CappedInflateResult(
+          bytes: null,
+          producedBytes: 0,
+          exceeded: false,
+        );
+      }
       return CappedInflateResult(
         bytes: sink.takeBytes(),
         producedBytes: sink.produced,

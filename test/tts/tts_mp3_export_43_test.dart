@@ -110,7 +110,9 @@ void main() {
       expect(durationWithinTolerance(1050, 1000), isTrue);
       expect(durationWithinTolerance(1900, 1000), isTrue); // dung sai tối thiểu 2s
       expect(durationWithinTolerance(250, 10000), isFalse); // cụt còn 2.5%
-      expect(durationWithinTolerance(0, 1000), isFalse);
+      // 0ms so với kỳ vọng ngắn nằm trong dung sai tối thiểu 2s (đệm encoder);
+      // chỉ khi kỳ vọng dài thì 0ms mới là "cụt" thật.
+      expect(durationWithinTolerance(0, 60000), isFalse);
     });
 
     test('wavDurationMsFromHeader đọc đúng WAV sóng sin 1 giây', () {

@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/models/review_topic_scope.dart';
 import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_bridge.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/screens/memory_mode/models/memory_item.dart';
+import 'package:in4up/screens/memory_mode/models/memory_topic_filter.dart';
 import 'package:in4up/services/vocabulary/vocab_context_link.dart';
 import 'package:in4up/widgets/selection_save_sheet.dart';
 import 'package:provider/provider.dart';
@@ -17,7 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const sentence = 'The careful gardener planted flowers in the garden.';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  // Hive ghi đĩa thật. Binding giả lập thời gian không giao Future đó,
+  // sheet không đóng và Hive.close treo cổng (exit 124).
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
 
   setUpAll(() async {
@@ -29,8 +35,14 @@ void main() {
   });
 
   tearDownAll(() async {
-    await Hive.close();
-    await root.delete(recursive: true);
+    try {
+      await Hive.close().timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      // Không để một lượt ghi kẹt nuốt cả job.
+    }
+    try {
+      if (root.existsSync()) await root.delete(recursive: true);
+    } catch (_) {}
   });
 
   setUp(() async {
@@ -430,6 +442,91 @@ void main() {
       expect(reloaded.allWords.where((word) => word.word == sentence), hasLength(1));
       reloaded.dispose();
     });
+
+    test('topic review and context link keep each other', () async {
+      final screen =
+          File('lib/screens/tools/word_list/word_list_screen.dart').readAsStringSync();
+      expect(screen.contains('showReviewTopicPicker'), isTrue);
+      expect(screen.contains("case 'review_topics'"), isTrue);
+      expect(screen.contains('linkSelectedRelatedWords'), isTrue);
+      expect(screen.contains('VocabContextLink.suggest'), isTrue);
+
+      final parent = provider.addWithAutoClassify(
+        text: sentence,
+        forceType: VocabularyType.sentence,
+        forceIndependent: true,
+        topic: 'Vuon',
+        language: 'vi',
+        context: VocabContext.fromStory(
+          storyTitle: 'Lesson',
+          lineIndex: 1,
+          surroundingText: sentence,
+          sourceRef: '/tmp/lesson.txt',
+          sourceRefType: 'localText',
+          anchorText: sentence,
+          textStartOffset: 8,
+          textEndOffset: 8 + sentence.length,
+        ),
+      );
+      final linked = provider.linkSelectedRelatedWords(
+        parentId: parent.id,
+        sentence: sentence,
+        selected: [spanNamed('planted'), spanNamed('flowers')],
+        parentContext: parent.latestContext,
+        language: 'vi',
+        topic: 'Vuon',
+      );
+      final other = provider.addWithAutoClassify(
+        text: 'train',
+        topic: 'Travel',
+        language: 'en',
+      );
+      await persist();
+
+      final before = parent.toJson().toString();
+      provider.setReviewTopicScope(ReviewTopicScope.of(['Vuon']));
+      expect(provider.filterTopic, isNull);
+      expect(parent.toJson().toString(), before);
+      expect(parent.childIds, hasLength(2));
+      expect(parent.topics, ['Vuon']);
+      expect(linked.map((word) => word.meaning), everyElement(isEmpty));
+
+      final queued = buildReviewQueue(
+        provider.allWords,
+        scope: provider.reviewTopicScope,
+      ).map((item) => item.word.word).toSet();
+      expect(queued, containsAll([sentence, 'planted', 'flowers']));
+      expect(queued, isNot(contains('train')));
+      expect(queued, isNot(contains('garden')));
+
+      final garden = memoryTopicFilter(
+        provider.allWords,
+        provider.reviewTopicScope,
+      );
+      final born = DateTime.utc(2026);
+      expect(
+        garden(MemoryItem(
+          id: 'vocab_${linked.first.id}',
+          word: linked.first.word,
+          createdAt: born,
+        )),
+        isTrue,
+      );
+      expect(
+        garden(MemoryItem(id: 'vocab_${other.id}', word: 'train', createdAt: born)),
+        isFalse,
+      );
+
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      expect(restarted.reviewTopicScope.isAll, isTrue);
+      final savedParent =
+          restarted.allWords.singleWhere((word) => word.id == parent.id);
+      expect(savedParent.childIds, hasLength(2));
+      expect(savedParent.topics, contains('Vuon'));
+      expect(savedParent.meaning, isEmpty);
+      restarted.dispose();
+    });
   });
 
   group('VOCAB-CONTEXT-LINK-001 save sheet', () {
@@ -476,17 +573,14 @@ void main() {
     Future<void> save(WidgetTester tester) async {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
-      final button = find.text('Lưu nguyên cụm/câu');
+      final button = find.byType(FilledButton);
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pump();
-      // Ghi Hive là IO thật. Widget test chạy fake-async nên Future đó
-      // không hoàn tất, sheet không đóng, và Hive.close ở tearDownAll treo
-      // (job CI exit 124). runAsync cho IO chạy hết trước khi kiểm sheet.
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-      });
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 30; i++) {
+        if (find.byType(SelectionSaveSheetView).evaluate().isEmpty) return;
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     }
 
     Future<void> toggle(WidgetTester tester, String key) async {

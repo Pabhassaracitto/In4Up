@@ -276,10 +276,12 @@ void main() {
         ...List<int>.filled(8, 0x00),
       ];
       expect(ImageProbe.detect(bmp)?.pixels, 64 * 32);
-      // WebP (VP8X).
+      // WebP (VP8X): RIFF + size + 'WEBP' + 'VP8X' + size(4) + cờ/dự trữ(4)
+      // + rộng-1 (3 byte) + cao-1 (3 byte).
       final webp = <int>[
         ...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBP'.codeUnits,
         ...'VP8X'.codeUnits, 0, 0, 0, 0,
+        0, 0, 0, 0, // cờ + 3 byte dự trữ
         0x3F, 0x00, 0x00, // width-1 = 63 ⇒ 64
         0x2F, 0x00, 0x00, // height-1 = 47 ⇒ 48
       ];

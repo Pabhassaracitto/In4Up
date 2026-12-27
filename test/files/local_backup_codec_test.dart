@@ -12,6 +12,7 @@
 //   6. Bất biến nguồn: không gọi mạng, không ghi/xoá Hive khi xem trước,
 //      mọi chuỗi chrome mới đều có bản English (Rule #5 AGENTS.md).
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/backup/services/local_backup_restore.dart';
 import 'package:in4up/features/backup/services/local_backup_service.dart';
 import 'package:in4up/features/backup/services/local_backup_schema.dart';
+import 'package:in4up/features/backup/services/local_backup_write_gate.dart';
 
 const String _kSourceSchema =
     'lib/features/backup/services/local_backup_schema.dart';
@@ -433,6 +435,7 @@ void main() {
     });
   });
   _restoreTests();
+  _writeGateTests();
 }
 
 /// Bộ nhớ giả cho khôi phục: không đụng Hive thật, mô phỏng được tác vụ khác,
@@ -1081,4 +1084,84 @@ class _MemoryTargetWithHook implements LocalBackupTarget {
 
   @override
   Future<void> flush() => inner.flush();
+}
+
+/// Điều phối cổng khoá: HUB rà `f402f915` chỉ ra `_inFlight` đơn lẻ mất dấu
+/// lượt A chậm khi lượt B nhanh hoàn tất trước ⇒ restore chạy khi A còn ghi.
+void _writeGateTests() {
+  group('BACKUP-LOCAL-SAFE-001 — điều phối LocalBackupWriteGate', () {
+    test('FAIL-BEFORE/PASS-AFTER 8: A chậm/B nhanh ⇒ runRestore phải đợi TOÀN BỘ lượt trước', () async {
+      final gate = LocalBackupWriteGate.instance;
+      final events = <String>[];
+      final releaseA = Completer<void>();
+
+      final slow = gate.run(() async {
+        events.add('A:start');
+        await releaseA.future;
+        events.add('A:end');
+      });
+      final fast = gate.run(() async {
+        events.add('B:start');
+        events.add('B:end');
+      });
+      await fast;
+      expect(events, <String>['A:start', 'B:start', 'B:end']);
+
+      final restore = gate.runRestore(() async {
+        events.add('R:start');
+        events.add('R:end');
+      });
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(events, isNot(contains('R:start')),
+          reason: 'Restore chạy trong khi lượt A chậm còn đang ghi');
+      releaseA.complete();
+      await Future.wait(<Future<void>>[slow, restore]);
+      expect(events.indexOf('A:end'), lessThan(events.indexOf('R:start')));
+      expect(events.last, 'R:end');
+    });
+
+    test('FAIL-BEFORE/PASS-AFTER 9: lỗi không kẹt cổng, restore liên tiếp và ghi thường chờ restore', () async {
+      final gate = LocalBackupWriteGate.instance;
+      final events = <String>[];
+      final releaseR1 = Completer<void>();
+
+      await expectLater(
+        gate.run(() async {
+          events.add('bad:start');
+          throw StateError('write failed');
+        }),
+        throwsA(isA<StateError>()),
+      );
+      await gate.run(() async {
+        events.add('ok-after-error');
+      });
+      expect(events, contains('ok-after-error'));
+
+      final r1 = gate.runRestore(() async {
+        events.add('R1:start');
+        await releaseR1.future;
+        events.add('R1:end');
+        throw StateError('restore failed');
+      });
+      final ordinary = gate.run(() async {
+        events.add('C:end');
+      });
+      final r2 = gate.runRestore(() async {
+        events.add('R2:end');
+      });
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(events, isNot(contains('C:end')));
+      expect(events, isNot(contains('R2:end')));
+
+      releaseR1.complete();
+      await expectLater(r1, throwsA(isA<StateError>()));
+      await Future.wait(<Future<void>>[ordinary, r2]);
+      expect(events.indexOf('R1:end'), lessThan(events.indexOf('C:end')));
+      expect(events.indexOf('R1:end'), lessThan(events.indexOf('R2:end')));
+    });
+  });
 }

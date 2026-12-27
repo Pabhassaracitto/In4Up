@@ -8,15 +8,19 @@
 // isolate. Trong một isolate, tính nguyên tử được bảo đảm bằng:
 //   1. Mọi luồng ghi vào 5 kho này (VocabProvider / StorageService /
 //      VocabSyncService) đi qua [LocalBackupWriteGate.run].
-//   2. Thao tác khôi phục (`putIfAbsent`, `deleteIfMatches`) đi qua
-//      [LocalBackupWriteGate.runRestore]: chờ mọi lượt ghi đã bắt đầu xong,
-//      đồng thời đóng cổng để mọi lượt ghi đến sau phải xếp hàng.
-//   3. Bên trong vùng khoá, kiểm tra rồi gọi `Box.put` / `Box.delete` LIỀN NHAU,
-//      KHÔNG `await` ở giữa: Hive mở `keystore.beginTransaction` đồng bộ ngay
-//      khi gọi, nên không thao tác nào chen được vào giữa hai bước.
-//   4. Khi KHÔNG có khôi phục nào đang giữ cổng, [run] khởi động lượt ghi thường
-//      ĐỒNG BỘ (y hệt hành vi Hive gốc) để không trì hoãn các lời gọi
-//      `unawaited` hiện có; chỉ xếp hàng khi có khôi phục đang chạy/chờ.
+//   2. [_active] theo dõi TẤT CẢ thao tác đang bay (tập future), nên một lượt
+//      nhanh kết thúc trước không bao giờ làm mất dấu một lượt chậm hơn bắt
+//      đầu trước đó. [runRestore] chờ toàn bộ snapshot [_active] rồi mới chạy.
+//   3. Thao tác khôi phục (`putIfAbsent`, `deleteIfMatches`) đi qua
+//      [LocalBackupWriteGate.runRestore]: đồng thời đóng cổng để mọi lượt ghi
+//      thường đến sau phải xếp hàng; kiểm tra rồi gọi `Box.put` / `Box.delete`
+//      LIỀN NHAU, KHÔNG `await` ở giữa (Hive mở `keystore.beginTransaction`
+//      đồng bộ ngay khi gọi), nên không thao tác nào chen vào được.
+//   4. Khi KHÔNG có khôi phục giữ cổng, [run] khởi động lượt ghi thường ĐỒNG
+//      BỘ (y hệt hành vi Hive gốc) để không trì hoãn lời gọi `unawaited` hiện
+//      có; chỉ xếp hàng khi có khôi phục đang chạy/chờ.
+//   5. Lỗi của thao tác nào chỉ trả về caller đó; future theo dõi trong cổng
+//      luôn kết thúc bình thường ⇒ không làm kẹt cổng hay treo restore sau.
 //
 // Nếu luồng ghi mới vào 5 kho này bỏ qua cổng, cam kết «chỉ thêm mới, không
 // ghi đè / không xoá nhầm» không còn được chứng minh.
@@ -30,35 +34,49 @@ class LocalBackupWriteGate {
 
   static final LocalBackupWriteGate instance = LocalBackupWriteGate._();
 
-  /// Hoàn tất của mọi lượt ghi đã bắt đầu hoặc đang xếp hàng.
-  Future<void> _inFlight = Future<void>.value();
+  /// Tập TOÀN BỘ thao tác đã bắt đầu nhưng chưa hoàn tất (kể cả lỗi).
+  final Set<Future<void>> _active = <Future<void>>{};
 
-  /// Khác `null` khi có thao tác khôi phục đang chạy/chờ: mọi lượt ghi thường
-  /// đến sau phải chờ cổng này.
-  Future<void>? _restoreBarrier;
+  /// Hàng đợi các lượt khôi phục: khác `null` khi có khôi phục đang chạy/chờ.
+  Future<void>? _restoreTail;
 
   Future<T> _call<T>(Future<T> Function() action) async => action();
 
-  /// Thao tác nguyên tử của khôi phục: chờ mọi lượt ghi trước đó, rồi giữ cổng
-  /// loại trừ với mọi lượt ghi đến sau cho tới khi hoàn tất.
+  /// Bắt đầu [action] NGAY (đồng bộ tới lệnh đầu tiên của action) và theo dõi
+  /// đến khi hoàn tất; lỗi vẫn ném cho caller nhưng không làm kẹt cổng.
+  Future<T> _begin<T>(Future<T> Function() action) {
+    final result = _call(action);
+    final done = result.then((_) {}, onError: (_) {});
+    _active.add(done);
+    done.then((_) => _active.remove(done));
+    return result;
+  }
+
+  /// Chờ TOÀN BỘ thao tác đang chạy (và mọi lượt khôi phục trước đó), rồi
+  /// giữ cổng loại trừ với mọi lượt ghi thường đến sau cho tới khi xong.
   Future<T> runRestore<T>(Future<T> Function() action) {
-    final result = _inFlight.then((_) => _call(action));
-    final tail = result.then((_) {}, onError: (_) {});
-    _inFlight = tail;
-    _restoreBarrier = tail;
-    tail.whenComplete(() {
-      if (identical(_restoreBarrier, tail)) _restoreBarrier = null;
+    final previous = _restoreTail;
+    final Future<void> waitAll = previous == null
+        ? _waitSnapshot()
+        : previous.then((_) => _waitSnapshot());
+    final result = waitAll.then((_) => _begin(action));
+    final barrier = result.then((_) {}, onError: (_) {});
+    _restoreTail = barrier;
+    barrier.then((_) {
+      if (identical(_restoreTail, barrier)) _restoreTail = null;
     });
     return result;
   }
 
+  Future<void> _waitSnapshot() {
+    final pending = List<Future<void>>.of(_active);
+    return pending.isEmpty ? Future<void>.value() : Future.wait(pending);
+  }
+
   /// Lượt ghi thường: chạy ngay nếu không có khôi phục, nếu không xếp sau cổng.
   Future<T> run<T>(Future<T> Function() action) {
-    final barrier = _restoreBarrier;
-    final Future<T> result =
-        barrier == null ? _call(action) : barrier.then((_) => run(action));
-    _inFlight = result.then((_) {}, onError: (_) {});
-    return result;
+    final barrier = _restoreTail;
+    return barrier == null ? _begin(action) : barrier.then((_) => run(action));
   }
 
   /// Ghi có kiểm soát, dùng cho mọi luồng ghi ngoài khôi phục.

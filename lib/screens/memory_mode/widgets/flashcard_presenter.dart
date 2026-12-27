@@ -163,28 +163,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                   key: const Key('memory-review-settings'),
                   tooltip: context.uiText('Cài đặt ôn tập'),
                   onPressed: () {
-                    final stats = controller.stats;
-                    ReviewSettingsSheet.show(
-                      context,
-                      totalDue: stats.dueToday,
-                      totalItems: stats.totalItems,
-                      stageDistribution: stats.stageDistribution,
-                      initialShowMeaningFirst: controller.showMeaningFirst,
-                      initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
-                      onShowMeaningFirstChanged: controller.setShowMeaningFirst,
-                      onAllowRateBeforeFlipChanged:
-                          controller.setAllowRateBeforeFlip,
-                      onStart: (settings) {
-                        controller.startReview(
-                          mode: settings.mode,
-                          maxCards: settings.maxCards,
-                          stageFilter: settings.stageFilter,
-                          shuffle: settings.shuffle,
-                          showMeaningFirst: settings.showMeaningFirst,
-                          allowRateBeforeFlip: settings.allowRateBeforeFlip,
-                        );
-                      },
-                    );
+                    ReviewSettingsSheet.show(context, controller);
                   },
                   icon: const Icon(Icons.tune_rounded),
                 ),

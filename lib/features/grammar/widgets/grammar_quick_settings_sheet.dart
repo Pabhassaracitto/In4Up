@@ -282,7 +282,7 @@ class _GrammarQuickSettingsSheetState extends State<GrammarQuickSettingsSheet> {
                 value: _settings.enabled,
                 // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
                 // track, nên thumb accent nằm trên track jade của `SwitchThemeData`
-                // chỉ đạt 1.64:1. Để theme lo: thumb `glassDeep` = 6.77:1.
+                // chỉ đạt 1.64:1. Để theme lo: thumb `glassDeep` = 10.53:1.
                 onChanged: _handleToggleEnabled,
               ),
             ],
@@ -369,7 +369,9 @@ class _GrammarQuickSettingsSheetState extends State<GrammarQuickSettingsSheet> {
                     style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
                   ),
                   value: _settings.showLegend,
-                  activeThumbColor: TabPalette.read.color,
+                  // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                  // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+                  // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                   onChanged: _handleToggleLegend,
                 ),
                 if (hiddenCategories.isNotEmpty) ...[

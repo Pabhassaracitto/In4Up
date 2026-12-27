@@ -182,7 +182,7 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 // `activeColor` đổi màu THUMB, còn track vẫn lấy jade từ
                 // `SwitchThemeData`. Đặt activeColor = jade ⇒ thumb jade trên
                 // track jade = tương phản 1.00:1, thumb biến mất. Bỏ đi để
-                // theme áp dụng thumb `glassDeep` (#06121E trên jade = 6.77:1).
+                // theme áp dụng thumb `glassDeep` (#06121E trên jade = 10.53:1).
                 value: !_ttsService.cleanSpeechText,
                 onChanged: (verbatim) =>
                     _ttsService.setCleanSpeechText(!verbatim),

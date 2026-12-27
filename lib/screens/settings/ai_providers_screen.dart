@@ -799,7 +799,9 @@ class _ProviderCardState extends State<_ProviderCard> {
                 label: l10n.aiProviderEnabled,
                 child: Switch.adaptive(
                   value: _config.enabled,
-                  activeColor: AppColors.success,
+                  // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                  // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+                  // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                   onChanged: (v) =>
                       widget.onChanged(_config.copyWith(enabled: v)),
                 ),

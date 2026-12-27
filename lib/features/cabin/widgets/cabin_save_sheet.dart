@@ -207,7 +207,9 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeThumbColor: _accent,
+              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+              // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: s.hasAudio && _keepAudio,
               onChanged: s.hasAudio
                   ? (v) => setState(() => _keepAudio = v)
@@ -226,7 +228,9 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeThumbColor: _accent,
+              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+              // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: s.hasAudio && _keepAudio && _syncListen,
               onChanged: s.hasAudio && _keepAudio
                   ? (v) => setState(() => _syncListen = v)
@@ -236,7 +240,9 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeThumbColor: _accent,
+              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+              // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: _keepText,
               onChanged: (v) => setState(() => _keepText = v),
               title: Text(context.uiText('Giữ văn bản'),
@@ -397,7 +403,9 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
                     fontWeight: FontWeight.bold)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeThumbColor: _accent,
+              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+              // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: settings.recordAudio,
               onChanged: settings.setRecordAudio,
               title: Text(ctx.uiText('Ghi âm khi dịch (engine Offline)'),
@@ -408,7 +416,9 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeThumbColor: _accent,
+              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+              // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: settings.autoSave,
               onChanged: settings.setAutoSave,
               title: Text(ctx.uiText('Tự lưu khi dừng, không hỏi'),

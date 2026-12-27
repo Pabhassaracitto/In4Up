@@ -338,7 +338,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
               value: _autoFollow,
               // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
-              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
                 context.uiText('Tự động theo dòng hiện tại'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -363,7 +363,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
               value: !_hideMediaSize,
               // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
-              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
                 context.uiText('Hiện dung lượng file đã tải'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -381,7 +381,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
               value: _showCacheSize,
               // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
-              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
                 context.uiText('Hiện dung lượng bộ nhớ đệm'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),

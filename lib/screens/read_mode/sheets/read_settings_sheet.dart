@@ -1023,7 +1023,9 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Tô màu phoneme',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaColorByType,
-            activeThumbColor: const Color(0xFFF0E442),
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaColorByType,
           ),
           Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
@@ -1031,7 +1033,9 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Mờ IPA từ đã thuộc',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaFadeKnown,
-            activeThumbColor: const Color(0xFF4DD0E1),
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaFadeKnown,
           ),
           SwitchListTile(
@@ -1042,7 +1046,9 @@ class _IpaColorOptions extends StatelessWidget {
               style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
             value: tp.ipaLegendVisible,
-            activeThumbColor: const Color(0xFF4DD0E1),
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaLegendVisible,
           ),
           if (tp.ipaColorByType) ...[
@@ -1341,7 +1347,7 @@ class _GrammarHighlightSection extends StatelessWidget {
                 value: settings.enabled,
                 // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
                 // track; thumb accent trên track jade của `SwitchThemeData` chỉ
-                // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
+                // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
                 onChanged: (value) => tp.setGrammarHighlightEnabled(value),
               ),
             ],
@@ -1466,7 +1472,9 @@ class _GrammarHighlightSection extends StatelessWidget {
               style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
             ),
             value: settings.showLegend,
-            activeThumbColor: TabPalette.read.color,
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (value) => tp.setGrammarLegendVisible(value),
           ),
           if (settings.showAdvancedControls) ...[
@@ -2306,7 +2314,9 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Hiện số thứ tự và timestamp',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.showLineNumbers,
-            activeThumbColor: TabPalette.read.color,
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (_) => tp.toggleLineNumbers(),
           ),
           Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
@@ -2316,7 +2326,9 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Tự động tối ưu độ dài câu để dễ đọc',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.useAutoSplit,
-            activeThumbColor: TabPalette.read.color,
+            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (v) => tp.toggleAutoSplit(v),
           ),
         ],

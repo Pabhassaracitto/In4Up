@@ -5,15 +5,15 @@ name: Số liệu README (cổng tự ghi)
 #   Nhưng mọi PR đều làm đổi số liệu: thêm file, thêm ADR, thêm workflow, đổi số thẻ
 #   KANBAN. Nếu không ai cập nhật thì `refresh_readme_stats.py --check` đỏ, và agent
 #   bị kẹt: sửa README thì bị chặn, không sửa thì đỏ.
-#   ⇒ Việc cập nhật do CỔNG làm, ngay trên nhánh arena/*, sau khi land.
+#   ⇒ Việc cập nhật do CỔNG làm, chỉ trên nhánh HUB, sau khi land.
 #
-# AN NINH: chỉ chạy trên `arena/*`. `main` KHÔNG BAO GIỜ (GOVERNANCE §4b: main đã bị
+# AN NINH: chỉ chạy trên nhánh HUB của phiên này. `main` KHÔNG BAO GIỜ (GOVERNANCE §4b: main đã bị
 # rewrite 3 lần, cam kết không dựng lại lần nữa). Không force-push. Cổng từ chối nếu
 # tệp còn dấu "đang sửa" của lần chạy trước bị gián đoạn.
 
 on:
   push:
-    branches: ['arena/**']
+    branches: ['arena/01a0251e-in4up']
     paths:
       - 'lib/**'
       - 'test/**'
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   so-lieu:
     name: Ghi lại số liệu README nếu lệch
-    if: startsWith(github.ref_name, 'arena/')
+    if: github.ref == 'refs/heads/arena/01a0251e-in4up'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

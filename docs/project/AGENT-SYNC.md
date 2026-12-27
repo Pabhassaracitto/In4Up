@@ -69,6 +69,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `SARA-CHAT-AUDIT-001` | `arena/8386f999-in4up` | THƯ-28: audit Sara chat chậm/sai · linh vật rung khi phiên âm đổi · PDF dock | 🟡 chờ | — | — | — |
 
 | `VIENEU-DESKTOP-AUDIT-001` | `arena/be423b02-in4up` | THƯ-32: phân loại 4 lớp lỗi nạp thư viện native (file/phụ thuộc/kiến trúc/export) + verify Windows beyond grep (arch/import/LoadLibrary) + báo cáo phần chặn Linux | ⏳ đã push — PR **#383**; code/test/báo cáo xong | `ec123ee` + commit cuối | App Analyze 🟢 run `51426903064` (push2) · VieNeu Win build 🔄 | chưa kiểm chạy/nghe trên máy Windows/Linux thật (sandbox không có desktop OS đó) |
+| `READ-EDGE-AUDIT-001` | `arena/b46f42b5-in4up` | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem READ-EDGE-AUDIT-001` — **Đọc (THƯ-25)**: nội dung chìm dưới thanh điều hướng khi mở kiểu đọc — rà luồng kiểu đọc, đối chiếu THƯ-19 SAFE-EDGE (#363) trước khi sửa; giữ edge-to-edge, gesture/ba nút, cuộn, bàn phím, xoay, full-screen | 🟡 **mới nhận — đang làm** | — | — | — |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)
 
@@ -102,6 +103,7 @@ Quá **2 lượt** không có trả lời ⇒ bên gửi **tự chọn phương 
 `⚠️ tự quyết vì quá hạn` trong file rồi làm tiếp. Không dừng cả dây chuyền vì
 một câu hỏi treo.
 | `VOCAB-CUTOUT-001` | `arena/b6e60f65-in4up` | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem VOCAB-CUTOUT-001` — **Từ vựng ảnh / Around Me**: crop vật chính thủ công trước khi tách nền + tách nền trắng `#FFFFFF` (tái dụng service `background_removal` có sẵn), preview trước/sau (trắng và alpha), giữ ảnh gốc, hoàn tác, fallback giữ ảnh gốc khi segmentation thất bại | 🟡 **mới nhận — đang làm** | — | — | — |
+| `VOCAB-TOPIC-REVIEW-001` | `arena/a3ef0a0e-in4up` | THƯ-34: ôn wordlist theo chủ đề — chọn tất cả / một / nhiều chủ đề, có tác dụng lên hàng ôn thật của `ReviewTab` và «Cài đặt ôn tập» của Vườn Nhớ; không đổi SRS, không sửa chủ đề gốc | 🟡 mới nhận — đang làm | — | — | — |
 | `MEMORY-REVIEW-AUDIT-001` | `arena/98ffdb7d-in4up` | THƯ-30: Nhớ/Hiểu — ôn tập graph + điều hướng nguồn PDF (audit 1.40.7+52) | 🔨 **doing — audit xong 5/5, sửa obs 1+2+5 (3 commit chờ CI)** | cd55bed, 4615449, f88c8a8, 12d77c9 | chờ CI head 12d77c9 | obs 3+4 xác định là thiết kế/cải tiến chấm điểm → để sau · thiếu Flutter/Dart SDK + máy Android thật để QA |
 | `PDF-SPEECH-AUDIT-001` | `arena/48f9cd0e-in4up` | THƯ-26: PDF đọc câu tải mãi + khựng khi xuống dòng không dấu chấm (audit 1.40.7+52) — rà PDF reader/chunking/engine, sửa nguyên nhân tái hiện được | 🔧 đã sửa: khựng xuống dòng (blankAfter), timeout 12s cho loadText, đường tiến độ idle không còn indeterminate (pdf_tts_bar) — chờ CI xanh + Owner nghiệm thu máy thật | — | — | — |
 | `VOCAB-SAVE-AUDIT-001` | `arena/fcbf2c58-in4up` | THƯ-29: Đọc/Hiểu lưu từ và cụm câu vào wordlist (audit 1.40.7+52) — rà nguồn–đích lưu từ/cụm, ảnh đính kèm, chủ đề/ngôn ngữ; sửa nguyên nhân tái hiện được | 🟡 mới nhận — đang rà luồng production | — | — | — |

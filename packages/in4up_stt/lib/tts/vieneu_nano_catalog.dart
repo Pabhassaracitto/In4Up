@@ -123,6 +123,7 @@ VieneuNanoCatalog parseVieneuNanoCatalog(String source) {
 
   final voices = <VieneuNanoVoice>[];
   final rejected = <String>[];
+  final seenDiskIds = <String>{};
   for (final entry in presets.entries) {
     final name = entry.key.toString();
     final body = entry.value;
@@ -132,13 +133,20 @@ VieneuNanoCatalog parseVieneuNanoCatalog(String source) {
       rejected.add(name);
       continue;
     }
-    voices.add(VieneuNanoVoice(
+    final voice = VieneuNanoVoice(
       name: name,
       gender: (body['gender'] ?? '').toString(),
       description: (body['description'] ?? '').toString(),
       speakerEmbedding: emb,
       style: style,
-    ));
+    );
+    // Two names that sanitize to the same folder (e.g. «a/b» and «a_b») would
+    // overwrite each other on disk: keep the first, reject the rest.
+    if (!seenDiskIds.add(voice.diskId)) {
+      rejected.add(name);
+      continue;
+    }
+    voices.add(voice);
   }
 
   if (!presets.containsKey(defaultVoice) || !voices.any((v) => v.name == defaultVoice)) {

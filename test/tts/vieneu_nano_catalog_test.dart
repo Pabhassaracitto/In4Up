@@ -95,5 +95,41 @@ void main() {
         throwsA(isA<VieneuNanoCatalogException>()),
       );
     });
+    test('hai tên trùng thư mục trên đĩa: giữ tên đầu, loại tên sau', () {
+      final cat = parseVieneuNanoCatalog(_catalog({
+        'Minh Quân': _preset(),
+        'a/b': _preset(),
+        'a_b': _preset(),
+      }));
+      expect(cat.voices.map((v) => v.name), ['Minh Quân', 'a/b']);
+      expect(cat.rejected, ['a_b']);
+      expect(cat.voices.map((v) => v.diskId).toSet().length, cat.voices.length);
+    });
+
+    test('tên có "/" không lộ "/" trên đĩa nhưng id logic giữ nguyên', () {
+      final cat = parseVieneuNanoCatalog(_catalog({'Minh Quân': _preset(), 'x/y': _preset()}));
+      final v = cat.byId('nano/x/y')!;
+      expect(v.diskId.contains('/'), isFalse);
+      expect(v.diskId, startsWith(kVieneuNanoDiskPrefix));
+    });
+
+    test('không bao giờ trùng thư mục Turbo (preset_ / minh_quan_pro)', () {
+      final cat = parseVieneuNanoCatalog(_catalog({'minh_quan_pro': _preset()}, defaultVoice: 'minh_quan_pro'));
+      final disk = cat.voices.single.diskId;
+      expect(disk, isNot('minh_quan_pro'));
+      expect(disk.startsWith('preset_'), isFalse);
+    });
+
+    test('catalog 11 giọng đúng hình dạng contract (không cần trọng số thật)', () {
+      final names = [
+        'Adam', 'Ái Hân', 'Mỹ Duyên', 'Đức Trí', 'Hữu Quân', 'Xuân Tiên',
+        'Mai Anh', 'Trúc Ly', 'Anh Khôi', 'Minh Quân', 'Mạnh Dũng',
+      ];
+      final cat = parseVieneuNanoCatalog(_catalog({for (final n in names) n: _preset()}, defaultVoice: 'Minh Quân'));
+      expect(cat.voices.length, 11);
+      expect(cat.rejected, isEmpty);
+      expect(cat.defaultVoiceId, 'nano/Minh Quân');
+      expect(cat.voices.every((v) => v.id.startsWith(kVieneuNanoIdPrefix)), isTrue);
+    });
   });
 }

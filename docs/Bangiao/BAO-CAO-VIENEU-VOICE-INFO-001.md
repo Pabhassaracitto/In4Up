@@ -1,7 +1,15 @@
 # BÁO CÁO — VIENEU-VOICE-INFO-001 (THƯ-45)
 
 > CẤP VIỆC: `VIENEU-VOICE-INFO-001`
-> NHÁNH: `arena/4acb16c9-in4up` (PR #403) · base `arena/01a0251e-in4up`
+> NHÁNH: `arena/4acb16c9-in4up` (PR #403) · base `arena/01a0251e-in4up` (`3473f87a`)
+>
+> **Cập nhật sau phản hồi HUB:** đã hợp nền mới `3473f87a` (chứa `314b5522`,
+> THƯ-34 + THƯ-25). Xung đột xử lý: README lấy nguyên bản HUB (nhánh con không
+> ghi README); `tool/priority_native_pack.json` giữ **cả hai** bộ chuỗi —
+> 4953 khoá của nền + 13 khoá THƯ-45 = **4966 khoá**, mỗi khoá đủ 8 locale;
+> `generate_priority_native_pack.py --check` → OK. Docs stats guard đỏ trên
+> nhánh con vì số đo (1176 tệp Dart / 490.335 dòng / 701 tệp features) đã đổi
+> so với README — theo chính sách mới, HUB cập nhật sau land.
 > PHẠM VI: hiển thị metadata khi CHỌN giọng — không đổi engine, không thêm
 > model, không đổi giọng đã chọn, không đụng dữ liệu âm thanh.
 

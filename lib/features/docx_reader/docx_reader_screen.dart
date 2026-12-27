@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io' show File;
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
@@ -243,9 +244,51 @@ class _DocxReaderScreenState extends material.State<DocxReaderScreen>
             );
           }
           if (_mode == DocxViewMode.layout) {
-            return DocxDocumentView(
+            final view = DocxDocumentView(
               document: doc,
               controller: _controller,
+            );
+            if (doc.warnings.isEmpty) return view;
+            // HUB rà 27/12: nội dung bị bỏ (ảnh quá nhiều pixel, phần phụ quá
+            // lớn) phải BÁO, không im lặng. Chi tiết từng mục chỉ ghi log.
+            for (final w in doc.warnings) {
+              debugPrint('DocxReaderScreen: $w');
+            }
+            return material.Column(
+              children: <material.Widget>[
+                material.Container(
+                  width: double.infinity,
+                  color: AppSurfaceTone.elevated,
+                  padding: const material.EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: material.Row(
+                    children: <material.Widget>[
+                      const material.Icon(
+                        material.Icons.info_outline,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
+                      const material.SizedBox(width: 8),
+                      material.Expanded(
+                        child: material.Text(
+                          context.uiText(
+                            'Một phần nội dung (ảnh hoặc phần phụ) quá lớn nên '
+                            'được bỏ qua để mở an toàn.',
+                          ),
+                          style: const material.TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                material.Expanded(child: view),
+              ],
             );
           }
           return _PlainTextView(

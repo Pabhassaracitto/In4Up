@@ -332,3 +332,43 @@ ra — chứ không chỉ là đo thời gian: sink chỉ giữ tối đa trần
   loader rơi về đường quét local header (vẫn có trần khi inflate). `.docx` thật không dùng dạng này.
 - Metadata giả **lớn hơn** thật (khai 1 GiB, dữ liệu 1 KiB) bị từ chối hơi chặt — chấp nhận được: fail-closed.
 - **Chưa đo RSS** trên Android/máy thật; **chưa mở tệp xuất bằng Word/LibreOffice**. QA Android chưa kiểm.
+## 15. HUB rà lại 27/12 — trần BYTE không phải trần RAM (ảnh) và đường dự phòng phải fail-closed
+
+### 15.1 HUB bắt đúng hai điểm
+1. `docx_document_view.dart` đưa `Image.memory` **bytes gốc** cho Flutter; trần 32 MiB là kích thước tệp,
+   không phải số pixel. PNG 60000×60000 chỉ ~40 byte header vẫn qua trần byte ⇒ decode ≈ 14 GB RAM.
+2. `TextSourceLoader._extractMainDocxXml` rơi về quét local header khi `ZipCappedReader.open` trả `null`
+   — kể cả khi **có** mục lục nhưng hỏng/ZIP64 ⇒ nguy cơ coi là "ZIP streaming hợp lệ".
+
+### 15.2 Đã sửa
+| Điểm | File | Cơ chế |
+|---|---|---|
+| Đọc kích thước **pixel từ header** trước khi decode | **mới** `lib/core/files/image_safety.dart` — `ImageProbe` | PNG (IHDR), JPEG (SOFn), GIF, BMP, WebP (VP8X/VP8/VP8L). Không decode, không cấp phát theo ảnh |
+| Trần pixel | cùng tệp — `ImageSafetyLimits` / `ImagePixelBudget` | 16 triệu pixel/ảnh (≈ 64 MB nếu decode full) · 64 triệu pixel **cộng dồn cả tài liệu** · 32 MiB/ảnh (giữ nguyên) |
+| Fail-closed ảnh | cùng tệp | Header không đọc được (định dạng lạ/hỏng) ⇒ `unknownFormat` ⇒ **loại ảnh**, không đoán |
+| Parser | `docx_rich_parser.dart` | Ảnh đi qua `imageBudget.accept(bytes)` **trước** khi tạo `DocxImage`; lưu `pixelWidth/pixelHeight` |
+| Giảm RAM lúc decode | `docx_document_view.dart` | `cacheWidth`/`cacheHeight` = số pixel **hiển thị** (× devicePixelRatio) ⇒ Flutter decode xuống cỡ vẽ, không giữ bitmap gốc |
+| Cảnh báo thay vì im lặng | `docx_rich_parser.dart` + `docx_reader_screen.dart` | `DocxDocument.warnings`: ảnh quá pixel/không đọc được header, phần phụ quá trần/bị bỏ, đủ trần 2000 ảnh- Màn đọc hiện băng "Một phần nội dung … bỏ qua để mở an toàn." + `debugPrint` chi tiết |
+| Mục lục có mà không đọc được | `text_source_loader.dart` | Có EOCD mà `ZipCappedReader.open == null` (ZIP64/mục lục hỏng) ⇒ **từ chối**, KHÔNG rơi xuống quét local header |
+| Đường dự phòng streaming | cùng tệp | Chỉ dùng khi **không có** EOCD; trần inflate = `min(64 MiB, khai báo)` và đối chiếu `độ dài giải nén == khai báo`, lệch ⇒ `null` |
+
+### 15.3 Bằng chứng (test mới trong `docx_zip_safety_test.dart`)
+| Ca | Kỳ vọng |
+|---|---|
+| `ImageProbe` với PNG/JPEG/GIF/BMP/WebP | đọc đúng rộng×cao; rác ⇒ `null` (không đoán) |
+| `pngHeaderOnly(60000, 60000)` (< 200 byte) | `tooManyPixels`, 3,6 tỉ pixel, `acceptedCount == 0` |
+| `hugePixelImageDocx()` qua parser | `imageCount == 0`, **có** cảnh báo `tooManyPixels`, chữ "Trước ảnh"/"Sau ảnh" vẫn còn |
+| `tinyPixelImageDocx()` (PNG 1×1) | `imageCount == 1`, `pixelWidth/pixelHeight == 1`, **không** cảnh báo (không chặn nhầm) |
+| Ngân sách cộng dồn | ảnh thứ hai vượt trần tài liệu ⇒ `documentBudgetExceeded`, `usedPixels` chỉ tính ảnh đã nhận |
+| Màn đọc mở `hugePixelImageDocx` | hiện băng cảnh báo, vẫn dựng `DocxDocumentView`, không văng/không trắng màn |
+| `streamingDocx()` (bỏ CD+EOCD) | `inspect` = `unverified`, `ZipCappedReader.open == null`, **dự phòng vẫn đọc ra chữ** |
+| `streamingLyingSizeDocx()` (khai 1 KiB/8 MiB) | `docxToPlainText == null` — cắt ngay ở 1 KiB, không cấp phát 8 MiB |
+| `zip64Docx()` | `docxToPlainText == null`, `parse` ném `DocxException` |
+| `encryptedEntryDocx()` | reader `corrupt`, `bytes` rỗng; loader `null`; parser ném |
+
+### 15.4 Giới hạn còn lại (không tuyên bố quá)
+- Trần pixel là **hằng số** (16 MP/ảnh, 64 MP/tài liệu); chưa cấu hình theo RAM thiết bị.
+- `ImageProbe` chỉ nhận 5 định dạng phổ biến; EMF/WMF/TIFF trong `.docx` bị **loại** (fail-closed) —
+  đúng ý "không đoán", nhưng nghĩa là tài liệu dùng các định dạng đó sẽ mất ảnh đó.
+- `cacheWidth` giảm RAM decode, **không** thay đổi độ nét khi phóng to ảnh.
+- **Chưa đo RSS thật trên Android**; **chưa mở tệp xuất bằng Word/LibreOffice**; QA Android chưa kiểm.

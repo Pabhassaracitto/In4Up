@@ -16,6 +16,7 @@
 
 import 'dart:convert';
 
+import 'package:in4up/core/files/image_safety.dart';
 import 'package:in4up/core/files/zip_safety_guard.dart';
 import 'package:in4up/services/text_source_loader.dart';
 
@@ -34,6 +35,17 @@ class DocxRichParser {
 
   /// Trần SỐ ẢNH nhúng — chặn tài liệu "nhiều ảnh nhỏ" làm phình bộ nhớ.
   static const int maxImages = 2000;
+
+  /// Trần PIXEL (HUB rà 27/12): 32 MiB là kích thước TỆP, không phải RAM sau
+  /// giải mã. Ảnh khai 60000×60000 chỉ vài chục KB vẫn làm OOM lúc decode ⇒
+  /// phải đọc kích thước pixel từ header trước khi giao cho Flutter.
+  /// Mỗi ảnh ≤ 16 triệu pixel (≈ 64 MB nếu decode full); cả tài liệu ≤ 64
+  /// triệu pixel.
+  static const ImageSafetyLimits imageLimits = ImageSafetyLimits(
+    maxBytesPerImage: maxImageBytes,
+    maxPixelsPerImage: 16 * 1000 * 1000,
+    maxDocumentPixels: 64 * 1000 * 1000,
+  );
 
   /// Trần TỔNG kích thước giải nén của cả gói (mọi phần cộng lại). Kiểm từ
   /// Central Directory, TRƯỚC khi giải nén — xem `ZipSafetyGuard`.
@@ -84,15 +96,20 @@ class DocxRichParser {
       throw const DocxException(DocxIssue.tooLarge);
     }
 
-    final mainXml = _readMainPart(reader);
+    // Phần bị bỏ vì quá trần được GHI LẠI (HUB 27/12: không im lặng bỏ qua).
+    final warnings = <String>[];
+
+    final mainXml = _readMainPart(reader, warnings);
     if (mainXml == null) throw const DocxException(DocxIssue.corrupt);
 
-    final headingStyles = _parseHeadingStyles(_readOptional(reader, 'word/styles.xml'));
+    final headingStyles = _parseHeadingStyles(
+      _readOptional(reader, 'word/styles.xml', warnings),
+    );
     final orderedNumIds = _parseOrderedNumbering(
-      _readOptional(reader, 'word/numbering.xml'),
+      _readOptional(reader, 'word/numbering.xml', warnings),
     );
     final rels = _parseRelationships(
-      _readOptional(reader, 'word/_rels/document.xml.rels'),
+      _readOptional(reader, 'word/_rels/document.xml.rels', warnings),
     );
 
     final scanner = _BodyScanner(
@@ -104,8 +121,10 @@ class DocxRichParser {
     final result = scanner.scan(mainXml);
 
     // Header/footer của phần đầu (sectPr) — đọc phần phụ nếu có.
-    final headerXml = _resolvePartXml(reader, rels, scanner.headerRelIds);
-    final footerXml = _resolvePartXml(reader, rels, scanner.footerRelIds);
+    final headerXml =
+        _resolvePartXml(reader, rels, scanner.headerRelIds, warnings);
+    final footerXml =
+        _resolvePartXml(reader, rels, scanner.footerRelIds, warnings);
     final headers = headerXml == null
         ? const <DocxParagraph>[]
         : _scanStandaloneParagraphs(
@@ -132,6 +151,7 @@ class DocxRichParser {
       footerParagraphs: footers,
       plainText: plain,
       imageCount: result.imageCount,
+      warnings: <String>[...warnings, ...scanner.warnings],
     );
   }
 
@@ -148,10 +168,15 @@ class DocxRichParser {
     ZipCappedReader reader,
     String name, {
     bool strictSize = true,
+    List<String>? warnings,
   }) {
     final result = reader.read(name, maxBytes: maxDocumentXmlBytes);
     if (result.isOk) {
       return utf8.decode(result.bytes, allowMalformed: true);
+    }
+    // Thiếu mục là bình thường (phần tuỳ chọn) — không phải cảnh báo.
+    if (result.status != ZipReadStatus.missing) {
+      warnings?.add('phần $name bị bỏ (${result.status.name}): ${result.detail}');
     }
     if (result.status == ZipReadStatus.tooLarge && strictSize) {
       throw const DocxException(DocxIssue.tooLarge);
@@ -159,16 +184,20 @@ class DocxRichParser {
     return null;
   }
 
-  static String? _readOptional(ZipCappedReader reader, String name) =>
-      _readPart(reader, name, strictSize: false);
+  static String? _readOptional(
+    ZipCappedReader reader,
+    String name,
+    List<String>? warnings,
+  ) =>
+      _readPart(reader, name, strictSize: false, warnings: warnings);
 
   /// Tìm phần chính: `word/document.xml`, hoặc qua `[Content_Types].xml`
   /// (Strict OOXML / Google Docs hay đặt tên khác), hoặc qua `_rels/.rels`.
-  static String? _readMainPart(ZipCappedReader reader) {
+  static String? _readMainPart(ZipCappedReader reader, List<String>? warnings) {
     final standard = _readPart(reader, _mainPart);
     if (standard != null) return standard;
 
-    final contentTypes = _readPart(reader, '[Content_Types].xml');
+    final contentTypes = _readPart(reader, '[Content_Types].xml', warnings: warnings);
     if (contentTypes != null) {
       final overrideRe = RegExp(
         r'<Override\b[^>]*\bPartName\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*'
@@ -178,12 +207,12 @@ class DocxRichParser {
       final match = overrideRe.firstMatch(contentTypes);
       final part = match?.group(1);
       if (part != null && part.isNotEmpty) {
-        final xml = _readPart(reader, _normalize(part));
+        final xml = _readPart(reader, _normalize(part), warnings: warnings);
         if (xml != null) return xml;
       }
     }
 
-    final rels = _readPart(reader, '_rels/.rels');
+    final rels = _readPart(reader, '_rels/.rels', warnings: warnings);
     if (rels != null) {
       final relRe = RegExp(
         r'<Relationship\b[^>]*\bType\s*=\s*["\x27][^"\x27]*/officeDocument["\x27][^>]*'
@@ -193,7 +222,7 @@ class DocxRichParser {
       final match = relRe.firstMatch(rels);
       final target = match?.group(1);
       if (target != null && target.isNotEmpty) {
-        return _readPart(reader, _normalize(target));
+        return _readPart(reader, _normalize(target), warnings: warnings);
       }
     }
     return null;
@@ -215,6 +244,7 @@ class DocxRichParser {
     ZipCappedReader reader,
     Map<String, String> rels,
     List<String> relIds,
+    List<String>? warnings,
   ) {
     for (final id in relIds) {
       final target = rels[id];
@@ -223,7 +253,8 @@ class DocxRichParser {
       final path = target.startsWith('/') || target.contains('://')
           ? _normalize(target)
           : _normalize('word/$target');
-      final xml = _readPart(reader, path, strictSize: false);
+      final xml =
+          _readPart(reader, path, strictSize: false, warnings: warnings);
       if (xml != null) return xml;
     }
     return null;
@@ -423,6 +454,11 @@ class _BodyScanner {
   final List<String> headerRelIds = <String>[];
   final List<String> footerRelIds = <String>[];
   int imageCount = 0;
+
+  /// Ngân sách pixel của CẢ tài liệu + cảnh báo nội dung bị bỏ (HUB 27/12).
+  final ImagePixelBudget imageBudget =
+      ImagePixelBudget(limits: DocxRichParser.imageLimits);
+  final List<String> warnings = <String>[];
 
   // Trạng thái quét
   bool _inP = false;
@@ -668,11 +704,23 @@ class _BodyScanner {
     final path = target.startsWith('/') ? target.substring(1) : 'word/$target';
     final r = reader;
     if (r == null) return;
-    if (imageCount >= DocxRichParser.maxImages) return; // đủ trần số ảnh
+    if (imageCount >= DocxRichParser.maxImages) {
+      warnings.add('bỏ ảnh: đã đủ trần ${DocxRichParser.maxImages} ảnh');
+      return;
+    }
     // Ảnh đọc qua bộ đọc CÓ TRẦN (trần 32 MiB áp TRONG lúc inflate): ảnh khai
     // nhỏ mà dữ liệu lớn bị cắt ở trần và bị bỏ, không cấp phát 32 MiB+.
     final result = r.read(path, maxBytes: DocxRichParser.maxImageBytes);
-    if (!result.isOk || result.bytes.isEmpty) return;
+    if (!result.isOk || result.bytes.isEmpty) {
+      warnings.add('bỏ ảnh $path (${result.status.name}): ${result.detail}');
+      return;
+    }
+    // Trần PIXEL trước khi để Flutter decode (HUB 27/12): tệp nhỏ ≠ RAM nhỏ.
+    final safety = imageBudget.accept(result.bytes);
+    if (!safety.isOk) {
+      warnings.add('bỏ ảnh $path: ${safety.verdict.name} — ${safety.detail}');
+      return;
+    }
     try {
       // Text còn sót trong đoạn → flush trước để thứ tự gần Word.
       if (_para.runs.isNotEmpty) _flushParagraph();
@@ -682,6 +730,8 @@ class _BodyScanner {
           fileName: path.split('/').last,
           widthEmu: _drawingCx,
           heightEmu: _drawingCy,
+          pixelWidth: safety.size?.width,
+          pixelHeight: safety.size?.height,
         ),
       );
       _pHadFlush = true;

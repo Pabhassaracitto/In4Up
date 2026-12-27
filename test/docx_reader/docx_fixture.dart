@@ -438,15 +438,9 @@ List<int> lyingSizeDocx({
   return out;
 }
 
-/// Ảnh nhúng `word/media/image1.png` khai [declaredUncompressed] nhưng dữ liệu
-/// giải nén ra [megabytes] MiB — tài liệu vẫn có chữ trước/sau ảnh.
-///
-/// Trần ảnh của parser (32 MiB) phải áp TRONG lúc inflate; ảnh bị bỏ, tài liệu
-/// vẫn đọc được, không cấp phát theo dữ liệu thật.
-List<int> lyingSizeImageDocx({
-  int declaredUncompressed = 512,
-  int megabytes = 4,
-}) {
+/// Dựng gói `.docx` có **một ảnh nhúng** `word/media/image1.png` với dữ liệu
+/// tuỳ ý, quanh một đoạn chữ trước/sau ảnh.
+List<int> imageDocxWith(List<int> imageData) {
   const body =
       '<w:p><w:r><w:t>Trước ảnh</w:t></w:r></w:p>'
       '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="952500"/>'
@@ -476,12 +470,119 @@ List<int> lyingSizeImageDocx({
   addText('_rels/.rels', _relsRoot);
   addText('word/document.xml', wrapDocument(body));
   addText('word/_rels/document.xml.rels', rels);
-  final big = List<int>.filled(megabytes * 1024 * 1024, 0x41);
-  archive.addFile(ArchiveFile('word/media/image1.png', big.length, big));
+  archive.addFile(
+    ArchiveFile('word/media/image1.png', imageData.length, imageData),
+  );
 
   final encoded = ZipEncoder().encode(archive);
   if (encoded == null) throw StateError('fixture-zip-failed');
-  final out = List<int>.from(encoded);
+  return encoded;
+}
+
+/// PNG tối thiểu: chỉ header IHDR (khai kích thước pixel) — đủ để bộ dò đọc
+/// kích thước mà KHÔNG cần dữ liệu điểm ảnh thật (đo đúng ca "tệp nhỏ, pixel
+/// khổng lồ").
+List<int> pngHeaderOnly({required int width, required int height}) {
+  final b = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+  void u32be(int v) => b.addAll(<int>[
+        (v >> 24) & 0xFF,
+        (v >> 16) & 0xFF,
+        (v >> 8) & 0xFF,
+        v & 0xFF,
+      ]);
+  u32be(13);
+  b.addAll('IHDR'.codeUnits);
+  u32be(width);
+  u32be(height);
+  b.addAll(<int>[8, 6, 0, 0, 0]); // bit depth, color type, comp, filter, interlace
+  u32be(0); // CRC (bộ dò KHÔNG kiểm CRC)
+  b.addAll(<int>[0, 0, 0, 0]);
+  b.addAll('IEND'.codeUnits);
+  u32be(0);
+  return b;
+}
+
+/// Ảnh khai **kích thước pixel khổng lồ** nhưng tệp bé (HUB rà 27/12):
+/// 60000×60000 = 3,6 tỉ pixel ⇒ decode full ≈ 14 GB RAM. Trần byte không bắt
+/// được ca này; trần pixel phải bắt.
+List<int> hugePixelImageDocx({int width = 60000, int height = 60000}) =>
+    imageDocxWith(pngHeaderOnly(width: width, height: height));
+
+/// Ảnh bình thường (1×1) — để chứng minh không chặn nhầm.
+List<int> tinyPixelImageDocx() => imageDocxWith(tinyPng);
+
+/// Ảnh nhúng `word/media/image1.png` khai [declaredUncompressed] nhưng dữ liệu
+/// giải nén ra [megabytes] MiB — tài liệu vẫn có chữ trước/sau ảnh.
+///
+/// Trần ảnh của parser (32 MiB) phải áp TRONG lúc inflate; ảnh bị bỏ, tài liệu
+/// vẫn đọc được, không cấp phát theo dữ liệu thật.
+List<int> lyingSizeImageDocx({
+  int declaredUncompressed = 512,
+  int megabytes = 4,
+}) {
+  final big = List<int>.filled(megabytes * 1024 * 1024, 0x41);
+  final out = List<int>.from(imageDocxWith(big));
   _patchDeclaredSize(out, 'word/media/image1.png', declaredUncompressed);
   return out;
+}
+
+// ── Ca "bảng mục lục không dùng được" (HUB rà 27/12) ──────────
+
+/// Bỏ Central Directory + End of Central Directory ⇒ **ZIP streaming** thật
+/// (chỉ còn local file header). Đường đọc phải có trần và đối chiếu khai báo.
+List<int> streamingDocx({List<int>? source}) {
+  final bytes = List<int>.from(source ?? vietnameseRichDocx());
+  final eocd = _eocdOffset(bytes);
+  if (eocd < 0) throw StateError('fixture: không thấy EOCD');
+  final cdOffset = _u32At(bytes, eocd + 16);
+  if (cdOffset <= 0 || cdOffset > bytes.length) {
+    throw StateError('fixture: CD offset lạ');
+  }
+  return bytes.sublist(0, cdOffset);
+}
+
+/// ZIP streaming mà local header khai **nhỏ** (1 KiB) còn dữ liệu là 8 MiB.
+List<int> streamingLyingSizeDocx({
+  int declaredUncompressed = 1024,
+  int megabytes = 8,
+}) =>
+    streamingDocx(
+      source: lyingSizeDocx(
+        declaredUncompressed: declaredUncompressed,
+        megabytes: megabytes,
+      ),
+    );
+
+/// EOCD khai ZIP64 (sentinel 0xFFFFFFFF) ⇒ `unverified`; phải TỪ CHỐI chứ
+/// không rơi xuống đường quét local header.
+List<int> zip64Docx() {
+  final bytes = List<int>.from(vietnameseRichDocx());
+  final eocd = _eocdOffset(bytes);
+  if (eocd < 0) throw StateError('fixture: không thấy EOCD');
+  _putU32(bytes, eocd + 12, 0xFFFFFFFF); // cdSize
+  _putU32(bytes, eocd + 16, 0xFFFFFFFF); // cdOffset
+  return bytes;
+}
+
+/// Mục `word/document.xml` bật cờ MÃ HOÁ (bit 0) trong Central Directory.
+List<int> encryptedEntryDocx({String entry = 'word/document.xml'}) {
+  final bytes = List<int>.from(vietnameseRichDocx());
+  final cd = _cdEntryOffset(bytes, entry);
+  if (cd < 0) throw StateError('fixture: không thấy mục $entry');
+  final flags = bytes[cd + 8] | (bytes[cd + 9] << 8);
+  bytes[cd + 8] = (flags | 0x1) & 0xFF;
+  bytes[cd + 9] = ((flags | 0x1) >> 8) & 0xFF;
+  return bytes;
+}
+
+int _eocdOffset(List<int> bytes) {
+  for (var i = bytes.length - 22; i >= 0; i--) {
+    if (bytes[i] == 0x50 &&
+        bytes[i + 1] == 0x4B &&
+        bytes[i + 2] == 0x05 &&
+        bytes[i + 3] == 0x06) {
+      return i;
+    }
+  }
+  return -1;
 }

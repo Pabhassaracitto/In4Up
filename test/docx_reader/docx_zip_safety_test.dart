@@ -23,10 +23,13 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/files/image_safety.dart';
 import 'package:in4up/core/files/zip_safety_guard.dart';
+import 'package:in4up/features/docx_reader/docx_document_view.dart';
 import 'package:in4up/features/docx_reader/docx_models.dart';
 import 'package:in4up/features/docx_reader/docx_rich_parser.dart';
 import 'package:in4up/features/docx_reader/docx_reader_screen.dart';
@@ -244,6 +247,139 @@ void main() {
     });
   });
 
+  group('Ảnh: trần PIXEL trước khi decode (HUB rà 27/12)', () {
+    test('ImageProbe đọc kích thước pixel của PNG/JPEG/GIF/BMP/WebP', () {
+      expect(ImageProbe.detect(pngHeaderOnly(width: 640, height: 480))?.pixels,
+          640 * 480);
+      // JPEG: SOI + SOF0 (rộng/cao big-endian).
+      final jpeg = <int>[
+        0xFF, 0xD8, // SOI
+        0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0 rỗng
+        0xFF, 0xC0, 0x00, 0x11, 0x08, // SOF0, len, precision
+        0x00, 0x64, 0x00, 0xC8, // height 100, width 200
+        0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      ];
+      final jpegSize = ImageProbe.detect(jpeg);
+      expect(jpegSize?.width, 200);
+      expect(jpegSize?.height, 100);
+      // GIF: rộng/cao little-endian.
+      final gif = <int>[
+        ...'GIF89a'.codeUnits, 0x20, 0x00, 0x10, 0x00,
+        ...List<int>.filled(16, 0x00),
+      ];
+      expect(ImageProbe.detect(gif)?.pixels, 32 * 16);
+      // BMP.
+      final bmp = <int>[
+        ...'BM'.codeUnits, ...List<int>.filled(16, 0x00),
+        0x40, 0x00, 0x00, 0x00, // width 64
+        0x20, 0x00, 0x00, 0x00, // height 32
+        ...List<int>.filled(8, 0x00),
+      ];
+      expect(ImageProbe.detect(bmp)?.pixels, 64 * 32);
+      // WebP (VP8X).
+      final webp = <int>[
+        ...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBP'.codeUnits,
+        ...'VP8X'.codeUnits, 0, 0, 0, 0,
+        0x3F, 0x00, 0x00, // width-1 = 63 ⇒ 64
+        0x2F, 0x00, 0x00, // height-1 = 47 ⇒ 48
+      ];
+      expect(ImageProbe.detect(webp)?.pixels, 64 * 48);
+      // Rác ⇒ null (không đoán).
+      expect(ImageProbe.detect(List<int>.filled(64, 0x41)), isNull);
+    });
+
+    test('ảnh khai 60000×60000 trong tệp vài chục byte → tooManyPixels', () {
+      final bytes = pngHeaderOnly(width: 60000, height: 60000);
+      expect(bytes.length, lessThan(200), reason: 'tệp bé, pixel khổng lồ');
+      final budget = ImagePixelBudget();
+      final report = budget.accept(Uint8List.fromList(bytes));
+      expect(report.verdict, ImageSafetyVerdict.tooManyPixels, reason: '$report');
+      expect(report.size?.pixels, 3600000000);
+      expect(budget.acceptedCount, 0);
+    });
+
+    test('ngân sách CỘNG DỒN của tài liệu chặn ảnh thứ hai', () {
+      final budget = ImagePixelBudget(
+        limits: const ImageSafetyLimits(
+          maxPixelsPerImage: 1000000,
+          maxDocumentPixels: 100,
+        ),
+      );
+      final img = Uint8List.fromList(pngHeaderOnly(width: 8, height: 8)); // 64
+      expect(budget.accept(img).isOk, isTrue);
+      final second = budget.accept(img);
+      expect(second.verdict, ImageSafetyVerdict.documentBudgetExceeded,
+          reason: '$second');
+      expect(budget.usedPixels, 64);
+      expect(budget.acceptedCount, 1);
+      expect(budget.rejectedCount, 1);
+    });
+
+    test('parser: ảnh pixel khổng lồ bị bỏ + CÓ cảnh báo, chữ vẫn còn', () {
+      final doc = DocxRichParser.parse(hugePixelImageDocx());
+      expect(doc.imageCount, 0);
+      expect(doc.plainText, contains('Trước ảnh'));
+      expect(doc.plainText, contains('Sau ảnh'));
+      expect(
+        doc.warnings.any((w) => w.contains('tooManyPixels')),
+        isTrue,
+        reason: '${doc.warnings}',
+      );
+    });
+
+    test('parser: ảnh 1×1 hợp lệ vẫn được giữ, có kích thước pixel', () {
+      final doc = DocxRichParser.parse(tinyPixelImageDocx());
+      expect(doc.imageCount, 1);
+      expect(doc.warnings, isEmpty, reason: '${doc.warnings}');
+      final image = doc.blocks.whereType<DocxImage>().single;
+      expect(image.pixelWidth, 1);
+      expect(image.pixelHeight, 1);
+    });
+  });
+
+  group('Bảng mục lục không dùng được → fail-closed (HUB rà 27/12)', () {
+    test('ZIP streaming thật (không có mục lục): đường dự phòng vẫn có trần', () {
+      final bytes = streamingDocx();
+      expect(ZipSafetyGuard.inspect(bytes).verdict, ZipSafetyVerdict.unverified);
+      expect(ZipCappedReader.open(bytes), isNull);
+      // Dự phòng quét local header vẫn đọc được tệp thường…
+      final text = TextSourceLoader.docxToPlainText(bytes);
+      expect(text, isNotNull);
+      expect(text, contains('Thử nghiệm Đọc Word'));
+    });
+
+    test('streaming mà local header khai nhỏ (1 KiB/8 MiB) → null', () {
+      expect(
+        TextSourceLoader.docxToPlainText(streamingLyingSizeDocx()),
+        isNull,
+        reason: 'đường dự phòng phải đối chiếu khai báo, không nhận 8 MiB',
+      );
+    });
+
+    test('ZIP64 → TỪ CHỐI, không rơi xuống quét local header', () {
+      final bytes = zip64Docx();
+      expect(TextSourceLoader.docxToPlainText(bytes), isNull);
+      expect(
+        () => DocxRichParser.parse(bytes),
+        throwsA(isA<DocxException>()),
+      );
+    });
+
+    test('mục mã hoá → corrupt ở reader, null ở loader, ném ở parser', () {
+      final bytes = encryptedEntryDocx();
+      final reader = ZipCappedReader.open(bytes);
+      expect(reader, isNotNull);
+      final r = reader!.read('word/document.xml');
+      expect(r.status, ZipReadStatus.corrupt, reason: '$r');
+      expect(r.bytes, isEmpty);
+      expect(TextSourceLoader.docxToPlainText(bytes), isNull);
+      expect(
+        () => DocxRichParser.parse(bytes),
+        throwsA(isA<DocxException>()),
+      );
+    });
+  });
+
   group('Luồng mở thật — tệp bất thường không làm văng app', () {
     late Directory tempDir;
     late String bombPath;
@@ -261,6 +397,42 @@ void main() {
         if (await tempDir.exists()) await tempDir.delete(recursive: true);
       } catch (_) {}
     });
+
+    testWidgets(
+      'mở tệp ảnh pixel khổng lồ → cảnh báo, chữ vẫn hiện, không văng',
+      (tester) async {
+        final f = File('${tempDir.path}/pixel.docx');
+        await tester.runAsync(
+          () => f.writeAsBytes(hugePixelImageDocx(), flush: true),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('vi'),
+            home: DocxReaderScreen(filePath: f.path),
+          ),
+        );
+        await tester.pump();
+        final spinner = find.byType(CircularProgressIndicator);
+        for (var i = 0; i < 80; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+          if (tester.any(spinner) == false) break;
+        }
+        expect(tester.any(spinner), isFalse);
+        expect(
+          find.text(
+            'Một phần nội dung (ảnh hoặc phần phụ) quá lớn nên '
+            'được bỏ qua để mở an toàn.',
+          ),
+          findsOneWidget,
+        );
+        // Màn đọc vẫn dựng nội dung (không trắng, không văng) dù đã bỏ ảnh.
+        expect(find.byType(DocxDocumentView), findsOneWidget);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
     testWidgets(
       'mở tệp bom nén → hiện câu "quá lớn", không trắng màn hình',

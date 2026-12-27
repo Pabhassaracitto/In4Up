@@ -418,11 +418,40 @@ class _ImageView extends material.StatelessWidget {
           final height = (w == null || h == null || w == 0)
               ? null
               : h * (width / w);
+
+          // HUB rà 27/12: trần byte của ZIP KHÔNG phải trần RAM khi decode.
+          // Đặt `cacheWidth`/`cacheHeight` = số pixel HIỂN THỊ (× tỉ lệ màn
+          // hình) để Flutter giải mã xuống đúng cỡ cần vẽ, không giữ bitmap
+          // gốc 16 triệu pixel trong bộ nhớ.
+          final dpr = material.MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+          final srcW = image.pixelWidth;
+          final srcH = image.pixelHeight;
+          final targetW = (width.isFinite && width > 0)
+              ? (width * dpr).round()
+              : null;
+          int? cacheWidth;
+          int? cacheHeight;
+          final srcWidth = srcW;
+          if (srcWidth != null &&
+              srcWidth > 0 &&
+              targetW != null &&
+              targetW < srcWidth) {
+            final cw = math.max(1, targetW);
+            cacheWidth = cw;
+            final srcHeight = srcH;
+            if (srcHeight != null && srcHeight > 0) {
+              cacheHeight =
+                  math.max(1, (srcHeight * (cw / srcWidth)).round());
+            }
+          }
+
           return material.Center(
             child: material.Image.memory(
               Uint8List.fromList(image.bytes),
               width: width,
               height: height,
+              cacheWidth: cacheWidth,
+              cacheHeight: cacheHeight,
               fit: material.BoxFit.contain,
               errorBuilder: (context, error, stack) => material.Container(
                 height: 96,

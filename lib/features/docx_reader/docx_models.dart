@@ -156,6 +156,8 @@ class DocxImage extends DocxBlock {
     required this.fileName,
     this.widthEmu,
     this.heightEmu,
+    this.pixelWidth,
+    this.pixelHeight,
   });
 
   final List<int> bytes;
@@ -166,6 +168,12 @@ class DocxImage extends DocxBlock {
   /// Kích thước khai báo (EMU, 914400 = 1 inch). `null` = không có.
   final int? widthEmu;
   final int? heightEmu;
+
+  /// Kích thước PIXEL đọc từ header ảnh (xem `core/files/image_safety.dart`).
+  /// `null` = không đọc được — khi đó ảnh đã bị loại từ lúc phân tích.
+  /// Dùng để đặt `cacheWidth`/`cacheHeight`, giới hạn RAM lúc decode.
+  final int? pixelWidth;
+  final int? pixelHeight;
 }
 
 /// Tài liệu Word đã đọc xong: khối nội dung + header/footer của phần đầu.
@@ -176,11 +184,16 @@ class DocxDocument {
     this.footerParagraphs = const <DocxParagraph>[],
     this.plainText = '',
     this.imageCount = 0,
+    this.warnings = const <String>[],
   });
 
   final List<DocxBlock> blocks;
   final List<DocxParagraph> headerParagraphs;
   final List<DocxParagraph> footerParagraphs;
+
+  /// Nội dung bị BỎ vì không an toàn (ảnh quá nhiều pixel, phần phụ quá lớn,
+  /// header ảnh không đọc được…). Màn đọc hiện cảnh báo thay vì im lặng.
+  final List<String> warnings;
 
   /// Chế độ văn bản thuần (tra từ / đọc to) — trích bằng đúng pipeline
   /// hiện hữu (`TextSourceLoader.docxXmlToPlainText`) để không phá Read tab.

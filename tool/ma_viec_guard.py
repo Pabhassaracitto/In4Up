@@ -62,6 +62,12 @@ VALID_AREAS = {
     # THU-30 (MEMORY-REVIEW-AUDIT-001): HUB cấp mã việc mới cho lane Nhớ/SRS
     # — đăng ký vùng `MEMORY` theo đúng mục 'Bảng quyết định' của cổng.
     "MEMORY",
+    # SHELL-LANDING-001 (THƯ-22): repo đã dùng mã vùng SHELL từ trước
+    # (SHELL-001, SHELL-GEAR-001, SHELL-MINI-002 trong lib/ + test/) nên thiếu
+    # vùng này là danh sách cũ, không phải mã rác. Thiếu nó ⇒ THƯ-22 không nhánh
+    # nào xanh được (phép 5 ĐỎ ⇒ job App Analyze dừng trước khi cài Flutter).
+    "SHELL",
+    "SHERPA",  # THƯ-44 SHERPA-CLONE-001 do HUB cấp.
 }
 
 # Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):

@@ -75,6 +75,9 @@ jobs:
             test/read_mode/translation_result_visibility_test.dart \
             test/read_mode/translation_ipa_integration_test.dart \
             test/read_mode/translation_blur_test.dart \
+            test/translation/mixed_language_8020_test.dart \
+            test/translation/mixed_8020_replace_preference_test.dart \
+            test/read_mode/translation_mixed_8020_test.dart \
             test/translation_cache_engine_test.dart \
             test/translation_glossary_test.dart test/llm_mt_engine_test.dart \
             test/deeplx_engine_test.dart test/translation_source_language_test.dart \

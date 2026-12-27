@@ -112,9 +112,23 @@ jobs:
       - name: gen_design_preview --check
         run: python3 tool/gen_design_preview.py --check
 
+      - name: Kiểm chính sách README chỉ ghi trên HUB
+        run: python3 tool/test_readme_branch_policy.py
+
       # ── Cổng 4: số liệu README phải khớp ──────────────────────────────────
       - name: README stats --check
-        run: python3 tool/refresh_readme_stats.py --check
+        env:
+          IS_HUB_PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/arena/01a0251e-in4up' }}
+        run: |
+          set -e
+          if [ "$IS_HUB_PUSH" = "true" ]; then
+            python3 tool/refresh_readme_stats.py --check
+          else
+            # Chỉ đo và cập nhật bản checkout tạm của CI, KHÔNG commit/push.
+            # Nam châm vẫn kiểm riêng mọi thay đổi README do agent tạo.
+            trap 'git restore --worktree README.md README.vi.md' EXIT
+            python3 -c 'import sys; from tool import readme_stats_fix as r; r.ghi(r.measure()); sys.exit(r.chay_check())'
+          fi
 
       # ── Cổng 5: chạy thẳng hai test hoà sắc (không cần Flutter) ────────────
       # Hai test này là Dart, chạy được bằng flutter test; ở đây ta kiểm tra

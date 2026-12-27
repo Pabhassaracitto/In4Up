@@ -1442,8 +1442,19 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                           borderRadius: AppRadius.cardBorder,
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
+                        // AI-MODEL-KIND-001: trước đây 4 ô chọn model nằm
+                        // thành một cột phẳng, không nói ô nào thuộc LOẠI
+                        // nào. Người dùng phổ thông không thuộc tên model,
+                        // nhưng nhận ra LOẠI việc. Nay gom theo 3 loại, mỗi
+                        // loại một tiêu đề: việc bằng tiếng Việt đứng trước,
+                        // mã kỹ thuật (LLM/STT/TTS) là huy hiệu phụ.
                         child: Column(
                           children: [
+                            _CapabilityGroupHeader(
+                              icon: Icons.psychology_outlined,
+                              title: context.uiText('Hiểu & viết chữ'),
+                              code: 'LLM',
+                            ),
                             _ModelPickerField(
                               label: l10n.aiProviderChatModel,
                               models: _models,
@@ -1462,12 +1473,22 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                               onChanged: (v) =>
                                   setState(() => _translationModel = v),
                             ),
+                            _CapabilityGroupHeader(
+                              icon: Icons.mic_none_outlined,
+                              title: context.uiText('Nghe thành chữ'),
+                              code: 'STT',
+                            ),
                             _ModelPickerField(
                               label: l10n.aiProviderSttModel,
                               models: _models,
                               value: _sttModel,
                               noneLabel: l10n.aiProviderNone,
                               onChanged: (v) => setState(() => _sttModel = v),
+                            ),
+                            _CapabilityGroupHeader(
+                              icon: Icons.volume_up_outlined,
+                              title: context.uiText('Đọc chữ thành tiếng'),
+                              code: 'TTS',
                             ),
                             _ModelPickerField(
                               label: l10n.aiProviderTtsModel,
@@ -1581,6 +1602,72 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
     );
     AiProviderStore.instance.upsert(config);
     Navigator.pop(context, true);
+  }
+}
+
+/// AI-MODEL-KIND-001 — tiêu đề một LOẠI năng lực trong thẻ nhà cung cấp.
+///
+/// Thứ tự thông tin cố ý đặt theo mức dễ hiểu giảm dần: biểu tượng → việc nó
+/// làm (tiếng Việt) → mã kỹ thuật. Người dùng phổ thông đọc hai thứ đầu là đủ;
+/// mã LLM/STT/TTS để người biết nghề đối chiếu nhanh, nên nó nhỏ và mờ hơn.
+///
+/// Huy hiệu mã KHÔNG tô màu riêng theo loại: màn này vừa được dọn cho nhất
+/// quán màu (SWITCH-TONE-001), thêm ba màu mới vào đây là đi ngược lại. Phân
+/// biệt loại bằng BIỂU TƯỢNG + CHỮ, không bằng màu.
+class _CapabilityGroupHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String code;
+
+  const _CapabilityGroupHeader({
+    required this.icon,
+    required this.title,
+    required this.code,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          // Expanded + ellipsis: nhan đề qua 8 locale dài ngắn khác nhau,
+          // không chặn bề ngang là tràn Row (xem RA_SOAT_UI_UX mục V1).
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppSurfaceTone.base,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Text(
+              code,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

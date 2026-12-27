@@ -336,7 +336,9 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _autoFollow,
-              activeColor: TabPalette.forMode(TabPalette.listen, 2),
+              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
               title: Text(
                 context.uiText('Tự động theo dòng hiện tại'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -359,7 +361,9 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: !_hideMediaSize,
-              activeColor: TabPalette.forMode(TabPalette.listen, 2),
+              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
               title: Text(
                 context.uiText('Hiện dung lượng file đã tải'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -375,7 +379,9 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _showCacheSize,
-              activeColor: TabPalette.forMode(TabPalette.listen, 2),
+              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
               title: Text(
                 context.uiText('Hiện dung lượng bộ nhớ đệm'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),

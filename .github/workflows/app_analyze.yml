@@ -456,6 +456,13 @@ jobs:
       - name: Wordlist playback and lazy tab regression tests
         run: flutter test test/wordlist_read_sequence_test.dart test/wordlist_playback_service_test.dart test/lazy_indexed_stack_test.dart
 
+      # SWITCH-TONE-001 — cổng màu nút gạt. Test thuần Dart (chỉ đọc file
+      # trong lib/, không dựng widget) nên rất nhanh và không cần thiết bị.
+      # Nối vào ĐÂY vì thêm file test mà không nối vào oracle = 0 cổng
+      # (bài học `ci(shell): nối test hình học rail vào oracle app_analyze`).
+      - name: "SWITCH-TONE-001 — màu nút gạt nhất quán"
+        run: flutter test test/theme/switch_tone_consistency_test.dart -r expanded
+
       # MASCOT-001/002 — registry hành động + chỉ mục «Mở nhanh» + cầu
       # ShellActionHub của linh vật Sara (PLAN-053, ADR-0041). Test thuần Dart.
       # Đỏ ⇒ bơm annotation (kênh duy nhất sandbox đọc được — skill ci-red-debugging).

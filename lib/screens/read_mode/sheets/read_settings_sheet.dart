@@ -1339,7 +1339,9 @@ class _GrammarHighlightSection extends StatelessWidget {
               ),
               Switch(
                 value: settings.enabled,
-                activeColor: TabPalette.read.color,
+                // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+                // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+                // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 6.77:1.
                 onChanged: (value) => tp.setGrammarHighlightEnabled(value),
               ),
             ],

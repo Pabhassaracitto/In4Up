@@ -97,7 +97,7 @@ class ImageProbe {
     return null;
   }
 
-  static bool _byte(List<int> b, int i) => b[i] & 0xFF;
+  static int _byte(List<int> b, int i) => b[i] & 0xFF;
 
   static bool _isPng(List<int> b) =>
       _byte(b, 0) == 0x89 &&

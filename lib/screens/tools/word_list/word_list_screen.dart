@@ -14,6 +14,8 @@ import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/navigation/shell_navigation_request.dart';
+import '../../../models/review_topic_scope.dart';
 import '../../../models/vocab_context.dart';
 import '../../../models/vocabulary_type.dart';
 import '../../../models/word_entry.dart';
@@ -21,6 +23,7 @@ import '../../../features/tipitaka/widgets/tipitaka_source_link.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/vocab_classifier.dart';
+import '../../../widgets/review_topic_picker.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../../../widgets/vocabulary_review_screen.dart';
 import '../../../widgets/vocab_entry_meta.dart';
@@ -327,6 +330,8 @@ class _WordListScreenState extends State<WordListScreen> {
                 showShortDefinition: !any, showFullDefinition: false));
           case 'settings':
             _showSettingsSheet();
+          case 'review_topics':
+            _reviewByTopic(p);
           case 'review_forms':
             Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const VocabularyReviewScreen()));
@@ -343,10 +348,27 @@ class _WordListScreenState extends State<WordListScreen> {
                 : Icons.visibility_outlined,
             _settings.showShortDefinition ? 'Ẩn nghĩa' : 'Hiện nghĩa'),
         const PopupMenuDivider(height: 1),
+        _menuItem('review_topics', Icons.school_outlined, 'Ôn theo chủ đề'),
         _menuItem('review_forms', Icons.fact_check_outlined, 'Rà soát từ vựng cục bộ'),
         _menuItem('settings', Icons.tune, 'Tùy chọn'),
       ],
     );
+  }
+
+  /// VOCAB-TOPIC-REVIEW-001 — chọn chủ đề rồi mở hàng ôn SM-2. Đang lọc danh
+  /// sách theo một chủ đề thì chọn sẵn chủ đề đó (vẫn phải bấm Áp dụng).
+  Future<void> _reviewByTopic(VocabularyProvider p) async {
+    final filter = p.filterTopic;
+    final scope = await showReviewTopicPicker(
+      context,
+      topicCounts: p.topicWordCounts,
+      initial: p.reviewTopicScope.isAll && filter != null
+          ? ReviewTopicScope.of([filter])
+          : p.reviewTopicScope,
+    );
+    if (scope == null || !mounted) return;
+    p.setReviewTopicScope(scope);
+    ShellNavigationRequest.openTool('review');
   }
 
   PopupMenuItem<String> _menuItem(String v, IconData icon, String label) =>
@@ -355,8 +377,8 @@ class _WordListScreenState extends State<WordListScreen> {
           child: Row(children: [
             Icon(icon, size: 16, color: Colors.grey[400]),
             const SizedBox(width: 10),
-            Text(label,
-                style: const TextStyle(color: Colors.white, fontSize: 13)),
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 13))),
           ]));
 
   // ═══════════════════════════════════════════════════════

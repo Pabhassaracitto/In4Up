@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:in4up/features/translation/engines/llm_mt_engine.dart';
 import 'package:in4up/features/translation/engines/translation_engine.dart';
+import 'package:in4up/features/translation/glossary/translation_glossary.dart';
 import 'package:in4up/features/translation/text_provider_translation.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/models/text_item.dart';
@@ -97,9 +98,11 @@ TranslationService translationTestService({
   RecordingTranslationEngine? mlkit,
   RecordingTranslationEngine? dictionary,
   bool network = true,
+  Glossary? glossary,
 }) =>
     TranslationService.forTest(
       onlineEngines: [if (google != null) google],
+      glossary: glossary,
       mlkitEngine: mlkit ??
           RecordingTranslationEngine('mlkit',
               succeeds: false, available: false),

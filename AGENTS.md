@@ -68,6 +68,7 @@
   **"Đã nhận" KHÔNG nằm trên Notion** — nó là thẻ KANBAN 📋→🔨 + một dòng trong
   `AGENT-SYNC.md`. Chưa đổi hai chỗ đó thì CHƯA được coi là nhận, dù đã đọc thư.
   Cổng từ chối cấp khi mã đang 🔨/✅/🚫 hoặc không có thẻ trong KANBAN.
+- **README là nam châm:** nhánh con không sửa hoặc commit `README.md` / `README.vi.md`, kể cả số liệu. Nêu nội dung cần bổ sung trong PR hoặc bàn giao; HUB quyết định ghi sau. CI kiểm số liệu trên bản tạm, bot chỉ ghi README trên HUB sau khi nhập. Xung đột README cũ: HUB lấy bản HUB, rà nội dung có chủ ý rồi đo lại; không dùng merge-driver âm thầm bỏ thay đổi.
 - **Gói cổng dùng chung:** `tool/agent-kit/` (VERSION + README). Dự án khác
   `git sparse-checkout set tool/agent-kit`. Sửa cổng thật thì **phải chép sang
   kit**, không thì CI đỏ ở bước "Bản sao agent-kit khớp bản thật". Bản trong kit

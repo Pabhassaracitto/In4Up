@@ -135,11 +135,20 @@ void main() {
 
     test('durationWithinTolerance: đệm encoder qua, cắt cụt bị bắt', () {
       expect(durationWithinTolerance(1050, 1000), isTrue);
-      expect(durationWithinTolerance(1900, 1000), isTrue); // dung sai tối thiểu 2s
+      // Vòng 5 (HUB): overshoot 90% không phải đệm encoder — phải bị bắt.
+      expect(durationWithinTolerance(1900, 1000), isFalse);
       expect(durationWithinTolerance(250, 10000), isFalse); // cụt còn 2.5%
-      // 0ms so với kỳ vọng ngắn nằm trong dung sai tối thiểu 2s (đệm encoder);
-      // chỉ khi kỳ vọng dài thì 0ms mới là "cụt" thật.
       expect(durationWithinTolerance(0, 60000), isFalse);
+      // Thang ngắn 0,25–2s: đệm thật (priming + khung) qua, cụt còn 25%
+      // bị bắt ở mọi mức — dung sai cũ max(2s, 5%) nuốt hết các ca cụt này.
+      expect(durationWithinTolerance(400, 250), isTrue); // 250ms + ~150ms đệm
+      expect(durationWithinTolerance(62, 250), isFalse); // cụt còn 25%
+      expect(durationWithinTolerance(1100, 1000), isTrue);
+      expect(durationWithinTolerance(250, 1000), isFalse); // cụt còn 25%
+      expect(durationWithinTolerance(500, 2000), isFalse); // cụt còn 25%
+      expect(durationWithinTolerance(2100, 2000), isTrue);
+      expect(durationWithinTolerance(2500, 10000), isFalse); // cụt còn 25%
+      expect(durationWithinTolerance(10100, 10000), isTrue);
     });
 
     test('wavDurationMsFromHeader đọc đúng WAV sóng sin 1 giây', () {
@@ -255,18 +264,24 @@ void main() {
   });
 
   group('THƯ-43v2 — encode/giải mã THẬT bằng FFmpeg trên host', () {
-    test('WAV→MP3→WAV thật; fixture ID3-giả và MP3 cụt bị từ chối', () async {
-      if (!await _hostHasFfmpeg()) {
-        if (Platform.environment['CI'] == 'true') {
-          fail('CI thiếu binary ffmpeg — ca encode thật không được skip '
-              'im lặng. Runner ubuntu-latest mặc định KHÔNG có ffmpeg '
-              '(đã đo 2026-12-26) nên workflow cần bước cài ffmpeg trước '
-              'bước VieNeu contract — đề xuất vá đã ghi ở PR #400.');
-        }
-        markTestSkipped('Máy dev không có ffmpeg — bỏ qua encode thật '
-            '(CI sẽ chạy và bắt buộc có ffmpeg).');
-        return;
+    // Đòi ffmpeg thật của host: CI thiếu binary là FAIL (không skip im lặng
+    // — runner ubuntu-latest mặc định không có ffmpeg, đã đo 2026-12-26;
+    // workflow cần bước cài ffmpeg như đề xuất ở PR #400). Máy dev thiếu
+    // thì skip có ghi rõ lý do. Trả false = đã skip, test nên return.
+    Future<bool> skipUnlessHostFfmpeg() async {
+      if (await _hostHasFfmpeg()) return false;
+      if (Platform.environment['CI'] == 'true') {
+        fail('CI thiếu binary ffmpeg — ca encode thật không được skip '
+            'im lặng. Runner ubuntu-latest mặc định KHÔNG có ffmpeg '
+            '(đã đo 2026-12-26) nên workflow cần bước cài ffmpeg trước '
+            'bước VieNeu contract — đề xuất vá đã ghi ở PR #400.');
       }
+      markTestSkipped('Máy dev không có ffmpeg — bỏ qua encode thật.');
+      return true;
+    }
+
+    test('WAV→MP3→WAV thật; fixture ID3-giả và MP3 cụt bị từ chối', () async {
+      if (await skipUnlessHostFfmpeg()) return;
       final dir = await Directory.systemTemp.createTemp('mp3real');
       addTearDown(() => dir.delete(recursive: true));
       // Fixture 10 giây (không phải 1 giây): file bị cắt còn ~1/4 ≈ 2,5s —
@@ -314,6 +329,49 @@ void main() {
       expect(wavDurationMs(File(back).readAsBytesSync()),
           inInclusiveRange(8000, 12000));
     }, timeout: const Timeout(Duration(minutes: 2)));
+
+    // THƯ-43 vòng 5 (HUB): dung sai phải đúng ở thang ngắn thật — encode/
+    // giải mã trọn vẹn 0,25–2 giây đều qua; cắt cụt còn ~1/4 ở 1s/2s bị
+    // probe từ chối. (Ca cụt 10s ở test trên + ca cụt thuần bằng runner giả
+    // giữ nguyên độ bao phủ thang dài.) Ở 0,25s không khẳng định ca cụt:
+    // đệm encoder so sánh được với chính thời lượng nên biên độ phân biệt
+    // là cực tiểu — khẳng định ở thang đó là roundtrip trọn vẹn.
+    test('encode/giải mã thật thang ngắn 0,25–2s: trọn vẹn qua, cụt bị bắt',
+        () async {
+      if (await skipUnlessHostFfmpeg()) return;
+      final dir = await Directory.systemTemp.createTemp('mp3short');
+      addTearDown(() => dir.delete(recursive: true));
+      final runner = _realProcessRunner();
+      for (final secs in [0.25, 0.5, 1.0, 2.0]) {
+        final expectedMs = (secs * 1000).round();
+        final tag = secs.toString().replaceAll('.', '_');
+        final wav = File('${dir.path}/in_$tag.wav')
+          ..writeAsBytesSync(_sineWav(seconds: secs));
+        final mp3 = '${dir.path}/out_$tag.mp3';
+        final encoded = await convertAudioToMp3(
+            inputPath: wav.path,
+            outputPath: mp3,
+            expectedDurationMs: expectedMs,
+            runner: runner);
+        expect(encoded, mp3, reason: 'encode trọn vẹn ${secs}s phải qua');
+        expect(
+            await probeAudioFile(mp3, 'mp3',
+                expectedDurationMs: expectedMs, runner: runner),
+            isTrue,
+            reason: 'probe file trọn vẹn ${secs}s');
+        if (secs >= 1.0) {
+          final bytes = File(mp3).readAsBytesSync();
+          final cut = File('${dir.path}/cut_$tag.mp3')
+            ..writeAsBytesSync(
+                bytes.sublist(0, (bytes.length * 0.25).floor()));
+          expect(
+              await probeAudioFile(cut.path, 'mp3',
+                  expectedDurationMs: expectedMs, runner: runner),
+              isFalse,
+              reason: 'MP3 ${secs}s bị cắt còn ~1/4 phải bị từ chối');
+        }
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('THƯ-43v3 — đặt chỗ bộ đầu ra «Tạo bản đọc» (audio + sidecar)', () {
@@ -387,6 +445,11 @@ void main() {
           forceHeaderOnly: true);
       expect(level, AudioProbeResult.headerOnly);
       expect(level, isNot(AudioProbeResult.decoded));
+      // Vòng 5 (HUB): bản bool `probeAudioFile` nay siết theo decoded-only —
+      // headerOnly không còn được nói thành "true" (đã decode).
+      expect(
+          await probeAudioFile(fake.path, 'mp3', forceHeaderOnly: true),
+          isFalse);
     });
 
     test('có decoder giả trả thời lượng hợp lệ: decoded', () async {
@@ -597,7 +660,9 @@ void main() {
       final tts = _code('lib/features/tts/tts_service.dart');
       expect(tts, contains('createTemp('));
       expect(tts, contains('reserveUniqueAudioFile('));
-      expect(tts, contains('probeAudioFile(srcPath, extension)'));
+      // Vòng 5: passthrough dùng mức tường minh (decoded/headerOnly) thay
+      // cho bool cũ nuốt cả headerOnly thành true.
+      expect(tts, contains('probeAudioFileDetailed(srcPath, extension)'));
       expect(tts, isNot(contains('static String _uniqueAudioPath')));
       expect(tts, isNot(contains('.src.')));
     });

@@ -2566,8 +2566,11 @@ class TtsService extends ChangeNotifier {
         // THƯ-43 vòng 2 (Hub nghiệm thu): file tạm nằm trong thư mục job
         // RIÊNG của lượt này (không tên cố định cạnh file người dùng), đích
         // được đặt chỗ độc quyền trước khi chép vào — không ghi đè, không
-        // xoá nhầm file của lượt khác. Đầu ra phải qua `probeAudioFile`
-        // (giải mã thử khi có FFmpeg) mới được phát hành.
+        // xoá nhầm file của lượt khác. Đầu ra phải qua probe mới được
+        // phát hành: mức `decoded` (giải mã thử) là chuẩn; mức
+        // `headerOnly` (máy thiếu decoder — THƯ-43 vòng 5: phải báo đúng
+        // mức, không coi là đã decode) chỉ chấp nhận khi file có header
+        // đúng dạng và được ghi log tường minh là chưa xác minh.
         final targetExt = wanted ?? extension;
         Directory? jobDir;
         File? reserved;
@@ -2579,8 +2582,18 @@ class TtsService extends ChangeNotifier {
           String? producedTemp;
           if (wanted == null || wanted == extension) {
             // Chép nguyên byte engine (MP3 của Edge không mã hoá lại vô ích)
-            // — nhưng vẫn phải qua probe như mọi đầu ra khác.
-            if (await probeAudioFile(srcPath, extension)) {
+            // — nhưng vẫn phải qua probe như mọi đầu ra khác. Dùng bản
+            // detailed để phân biệt mức: decoded thì phát hành thẳng;
+            // headerOnly (thiếu decoder) phát hành kèm log "chưa xác minh
+            // giải mã" — không báo cáo như đã decode (THƯ-43 vòng 5).
+            final level =
+                await probeAudioFileDetailed(srcPath, extension);
+            if (level == AudioProbeResult.decoded) {
+              producedTemp = srcPath;
+            } else if (level == AudioProbeResult.headerOnly) {
+              debugPrint('⚠️ TtsService: file $extension chỉ mới kiểm '
+                  'header (máy thiếu FFmpeg để giải mã thử) — phát hành '
+                  'ở mức CHƯA xác minh giải mã.');
               producedTemp = srcPath;
             }
           }

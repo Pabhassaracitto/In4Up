@@ -175,12 +175,24 @@ int? parseFfmpegLastTimeMs(String output) {
   return (h * 3600000 + min * 60000 + (sec * 1000).round());
 }
 
-/// Thời lượng [actualMs] có khớp [expectedMs] trong dung sai không (thuần):
-/// dung sai = max(2 giây, 5% kỳ vọng) — đủ rộng cho đệm khởi đầu của encoder
-/// MP3 (thường vài chục ms), đủ hẹp để bắt file bị cắt cụt đáng kể.
+/// Thời lượng [actualMs] có khớp [expectedMs] trong dung sai không (thuần).
+///
+/// THƯ-43 vòng 5 (HUB nghiệm thu): dung sai tuyệt đối lớn (trước đây tối
+/// thiểu 2 giây) nuốt mất cắt cụt ở audio ngắn — câu 1 giây chỉ còn 250ms
+/// vẫn được chấp nhận. Dung sai giờ gồm hai lớp, lấy từ sai số thực của
+/// encoder/decoder chứ không tuỳ ý:
+///   * Cắt cụt đáng kể: [actualMs] dưới 60% kỳ vọng ⇒ từ chối ở MỌI thang
+///     thời lượng. Đệm khởi đầu của MP3 (priming ~1105 mẫu + đệm khung
+///     1152 mẫu) chỉ LÀM DÀI thêm; giải mã hợp lệ không bao giờ ngắn hơn
+///     kỳ vọng đáng kể.
+///   * Sai số đệm: dung sai = max(350ms, 5% kỳ vọng). 350ms phủ priming +
+///     tối đa ~2 khung ở mẫu 8kHz (≈280ms trường hợp xấu nhất; ở 16kHz
+///     ≈140ms, ở 44,1kHz ≈50ms) — đủ rộng cho file hợp lệ, đủ hẹp để bắt
+///     cụt ở thang 0,25–2 giây.
 bool durationWithinTolerance(int actualMs, int expectedMs) {
   if (expectedMs <= 0) return actualMs > 0;
-  final tolerance = math.max(2000, (expectedMs * 0.05).round());
+  if (actualMs < (expectedMs * 0.6).round()) return false;
+  final tolerance = math.max(350, (expectedMs * 0.05).round());
   return (actualMs - expectedMs).abs() <= tolerance;
 }
 
@@ -284,23 +296,30 @@ Future<AudioProbeResult> probeAudioFileDetailed(
   return ok ? AudioProbeResult.decoded : AudioProbeResult.invalid;
 }
 
-/// Kiểm file đầu ra ở mức có thể trên máy hiện tại (bọc
-/// [probeAudioFileDetailed]): true trừ khi [AudioProbeResult.invalid].
-/// `true` ở mức [AudioProbeResult.headerOnly] nghĩa là CHƯA xác minh giải
-/// mã — đường gọi cần mức tường minh thì dùng bản detailed.
+/// Kiểm file đầu ra ở mức MẠNH NHẤT (bọc [probeAudioFileDetailed]): chỉ
+/// `true` khi [AudioProbeResult.decoded] — tức đã giải mã thử thành công
+/// (hoặc WAV đã đọc trực tiếp được PCM + thời lượng khớp).
+///
+/// THƯ-43 vòng 5 (HUB nghiệm thu): bản bool trước đây trả `true` cả ở mức
+/// [AudioProbeResult.headerOnly], khiến nơi gọi dễ nhầm "kiểm header" với
+/// "đã chứng minh phát được". Đường gọi nào CHỈ CẦN mức header (máy thiếu
+/// decoder) phải dùng bản detailed, tự quyết định và ghi log đúng mức —
+/// không đi qua hàm này.
 Future<bool> probeAudioFile(
   String path,
   String ext, {
   int? expectedDurationMs,
   AudioConvertRunner? runner,
+  bool forceHeaderOnly = false,
 }) async =>
     await probeAudioFileDetailed(
           path,
           ext,
           expectedDurationMs: expectedDurationMs,
           runner: runner,
-        ) !=
-        AudioProbeResult.invalid;
+          forceHeaderOnly: forceHeaderOnly,
+        ) ==
+        AudioProbeResult.decoded;
 
 // ── Đặt chỗ đích độc quyền (không ghi đè, không âm thầm dùng lại tên) ──────
 

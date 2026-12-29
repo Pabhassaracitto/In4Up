@@ -5,6 +5,7 @@ import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../media_tools/models/media_export_models.dart';
+import '../../media_tools/services/media_ffmpeg_engine.dart';
 import '../services/video_transcription_controller.dart';
 import '../services/video_transcription_job.dart';
 

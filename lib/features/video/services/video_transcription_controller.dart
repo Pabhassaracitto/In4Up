@@ -237,19 +237,27 @@ class VideoTranscriptionController extends ChangeNotifier {
     if (!_resultCompleter.isCompleted) _resultCompleter.complete(value);
   }
 
-  @override
-  void dispose() {
+  /// Stops owner work without notifying listeners. This is for route/overlay
+  /// teardown, where a ListenableBuilder may still be removing its listener.
+  /// The owner disposes the notifier after the widget tree has been unmounted.
+  void shutdown() {
     if (_disposed) return;
     if (isRunning) {
       _cancelling = true;
       final job = _job;
       if (job != null) unawaited(_cancelJob(job));
     }
-    _disposed = true;
-    _generation++;
     _state = VideoTranscriptionState.closed;
     _visible = false;
     _complete(null);
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    shutdown();
+    _disposed = true;
+    _generation++;
     super.dispose();
   }
 }

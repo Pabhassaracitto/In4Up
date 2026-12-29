@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 import 'package:provider/provider.dart';
@@ -117,8 +118,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         oldWidget.video.filePath != widget.video.filePath) {
       // A result belongs to the source snapshot used by its job. Never leave
       // that job alive to publish into a different video.
-      _transcription?.dispose();
+      final previous = _transcription;
       _transcription = null;
+      _releaseTranscription(previous);
     }
   }
 
@@ -507,6 +509,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     }
   }
 
+  void _releaseTranscription(VideoTranscriptionController? transcription) {
+    if (transcription == null) return;
+    transcription.shutdown();
+    // Let ListenableBuilder remove its listener before disposing the notifier.
+    WidgetsBinding.instance.addPostFrameCallback((_) => transcription.dispose());
+  }
+
   Future<void> _startVideoTranscription(VideoPlayerController player) async {
     if (_leaving || _transcriptionStarting || _transcriptSaveInProgress) return;
     final existing = _transcription;
@@ -516,9 +525,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       return;
     }
     if (existing != null) {
-      existing.dispose();
+      final previous = existing;
       _transcription = null;
       if (mounted) setState(() {});
+      _releaseTranscription(previous);
     }
 
     _transcriptionStarting = true;
@@ -571,6 +581,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     }
     if (!mounted || _leaving || !identical(_transcription, transcription)) return;
     setState(() => _transcription = null);
+    _releaseTranscription(transcription);
   }
 
   bool _isCurrentTranscriptSource(VideoInfo source) {
@@ -690,8 +701,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   void dispose() {
     _leaving = true;
     WidgetsBinding.instance.removeObserver(this);
-    _transcription?.dispose();
+    final transcription = _transcription;
     _transcription = null;
+    _releaseTranscription(transcription);
     _saveTimer?.cancel();
     unawaited(_persistPosition());
     _controller?.removeListener(_onTick);

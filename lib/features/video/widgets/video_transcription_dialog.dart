@@ -174,7 +174,11 @@ Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
   removeEntry();
   if (!controller.isDisposed) {
     controller.removeListener(onControllerChanged);
-    controller.dispose();
+    // The overlay's ListenableBuilder removes its listener during the next
+    // frame. Do not dispose the notifier while that listener is still attached.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!controller.isDisposed) controller.dispose();
+    });
   }
 
   if (openModels && context.mounted) {
@@ -212,7 +216,7 @@ class _VideoTranscriptionOverlaySessionState
 
   @override
   void dispose() {
-    widget.controller.dispose();
+    widget.controller.shutdown();
     super.dispose();
   }
 }

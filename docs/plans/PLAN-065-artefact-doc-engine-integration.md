@@ -1,0 +1,481 @@
+# PLAN-065 — Tham vấn: tích hợp Artefact (PdfCraft engine) vào In4Up
+
+> Trạng thái: **THAM VẤN — CHƯA QUYẾT** (2026-12-29). Tài liệu này là kết quả
+> khảo sát để owner duyệt hướng đi; **không** phải quyết định đã chốt và
+> **không** cấp phép đụng code. Nếu owner duyệt, bước tiếp theo là spike
+> Phase 0 (§8) rồi mới viết ADR chính thức (đề xuất ADR-0103, §10).
+> Nguồn: owner — *«hãy xem dự án github artefact và suy xét xem chúng ta có
+> thể tận dụng gì để tích hợp vô in4up và nó sẽ trở nên ra sao»*.
+> Dự án được xác định là **[ArtefactApp/Artefact](https://github.com/ArtefactApp/Artefact)**
+> (tên trùng khớp duy nhất trên GitHub ở quy mô này; nếu owner ý chỉ một repo
+> "artefact" khác thì cho biết để khảo sát lại).
+>
+> Số liệu Artefact đo từ bản clone ngày 2026-12-29, commit `da4a929`
+> ("Merge pull request #346"). Số liệu In4Up đo từ repo này tại base
+> `3cfd6c5`. Mọi con số đều ghi nguồn; chỗ nào là ước lượng sẽ ghi rõ.
+
+---
+
+## 1. Tóm tắt kết luận (đọc 30 giây)
+
+1. **Đừng nhúng app Artefact vào In4Up.** UI của nó là Kotlin/Jetpack Compose,
+   Android-only, triết lý "không quyền INTERNET" — xung đột trực tiếp với
+   In4Up (Flutter đa nền tảng, Firebase sync, BYOK cloud AI). Phần UI chỉ
+   đáng *học* (§9), không đáng mang code.
+2. **Cái đáng lấy là engine Rust** (`engine/` trong repo Artefact = PdfCraft
+   của storytold + WordCraft/DeckCraft/GridCraft/LightCraft): 829 file `.rs`,
+   ~446 nghìn dòng, **157 công cụ tài liệu** (gộp/tách/nén/bảo vệ trang,
+   sửa chữ trong PDF, điền form, ký số, redact, kiểm tra accessibility,
+   xuất PDF/A…), và khả năng *render nguyên bản* Word/Excel/PowerPoint —
+   những thứ In4Up hiện **không có** (§3).
+3. **Cách lấy đúng đường:** giữ nguyên PDF reader học tập hiện tại
+   (pdfrx/PDFium — đã nghiệm thu nhiều wave, có geometry ADR-0003…),
+   thêm engine Artefact như một **"Document Engine" headless đứng sau cổng
+   tài liệu thống nhất**, nối bằng một lớp **C-ABI/JSON mỏng tự viết**
+   (đúng tiền lệ SEA-G2P/UltraTimeStretch trong repo này), KHÔNG sinh
+   binding UniFFI cho Dart lúc này vì toolchain chưa sẵn (§5.2).
+4. **Lộ trình:** Phase A (tích hợp lỏng, vài ngày) → Phase 0 spike có
+   tiêu chí go/no-go → Phase 1 công cụ xử lý PDF → Phase 2 đọc Office
+   nguyên bản chảy vào đường ống học sẵn có → Phase 3 sửa/ký/redact.
+   Phase "thay pdfrx bằng renderer của Artefact" chỉ xét sau cùng, khi
+   Phase 1–2 đã chứng minh giá trị (§7).
+5. **In4Up sẽ trở thành:** Artefact cho In4Up *đôi tay* xử lý tài liệu;
+   In4Up giữ *bộ não* học tập (IPA/CEFR, TTS + time-stretch, shadowing,
+   SM-2/FSRS, Knowledge graph, Evidence neo đúng trang). Kết quả là một
+   "study studio" mà **mọi tài liệu đời thật** — PDF, Word, Excel,
+   PowerPoint, bản scan, biểu mẫu — đều vào được *cùng một vòng lặp học
+   khép kín*. Artefact không có vòng lặp học; các bộ Office không có trí
+   nhớ. Đó là hào sâu (chi tiết ở mục 8).
+
+---
+
+## 2. Artefact là gì (số liệu đo thật)
+
+| Mục | Giá trị |
+|---|---|
+| Repo | `ArtefactApp/Artefact` (trước là ClearPDF), tạo 2026-02-10 |
+| Độ sống | 1.194★, 126 fork, 48 issue mở; push mới nhất 2026-12-29 (ngày khảo sát) |
+| Bản phát hành | `v3.0.0-beta.13` (2026-12-18), vẫn **beta**; APK arm64-v8a 105.100.153 B (~105 MB), universal 376 MB |
+| App (`android/`) | Kotlin + Jetpack Compose, 239 file `.kt`, 56.541 dòng; min Android 10 (API 29), targetSdk 37 |
+| Engine (`engine/`) | Rust, 829 file `.rs`, ~446.000 dòng (gồm `vendor/` đã patch); 34 crate `pdfcraft-*` + mobile bridge |
+| Bridge (`engine/mobile`) | `artefact-mobile` → `libartefact.so`, UniFFI **ghim cứng `=0.32.2`**; chính bridge ~6.951 dòng/13 file |
+| Tool surface | **157 tool** trong `engine/crates/automation/src/tools.rs`, gọi qua `MobileSession.execute(name, args_json)`. Tên tool: `doc_batch, page_rotate/delete/move/insert/extract/duplicate/replace, doc_combine/split/reduce/optimize/flatten, doc_unprotect, doc_watermark/background/remove_marks, redact_*, form_*, sign_*, comment_*, layer_*, accessibility_* (≈20 tool), pdfa_verify/convert, js_run, ocr_recognize*, text_edit, doc_compare, measure_*…` |
+| Office | WordCraft (docx/doc/odt/rtf: render trang + sửa đoạn + xuất 8 định dạng), DeckCraft (pptx: slide = trang + present mode), GridCraft (xlsx/xlsb/ods/csv: lưới + công thức + biểu đồ), LightCraft (pipeline sửa ảnh) |
+| Nguồn engine | storytold/pdfcraft (+ wordcraft/deckcraft/gridcraft/lightcraft) — cùng một gia đình, cùng giấy phép (§6); crates `hayro` (render PDF) và `lopdf` được vendor kèm patch |
+| Triết lý | Offline tuyệt đối: manifest **không khai quyền INTERNET**, không analytics, không tài khoản; OCR bằng bundle ML Kit (app) / model ocrs (engine) |
+| Toolchain | Rust **1.99.0** ghim trong `engine/rust-toolchain.toml` (edition 2024, MSRV 1.95), `unsafe_code = forbid` ở workspace lints; build release đầu tiên ~20 phút trên máy PC của họ (HANDOFF.md) |
+| Dung lượng engine | `libartefact.so` ≈ 58 MB (arm64) ở mốc đã có WordCraft (HANDOFF.md); APK "fast" tăng 49 MB → 76 MB sau WordCraft |
+
+Điểm mấu chốt về cấu trúc: **engine là headless, tách khỏi UI egui desktop**
+gốc của PdfCraft (crate `pdfcraft-automation` build với `default-features =
+false`). Phần Android duy nhất trong bridge là `android_logger` (cfg
+`target_os = "android"`) và vài đường dẫn font Android trong các crate
+vendor của Word/Deck. Tức là engine *vốn đã đa nền tảng* — nó sinh ra cho
+desktop trước khi lên điện thoại. Đây là lý do tích hợp khả thi (chi tiết
+ở §5.1).
+
+---
+
+## 3. In4Up hiện tại ở mảng tài liệu: có gì, thiếu gì
+
+### 3.1 Đã có (đừng phá)
+
+- **PDF reader học tập** trên pdfrx/PDFium (`lib/features/pdf_reader/`, 49
+  file): render + text layer, tap-từ → sheet tra từ, IPA/CEFR tô màu,
+  TTS karaoke theo câu/dòng, dịch trang, OCR trang/hàng loạt bằng ML Kit,
+  outline, tìm kiếm, thumbnail, theme đọc, annotation sidecar JSON + **xuất**
+  XFDF, xuất bản chụp PDF tự viết (giới hạn 24 trang), vị trí đọc bền theo
+  `PdfFileIdentity` md5(size|mtime), quy ước rect PDF y-up khoá bởi ADR-0003
+  và `pdf_geometry.dart`.
+- **Cổng nhập thống nhất**: `IncomingFileClassifier` nhận diện cả chữ ký
+  byte OOXML `.docx`; `UnifiedReadImportService` nhận
+  `pdf, txt, docx, md, srt, lrc, json`; router chép file vào thư mục bền
+  vững trước khi mở (PSRC-222).
+- **.docx chỉ trích text** vào Text Studio — mất dàn trang, bảng, hình.
+- Hạ tầng phân phối nặng đã có sẵn: Great Library pack (`.i4upack` ZIP +
+  manifest + sha256 + tải từ nguồn), model centre tải-khi-dùng (dịch ML Kit,
+  Tipiṭaka packs), size guard CI so dung lượng release với baseline.
+
+### 3.2 Chưa có (đo bằng grep trong `lib/` ngày khảo sát)
+
+| Năng lực | In4Up hôm nay | Artefact engine |
+|---|---|---|
+| Sửa trang PDF (xoá/di chuyển/chèn/xoay/trích trang) | ❌ | ✅ `page_*` |
+| Gộp/tách/nén tối ưu/bảo vệ bằng mật khẩu PDF | ❌ | ✅ `doc_combine/split/reduce/optimize/unprotect` |
+| Ghi chú **thật trong file** (comment/reply/status/layer) | ⚠️ sidecar ngoài file; XFDF xuất 1 chiều, **không nhập lại** | ✅ comment nằm trong PDF |
+| Điền form AcroForm, chữ ký số + xác minh, redact thật | ❌ | ✅ `form_*`, `sign_*`, `redact_*` |
+| Sửa chữ sẵn có trong PDF | ❌ (chỉ có snapshot đốt ảnh tự viết) | ✅ `text_edit` (glyph-level, undo/redo) |
+| Kiểm tra/khắc phục accessibility, PDF/A | ❌ | ✅ `accessibility_*`, `pdfa_*` |
+| Đọc .docx **nguyên dàn trang** (bảng, hình, header) | ❌ chỉ trích text | ✅ WordCraft render → cùng text-layer như PDF |
+| Mở .xlsx/.pptx | ❌ không có đường nào | ✅ GridCraft grid; DeckCraft slide + present |
+| Sửa ảnh "develop" (exposure/contrast…) | ⚠️ nền-tẩy-nền + ảnh từ vựng | ✅ LightCraft pipeline |
+| OCR offline trong engine | ✅ ML Kit (Android/iOS) | ✅ ocrs (model CC-BY-SA — xem §6) |
+
+Và một điểm đau có sẵn: cây pdfrx đang **ghim chặt** `pdfrx 2.2.24` +
+`pdfium_flutter` fork 0.1.9 vì nâng lên 2.4.8 đã làm vỡ cả 3 nền tảng ở
+BETA-1.29.0 (postmortem trong `docs/project/BETA-1.29.0.md`). Nhu cầu một
+engine tài liệu thứ hai độc lập với chuỗi PDFium này là có thật, không
+phải sở thích nhất thời.
+
+---
+
+## 4. Đối chiếu năng lực hai bên
+
+| Khía cạnh | In4Up mạnh | Artefact mạnh |
+|---|---|---|
+| Vòng lặp học (nghe–đọc–nói–nhớ) | ✅ IPA/CEFR, TTS đa engine, UltraTimeStretch, shadowing chấm phát âm, SM-2/FSRS, Knowledge 6-axis, Evidence | ❌ không có khái niệm học; Read Aloud = TTS hệ thống |
+| Xử lý tài liệu (sửa trang/form/ký/office) | ❌ | ✅ 157 tool + 4 engine office |
+| Nền tảng | ✅ Android/iOS/Windows/Linux (+web core) | App: Android-only. Engine: đa nền tảng về thiết kế |
+| Mạng/đồng bộ | ✅ Firebase sync, BYOK cloud, Great Library | ❌ cố ý không có quyền INTERNET |
+| UI | ✅ Flutter, design system Apple-HIG riêng (AGENTS.md) | ✅ Liquid Glass/Compose rất trau chuốt — nhưng công nghệ không dùng chung |
+| Tư liệu riêng | ✅ Tipiṭaka, MDX/MDD, Cabin, Soundlist, mascot Sara | ❌ (notes/todo/voice memo là productivity chung) |
+
+Kết luận đối chiếu: hai dự án **bổ sung chứ không chồng lấn** — điểm mạnh
+của bên này đúng là điểm trống của bên kia. Đó là tình huống hiếm và là
+lý do đáng xem xét nghiêm túc thay vì chỉ "học hỏi giao diện".
+
+---
+
+## 5. Rào cản kỹ thuật (nói thẳng, không tô hồng)
+
+### 5.1 Nền tảng: UI không dùng được, engine thì được — nhưng chưa ai chứng minh ngoài Android
+
+- App Kotlin/Compose của Artefact **không tái sử dụng** trong Flutter
+  (khác ngôn ngữ, khác vòng đời Activity, xung đột triết lý mạng ở trên).
+  Mọi màn hình Office/PDF của In4Up phải viết lại bằng Dart chạy trên
+  **bitmap engine trả về + lớp chữ** — engine đã thiết kế đúng kiểu đó:
+  `render_page(doc, page, scale, tile) → RGBA`, `reading_blocks`,
+  `word_at`, `find_in_page`, `page_plain_text`, `outline`.
+- Engine có gốc desktop (PdfCraft egui app của storytold) nên về nguyên
+  tắc build được cho Windows/Linux host và iOS bằng cargo — **nhưng**
+  Artefact hiện chỉ CI/kiểm chứng đường Android (`cargo-ndk` 4 ABI +
+  `android_logger`). Đường iOS (xcframework tĩnh, ký số) và đường font
+  ngoài Android (các crate vendor `wordcraft-fonts`/`deckcraft-fonts`
+  đang trỏ `/system/fonts`) là việc **chưa ai làm trong repo này** — phải
+  nằm trong spike Phase 0 với tiêu chí riêng cho từng nền tảng.
+- Web: ngoài phạm vi (PDFium trong In4Up vốn đã native-only, xem
+  `docs/web/WEB_CORE_SUPPORT.md`).
+
+### 5.2 Cầu nối Rust → Dart: UniFFI chưa sẵn cho Dart ở bản Artefact ghim
+
+- Artefact ghim UniFFI `=0.32.2` và ghi rõ bindgen phải cùng phiên bản mới
+  load được. Toolchain Dart phía UniFFI (uniffi-dart) bản phát hành mới
+  nhất hiện nhắm UniFFI 0.31.2, còn ở mức experimental 0.x; hỗ trợ 0.32
+  đang là PR mở. Tức là "sinh bindings Dart là xong" **chưa đúng hôm nay**.
+- May mắn: seams của `MobileSession` đã language-neutral sẵn —
+  `execute(name: String, args_json: String) -> String` (toàn bộ 157 tool
+  đi qua đây bằng JSON, đúng thiết kế CLI/MCP của PdfCraft), cộng vài hàm
+  typed (`open`, `render_page` trả RGBA, `word_at`, `reading_blocks`,
+  `find_in_page`, `outline`, `file_thumbnail`, `export_office`…).
+- Ba lựa chọn nối cầu, xếp theo khuyến nghị cho repo này:
+  1. **C-ABI mỏng tự viết (khuyến nghị).** Một crate Rust nhỏ bọc
+     `artefact-mobile`, xuất ~15–25 hàm C theo khuôn đã có trong repo
+     (SEA-G2P C ABI build bằng `cargo ndk` trong
+     `build_final_complete.yml`; UltraTimeStretch FFI ở `lib/ffi/`).
+     Ưu điểm: không phụ thuộc codegen bên thứ ba, không kéo runtime
+     UniFFI (MPL-2.0, §6), một đường duy nhất cho cả 4 nền tảng, test
+     được bằng host còn trước khi có thiết bị.
+  2. **flutter_rust_bridge.** Codegen Dart trưởng thành hơn, nhưng thêm
+     một hệ sinh thái phải ghim phiên bản song song với mọi thứ Rust
+     khác trong tương lai; chỉ nên xét nếu C-ABI/JSON trở thành quá thô
+     (ví dụ cần API typed cho sửa chữ realtime).
+  3. **Chờ uniffi-dart 0.32.** Không nằm trong quyền kiểm soát của ta;
+     có thể theo dõi, không đặt lịch trình lên nó.
+
+### 5.3 Dung lượng: đây là cái giá lớn nhất, phải quyết ngân sách trước
+
+- `libartefact.so` arm64 đã ~58 MB ở mốc mới có WordCraft; bản đầy đủ
+  (thêm Deck/Grid/Light) sẽ lớn hơn. APK arm64 của Artefact beta.13 là
+  ~105 MB. In4Up hiện ~204 MB (APK Android theo số liệu BETA-1.29.0) và
+  **có `size_guard.yml` canh baseline ±5%**. Cộng thẳng engine vào APK
+  mặc định sẽ phá ngân sách này.
+- Giảm thiểu khả dĩ (spike phải đo, không đoán): build cdylib tối thiểu
+  chỉ gồm crate thật sự dùng (render + automation subset + office cần
+  thiết) thay vì ôm cả workspace; LTO thin đã có sẵn trong profile của
+  họ; **đóng gói engine thành "Document Engine Pack" tải khi dùng**
+  theo đúng tiền lệ Great Library/model centre (manifest + sha256 đã
+  có), giữ APK gốc nhẹ, chỉ người dùng mở tính năng tài liệu mới tải.
+  Đánh đổi: người dùng offline lần đầu cần tải một lần — chấp nhận được
+  kiểu như gói ngôn ngữ Tipiṭaka.
+- Hệ quả quản trị: việc cộng engine phải kèm **quyết định ngân sách dung
+  lượng của owner** (nới baseline bao nhiêu, hay bắt buộc dạng pack).
+  Đây là câu hỏi mở số 1 ở §11.
+
+### 5.4 Thời gian build & CI
+
+- Build release engine lần đầu ~20 phút (máy của họ); workspace 829 file
+  Rust + vendor. CI In4Up đã phải trả tiền cho cargo-ndk (SEA-G2P) nên
+  khuôn cache (`Cargo.lock` + rev ghim) tái dùng được, nhưng ma trận
+  4 nền tảng × Rust sẽ nhân thời gian. Khuyến nghị spike: **chỉ Android
+  arm64 + host test ban đầu**, các nền tảng còn lại vào sau khi qua cổng
+  (§10). Rust toolchain 1.99.0 ghim cứng cũng cần kiểm chứng tính sẵn có
+  trên runner (họ tự pin trong `rust-toolchain.toml`, nên máy nào cũng
+  tự tải đúng bản — tốn thêm phút đầu, nhưng xác định).
+
+### 5.5 Kiểm chứng chất lượng engine trên corpus của In4Up
+
+- Artefact đang beta (3.0.0-beta.13), tốc độ thay đổi nhanh (repo 10
+  tháng tuổi, push hằng ngày). Chiến lược phòng thủ của chính họ cũng
+  là **ghim revision** (wordcraft `729cd0a`, deckcraft `159ed07`,
+  gridcraft `6a8eb4f`, lightcraft `8a0b91a`). Ta phải làm y vậy: vendor
+  tại một rev cụ thể, kèm test corpus của In4Up (PDF Tipiṭaka lớn, bản
+  scan, PDF mã hoá, PDF form, docx có bảng/chữ Cyrillic…)
+  so độ chồng lấp hộp chữ với pdfrx trên cùng file trước khi tin.
+- Quy ước toạ độ: engine trả tile pixel + rect theo điểm PDF; phía In4Up
+  **mọi** chuyển đổi phải đi qua `pdf_geometry.dart` (ADR-0003, rect lưu
+  y-up đã về máy người dùng — quy tắc vàng #3). Điểm này phải audit
+  trong spike, không được "sửa chiều ở chỗ lưu".
+
+---
+
+## 6. Giấy phép: tương thích được, nhưng có điều kiện — và hai chỗ phải tránh
+
+In4Up hiện phát hành theo **source-available, phi thương mại**
+(`LICENSE`: dùng cá nhân/giáo dục/học thuật phi thương mại, thu hồi được,
+cấm thương mại khi chưa được phép bằng văn bản). Artefact và toàn bộ
+engine gốc là **MIT OR Apache-2.0** (chọn một trong hai). Đánh giá:
+
+- **Được phép nhúng.** MIT/Apache-2.0 cho phép dùng, chép, sửa, gộp,
+  phân phối và cấp phép lại phần mềm; việc In4Up đặt toàn bộ sản phẩm
+  dưới giấy phép hạn chế hơn **không** vi phạm — nhưng phần code của
+  Artefact/storytold **giữ nguyên** giấy phép gốc của nó, kèm:
+  - giữ nguyên thông báo bản quyền + toàn văn giấy phép trong mọi bản
+    sao/phần lớn bản sao (MIT §2; Apache §4 giữ NOTICE);
+  - không dùng tên tác giả để quảng bá sản phẩm phái sinh (Apache §6);
+  - nếu chọn Apache-2.0 cho phần nhúng: hưởng điều khoản cấp bằng sáng
+    chế, và phải đánh dấu rõ file đã sửa khác bản gốc (Apache §4b) —
+    vendor của họ cũng đang làm vậy.
+- **Phải mang theo `NOTICE` + `ATTRIBUTION.md` của Artefact** (87 KB +
+  153 KB — danh sách từng file/thư viện) và hiển thị trong app (mục
+  "Built with open source" như Artefact làm ở Settings). Đây là công
+  việc thật, không phải thủ tục trang trí: đưa vào kèm spike.
+- **Tránh hai thành phần:**
+  1. **Model OCR `ocrs`** (`engine/assets/models/*.rten`) là
+     **CC-BY-SA-4.0** — share-alike. Đóng gói nguyên model chưa sửa
+     thường được xem là redistribute tác phẩm gốc (cần giữ giấy phép),
+     nhưng ranh giới "tác phẩm phái sinh" quanh ứng dụng nhúng model là
+     vùng xám không đáng mang vào một sản phẩm source-available.
+     May mắn là engine có sẵn seam `recognize_with_model(doc, reader)`
+     cho phép **chính nền tảng** (ML Kit đã có trong In4Up) cung cấp
+     chữ — tránh model CC-BY-SA mà vẫn có OCR.
+  2. **Runtime UniFFI là MPL-2.0** (file-level copyleft). Đi đường C-ABI
+     tự viết (§5.2, khuyến nghị 1) thì tránh được hoàn toàn; nếu sau này
+     dùng UniFFI thì phần MPL phải giữ nguồn mở cho đúng file của nó.
+     Các thành phần còn lại đều thoải mái: `hayro` MIT/Apache (+ font
+     Foxit/CMap BSD-3 trong vendor), `lopdf` MIT, `pulldown-cmark` MIT,
+     font OFL-1.1 (Inter, Source Sans/Serif, JetBrains Mono…), icon
+     Lucide ISC.
+- Hệ quả hai chiều cần owner biết: (a) phần Artefact nhúng vào **không
+  thể** bị In4Up "đổi giấy phép" thành source-available — bất kỳ ai cũng
+  có thể trích phần đó ra dùng theo MIT/Apache; (b) ngược lại, điều này
+  **không** ép In4Up thành mã nguồn mở. Nếu tương lai In4Up muốn thương
+  mại hoá, phần engine nhúng vẫn dùng được nhờ tính permissive — chỉ
+  cần tiếp tục giữ notices.
+
+---
+
+## 7. Bốn phương án đã xem xét
+
+| Phương án | Ý tưởng | Đánh giá |
+|---|---|---|
+| **A. Tích hợp lỏng (companion)** | In4Up thêm "mở bằng Artefact" + nhập XFDF Artefact xuất; (tùy chọn) đăng ký mở .pptx/.xlsx để trích text thô | ✅ Rẻ (chủ yếu Dart thuần phía ta: XFDF import hiện đang thiếu đúng một chiều). ⚠️ Phụ thuộc app ngoài; onboard một app thứ hai cho người dùng. Chỉ hợp làm **bước đệm**, không phải đích. |
+| **B. Engine headless qua C-ABI/JSON (KHUYẾN NGHỊ)** | Vendor `engine/` tại rev ghim, crate shim C-ABI riêng, Dart package mới (`packages/in4up_docs` theo khuôn `in4up_core/ai/stt`) làm cổng tài liệu; pdfrx giữ nguyên cho reader học tập | ✅ Lợi trọn 157 tool + 4 office engine; đúng tiền lệ FFI của repo; kiểm chứng được từng phase; rủi ro giới hạn trong phase. ⚠️ Giá: dung lượng (§5.3), build CI (§5.4), bảo trì vendor. |
+| **C. Thay pdfrx bằng renderer của Artefact** | Bỏ PDFium, dùng `render_page` tile + text layer của PdfCraft cho toàn bộ PDF reader | ❌ Lúc này là big-bang: toàn bộ lớp học-tập (word overlay, TTS cue, geometry, annotation sidecar đã nghiệm thu) đang neo vào pdfrx. Chỉ xét lại **sau** khi Phase 1–2 chứng minh engine qua corpus — và có thể không bao giờ cần nếu hai engine cùng tồn tại êm. |
+| **D. Fork nguyên app Artefact** | Mang Kotlin app về, thêm tính năng học vào đó | ❌ Bác dứt khoát: Android-only (mất iOS/Windows/Linux — 3/4 release targets), triết lý no-network xung đột Firebase/sync/BYOK, vứt bỏ 489 nghìn dòng Dart + design system + i18n governance. |
+
+**Kết luận: A ngay (nhanh, rẻ) + B làm đường chính.** C để ngỏ có điều
+kiện; D bác.
+
+### Lộ trình khuyến nghị dưới B (mỗi phase có cổng nghiệm thu riêng)
+
+- **Phase A — tích hợp lỏng (vài ngày, Dart thuần).** Nút mở-kệ-bên-ngoài
+  cho PDF/Office; **nhập XFDF** (chiều còn thiếu: xuất đã có
+  `pdf_xfdf_export.dart`, luật 0-based + y-up đã chốt trong file đó —
+  nhập lại phải tôn trọng đúng hai luật ấy); vòng đời file qua router
+  PSRC-222 như mọi file đến khác. Không động engine.
+- **Phase 0 — spike engine (có go/no-go, §10).** Build host + Android
+  arm64, C-ABI shim tối thiểu, đo dung lượng/thời gian/bộ nhớ, đối chiếu
+  corpus. Ra quyết định đi tiếp hay dừng — kèm quyết định ngân sách
+  dung lượng của owner.
+- **Phase 1 — Document Tools headless, không đổi viewer.** Trong PDF
+  reader hiện tại, thêm sheet công cụ chạy engine trên file: gộp/tách,
+  trang (xoá/sắp xếp/chèn/xoay), nén tối ưu, đặt/bỏ mật khẩu, watermark,
+  xuất ảnh/text từng trang, **đốt ghi chú vào PDF thật** (thay/kế thừa
+  snapshot writer tự viết đang giới hạn 24 trang), nhập/xuấtcomment
+  hai chiều. Tất cả thao tác phá huỷ đều qua xác nhận + undo của engine
+  (`edit_undo/redo`, `generation`) — và ghi nhớ quy tắc vàng #3: rect đã
+  lưu không đổi quy ước.
+- **Phase 2 — Office nguyên bản chảy vào đường ống học.** `.docx` render
+  trang như PDF (thay trích-text-thô) nhưng **giữ nguyên** tầng học:
+  `reading_blocks` → câu → TTS/IPA/CEFR/lưu từ như Text Studio;
+  `.pptx` mở dạng slide + present mode + đọc-aloud; `.xlsx` lưới chỉ-đọc
+  (tìm kiếm, trích bảng thành văn bản học). `DocumentInfo.kind`
+  (Pdf/Word/Slides/Sheets) mở rộng `Evidence.locator` thêm trục `kind` —
+  đúng tinh thần "mở lại đúng vị trí nguồn" của schema MVA, không phá
+  locator cũ.
+- **Phase 3 — sửa/ký/tiện ích sâu.** Sửa chữ trong PDF (`text_edit`),
+  điền form, ký số (kể cả đọc chứng chỉ `.p12` qua `digital_id_info`),
+  redact, kiểm tra accessibility/PDF-A, so sánh tài liệu. Gated sau xác
+  nhận phá huỷ; redact và ký là tính năng tin cậy nên có cảnh báo riêng.
+- **Phase 4 — (tuỳ chọn, quyết sau) học UX từ Artefact.** Quick Preview
+  kiểu thẻ kính nổi trên app khác (Android overlay — In4Up đã có hạ tầng
+  bong bóng dịch màn hình để tái dùng khuôn), widget màn hình chính vẽ
+  từ card thật, LightCraft cho ảnh từ vựng (vocab_image/around-me).
+  Không thuộc đường critical của engine.
+
+---
+
+## 8. In4Up sẽ trở nên ra sao nếu đi đường này
+
+Hôm nay In4Up là một *study studio* mạnh quanh **âm thanh và chữ đã trích
+xuống**: nghe sâu (UltraTimeStretch), đọc văn bản đã bóc tách (Text
+Studio, Web, Tipiṭaka), nói lại, ghi nhớ. PDF nguyên bản là nơi duy nhất
+tài liệu được thấy "đúng hình hài", và Word/Excel/PowerPoint — tức phần
+lớn tài liệu đời thật của người học — đứng ngoài cửa: .docx bị bóc chữ
+mất luôn bảng/hình/bố cục; .xlsx/.pptx không mở được.
+
+Sau khi tích hợp, hình dung mới:
+
+1. **Một thư viện, mọi tài liệu.** Người học ném vào một cổng duy nhất
+   (đúng hướng PLAN-056 đang đi): PDF, Word, Excel, PowerPoint, bản
+   scan, biểu mẫu có chữ ký. App nhận diện loại, chép bền, và cho hai
+   lựa chọn ngang quyền như PDF hiện nay: *mở nguyên bản* hoặc *trích
+   thành văn bản học sâu*.
+2. **Nguyên bản để tin, trích xuất để học.** Trang Word giữ đúng bảng
+   biểu; cùng lúc, `reading_blocks` của engine nuôi thẳng đường ống sẵn
+   có: câu → IPA/CEFR → TTS karaoke → tap-từ lưu vào SM-2/FSRS kèm
+   Evidence neo đúng trang/vị trí. Slide bài giảng: present toàn màn
+   hình để học, nghe đọc-along để ôn. Bảng Excel trích thành dữ liệu
+   học được. Đây là điểm Artefact không có và không tham vọng có —
+   vòng lặp học khép kín trên tài liệu thật chính là hào.
+3. **Tài liệu là vật liệu, không chỉ là vật đọc.** Gộp bài giảng thành
+   một PDF học, tách chương, nén để mang đi, đặt mật khẩu cho tài liệu
+   riêng, ký vào biểu mẫu, redact thông tin nhạy cảm trước khi chia
+   sẻ, kiểm tra accessibility cho tài liệu tự làm — tất cả ngay cạnh
+   nút "đọc để học", không cần nhảy sang app văn phòng khác rồi quay
+   lại mất vị trí đọc dở.
+4. **Định danh giữ nguyên, không trôi thành "Office suite mini".**
+   Tiêu đề README hiện tại — *"An offline-first study studio for deep
+   listening and language learning"* — vẫn đúng, chỉ cần thêm một mệnh
+   đề: *…built around every document you actually meet*. Hai phản-vị
+   (anti-goals) cần nói rõ từ đầu:
+   - Không cạnh tranh với Artefact ở mảng desk/note/todo/máy tính để
+     bàn chung chung — In4Up Home là trung tâm điều khiển học tập, đã
+     có whiteboard kiểu riêng; shopping-list không nằm trên đường này.
+   - Sửa Office sâu (trình soạn Word/Excel ngang MS Office) là **hố
+     thời gian** — Artefact đã mất nhiều tháng cho bản đầu tiên còn
+     beta. In4Up chỉ cần đọc nguyên bản + sửa nhẹ có chọn lọc ở Phase 3;
+     phần sửa sâu ở lại với công cụ chuyên dụng qua Phase A.
+
+Tóm lại một câu: **Artefact có thể làm cho In4Up biết xử lý mọi tài
+liệu; chỉ In4Up mới biến tài liệu thành thứ người học nhớ được.** Nếu
+làm, hãy làm như vậy — đôi tay của Artefact, bộ não của In4Up — chứ
+đừng làm In4Up thành bản sao của Artefact.
+
+---
+
+## 9. Học gì từ Artefact mà không cần mang code
+
+- **Quick Preview**: thẻ kính nổi hiện trên app khác (WhatsApp/Gmail)
+  khi mở file, vuốt lên để vào reader — khuôn Android overlay gần với
+  bong bóng dịch màn hình In4Up đã có. UX worth giai đoạn Phase 4.
+- **Selection lens**: kính lúp chọn chữ vẽ bằng backdrop khi magnifier
+  hệ thống "câm" trên lớp kính — bài học cho word-tap/word-overlay
+  phóng lớn màn hình nhỏ.
+- **Desk/home cards thật**: widget màn hình chính vẽ từ card thật của
+  app (không phải bản dựng tĩnh) — In4Up đã có QuickBar/ContinueLearning
+  widget; mẫu "render off-screen đúng kích thước widget" đáng tham khảo
+  khi mở rộng.
+- **Kỷ luật engine**: `unsafe_code = forbid`, clippy chặn `unwrap/panic`,
+  test host (`cargo test -p artefact-mobile`) trước khi sờ điện thoại,
+  vendoring có patch-log (`engine/vendor/README.md`). Đây là chuẩn để
+  ta đòi khi vendor engine về: test host xanh trước, đã thấy trên máy
+  sau — khớp văn hoá "đã thấy trên máy" của repo này.
+- **KHÔNG học**: liquid-glass Compose (In4Up có design system Apple-HIG
+  riêng, khoá bằng CI — AGENTS.md), JNA/UniFFI runtime, model OCR
+  CC-BY-SA, shopping-list/todo productivity.
+
+---
+
+## 10. Spike Phase 0 — việc cụ thể và tiêu chí go/no-go
+
+Ước lượng thô (ghi rõ là ước lượng của người viết khảo sát): **10–15
+ngày công** cho một dev quen cả Rust lẫn Flutter FFI, chưa tính QA đa
+nền tảng. Nếu owner duyệt hướng B, tài liệu này được thay bằng ADR
+chính thức (đề xuất **ADR-0103** — số tiếp sau 0102; lưu ý repo từng có
+số trùng nên kiểm tra lại trước khi tạo).
+
+| # | Việc | Xong khi |
+|---|---|---|
+| S1 | Vendor `engine/` tại rev ghim (đề xuất bắt đầu từ `da4a929` đã khảo sát) vào `third_party/` theo khuôn submodule/path-dep sẵn có (llama.cpp, pdfium_flutter); kèm `NOTICE`/`ATTRIBUTION.md` + mục "Built with open source" trong app | Repo build sạch từ clone mới; notices đầy đủ (§6) |
+| S2 | Build host (Linux/Windows) `cargo test -p artefact-mobile` xanh; build Android arm64 bằng `cargo ndk` đúng khuôn bước SEA-G2P trong `build_final_complete.yml` | Host test xanh; `.so` arm64 có mặt trong APK debug thử |
+| S3 | Crate shim `in4up-doc-ffi` (C ABI): open/close, thông tin tài liệu, render tile RGBA (protocol copy-buffer + hàm free), text/reading-blocks JSON, find, outline, thumbnail, `execute` JSON whitelist, `export_office`/`export_formats`; Dart: package mới `packages/in4up_docs` nạp thư viện theo nền tảng như `lib/ffi/` hiện nay | Dart gọi được đủ surface trên host test; lỗi engine map về messageKey rõ ràng, không ném chuỗi thô |
+| S4 | Corpus đối chiếu: PDF Tipiṭaka lớn, PDF scan, PDF mã hoá, PDF form, PDF nhiều cột/ảnh, .docx (bảng + Cyrillic/Hindi), .xlsx công thức, .pptx | Số trang/khớp chữ đối chiếu pdfrx trên cùng file đạt ngưỡng đã chốt **trước** khi chạy (đề xuất ghi ngưỡng vào ADR); các file engine từ chối đều có lý do đọc được |
+| S5 | Đo: kích thước `.so` stripped (đủ và tối thiểu), thời gian mở/render trang đầu, RAM đỉnh khi render tile, phút CI thêm vào (cold + warm cache) | Có bảng số đo trong ADR; đối chiếu ngân sách dung lượng §5.3 |
+| S6 | Audit toạ độ/rotation so với `pdf_geometry.dart` (ADR-0003) + kiểm tra đường font ngoài Android (ít nhất host; iOS ghi nhận là chưa làm nếu chưa làm) | Kết luận viết/ghi rõ: tương thích / cần lớp chuyển đổi / chặn nền tảng nào |
+
+**Cổng quyết định sau spike** (thiếu một trong các mục là chưa qua):
+(a) dung lượng có đường nằm trong ngân sách owner duyệt (kể cả dạng
+pack); (b) corpus đạt ngưỡng; (c) CI thêm vào còn chịu được; (d) notices
+đầy đủ; (e) toạ độ tương thích không phải đổi quy ước đã lưu. Qua cổng
+mới mở Phase 1; trượt thì dừng ở Phase A và ghi bài học vào ADR.
+
+Rào chắn trong spike: **không** đụng `lib/ffi/` UltraTimeStretch (quy
+tắc vàng #1), không đổi `pdf_geometry.dart`, không phá reader pdfrx,
+không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AGENTS.md).
+
+---
+
+## 11. Câu hỏi mở cần owner chốt (trước hoặc ngay sau spike)
+
+1. **Ngân sách dung lượng:** nới `size_guard` baseline bao nhiêu, hay
+   bắt buộc engine dạng pack tải-khi-dùng? (Ảnh hưởng trực tiếp kiến
+   trúc phân phối; §5.3.)
+2. **Nền tảng tối thiểu của Phase 1:** Android arm64 trước (khuyến
+   nghị), hay phải có cả iOS/Windows/Linux ngay từ đầu? iOS là phần
+   chưa ai chứng minh (§5.1).
+3. **Mức sửa tài liệu:** Phase 3 sửa chữ trong PDF có nằm trong tham
+   vọng thật, hay dừng ở "công cụ trang + ký + form điền"? (Quyết định
+   này đổi khối lượng UI gấp nhiều lần.)
+4. **Tên gọi trong app:** "Công cụ tài liệu" / "Document Engine" — cần
+   một tên Dart-side thống nhất khi tạo package (đề xuất trong khám phá
+   này: `in4up_docs`, PDF đã có `lib/features/pdf_reader` nên tránh
+   đặt tên `pdf` cho cổng chung).
+
+---
+
+## 12. Rủi ro chính và giảm thiểu
+
+| Rủi ro | Mức | Giảm thiểu |
+|---|---|---|
+| Phình dung lượng APK/IPA phá size_guard | Cao | Đo ở S5; phương án pack; build tối thiểu theo crate; quyết ngân sách trước khi code Phase 1 |
+| Engine còn beta, API/backend thay đổi nhanh | Cao | Ghim rev như chính Artefact ghim upstream; vendor + patch-log; không merge nóng theo main của họ |
+| Bãi rủi ro bảo mật khi parse tài liệu lạ (engine Rust `unsafe=forbid` giảm, không triệt tiêu) | Trung bình | Giới hạn kích thước/đầu vào ở shim; chạy công cụ phá huỷ trong isolate/tiến trình phụ khi có thể; test corpus file hỏng/mã hoá |
+| Hai engine PDF cùng tồn tại → hành vi lệch nhau (render/text) | Trung bình | Phase 1–2 không thay viewer; corpus đối chiếu S4; ghi rõ engine nào chịu trách nhiệm việc gì trong ADR |
+| Thời gian CI build Rust nhân ma trận nền tảng | Trung bình | Bắt đầu arm64 + host; cache theo `Cargo.lock`; sccache nếu cần; chỉ mở nền tảng mới qua cổng riêng |
+| Trôi định danh thành Office suite | Trung bình | Anti-goals §8; Phase 3 có cổng quyết định riêng; KPI là vòng lặp học, không phải số tính năng văn phòng |
+| Nghĩa vụ giấy phép bị quên khi vendor | Thấp–TB | S1 bắt buộc notices + màn hình attribution; checklist trong ADR; tránh OCrs/CC-BY-SA và UniFFI runtime (§6) |
+
+---
+
+## Phụ lục — nguồn số liệu
+
+- Artefact: clone `https://github.com/ArtefactApp/Artefact.git` tại
+  `da4a929`; README.md, PLAN.md, HANDOFF.md, CODE.md, NOTICE,
+  ATTRIBUTION.md, `engine/Cargo.toml`, `engine/mobile/Cargo.toml`,
+  `engine/rust-toolchain.toml`, `engine/mobile/README.md`;
+  `gh api repos/ArtefactApp/Artefact` (sao/fork/push, 2026-12-29) và
+  danh sách release `v3.0.0-beta.13` (kích thước từng APK).
+- UniFFI→Dart: release mới nhất của uniffi-dart nhắm UniFFI 0.31.2
+  (experimental); hỗ trợ 0.32 đang mở PR — đối chiếu tại
+  <https://github.com/Uniffi-Dart/uniffi-dart> ngày 2026-12-29.
+  Artefact ghim `uniffi = "=0.32.2"` trong `engine/mobile/Cargo.toml`.
+- In4Up: `README.md`/`README.vi.md` (mô tả study studio, waves PDF),
+  `docs/pdf_reader_readera_upgrade.md`, `docs/project/BETA-1.29.0.md`
+  (postmortem ghim pdfrx + số đo APK 204 MB),
+  `lib/features/pdf_reader/`, `lib/core/files/incoming_file_classifier.dart`,
+  `lib/screens/read_mode/services/unified_read_import_service.dart`,
+  `build_final_complete.yml` (bước cargo-ndk SEA-G2P),
+  `docs/plans/PLAN-056-unified-library-import-hub.md`,
+  `docs/plans/PLAN-064-chm-offline-web-reader.md` (khuôn tham vấn mẫu),
+  `AGENTS.md` (quy tắc vàng, độc quyền README/KANBAN của hub).

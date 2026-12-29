@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -32,12 +33,14 @@ import '../services/video_library_logic.dart';
 import '../services/video_playback_support.dart';
 import '../services/video_library_service.dart';
 import '../services/video_transcript_store.dart';
+import '../services/video_transcription_controller.dart';
 import 'video_cue_study_sheet.dart';
 import 'video_subtitle_edit_dialog.dart';
 import 'video_subtitle_overlay.dart';
 import 'video_subtitle_sheet.dart';
 import 'video_transcript_confirmation.dart';
 import 'video_transcription_dialog.dart';
+import 'video_transcription_progress.dart';
 
 class _StudyVideoCue {
   const _StudyVideoCue(this.index);
@@ -58,7 +61,8 @@ class VideoPlayerScreen extends StatefulWidget {
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
-class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
+class _VideoPlayerScreenState extends State<VideoPlayerScreen>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   bool _initFailed = false;
   /// PSRC-220 — nền tảng này KHÔNG có plugin `video_player` (Linux/Windows):
@@ -81,12 +85,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   bool _cueSampleOpen = false;
   bool _resumed = false;
   Timer? _saveTimer;
+  VideoTranscriptionController? _transcription;
+  bool _transcriptionStarting = false;
+  bool _transcriptSaveInProgress = false;
+  bool _leaving = false;
 
   static const _accent = AppColors.categoryVideo;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // PSRC-220 (audit 1.28.0): trên Linux/Windows `video_player` chưa có
     // plugin ⇒ `VideoPlayerController.initialize()` ném `UnimplementedError`
     // và màn hình chỉ hiện "Không phát được video này". Biết trước điều đó để
@@ -99,6 +108,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       _playerInit = _initPlayer();
     }
     _subtitleLoad = _loadSubtitle();
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoPlayerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.video.id != widget.video.id ||
+        oldWidget.video.filePath != widget.video.filePath) {
+      // A result belongs to the source snapshot used by its job. Never leave
+      // that job alive to publish into a different video.
+      _transcription?.dispose();
+      _transcription = null;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      // Background execution is not promised by this flow. Stop cooperatively
+      // instead of leaving a hidden native job or a false continuation claim.
+      _transcription?.cancel();
+    }
   }
 
   /// Mở tệp bằng trình phát của hệ điều hành (`xdg-open` / `explorer` / `open`).
@@ -384,18 +416,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       );
       if (!mounted || action == null) return;
       if (action == 'generate') {
-        if (_generatedTranscript != null || _originalCues.isNotEmpty) {
-          final confirmed = await confirmVideoTranscriptReplacement(context);
-          if (!mounted) return;
-          if (!confirmed) continue;
-        }
-        await controller.pause();
-        if (!mounted) return;
-        final cues = await showVideoTranscriptionDialog(
-          context, _transcriptVideo.copyWith(duration: controller.value.duration),
-        );
-        if (!mounted) return;
-        if (cues != null) await _saveGeneratedTranscript(cues);
+        await _startVideoTranscription(controller);
       } else if (action is _StudyVideoCue) {
         if (action.index < 0 || action.index >= _cues.length) continue;
         final cue = _cues[action.index];
@@ -486,22 +507,112 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
   }
 
-  Future<void> _saveGeneratedTranscript(List<SubtitleCue> cues) async {
+  Future<void> _startVideoTranscription(VideoPlayerController player) async {
+    if (_leaving || _transcriptionStarting || _transcriptSaveInProgress) return;
+    final existing = _transcription;
+    if (existing != null && !existing.isClosed) {
+      // A second tap reopens the existing attempt; it never starts a neighbor.
+      existing.show();
+      return;
+    }
+    if (existing != null) {
+      existing.dispose();
+      _transcription = null;
+      if (mounted) setState(() {});
+    }
+
+    _transcriptionStarting = true;
     try {
-      await VideoTranscriptStore.instance.save(_transcriptVideo, cues);
-      final saved = await VideoTranscriptStore.instance.load(_transcriptVideo);
+      if (_generatedTranscript != null || _originalCues.isNotEmpty) {
+        final confirmed = await confirmVideoTranscriptReplacement(context);
+        if (!mounted || !confirmed || _leaving) return;
+      }
+      final selected = await showVideoTranscriptionOptions(context);
+      if (selected == null || !mounted || _leaving) return;
+
+      final current = _transcription;
+      if (current != null && !current.isClosed) {
+        current.show();
+        return;
+      }
+
+      // Do not pause or resume the player here. The user keeps the exact
+      // playback state they had before opening the transcription flow.
+      final video = _transcriptVideo.copyWith(duration: player.value.duration);
+      final transcription = VideoTranscriptionController();
+      _transcription = transcription;
+      setState(() {});
+      if (!transcription.start(
+        video,
+        language: selected.language,
+        model: selected.model,
+      )) {
+        transcription.dismiss();
+      }
+      unawaited(_consumeTranscription(transcription));
+    } finally {
+      _transcriptionStarting = false;
+    }
+  }
+
+  Future<void> _consumeTranscription(
+    VideoTranscriptionController transcription,
+  ) async {
+    final result = await transcription.result;
+    if (!mounted || _leaving || !identical(_transcription, transcription)) return;
+
+    if (result != null && _isCurrentTranscriptSource(result.video)) {
+      _transcriptSaveInProgress = true;
+      try {
+        await _saveGeneratedTranscript(result.cues, video: result.video);
+      } finally {
+        _transcriptSaveInProgress = false;
+      }
+    }
+    if (!mounted || _leaving || !identical(_transcription, transcription)) return;
+    setState(() => _transcription = null);
+  }
+
+  bool _isCurrentTranscriptSource(VideoInfo source) {
+    if (source.id != widget.video.id) return false;
+    return source.filePath == _transcriptVideo.filePath ||
+        source.filePath == widget.video.filePath ||
+        widget.video.effectiveSourceUris.values.contains(source.filePath);
+  }
+
+  void _openTranscriptionModels() {
+    final transcription = _transcription;
+    if (transcription == null || _leaving) return;
+    transcription.dismiss();
+    if (!mounted || _leaving) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const SttModelSettingsScreen(),
+    ));
+  }
+
+  Future<void> _saveGeneratedTranscript(
+    List<SubtitleCue> cues, {
+    VideoInfo? video,
+  }) async {
+    final target = video ?? _transcriptVideo;
+    try {
+      await VideoTranscriptStore.instance.save(target, cues);
+      final saved = await VideoTranscriptStore.instance.load(target);
       if (saved == null) throw StateError('Saved transcript unavailable');
-      if (!mounted) return;
+      if (!mounted || _leaving || !_isCurrentTranscriptSource(target)) return;
       setState(() {
         _generatedTranscript = saved;
         _usingGenerated = true;
         _cues = cues;
         _translation = null;
-        _currentCue = SubtitleParser.cueAt(cues, _controller?.value.position ?? Duration.zero);
+        _currentCue = SubtitleParser.cueAt(
+          cues,
+          _controller?.value.position ?? Duration.zero,
+        );
       });
     } catch (error) {
       debugPrint('[Video] save transcript failed: $error');
-      if (mounted) _subtitleSaveError();
+      if (mounted && !_leaving) _subtitleSaveError();
     }
   }
 
@@ -577,6 +688,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   @override
   void dispose() {
+    _leaving = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _transcription?.dispose();
+    _transcription = null;
     _saveTimer?.cancel();
     unawaited(_persistPosition());
     _controller?.removeListener(_onTick);
@@ -756,9 +871,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
+          Column(
+            children: [
+              Expanded(
             child: GestureDetector(
               onTap: () => setState(() => _showControls = !_showControls),
               child: Container(
@@ -814,7 +931,19 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ),
             ),
           ),
-          if (_showControls && ready) _buildControls(c),
+              if (_showControls && ready) _buildControls(c),
+            ],
+          ),
+          if (_transcription != null)
+            Positioned(
+              top: AppSpacing.sm,
+              left: AppSpacing.sm,
+              right: AppSpacing.sm,
+              child: VideoTranscriptionProgressPanel(
+                controller: _transcription!,
+                onOpenModels: _openTranscriptionModels,
+              ),
+            ),
         ],
       ),
     );

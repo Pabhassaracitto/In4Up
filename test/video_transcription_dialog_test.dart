@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/models/video_info.dart';
@@ -7,6 +9,10 @@ import 'package:in4up/features/video/widgets/video_transcription_dialog.dart';
 import 'package:in4up_stt/models/stt_config.dart';
 import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
+import 'package:in4up/features/media_tools/models/media_export_models.dart';
+import 'package:in4up/features/video/services/subtitle_parser.dart';
+import 'package:in4up_stt/models/stt_result.dart';
+import 'package:path/path.dart' as p;
 
 class MissingModelSession implements VideoTranscriptionSession {
   bool disposed = false;
@@ -27,7 +33,216 @@ class MissingModelSession implements VideoTranscriptionSession {
   void dispose() { disposed = true; }
 }
 
+class NonModalFakeSession implements VideoTranscriptionSession {
+  final started = Completer<void>();
+  final result = Completer<SttTranscribeOutput>();
+  final disposed = Completer<void>();
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  WhisperModelLevel? bestModel(String language) => WhisperModelLevel.tiny;
+
+  @override
+  bool modelReady(WhisperModelLevel level) => true;
+
+  @override
+  Stream<SttProgress> get progress => const Stream.empty();
+
+  @override
+  Future<SttTranscribeOutput> transcribe(String path, SttConfig config) {
+    if (!started.isCompleted) started.complete();
+    return result.future;
+  }
+
+  @override
+  void cancel() {}
+
+  @override
+  void dispose() {
+    if (!disposed.isCompleted) disposed.complete();
+  }
+}
+
+SttTranscribeOutput nonModalRecognized() => SttTranscribeOutput(
+      success: true,
+      result: SttResult(
+        fullText: 'hello',
+        segments: [
+          SttSegment(
+            id: 0,
+            uid: 'non-modal',
+            startSeconds: 1,
+            endSeconds: 2,
+            text: 'hello',
+            words: const [],
+            avgConfidence: 1,
+          ),
+        ],
+        engineUsed: SttEngineType.whisper,
+        language: 'en',
+        processingTime: Duration.zero,
+        audioFingerprint: '',
+      ),
+    );
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory root;
+  late File input;
+  late VideoInfo video;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('video-nonmodal-test-');
+    input = File(p.join(root.path, 'source.mp4'));
+    await input.writeAsString('original');
+    video = VideoInfo(
+      id: 'video-id',
+      title: 'video',
+      filePath: input.path,
+      duration: const Duration(seconds: 10),
+      addedAt: DateTime(2026),
+    );
+  });
+
+  tearDown(() async {
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  VideoTranscriptionJob makeJob(NonModalFakeSession session) {
+    return VideoTranscriptionJob(
+      session: session,
+      temporaryDirectory: () async => root,
+      freeSpaceProbe: (_) => null,
+      exportAudio: ({
+        required source,
+        required directory,
+        required token,
+        required onProgress,
+      }) async {
+        final audio = File(p.join(directory.path, 'audio.m4a'));
+        await audio.writeAsString('audio');
+        return MediaExportResult(outputPaths: [audio.path], sizeBytes: 5);
+      },
+    );
+  }
+
+  Future<void> startFlow(WidgetTester tester, NonModalFakeSession session) async {
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    // Do not pumpAndSettle here: an indeterminate progress indicator is
+    // intentionally animating while the fake native job is still running.
+    await tester.pump();
+    await tester.runAsync(() => session.started.future);
+    await tester.pump();
+  }
+
+  testWidgets('progress does not block controls and Apply returns cues',
+      (tester) async {
+    final session = NonModalFakeSession();
+    var plays = 0;
+    List<SubtitleCue>? returned;
+    final done = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Column(
+            children: [
+              TextButton(
+                onPressed: () => plays++,
+                child: const Text('play'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    returned = await showVideoTranscriptionDialog(
+                      context,
+                      video,
+                      jobFactory: () => makeJob(session),
+                    );
+                  } catch (error, stack) {
+                    if (!done.isCompleted) done.completeError(error, stack);
+                    return;
+                  }
+                  if (!done.isCompleted) done.complete();
+                },
+                child: const Text('open'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    await startFlow(tester, session);
+    expect(find.text('play'), findsOneWidget);
+    await tester.tap(find.text('play'));
+    await tester.pump();
+    expect(plays, 1);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+    await tester.pump();
+    expect(find.text('View progress'), findsOneWidget);
+    await tester.tap(find.text('View progress'));
+    await tester.pump();
+    expect(find.text('Recognising speech...'), findsOneWidget);
+
+    session.result.complete(nonModalRecognized());
+    await tester.runAsync(() => session.disposed.future);
+    await tester.pump();
+    expect(find.text('Completed'), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    await tester.runAsync(() => done.future);
+    expect(returned?.single.text, 'hello');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('cancel and a late native success never publish cues',
+      (tester) async {
+    final session = NonModalFakeSession();
+    List<SubtitleCue>? returned;
+    final done = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              try {
+                returned = await showVideoTranscriptionDialog(
+                  context,
+                  video,
+                  jobFactory: () => makeJob(session),
+                );
+              } catch (error, stack) {
+                if (!done.isCompleted) done.completeError(error, stack);
+                return;
+              }
+              if (!done.isCompleted) done.complete();
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+
+    await startFlow(tester, session);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(find.text('Cancelling...'), findsOneWidget);
+
+    session.result.complete(nonModalRecognized());
+    await tester.runAsync(() => session.disposed.future);
+    await tester.pump();
+    expect(find.text('Cancelled'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.runAsync(() => done.future);
+    expect(returned, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('replacement needs explicit confirmation; dismissal cancels', (tester) async {
     bool? decision;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>

@@ -16,6 +16,7 @@ import 'package:in4up/features/cabin/services/cabin_overlay_lifecycle.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
 import 'package:in4up/features/cabin/services/cabin_record_config.dart';
 import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
+import 'package:in4up/features/cabin/services/cabin_session_gate.dart';
 import 'package:in4up/features/cabin/models/cabin_session.dart';
 import 'package:in4up/features/cabin/services/cabin_session_recorder.dart';
 import 'package:in4up/features/cabin/services/cabin_session_store.dart';
@@ -113,6 +114,11 @@ class SttsCabinService extends ChangeNotifier {
   /// cho cửa sổ 3s của `_lastFinalizedText` (xem cabin_finalization_dedup.dart).
   final CabinFinalizationDeduper _deduper = CabinFinalizationDeduper();
   final List<Future<void>> _pendingFinalizations = [];
+
+  /// CABIN-SESSION-RESET-001 (THƯ-48) — số phiên hiện hành. Callback STT/dịch/
+  /// TTS/timer chụp số lúc khởi động và tự hủy khi số đổi ⇒ chữ phiên cũ
+  /// không thể rơi vào phiên mới.
+  final CabinSessionGate _sessions = CabinSessionGate();
 
   final _captionStreamController = StreamController<CabinCaption>.broadcast();
 
@@ -510,6 +516,20 @@ class SttsCabinService extends ChangeNotifier {
       _targetLanguageExplicit = true;
     }
     if (dubbing != null) _isDubbingEnabled = dubbing;
+
+    // CABIN-SESSION-RESET-001 (THƯ-48) — ranh giới phiên.
+    //
+    // Recorder còn mở ⇒ đây là TIẾP TỤC sau tạm dừng: giữ số phiên, giữ nguyên
+    // chữ đang hiển thị (nghiệm thu "pause/resume cùng phiên vẫn giữ chữ").
+    // Recorder trống ⇒ phiên MỚI thật sự: màn hình phải sạch và mọi callback còn
+    // bay về của phiên trước phải bị vô hiệu (không được chen vào phiên mới).
+    //
+    // Không đụng vào dữ liệu đã lưu: chỉ xóa danh sách đang hiển thị; phiên cũ
+    // đã nằm ở `_pendingSession` / thư viện, bản ghi âm vẫn còn nguyên.
+    final bool resumingSession = _recorder != null;
+    if (_sessions.beginSession(resuming: resumingSession)) {
+      _resetVisibleCaptions();
+    }
 
     _lastError = null;
     _lastFinalizedText = '';
@@ -1093,6 +1113,16 @@ class SttsCabinService extends ChangeNotifier {
     // CABIN-SAVE-001: đóng phiên ghi → UI hỏi lưu / tự lưu.
     await _endSession();
 
+    // CABIN-SESSION-RESET-001 (THƯ-48): phiên đã đóng ⇒ vô hiệu callback còn
+    // sót (engine vẫn có thể callback trước khi subscription kịp hủy). Đặt SAU
+    // flush + drain để không mất câu cuối theo CABIN-FLUSH-001. Lịch sử vẫn giữ
+    // trên màn hình cho tới khi bắt đầu phiên mới — dừng không phải là xóa.
+    _sessions.endSession();
+    // Caption TẠM chưa bao giờ được chốt ⇒ không có dữ liệu nào mất, nhưng để
+    // nó treo lại sẽ hiện chữ đang-dang của phiên cũ trên phiên mới.
+    final partial = _activeCaption;
+    if (partial != null && !partial.isFinal) _activeCaption = null;
+
     _state = CabinState.idle;
     notifyListeners();
     debugPrint('🛑 SttsCabinService stopped');
@@ -1254,12 +1284,24 @@ class SttsCabinService extends ChangeNotifier {
     return true;
   }
 
-  void clearHistory() {
+  /// Dọn VÙNG HIỂN THỊ của một phiên: caption đã chốt, caption tạm và ánh xạ
+  /// journal của chúng.
+  ///
+  /// CABIN-SESSION-RESET-001 (THƯ-48): chỉ xóa chữ trên màn hình — KHÔNG đụng
+  /// `_recorder`, `_pendingSession`, bản ghi âm hay phiên đã lưu. Xóa luôn
+  /// `_captionRecorders` là điểm chốt: nếu giữ, một caption của phiên mới có
+  /// thể bị sửa ngược vào file của phiên cũ.
+  void _resetVisibleCaptions() {
     _history.clear();
     _captionRecorders.clear();
     _activeCaption = null;
     _lastFinalizedText = '';
     _deduper.reset();
+  }
+
+  /// Menu "Xóa khỏi màn hình" — giữ nguyên phiên đã lưu và bản ghi âm.
+  void clearHistory() {
+    _resetVisibleCaptions();
     notifyListeners();
   }
 
@@ -1295,6 +1337,10 @@ class SttsCabinService extends ChangeNotifier {
   // ── Pipeline Logic ────────────────────────────────────────────────────────
 
   void _onLiveSttResult(SttResult sttResult) {
+    // CABIN-SESSION-RESET-001 (THƯ-48): chụp số phiên NGAY đầu callback. Timer
+    // im lặng bên dưới có thể nổ sau khi người dùng đã dừng / đã mở phiên mới ⇒
+    // nó phải tự hủy theo số phiên chứ không được chen câu cũ vào phiên mới.
+    final int generation = _sessions.generation;
     if (_state == CabinState.speaking) {
       // Ignored during TTS playback to avoid audio feedback loop / mic pickup of TTS
       return;
@@ -1341,6 +1387,9 @@ class SttsCabinService extends ChangeNotifier {
       // Reset silence timer for chunk finalization. Keep every async save in a
       // queue so stop/pause waits for all pending translated captions.
       _silenceTimer = Timer(const Duration(milliseconds: 1400), () {
+        // CABIN-SESSION-RESET-001 (THƯ-48): 1.4s đủ để người dùng kịp bấm Dừng
+        // hoặc Bắt đầu phiên mới ⇒ timer của phiên cũ phải tự hủy.
+        if (!_sessions.isCurrent(generation)) return;
         _trackFinalization(rawText);
       });
     }
@@ -1389,9 +1438,13 @@ class SttsCabinService extends ChangeNotifier {
       debugPrint('⏭️ Cabin: bỏ qua finalization trùng "${text.trim()}"');
       return;
     }
+    // CABIN-SESSION-RESET-001 (THƯ-48): chụp số phiên TRƯỚC mọi await rồi truyền
+    // xuống — bản dịch về trễ phải biết nó thuộc phiên nào.
+    final int generation = _sessions.generation;
     _deduper.begin(text);
     final outcome = CabinFinalizationOutcome();
-    final future = _finalizeCurrentChunk(text, outcome: outcome).whenComplete(
+    final future = _finalizeCurrentChunk(text, generation: generation,
+        outcome: outcome).whenComplete(
       // AUDIT-1.21.0 #3 (recheck): nếu `_finalizeCurrentChunk` return sớm
       // (vd đang `speaking`) thì KHÔNG có caption nào ⇒ chỉ cancel, không
       // `complete()`, kẻo câu bị nhớ 8s rồi replay final bị nuốt ⇒ mất câu.
@@ -1411,6 +1464,7 @@ class SttsCabinService extends ChangeNotifier {
 
   Future<void> _finalizeCurrentChunk(
     String text, {
+    required int generation,
     CabinFinalizationOutcome? outcome,
   }) async {
     _silenceTimer?.cancel();
@@ -1454,6 +1508,9 @@ class SttsCabinService extends ChangeNotifier {
       debugPrint('⚠️ SttsCabinService translation error: $e');
       translated = '';
     }
+
+    // CABIN-SESSION-RESET-001 (THƯ-48): bỏ bản dịch về trễ của phiên cũ.
+    if (!_sessions.isCurrent(generation)) return;
 
     final finalizedCaption = CabinCaption(
       id: captionId,
@@ -1523,6 +1580,9 @@ class SttsCabinService extends ChangeNotifier {
       } finally {
         if (muteCapture) _systemTtsDepth--;
       }
+      // CABIN-SESSION-RESET-001: TTS đọc xong mới thấy phiên đã đổi ⇒ KHÔNG
+      // được đụng `_state` hay mồi lại engine của phiên mới.
+      if (!_sessions.isCurrent(generation)) return;
     }
 
     if (isListening) {

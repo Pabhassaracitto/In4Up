@@ -27,9 +27,20 @@ import 'cabin_sessions_screen.dart';
 import '../../../core/theme/tab_palette.dart';
 
 enum _CabinOverflowAction {
+  newSession,
   savedSessions,
   copyTranscript,
   clearVisibleTranscript,
+}
+
+/// CABIN-SESSION-RESET-001 (THƯ-48) — lựa chọn khi bấm "Phiên mới" mà màn hình
+/// còn chữ của phiên trước. Không có nhánh nào xóa dữ liệu: `startNow` giữ yên
+/// phiên đang chờ lưu (vẫn ở Thư viện kèm bản ghi âm), `saveFirst` chạy đúng
+/// luồng lưu hiện hữu trước khi sang phiên mới.
+enum _NewSessionChoice {
+  cancel,
+  startNow,
+  saveFirst,
 }
 
 class LiveCabinScreen extends StatefulWidget {
@@ -61,6 +72,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   // CABIN-SAVE-001
   Timer? _recTicker;
   bool _handlingPending = false;
+
+  /// CABIN-SESSION-RESET-001 (THƯ-48): chặn bấm "Phiên mới" hai lần liền khi
+  /// đang dừng/mở phiên (async, có dialog chờ).
+  bool _startingNewSession = false;
 
   /// Danh sách ngôn ngữ của dropdown (nguồn dịch + đích dịch).
   ///
@@ -102,6 +117,14 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       // CABIN-BG-RESUME-001 — save sheet cho phiên từ bong bóng mở trước.
       final hadPending = _service.pendingSession != null;
       await _checkPendingSession();
+      // CABIN-SESSION-RESET-001 (THƯ-48) — đường "ra/vào màn": service là
+      // singleton nên chữ của phiên ĐÃ đóng vẫn treo khi quay lại. Không có gì
+      // đang ghi và không còn phiên nào chờ lưu ⇒ màn phải sạch như một phiên
+      // mới. (Dữ liệu không mất: phiên đã nằm trong Thư viện.)
+      if (mounted && !hadPending && !_service.isListening &&
+          !_service.isPaused && !_service.isStarting && _hasVisibleTranscript) {
+        _service.clearHistory();
+      }
       // CABIN-BG-EXIT-001 — phiên trước bị dừng khi thoát app → giải thích.
       final bgExitAt = await CabinAndroidCapture.consumeBackgroundExitMarker();
       // CABIN-BG-RESUME-001 — «Hồi sinh 1 chạm»: native đã thu ngầm PCM→WAV
@@ -416,6 +439,92 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     }
   }
 
+  /// Có gì trên màn hình không (caption đã chốt HOẶC câu đang nhận dở).
+  bool get _hasVisibleTranscript =>
+      _service.history.isNotEmpty || _service.activeCaption != null;
+
+  /// CABIN-SESSION-RESET-001 (THƯ-48) — «Phiên mới» nhìn thấy được.
+  ///
+  /// Hiện trạng chủ: dừng phiên xong chữ cũ vẫn treo, HUB chỉ có "Xóa khỏi màn
+  /// hình" trong menu ba chấm ⇒ người dùng không tìm ra và không tin là đã sửa.
+  /// Ở đây có nút riêng trên thanh công cụ, luôn giải thích trước khi dọn và
+  /// KHÔNG âm thầm xóa:
+  ///   • còn nội dung ⇒ hỏi: Hủy / Bắt đầu ngay / Lưu trước;
+  ///   • đang ghi ⇒ dừng qua service (flush câu đang nhận + drain hàng đợi dịch
+  ///     theo CABIN-FLUSH-001 ⇒ không mất câu cuối);
+  ///   • dọn vùng hiển thị (service cũng tự làm khi bắt đầu phiên mới);
+  ///   • bật nghe lại ngay.
+  /// Bản ghi âm và phiên đã lưu không bị đụng tới — "Bắt đầu ngay" vẫn để yên
+  /// phiên đang chờ lưu trong Thư viện.
+  Future<void> _confirmStartNewSession() async {
+    if (_startingNewSession) return;
+    _startingNewSession = true;
+    try {
+      final live =
+          _service.isListening || _service.isPaused || _service.isStarting;
+      final hasContent = _hasVisibleTranscript || _service.pendingSession != null;
+      _NewSessionChoice choice = _NewSessionChoice.startNow;
+      if (live || hasContent) {
+        choice = await _askNewSessionChoice() ?? _NewSessionChoice.cancel;
+        if (choice == _NewSessionChoice.cancel) return;
+      }
+      if (live) {
+        await _service.stopCabin();
+        if (!mounted) return;
+      }
+      if (choice == _NewSessionChoice.saveFirst) {
+        // Chờ xong luồng lưu hiện hữu (tự lưu hoặc sheet hỏi lưu) rồi mới dọn.
+        await _checkPendingSession();
+        if (!mounted) return;
+      }
+      if (!await _ensureOverlayPermission()) return;
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      // Service dọn `_history`/caption tạm cho phiên mới; gọi thêm một lần để
+      // màn hình chắc chắn trống kể cả khi start thất bại vì thiếu quyền.
+      _service.clearHistory();
+      final started = await _service.startCabin();
+      if (!mounted || !started) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('Đã bắt đầu phiên mới')),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } finally {
+      _startingNewSession = false;
+    }
+  }
+
+  Future<_NewSessionChoice?> _askNewSessionChoice() {
+    return showDialog<_NewSessionChoice>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Bắt đầu phiên mới?')),
+        content: Text(dialogContext.uiText(
+          'Chữ của phiên trước sẽ được dọn khỏi màn hình. Phiên chưa lưu vẫn còn trong "Phiên đã lưu" cùng bản ghi âm — không có gì bị xóa.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _NewSessionChoice.cancel),
+            child: Text(dialogContext.uiText('Hủy')),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _NewSessionChoice.startNow),
+            child: Text(dialogContext.uiText('Bắt đầu ngay')),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _NewSessionChoice.saveFirst),
+            child: Text(dialogContext.uiText('Lưu trước')),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _copyAllTranscript() {
     if (_service.history.isEmpty) return;
     final buffer = StringBuffer();
@@ -471,6 +580,18 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         ),
         actions: [
           _buildRecIndicator(),
+          // CABIN-SESSION-RESET-001 (THƯ-48): cơ chế bắt đầu phiên mới phải NHÌN
+          // THẤY, không nằm sau menu ba chấm. Tắt khi màn hình đã trống và không
+          // đang ghi — bấm lúc đó chẳng có gì để dọn.
+          IconButton(
+            tooltip: context.uiText('Phiên mới'),
+            icon: const Icon(Icons.note_add_rounded, size: 20),
+            onPressed: !_startingNewSession &&
+                    (_service.isListening || _service.isPaused ||
+                        _service.isStarting || _hasVisibleTranscript)
+                ? () => unawaited(_confirmStartNewSession())
+                : null,
+          ),
           IconButton(
             tooltip: context.uiText('Cài đặt lưu phiên'),
             icon: const Icon(Icons.save_alt_rounded, size: 20),
@@ -489,6 +610,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (action) {
               switch (action) {
+                case _CabinOverflowAction.newSession:
+                  unawaited(_confirmStartNewSession());
+                  break;
                 case _CabinOverflowAction.savedSessions:
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const CabinSessionsScreen()),
@@ -503,6 +627,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               }
             },
             itemBuilder: (menuContext) => [
+              PopupMenuItem(
+                value: _CabinOverflowAction.newSession,
+                enabled: !_startingNewSession,
+                child: Text(menuContext.uiText('Phiên mới')),
+              ),
               if (MediaQuery.sizeOf(context).width < 400)
                 PopupMenuItem(
                   value: _CabinOverflowAction.savedSessions,
@@ -515,7 +644,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               ),
               PopupMenuItem(
                 value: _CabinOverflowAction.clearVisibleTranscript,
-                enabled: _service.history.isNotEmpty || _service.activeCaption != null,
+                enabled: _hasVisibleTranscript,
                 child: Text(menuContext.uiText('Xóa khỏi màn hình')),
               ),
             ],

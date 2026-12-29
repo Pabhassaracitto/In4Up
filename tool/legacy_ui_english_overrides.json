@@ -4665,5 +4665,11 @@
   "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo khoảng.": "Synced lyrics are now available — the next repeat tap will follow the interval.",
   "Đã có lời đồng bộ — vùng hiện tại đang ở câu cuối nhận diện được.": "Synced lyrics are now available — the current region is in the last recognized sentence.",
   "Sẽ lặp theo khoảng — mốc câu chưa đủ tin cậy trên bài này": "Will repeat by interval — sentence markers are not reliable enough on this track",
-  "Theo câu: mốc câu chưa đủ tin cậy trên bài này": "By sentence: sentence markers are not reliable enough on this track"
+  "Theo câu: mốc câu chưa đủ tin cậy trên bài này": "By sentence: sentence markers are not reliable enough on this track",
+  "Phiên mới": "New session",
+  "Bắt đầu phiên mới?": "Start a new session?",
+  "Chữ của phiên trước sẽ được dọn khỏi màn hình. Phiên chưa lưu vẫn còn trong \"Phiên đã lưu\" cùng bản ghi âm — không có gì bị xóa.": "Text from the previous session is cleared from the screen. An unsaved session stays in \"Saved sessions\" with its recording — nothing is deleted.",
+  "Bắt đầu ngay": "Start now",
+  "Lưu trước": "Save first",
+  "Đã bắt đầu phiên mới": "New session started"
 }

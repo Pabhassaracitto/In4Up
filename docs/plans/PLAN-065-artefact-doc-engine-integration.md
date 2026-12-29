@@ -13,6 +13,12 @@
 > Số liệu Artefact đo từ bản clone ngày 2026-12-29, commit `da4a929`
 > ("Merge pull request #346"). Số liệu In4Up đo từ repo này tại base
 > `3cfd6c5`. Mọi con số đều ghi nguồn; chỗ nào là ước lượng sẽ ghi rõ.
+>
+> **Bổ sung cùng ngày (§13):** owner đề xuất giải bài dung lượng bằng mô
+> hình **"Core nhẹ sạch bong + Plug-in tải khi cần"** — phần cơ bản đáp
+> ứng chuyên nghiệp ngay khi cài, phần mở rộng nặng tự gắn vào khi người
+> dùng cần. Mục 13 biến ý tưởng đó thành thiết kế cụ thể trên hạ tầng
+> sẵn có và là hướng khuyến nghị thay cho câu hỏi dung lượng mở ở §11.1.
 
 ---
 
@@ -428,9 +434,10 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 
 ## 11. Câu hỏi mở cần owner chốt (trước hoặc ngay sau spike)
 
-1. **Ngân sách dung lượng:** nới `size_guard` baseline bao nhiêu, hay
-   bắt buộc engine dạng pack tải-khi-dùng? (Ảnh hưởng trực tiếp kiến
-   trúc phân phối; §5.3.)
+1. **Ngân sách dung lượng:** hướng khuyến nghị mới là **engine dạng
+   pack tải-khi-dùng làm đường mặc định** (§13) — core giữ nguyên baseline,
+   `size_guard` không cần nới. Owner chốt xác nhận hướng này (và nguồn
+   phát hành pack ở §13.7) thay vì chọn giữa hai phương án cũ.
 2. **Nền tảng tối thiểu của Phase 1:** Android arm64 trước (khuyến
    nghị), hay phải có cả iOS/Windows/Linux ngay từ đầu? iOS là phần
    chưa ai chứng minh (§5.1).
@@ -458,6 +465,136 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 
 ---
 
+## 13. Dung lượng: mô hình "Core nhẹ + Plug-in khi cần" (đề xuất của owner, 2026-12-29)
+
+> Ý của owner: *"flug cần thì mới tải về gắn vào, còn không thì nhẹ sạch
+> bong… đáp ứng nhu cầu cơ bản chuyên nghiệp nhất, sau họ thấy có phần mở
+> rộng có thể tự plug vào."* Đánh giá của người viết: **đồng ý, và nên
+> nâng nó thành chính sách dung lượng cho toàn app** chứ không chỉ là
+> cách lách chỗ cho Artefact engine. Lý do: phần lớn hạ tầng đã có sẵn
+> trong repo (bằng chứng ở §13.1), điểm yếu "nhiều tính năng người dùng
+> không dùng tới vẫn nặng" là có thật, và baseline hiện tại
+> (`tool/baseline_app_sizes.json`, REL-1.31.0) đã sát ngưỡng nếu cộng
+> thêm ~58 MB `.so` arm64 (Android 205.337.122 B — cộng thẳng là +28%,
+> vượt ngân sách +5% của `size_guard.yml`).
+
+### 13.1 Mô hình ba tầng
+
+| Tầng | Đóng gói | Ví dụ | Trạng thái trong repo |
+|---|---|---|---|
+| **0 — Core** | Bundled trong APK/IPA/binary | Shell + Listen/Read cơ bản, PDF reader pdfrx, Text Studio, từ vựng SRS, TTS hệ thống, offline-first mọi thứ nền | Đã có. Phải đủ chuyên nghiệp để người mới dùng ngay, **không tải gì** |
+| **1 — Data/Model pack** | Tải khi cần, chỉ là *dữ liệu* | Model dịch ML Kit, giọng Whisper/Piper, gói ngôn ngữ Tipiṭaka, từ điển, iconize bundle, Great Library pack | **Đã có khắp nơi**: `mlkit_pack_downloads.dart`, model-download trong Cabin/OCR, GLIB-001… |
+| **2 — Engine pack** | Tải khi cần, là *code native* (.so/.dll) | **Document Engine (Artefact)**, ONNX background-removal (Phase 2 đã chủ ý "không bundle model" — `docs/background_removal_phase2.md`) | Mới. Đây là tầng §13.2 thiết kế |
+
+Tiêu chí xếp một năng lực vào Tầng 2 (áp cho cả tương lai): dung lượng
+lớn **và** tần suất dùng thấp **và** có cổng `isAvailable()` sạch để
+tính năng vắng lặng khi chưa gắn (§13.3). Ngược lại, thứ thuộc trải
+nghiệm cài-là-dùng-ngay phải ở Tầng 0 dù nặng.
+
+### 13.2 Engine pack xây trên hạ tầng sẵn có
+
+- **Định dạng: tái dùng `.i4upack`.** ZIP + `manifest.json` +
+  `payloadSha256` trong manifest + `fileSha256` ở catalog + downloader
+  tuần tự có resume/retry/verify + chặn zip-slip (`pack_file.dart`,
+  `pack_download_manager.dart`, GLIB-001/002/003) — tất cả đã test.
+  Cần mở rộng có kiểm soát: thêm `PackType.nativeEngine` (enum vốn
+  append-only theo luật ghi trong `pack_manifest.dart`) và các trường
+  manifest mới: `platform`, `abi`, `engineVersion`, `apiVersion`
+  (phiên bản C-ABI của shim, §5.2), `minAppVersion`, thư viện entry,
+  sha256 từng file. Trần cứng hiện tại 200 MB/pack chứa vừa engine;
+  quota mặc định 50 MB cần nâng riêng cho loại này theo tiền lệ
+  "moderator nâng quota" đã có.
+- **Phân phối pack:** đính kèm release GitHub hiện tại (kênh sẵn có:
+  APK arm64 sideload, IPA sideload, ZIP Windows, tar Linux + SHA256SUMS).
+  App chỉ tải đúng URL + sha256 **ghim trong bản build đã phát hành** —
+  không tin catalog động cho code (khác data pack cộng đồng: engine
+  pack chỉ do dự án build/phát hành, không mở upload tự do).
+- **Cài đặt:** giải nén vào thư mục tạm trong thư mục riêng của app →
+  verify từng file → đổi tên atomic vào
+  `extension_packs/doc_engine/<engineVersion>/<abi>/` → ghi registry
+  (id, version, apiVersion, đường dẫn, kích thước, thời điểm). Chỉ giữ
+  một bản khớp đang active; bản cũ dọn sau khi bản mới nạp thành công.
+- **Nạp:** cổng `DocumentEngineGate.isAvailable()` theo đúng khuôn
+  `TranslationEngine.isAvailable()` hiện hành (ví dụ `mlkit_engine.dart`
+  ẩn tính năng trên nền tảng không hỗ trợ): đúng nền tảng **và** pack đã
+  cài **và** `apiVersion` tương thích (shim tự báo qua hàm
+  `in4up_doc_api_version()` ngay khi load; lệch thì tính năng tự ẩn kèm
+  nút cập nhật pack, không bao giờ crash). Loader dùng đường dẫn tuyệt
+  đối — tiền lệ `DynamicLibrary.open(fullPath)` đã có trong
+  `packages/in4up_stt` (whisper), thay cho tên trần như các FFI cũ.
+- **Theo nền tảng:**
+  - *Android:* app vốn chỉ build `arm64-v8a` (`abiFilters` trong
+    `android/app/build.gradle.kts`) ⇒ pack chỉ một ABI, không phình ma
+    trận. Sideload trực tiếp nên việc nạp `.so` từ thư mục riêng của app
+    là hợp lệ kỹ thuật.
+  - *Windows/Linux:* pack `.dll`/`.so` theo kiến trúc máy đang dùng,
+    nạp bằng đường dẫn tuyệt đối như Android.
+  - *iOS — ngoại lệ phải nói thẳng:* iOS buộc code nạp vào phải ký theo
+    chính ứng dụng và không có quyền JIT cho bản sideload không codesign
+    hiện tại; **dlopen code tải về trên iOS là không khả thi** trong
+    cấu hình này. Lựa chọn thật cho iOS là (a) Phase 1 chưa có Document
+    Engine trên iOS (tính năng tự ẩn, các nền tảng khác không bị kéo
+    theo), hoặc (b) đóng gói tĩnh một subset đã đo thiệt hại dung lượng
+    vào IPA. Quyết sau spike (S6), không hứa trước.
+  - *Web:* ngoài phạm vi như mọi native khác (PLAN-064 đã chốt khung).
+
+### 13.3 Trải nghiệm "plug" — ba điểm chạm, không một cái nào được là nút chết
+
+1. **Extension Centre** trong Cài đặt: gộp chung với model centre hiện
+   có (người dùng chỉ thấy một "kho mở rộng" duy nhất), mỗi pack gồm
+   tên, dung lượng, mô tả ngắn, trạng thái, nút Cài/Gỡ/Cập nhật. Nơi
+   gỡ pack giải phóng dung lượng ngay lập tức.
+2. **Plug đúng lúc cần (quan trọng nhất):** mở `.xlsx`/`.pptx` lần đầu
+   khi chưa có pack → sheet *"Cần Document Engine (~35–50 MB, đo ở S5)
+   để mở nguyên bản — Tải về"*, thay vì lỗi mơ hồ. Tương tự khi bấm một
+   công cụ tài liệu ở Phase 1. Đây là phút người dùng sẵn lòng tải —
+   giống cách model dịch ML Kit hiện nay chỉ tải khi người dùng bật
+   engine dịch offline.
+3. **Vắng lặng khi chưa gắn:** tính năng không hiện nút bấm chết; entry
+   chỉ xuất hiện kèm trạng thái pack, đúng nguyên tắc "không hứa suông"
+   mà PDF reader đã theo từ Wave 0 (ẩn tuỳ chọn song ngữ khi chưa nối
+   được, thay vì bấm vào im lặng).
+
+### 13.4 Bảo mật của code tải về (khác data pack ở mức nào)
+
+Data pack sai thì hỏng dữ liệu; engine pack sai là chạy code lạ. Vì vậy
+khung cứng hơn GLIB: chỉ nguồn phát hành chính thức của dự án; sha256
+ghim trong app build và verify **trước** khi nạp; nằm trong thư mục
+riêng của app (không nằm thư mục dùng chung); lệch checksum/apiVersion
+thì từ chối nạp và báo rõ. Đây cũng là lý do format phải có trường
+nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
+
+### 13.5 Con số kỳ vọng (đo lại ở S5 trước khi chốt)
+
+- Core: **giữ nguyên baseline** — `size_guard.yml` không cần nới,
+  artefact phát hành không đổi hình dạng.
+- Pack Android: `.so` arm64 sau strip (mốc có WordCraft ~58 MB theo
+  HANDOFF của Artefact) nén trong ZIP thường còn ~35–50 MB — **ước
+  lượng cần đo**, phụ thuộc tập crate thật sự đóng gói.
+- CI: thêm job báo cáo dung lượng pack riêng (không cộng vào baseline
+  core); baseline chỉ đổi bằng PR của owner như luật hiện hành.
+
+### 13.6 Áp dụng dần — không cải tạo ngược toàn app trong PLAN này
+
+- Chỉ thành phần mới (Document Engine; sau này ONNX removal) đi đường
+  pack ngay từ đầu để rút kinh nghiệm vận hành (phát hành pack, lệch
+  phiên bản, gỡ/cài lại).
+- Các native nặng đang bundled (PDFium trong core, llama.cpp…) **không**
+  di chuyển trong PLAN-065: trích chúng thành pack là dự án riêng, rủi
+  ro phá trải nghiệm cài-là-dùng. Sau khi khuôn Tier-2 chạy ổn, mới audit
+  xếp tầng theo tiêu chí §13.1 và quyết từng mục.
+
+### 13.7 Cần owner chốt ba điểm (trước Phase 1)
+
+1. Mô hình 3 tầng + **engine pack là đường mặc định** cho Document
+   Engine (thay câu hỏi nhị phân ở §11.1 cũ) — đồng ý hay không?
+2. Nguồn pack: đính kèm GitHub Release như hiện nay (kèm SHA256SUMS đã
+   publish) có chấp nhận không, hay cần kênh riêng?
+3. iOS: chấp nhận Phase 1 vắng Document Engine trên iOS theo §13.2, hay
+   yêu cầu đóng gói tĩnh subset từ đầu (chấp nhận IPA nặng hơn)?
+
+---
+
 ## Phụ lục — nguồn số liệu
 
 - Artefact: clone `https://github.com/ArtefactApp/Artefact.git` tại
@@ -470,7 +607,17 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
   (experimental); hỗ trợ 0.32 đang mở PR — đối chiếu tại
   <https://github.com/Uniffi-Dart/uniffi-dart> ngày 2026-12-29.
   Artefact ghim `uniffi = "=0.32.2"` trong `engine/mobile/Cargo.toml`.
-- In4Up: `README.md`/`README.vi.md` (mô tả study studio, waves PDF),
+- In4Up: `tool/baseline_app_sizes.json` + `.github/workflows/size_guard.yml`
+  (baseline REL-1.31.0: Android arm64 205.337.122 B, iOS 95.861.545 B,
+  Linux 52.121.024 B, Windows 54.760.215 B; ngân sách +5%),
+  `lib/features/great_library/services/pack_file.dart` +
+  `pack_download_manager.dart` + `models/pack_manifest.dart` (định dạng
+  `.i4upack`, trần cứng 200 MB, quota mặc định 50 MB, enum append-only),
+  `lib/features/translation/engines/mlkit_engine.dart` (khuôn
+  `isAvailable()`), `packages/in4up_stt/lib/stt_engine_whisper.dart`
+  (tiền lệ nạp thư viện bằng đường dẫn tuyệt đối),
+  `android/app/build.gradle.kts` (`abiFilters` arm64-v8a duy nhất),
+  `README.md`/`README.vi.md` (mô tả study studio, waves PDF),
   `docs/pdf_reader_readera_upgrade.md`, `docs/project/BETA-1.29.0.md`
   (postmortem ghim pdfrx + số đo APK 204 MB),
   `lib/features/pdf_reader/`, `lib/core/files/incoming_file_classifier.dart`,

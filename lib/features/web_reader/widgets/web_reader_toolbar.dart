@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import '../../../providers/text_provider.dart';
+import '../../translation/translation_language_picker.dart';
+import '../services/web_translation_target.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
@@ -258,6 +262,7 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
     final pageActionsEnabled =
         !widget.showingDashboard && ctrl.state == WebReaderState.ready;
     final items = <PopupMenuEntry<String>>[
+      _menuItem(context, '__translation_target__', Icons.translate, 'Ngôn ngữ đích'),
       _menuItem(context, '__home__', Icons.home_outlined, 'Trang chủ Dashboard'),
       if (ctrl.canGoForward)
         _menuItem(context, '__forward__', Icons.arrow_forward_rounded, 'Trang sau'),
@@ -401,8 +406,24 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
     );
   }
 
+  Future<void> _pickTarget() async {
+    final preference = WebTranslationTarget();
+    final current = await preference.load();
+    if (!mounted) return;
+    final picked = await showTranslationLanguagePicker(
+      context,
+      sourceLanguage: context.read<TextProvider>().translationSourceLanguage,
+      currentTarget: current,
+      accentColor: TabPalette.read.color,
+    );
+    if (picked != null && mounted) await preference.save(picked);
+  }
+
   void _handleMenuAction(String value) {
     switch (value) {
+      case '__translation_target__':
+        _pickTarget();
+        return;
       case '__home__':
         widget.onNavigate('');
         break;

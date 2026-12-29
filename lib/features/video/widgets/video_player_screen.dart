@@ -90,6 +90,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   bool _transcriptionStarting = false;
   bool _transcriptSaveInProgress = false;
   bool _leaving = false;
+  int _videoRevision = 0;
 
   static const _accent = AppColors.categoryVideo;
 
@@ -115,7 +116,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   void didUpdateWidget(covariant VideoPlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.video.id != widget.video.id ||
-        oldWidget.video.filePath != widget.video.filePath) {
+        oldWidget.video.filePath != widget.video.filePath ||
+        oldWidget.video.sizeBytes != widget.video.sizeBytes ||
+        oldWidget.video.dateModified != widget.video.dateModified) {
+      _videoRevision++;
       // A result belongs to the source snapshot used by its job. Never leave
       // that job alive to publish into a different video.
       final previous = _transcription;
@@ -533,7 +537,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
     _transcriptionStarting = true;
     try {
-      if (_generatedTranscript != null || _originalCues.isNotEmpty) {
+      final hasExistingSubtitle = _generatedTranscript != null ||
+          _originalCues.isNotEmpty ||
+          (widget.video.subtitlePath?.isNotEmpty ?? false) ||
+          (_transcriptVideo.subtitlePath?.isNotEmpty ?? false);
+      if (hasExistingSubtitle) {
         final confirmed = await confirmVideoTranscriptReplacement(context);
         if (!mounted || !confirmed || _leaving) return;
       }
@@ -568,18 +576,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   Future<void> _consumeTranscription(
     VideoTranscriptionController transcription,
   ) async {
+    final revision = _videoRevision;
     final result = await transcription.result;
-    if (!mounted || _leaving || !identical(_transcription, transcription)) return;
+    if (!mounted || _leaving || revision != _videoRevision ||
+        !identical(_transcription, transcription)) return;
 
     if (result != null && _isCurrentTranscriptSource(result.video)) {
       _transcriptSaveInProgress = true;
       try {
-        await _saveGeneratedTranscript(result.cues, video: result.video);
+        await _saveGeneratedTranscript(
+          result.cues,
+          video: result.video,
+          isCurrent: () =>
+              mounted && !_leaving && revision == _videoRevision &&
+              identical(_transcription, transcription) &&
+              _isCurrentTranscriptSource(result.video),
+        );
       } finally {
         _transcriptSaveInProgress = false;
       }
     }
-    if (!mounted || _leaving || !identical(_transcription, transcription)) return;
+    if (!mounted || _leaving || revision != _videoRevision ||
+        !identical(_transcription, transcription)) return;
     setState(() => _transcription = null);
     _releaseTranscription(transcription);
   }
@@ -604,13 +622,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   Future<void> _saveGeneratedTranscript(
     List<SubtitleCue> cues, {
     VideoInfo? video,
+    bool Function()? isCurrent,
   }) async {
     final target = video ?? _transcriptVideo;
+    if (isCurrent != null && !isCurrent()) return;
     try {
       await VideoTranscriptStore.instance.save(target, cues);
       final saved = await VideoTranscriptStore.instance.load(target);
       if (saved == null) throw StateError('Saved transcript unavailable');
-      if (!mounted || _leaving || !_isCurrentTranscriptSource(target)) return;
+      final current = isCurrent == null
+          ? _isCurrentTranscriptSource(target)
+          : isCurrent();
+      if (!mounted || _leaving || !current) return;
       setState(() {
         _generatedTranscript = saved;
         _usingGenerated = true;
@@ -623,7 +646,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       });
     } catch (error) {
       debugPrint('[Video] save transcript failed: $error');
-      if (mounted && !_leaving) _subtitleSaveError();
+      if (mounted && !_leaving && (isCurrent == null || isCurrent())) {
+        _subtitleSaveError();
+      }
     }
   }
 

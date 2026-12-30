@@ -1,9 +1,11 @@
 # PLAN-065 — Tham vấn: tích hợp Artefact (PdfCraft engine) vào In4Up
 
-> Trạng thái: **THAM VẤN — CHƯA QUYẾT** (2026-12-29). Tài liệu này là kết quả
-> khảo sát để owner duyệt hướng đi; **không** phải quyết định đã chốt và
-> **không** cấp phép đụng code. Nếu owner duyệt, bước tiếp theo là spike
-> Phase 0 (§8) rồi mới viết ADR chính thức (đề xuất ADR-0103, §10).
+> Trạng thái: **OWNER ĐÃ DUYỆT HƯỚNG ĐI (2026-12-29)** — "đồng ý các điều
+> trên, tiến hành", kèm yêu cầu mindmap bước sau gắn được ảnh/âm thanh và
+> ôn Anki ngay trên nút (§14, Phase 4b). Đợt thi công đầu ngay sau duyệt:
+> Phase A nhập XFDF, mindmap cơ bản hai chế độ, workflow spike engine —
+> cả ba đã vào code, chờ CI + QA máy thật (chi tiết tiến độ ở §10.1).
+> ADR chính thức (đề xuất ADR-0103) viết sau khi spike Phase 0 qua cổng.
 > Nguồn: owner — *«hãy xem dự án github artefact và suy xét xem chúng ta có
 > thể tận dụng gì để tích hợp vô in4up và nó sẽ trở nên ra sao»*.
 > Dự án được xác định là **[ArtefactApp/Artefact](https://github.com/ArtefactApp/Artefact)**
@@ -432,6 +434,16 @@ Rào chắn trong spike: **không** đụng `lib/ffi/` UltraTimeStretch (quy
 tắc vàng #1), không đổi `pdf_geometry.dart`, không phá reader pdfrx,
 không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AGENTS.md).
 
+### 10.1 Tiến độ đợt thi công đầu (2026-12-29, sau khi owner duyệt)
+
+| Hạng mục | Trạng thái | Bằng chứng / ghi chú |
+|---|---|---|
+| Phase A — nhập XFDF (một phần) | ✅ code xong, chờ CI + QA máy | `pdf_xfdf_import.dart` (parser thuần) + `pickAndReadXfdf` trong `pdf_export_service.dart` + nút ở `pdf_export_row.dart`; test `pdf_xfdf_import_test.dart` (kể cả vòng tròn xuất→nhập và luật y-up). Phần "mở bằng app ngoài" (intent sang Artefact) chưa làm — chờ Phase 1 có Decision Engine thì làm cùng lúc, tránh hai đường mở file |
+| Mindmap cơ bản hai chế độ (§14) | ✅ code xong, chờ CI + QA máy | `lib/features/mindmap/` (model/outline/layout/màn hình) + điểm mở từ menu tuỳ chọn tài liệu trong `library_screen.dart`; test `test/mindmap/` |
+| Spike S2/S5 qua CI | 🔨 đã đặt workflow, chờ runner chạy | `.github/workflows/artefact_engine_spike.yml`: host `cargo test -p artefact-mobile` + build Android arm64, ghim rev `da4a929…`, báo dung lượng thô/strip/gzip. Sandbox phát triển không có cargo nên việc này cố ý chạy trên GitHub Actions |
+| S1 vendor engine, S3 shim C-ABI, S4 corpus, S6 audit toạ độ | ⏳ sau khi spike xanh | Chưa làm — chờ số đo S5 và quyết iOS (§13.7) |
+| i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này |
+
 ---
 
 ## 11. Câu hỏi mở cần owner chốt (trước hoặc ngay sau spike)
@@ -586,14 +598,13 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
   ro phá trải nghiệm cài-là-dùng. Sau khi khuôn Tier-2 chạy ổn, mới audit
   xếp tầng theo tiêu chí §13.1 và quyết từng mục.
 
-### 13.7 Cần owner chốt ba điểm (trước Phase 1)
+### 13.7 Chốt của owner (2026-12-29)
 
-1. Mô hình 3 tầng + **engine pack là đường mặc định** cho Document
-   Engine (thay câu hỏi nhị phân ở §11.1 cũ) — đồng ý hay không?
-2. Nguồn pack: đính kèm GitHub Release như hiện nay (kèm SHA256SUMS đã
-   publish) có chấp nhận không, hay cần kênh riêng?
-3. iOS: chấp nhận Phase 1 vắng Document Engine trên iOS theo §13.2, hay
-   yêu cầu đóng gói tĩnh subset từ đầu (chấp nhận IPA nặng hơn)?
+1. ✅ **Đồng ý** mô hình 3 tầng + engine pack là đường mặc định cho
+   Document Engine (thay câu hỏi nhị phân ở §11.1 cũ).
+2. ✅ **Đồng ý** nguồn pack là GitHub Release kèm SHA256SUMS như hiện nay.
+3. ⏳ iOS: quyết sau spike S6 (Phase 1 vắng Document Engine trên iOS theo
+   §13.2, hay đóng gói tĩnh subset) — điểm duy nhất còn mở trong ba điểm.
 
 ---
 
@@ -646,6 +657,22 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
 > Chi phí ước lượng (ghi rõ là ước lượng): một widget cây ⇄ outline +
 > 3 bố cục + gập nhánh + xuất PNG ≈ 8–12 ngày công gồm test; OPML/PDF
 > xuất cộng thêm khi cần.
+>
+> **Tiến độ đợt đầu (2026-12-29):** bản cơ bản đã vào code —
+> `lib/features/mindmap/` (model `MindNode`, parser `parseMindOutline`,
+> bố cục Balanced/Logic thuần số học, màn hình hai chế độ chạm-để-gập) +
+> điểm mở từ menu tuỳ chọn của tài liệu văn bản trong thư viện Đọc;
+> test ở `test/mindmap/`. Bản đầu chọn 2 bố cục (Balanced/Logic) như
+> thiết kế rút gọn ở trên. Chờ CI + QA máy thật.
+>
+> **Phase 4b — owner yêu cầu cho sau (ghi để không quên):** nút mindmap
+> gắn được **hình ảnh** và **âm thanh** (nghe đọc từ/nghe lại ngay trên
+> nút), tiến tới **kiểm tra ôn tập (Anki/FSRS) ngay trên sơ đồ** — nút
+> đổi màu theo trạng thái nhớ, chạm để lật-chấm điểm. Chuẩn bị sẵn từ
+> bản đầu: `MindNode.imageRef`/`audioRef` đã có trong schema JSON
+> (additive, dữ liệu cũ không có khóa vẫn đọc được). Phần ôn tập nối
+> vào `WordEntry`/`LearnByHeart` theo đường ray PLAN-043 (không tạo
+> hệ thống từ vựng song song) khi Phase 4b khởi động.
 
 ---
 

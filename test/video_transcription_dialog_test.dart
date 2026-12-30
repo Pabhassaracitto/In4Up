@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/models/video_info.dart';
@@ -9,10 +8,8 @@ import 'package:in4up/features/video/widgets/video_transcription_dialog.dart';
 import 'package:in4up_stt/models/stt_config.dart';
 import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
-import 'package:in4up/features/media_tools/models/media_export_models.dart';
 import 'package:in4up/features/video/services/subtitle_parser.dart';
 import 'package:in4up_stt/models/stt_result.dart';
-import 'package:path/path.dart' as p;
 
 Future<T> withinTest<T>(Future<T> future) =>
     future.timeout(const Duration(seconds: 10));
@@ -68,6 +65,39 @@ class NonModalFakeSession implements VideoTranscriptionSession {
   }
 }
 
+/// Widget tests control the native future directly. Keeping file I/O out of
+/// this fixture avoids fake-async starvation; real job I/O is covered separately.
+class NonModalFakeJob extends VideoTranscriptionJob {
+  NonModalFakeJob(this.session) : super(session: session);
+
+  final NonModalFakeSession session;
+
+  @override
+  Future<List<SubtitleCue>> run(
+    VideoInfo video, {
+    required String language,
+    WhisperModelLevel? model,
+    void Function(VideoTranscriptionPhase phase, double? fraction)? onProgress,
+  }) async {
+    onProgress?.call(VideoTranscriptionPhase.transcribing, null);
+    if (!session.started.isCompleted) session.started.complete();
+    try {
+      final output = await session.result.future;
+      return VideoTranscriptionJob.cuesFromSegments(
+        output.result.segments,
+        video.duration,
+      );
+    } finally {
+      session.dispose();
+    }
+  }
+
+  @override
+  Future<void> cancel() async {
+    session.cancel();
+  }
+}
+
 SttTranscribeOutput nonModalRecognized() => SttTranscribeOutput(
       success: true,
       result: SttResult(
@@ -92,44 +122,20 @@ SttTranscribeOutput nonModalRecognized() => SttTranscribeOutput(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late Directory root;
-  late File input;
   late VideoInfo video;
 
-  setUp(() async {
-    root = await Directory.systemTemp.createTemp('video-nonmodal-test-');
-    input = File(p.join(root.path, 'source.mp4'));
-    await input.writeAsString('original');
+  setUp(() {
     video = VideoInfo(
       id: 'video-id',
       title: 'video',
-      filePath: input.path,
+      filePath: 'content://video',
       duration: const Duration(seconds: 10),
       addedAt: DateTime(2026),
     );
   });
 
-  tearDown(() async {
-    if (await root.exists()) await root.delete(recursive: true);
-  });
-
-  VideoTranscriptionJob makeJob(NonModalFakeSession session) {
-    return VideoTranscriptionJob(
-      session: session,
-      temporaryDirectory: () async => root,
-      freeSpaceProbe: (_) => null,
-      exportAudio: ({
-        required source,
-        required directory,
-        required token,
-        required onProgress,
-      }) async {
-        final audio = File(p.join(directory.path, 'audio.m4a'));
-        await audio.writeAsString('audio');
-        return MediaExportResult(outputPaths: [audio.path], sizeBytes: 5);
-      },
-    );
-  }
+  VideoTranscriptionJob makeJob(NonModalFakeSession session) =>
+      NonModalFakeJob(session);
 
   Future<void> startFlow(WidgetTester tester, NonModalFakeSession session) async {
     await tester.tap(find.text('open'));

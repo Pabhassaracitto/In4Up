@@ -20,7 +20,7 @@ void reportVideoTestFailure(String description, Object error, StackTrace stack) 
   stderr.writeln('::error title=Video transcription test failure::$message');
 }
 
-void videoTest(String description, Future<void> Function() body) {
+void videoTest(String description, FutureOr<void> Function() body) {
   test(description, () async {
     try {
       await body();

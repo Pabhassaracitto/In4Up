@@ -17,6 +17,10 @@ dependencies:
     path: ./packages/in4up_core
   in4up_ai:
     path: ./packages/in4up_ai
+  # PLAN-065: Document Engine (Artefact) qua shim C-ABI — Tier 2, nạp từ gói
+  # đã cài (tải mạng/nhập cục bộ), không nhúng vào bản dựng mặc định.
+  in4up_docs:
+    path: ./packages/in4up_docs
   # Tipitaka integration
   sqflite: ^2.3.3
   sqflite_common_ffi: ^2.4.0+3 # SQLite implementation for Windows/Linux tests

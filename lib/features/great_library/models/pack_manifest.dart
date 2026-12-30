@@ -36,7 +36,12 @@ const int kMaxPackIdLength = 64;
 enum PackType {
   vocab('vocab'),
   audio('audio'),
-  image('image');
+  image('image'),
+
+  /// PLAN-065 §13 Tier 2 — gói engine native (vd Document Engine Artefact)
+  /// tải/nhập cục bộ rồi nạp bằng đường dẫn tuyệt đối khi app cần. Không phải
+  /// nội dung cộng đồng đưa vào Studio như ba loại trên.
+  nativeEngine('native-engine');
 
   const PackType(this.wire);
   final String wire;
@@ -184,6 +189,12 @@ class PackManifest {
     this.createdAt,
     this.updatedAt,
     this.schemaVersion = kPackSchemaVersion,
+    // ——— PLAN-065 §13: chỉ pack nativeEngine dùng; null ở pack nội dung ———
+    this.platform,
+    this.abi,
+    this.engineVersion,
+    this.apiVersion,
+    this.minAppVersion,
   })  : author = author ?? const PackAuthor(uid: '', displayName: ''),
         stats = stats ?? const PackStats();
 
@@ -221,6 +232,23 @@ class PackManifest {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  // ——— PLAN-065 §13 (PackType.nativeEngine): khoá tương thích của gói engine
+  // native. Additive: pack cũ không có các khoá này trong JSON vẫn đọc đúng.
+  /// Nền tảng gói hướng tới: 'android' | 'linux' | 'windows' | 'macos'.
+  final String? platform;
+
+  /// ABI của thư viện native trong gói, vd 'arm64-v8a' (Android).
+  final String? abi;
+
+  /// Phiên bản engine do gói khai báo, vd '0.14.0' — cũng là tên thư mục cài.
+  final String? engineVersion;
+
+  /// Phiên bản giao thức C-ABI của shim trong gói (`in4up_doc_api_version`).
+  final int? apiVersion;
+
+  /// Phiên bản app tối thiểu đọc được gói này, nếu gói khai báo.
+  final String? minAppVersion;
+
   static final RegExp _sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9_-]+$');
 
@@ -250,10 +278,27 @@ class PackManifest {
       errors.add('description-too-long');
     }
     if (type == null) errors.add('type-missing-or-unknown');
-    if (license == null) errors.add('license-missing-or-unknown');
-    if (srcLang.trim().isEmpty) errors.add('srcLang-empty');
-    if (dstLang.trim().isEmpty) errors.add('dstLang-empty');
-    if (!kPackLevels.contains(level)) errors.add('level-invalid');
+    if (type == PackType.nativeEngine) {
+      // PLAN-065 §13: engine pack không mang nội dung học — licence/ngôn
+      // ngữ/trình độ/tác giả của pack nội dung không áp dụng. Thay vào đó
+      // khoá tương thích native phải có đủ để installer/gate xét trước khi
+      // nạp thư viện (nạp nhầm ABI/phiên bản là lỗi khó gỡ trên máy thật).
+      if ((platform ?? '').trim().isEmpty) {
+        errors.add('engine-platform-empty');
+      }
+      if ((abi ?? '').trim().isEmpty) errors.add('engine-abi-empty');
+      if ((engineVersion ?? '').trim().isEmpty) {
+        errors.add('engine-version-empty');
+      }
+      if (apiVersion == null || apiVersion! < 1) {
+        errors.add('engine-api-version-invalid');
+      }
+    } else {
+      if (license == null) errors.add('license-missing-or-unknown');
+      if (srcLang.trim().isEmpty) errors.add('srcLang-empty');
+      if (dstLang.trim().isEmpty) errors.add('dstLang-empty');
+      if (!kPackLevels.contains(level)) errors.add('level-invalid');
+    }
     if (version < 1) errors.add('version-invalid');
     if (sizeBytes < 0) {
       errors.add('size-negative');
@@ -272,9 +317,11 @@ class PackManifest {
         break;
       }
     }
-    if (author.displayName.trim().isEmpty) errors.add('author-name-empty');
-    if (author.displayName.length > kMaxPackAuthorNameLength) {
-      errors.add('author-name-too-long');
+    if (type != PackType.nativeEngine) {
+      if (author.displayName.trim().isEmpty) errors.add('author-name-empty');
+      if (author.displayName.length > kMaxPackAuthorNameLength) {
+        errors.add('author-name-too-long');
+      }
     }
     final ref = storage;
     if (ref != null && (ref.backend.isEmpty || ref.path.isEmpty)) {
@@ -304,6 +351,11 @@ class PackManifest {
     PackStorageRef? storage,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? platform,
+    String? abi,
+    String? engineVersion,
+    int? apiVersion,
+    String? minAppVersion,
   }) {
     return PackManifest(
       schemaVersion: schemaVersion,
@@ -326,6 +378,11 @@ class PackManifest {
       storage: storage ?? this.storage,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      platform: platform ?? this.platform,
+      abi: abi ?? this.abi,
+      engineVersion: engineVersion ?? this.engineVersion,
+      apiVersion: apiVersion ?? this.apiVersion,
+      minAppVersion: minAppVersion ?? this.minAppVersion,
     );
   }
 
@@ -356,6 +413,18 @@ class PackManifest {
     if (created != null) json['createdAt'] = created.toIso8601String();
     final updated = updatedAt;
     if (updated != null) json['updatedAt'] = updated.toIso8601String();
+    // Khoá tương thích engine (PLAN-065 §13): chỉ ghi khi có giá trị để
+    // manifest pack nội dung giữ nguyên byte cũ.
+    final platform = this.platform;
+    if (platform != null) json['platform'] = platform;
+    final abi = this.abi;
+    if (abi != null) json['abi'] = abi;
+    final engineVersion = this.engineVersion;
+    if (engineVersion != null) json['engineVersion'] = engineVersion;
+    final apiVersion = this.apiVersion;
+    if (apiVersion != null) json['apiVersion'] = apiVersion;
+    final minAppVersion = this.minAppVersion;
+    if (minAppVersion != null) json['minAppVersion'] = minAppVersion;
     return json;
   }
 
@@ -388,6 +457,11 @@ class PackManifest {
           : null,
       createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? ''),
       updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? ''),
+      platform: json['platform'] as String?,
+      abi: json['abi'] as String?,
+      engineVersion: json['engineVersion'] as String?,
+      apiVersion: (json['apiVersion'] as num?)?.toInt(),
+      minAppVersion: json['minAppVersion'] as String?,
     );
   }
 

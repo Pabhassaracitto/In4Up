@@ -14,6 +14,20 @@ import 'package:in4up_stt/models/stt_result.dart';
 Future<T> withinTest<T>(Future<T> future) =>
     future.timeout(const Duration(seconds: 10));
 
+void videoWidgetTest(
+  String description,
+  Future<void> Function(WidgetTester) body,
+) {
+  testWidgets(description, (tester) async {
+    try {
+      await body(tester);
+    } catch (error, stack) {
+      debugPrint('Error: $error\n$stack');
+      rethrow;
+    }
+  });
+}
+
 class MissingModelSession implements VideoTranscriptionSession {
   bool disposed = false;
   @override
@@ -152,7 +166,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('progress does not block controls and Apply returns cues',
+  videoWidgetTest('progress does not block controls and Apply returns cues',
       (tester) async {
     final session = NonModalFakeSession();
     var plays = 0;
@@ -223,7 +237,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('cancel and a late native success never publish cues',
+  videoWidgetTest('cancel and a late native success never publish cues',
       (tester) async {
     final session = NonModalFakeSession();
     List<SubtitleCue>? returned;
@@ -266,7 +280,7 @@ void main() {
     expect(returned, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('replacement needs explicit confirmation; dismissal cancels', (tester) async {
+  videoWidgetTest('replacement needs explicit confirmation; dismissal cancels', (tester) async {
     bool? decision;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
         TextButton(onPressed: () async { decision = await confirmVideoTranscriptReplacement(context); },
@@ -284,7 +298,7 @@ void main() {
     expect(decision, isTrue);
   });
 
-  testWidgets('missing model offers a working route to model management', (tester) async {
+  videoWidgetTest('missing model offers a working route to model management', (tester) async {
     final session = MissingModelSession();
     var completed = false;
     final video = VideoInfo(id: 'id', title: 'video', filePath: '/video',

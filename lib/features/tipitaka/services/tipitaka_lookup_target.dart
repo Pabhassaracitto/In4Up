@@ -135,18 +135,22 @@ TipitakaTapTarget? tipitakaTapTargetAt(String text, int offset) {
 
   var first = index;
   var last = index;
-  // (a) mở rộng qua chữ/số/dấu tổ hợp liền kề…
-  while (first > 0 && _isWordRune(runes[first - 1])) {
-    first--;
-  }
-  while (last + 1 < runes.length && _isWordRune(runes[last + 1])) {
-    last++;
-  }
-  // …(b) rồi mới nhận dấu nối NẰM GIỮA hai mảnh chữ (`well-known`), lặp lại
-  // vì một từ có thể có nhiều dấu nối.
+  // Mở rộng theo VÒNG: (a) chữ/số/dấu tổ hợp liền kề, (b) dấu nối NẰM GIỮA
+  // hai mảnh chữ (`well-known`). Phải lặp cả hai bước, không chỉ bước (b):
+  // bắt đầu ở `known` trong `well-known`, bước (b) mở sang `l` rồi phải quay
+  // lại bước (a) mới lấy hết `well` — nếu không sẽ ra `l-known` (lỗi đã thấy
+  // trên CI, run 52674334494).
   var grew = true;
   while (grew) {
     grew = false;
+    while (first > 0 && _isWordRune(runes[first - 1])) {
+      first--;
+      grew = true;
+    }
+    while (last + 1 < runes.length && _isWordRune(runes[last + 1])) {
+      last++;
+      grew = true;
+    }
     if (first - 2 >= 0 &&
         _innerJoiners.contains(runes[first - 1]) &&
         _isWordRune(runes[first - 2])) {

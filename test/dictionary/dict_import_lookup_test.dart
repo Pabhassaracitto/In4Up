@@ -642,7 +642,13 @@ void main() {
     final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
     expect(result.entries, hasLength(2));
     expect(result.incomplete, isTrue);
-    expect(result.entries.any((e) => e.text.runes.length == DictBubbleLookup.maxLineRunes), isTrue);
+    // The 480-rune cut may land on a space, which fromEntry trims (479).
+    expect(
+      result.entries.any((e) =>
+          e.text.runes.length >= DictBubbleLookup.maxLineRunes - 1 &&
+          e.text.runes.length <= DictBubbleLookup.maxLineRunes),
+      isTrue,
+    );
   });
 
   group('DictBubbleEntry.fromEntry (pure snapshot rules)', () {

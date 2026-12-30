@@ -238,7 +238,7 @@ Future<void> verifyScreenInvalidatesJob(
   final initial = VideoInfo(
     id: 'screen-video',
     title: 'video',
-    filePath: '/',
+    filePath: 'content://screen-video',
     duration: const Duration(seconds: 10),
     addedAt: DateTime(2026),
   );
@@ -486,7 +486,10 @@ void main() {
       (tester) async {
     await verifyScreenInvalidatesJob(
       tester,
-      (initial) => initial.copyWith(id: 'other-video', filePath: '/other'),
+      (initial) => initial.copyWith(
+        id: 'other-video',
+        filePath: 'content://other-video',
+      ),
     );
   });
 

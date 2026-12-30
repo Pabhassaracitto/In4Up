@@ -326,7 +326,9 @@ kiện; D bác.
 - **Phase 4 — (tuỳ chọn, quyết sau) học UX từ Artefact.** Quick Preview
   kiểu thẻ kính nổi trên app khác (Android overlay — In4Up đã có hạ tầng
   bong bóng dịch màn hình để tái dùng khuôn), widget màn hình chính vẽ
-  từ card thật, LightCraft cho ảnh từ vựng (vocab_image/around-me).
+  từ card thật, LightCraft cho ảnh từ vựng (vocab_image/around-me),
+  **mindmap hai chế độ Map ⇄ Outline** (§14 — owner đã ghi nhận thích
+  cơ chế này; thuần Flutter, không cần engine pack).
   Không thuộc đường critical của engine.
 
 ---
@@ -592,6 +594,58 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
    publish) có chấp nhận không, hay cần kênh riêng?
 3. iOS: chấp nhận Phase 1 vắng Document Engine trên iOS theo §13.2, hay
    yêu cầu đóng gói tĩnh subset từ đầu (chấp nhận IPA nặng hơn)?
+
+---
+
+## 14. Mindmap hai chế độ (Map ⇄ Outline) — học UX Artefact, lõi tri thức của In4Up
+
+> Owner ghi nhận (2026-12-29): khá thích phần mindmap của Artefact, đặc
+> biệt cơ chế hai chế độ. Khảo sát `ui/notes/MindMap.kt` (2.171 dòng)
+> xác nhận cơ chế này gồm ba lớp:
+>
+> 1. **Hai chế độ xem/sửa qua lại (issue #156 của họ):** *Map* — sơ đồ
+>    vẽ trên Canvas, kéo để nhìn, gập/mở nhánh; *Outline* — cùng cây đó
+>    hiện thành chữ thụt lề (2 khoảng trắng/mức), sửa bằng bàn phím
+>    (Enter thêm ý ngang, phím trên bàn phím ảo để thụt/thò mức).
+>    Nguồn dữ liệu hai chiều: outline trong ghi chú (tiêu đề `#`, gạch
+>    đầu dòng, thụt lề) được `parseOutline` đọc thành cây; cây ghi lại
+>    thành `outline()` làm thân ghi chú (tìm kiếm/chia sẻ được), lưu
+>    JSON riêng (`toJson`, có trần `MAX_NODES` chống phình), xuất OPML
+>    2.0, nhập OPML và bản vẽ Excalidraw.
+> 2. **Sáu bố cục một cây:** Balanced (tâm giữa, nhánh hai phía), Logic
+>    (một phía trái→phải), Org (trên→xuống), Tree (cây thụt dòng),
+>    Timeline (ý đầu dọc trục, nhánh trên/dưới), Radial (vòng tròn) —
+>    kèm hướng đọc Auto/LTR/RTL tự suy từ ký tự (quan trọng với
+>    In4Up: tiếng Ả Rập/Hebrew trong 26 locale).
+> 3. **Một bản vẽ, nhiều đầu ra:** cùng một đường vẽ Canvas phục vụ màn
+>    hình, xuất PNG và xuất PDF — không nhân ba code vẽ.
+>
+> **Vì sao đáng đưa vào In4Up, và khác gì bản Artefact:**
+>
+> - Thuần Flutter (`CustomPainter` — `lib/knowledge/visual/` đã có
+>   painter cho hexagram/scatter), **không cần engine pack**, thuộc
+>   Tầng 0 (Core) theo mô hình §13. Không mang code Kotlin sang: bê
+>   *pattern* (cây ⇄ outline hai chiều, gập nhánh, một-code-vẽ) chứ
+>   không bê 2.171 dòng Compose.
+> - Bản Artefact dừng ở "ghi chú dàn ý thành hình". In4Up đi sâu hơn
+>   bằng hạ tầng đã có: nguồn cây tự nhiên là **mục lục PDF**, cấu trúc
+>   **Tipiṭaka** (phẩm/chương/mục), và — đúng như hội đồng "Bản đồ Ý
+>   nghĩa" (PLAN-043 Pha E) đã thiết kế mà chưa code — **mạng khái niệm**
+>   `ConceptNode`/`conceptId` với quan hệ cha–con, màu theo độ thành
+>   thạo (hexagram/EMA sẵn có), mỗi nút mở lại đúng nguồn Evidence.
+>   Tức là: Artefact cho khuôn giao diện hai chế độ; ngữ nghĩa tri thức
+>   là của In4Up.
+> - Đề xuất phạm vi tối thiểu khi làm (Phase 4, sau khi cổng Phase 1 ổn):
+>   nút chuyển Map ⇄ Outline cho (a) text note/dàn ý markdown, (b) cây
+>   mục lục của tài liệu đang đọc; gập/mở nhánh; xuất PNG/OPML. Bố cục
+>   chọn 3 trong 6 của họ cho bản đầu: Balanced, Logic, Tree — hai bố
+>   cục còn lại (Org/Timeline/Radial) thêm khi có nhu cầu thật. Sửa nút
+>   thành thẻ ôn tập (FSRS) theo hướng hội đồng là việc của PLAN-043
+>   Pha E, không gộp vào đây.
+>
+> Chi phí ước lượng (ghi rõ là ước lượng): một widget cây ⇄ outline +
+> 3 bố cục + gập nhánh + xuất PNG ≈ 8–12 ngày công gồm test; OPML/PDF
+> xuất cộng thêm khi cần.
 
 ---
 

@@ -406,6 +406,27 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       ),
                   ],
                 ),
+                // THƯ-52 — chế độ chấm từ giữ nguyên "chạm = chấm độ khó",
+                // nên đường TRA TỪ ở chế độ này nằm ngay trong sheet chấm:
+                // một hành động phụ, không đổi cử chỉ cũ.
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.search),
+                  title: Text(
+                    context.uiText(
+                      selectedLang == 'pi' || selectedLang == 'pli'
+                          ? 'Look up in the Pāḷi dictionary'
+                          : 'Tra từ điển',
+                    ),
+                  ),
+                  subtitle: Text(word),
+                  onTap: () async {
+                    final lookupWord = word;
+                    final lookupLanguage = selectedLang;
+                    Navigator.of(ctx).pop();
+                    await _openWordLookup(lookupWord, lookupLanguage);
+                  },
+                ),
                 if (current != null) ...[
                   const SizedBox(height: 12),
                   TextButton.icon(
@@ -1301,14 +1322,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       );
       if (!mounted || action == null) return;
       if (action == 'lookup') {
-        final word = trimBoundaryPunct(selectedText);
-        if (pali) {
-          await _showDpdWordLookup(word);
-        } else {
-          // Cùng một màn Từ điển của app (ADR-0018) — không gửi nội dung lên
-          // mạng, chỉ tra bộ đã cài; chưa cài bộ nào thì màn đó tự hướng dẫn.
-          openDictionarySelection(context, word, source: 'tipitaka');
-        }
+        await _openWordLookup(selectedText, language);
         return;
       }
       if (action == 'copy') {
@@ -1412,11 +1426,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       if (!mounted || action == null) return;
       switch (action) {
         case TipitakaWordAction.lookup:
-          if (source.kind == TipitakaLookupSource.dpd) {
-            await _showDpdWordLookup(word);
-          } else if (source.kind == TipitakaLookupSource.installedDictionary) {
-            openDictionarySelection(context, word, source: 'tipitaka');
-          }
+          await _openWordLookup(word, language);
           return;
         case TipitakaWordAction.copy:
           await Clipboard.setData(ClipboardData(
@@ -1461,6 +1471,38 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         child: DpdWordLookupSheet(query: query),
       ),
     );
+  }
+
+  /// Tra một từ bằng nguồn ĐÃ CÀI phù hợp ngôn ngữ — một đường duy nhất cho
+  /// mọi lối vào (vùng chọn, chạm một từ, sheet chấm độ khó ở chế độ học).
+  ///
+  /// Không có nguồn thì nói thẳng, KHÔNG mở màn trống và KHÔNG tự tải gì.
+  Future<void> _openWordLookup(String rawWord, String language) async {
+    final word = trimBoundaryPunct(rawWord);
+    if (word.isEmpty || !mounted) return;
+    final source = await _resolveLookupSource(language);
+    if (!mounted) return;
+    switch (source.kind) {
+      case TipitakaLookupSource.dpd:
+        await _showDpdWordLookup(word);
+        return;
+      case TipitakaLookupSource.installedDictionary:
+        // Cùng một màn Từ điển của app (ADR-0018) — chỉ tra bộ đã cài, không
+        // gửi nội dung lên mạng; chưa cài bộ nào thì màn đó tự hướng dẫn.
+        openDictionarySelection(context, word, source: 'tipitaka');
+        return;
+      case TipitakaLookupSource.none:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiText(
+                'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+              ),
+            ),
+          ),
+        );
+        return;
+    }
   }
 
   String _citation(TipitakaSegment segment) {

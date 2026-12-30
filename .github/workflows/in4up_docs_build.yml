@@ -80,6 +80,7 @@ jobs:
             tail -n 250 cargo-test.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^error(\[|:)|^test .* FAILED$|panicked at ' cargo-test.log | head -n 40 | while IFS= read -r l; do echo "::error::$l"; done
           exit $code
 
   android-arm64:
@@ -154,6 +155,7 @@ jobs:
             tail -n 250 cargo-build.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^error(\[|:)|panicked at ' cargo-build.log | head -n 40 | while IFS= read -r l; do echo "::error::$l"; done
           if [ "$code" -ne 0 ]; then exit $code; fi
           set -e
           SO="$GITHUB_WORKSPACE/docs-out/arm64-v8a/libin4up_doc_ffi.so"

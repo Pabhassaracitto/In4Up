@@ -246,8 +246,10 @@ pub extern "C" fn in4up_doc_free_buffer(ptr: *const u8, len: usize) {
         return;
     }
     // SAFETY: ptr/len đến từ write_buffer (Box<[u8]> bị leak cố ý).
-    let slice = std::slice::from_raw_parts_mut(ptr as *mut u8, len);
-    drop(unsafe { Box::from_raw(slice as *mut [u8]) });
+    unsafe {
+        let slice = std::slice::from_raw_parts_mut(ptr as *mut u8, len);
+        drop(Box::from_raw(slice as *mut [u8]));
+    }
 }
 
 #[no_mangle]

@@ -78,7 +78,8 @@ fn read_string(ptr: *const c_char) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
-    CStr::from_ptr(ptr).to_str().ok().map(str::to_owned)
+    // SAFETY: ptr trỏ chuỗi NUL-terminated của bên gọi trong suốt lần gọi.
+    unsafe { CStr::from_ptr(ptr) }.to_str().ok().map(str::to_owned)
 }
 
 /// Ghi một chuỗi sở hữu Rust vào out-param. Bên gọi sở hữu và phải giải phóng

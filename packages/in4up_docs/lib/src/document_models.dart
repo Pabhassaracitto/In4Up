@@ -122,8 +122,8 @@ class DocInfo {
     final rawPages = json['pages'];
     final pages = rawPages is List
         ? rawPages
-            .whereType<Map<String, dynamic>>()
-            .map(DocPageInfo.fromJson)
+            .whereType<Map>()
+            .map((m) => DocPageInfo.fromJson(Map<String, dynamic>.from(m)))
             .toList(growable: false)
         : const <DocPageInfo>[];
     return DocInfo(
@@ -238,7 +238,9 @@ class DocReadingBlock {
 
   factory DocReadingBlock.fromJson(Map<String, dynamic> json) {
     final range = json['range'];
-    final rangeMap = range is Map<String, dynamic> ? range : const {};
+    final rangeMap = range is Map
+        ? Map<String, dynamic>.from(range)
+        : const <String, dynamic>{};
     final glyphs = json['glyphOfChar'];
     return DocReadingBlock(
       text: _stringOf(json['text']),
@@ -274,7 +276,9 @@ class DocSearchHit {
 
   factory DocSearchHit.fromJson(Map<String, dynamic> json) {
     final range = json['range'];
-    final rangeMap = range is Map<String, dynamic> ? range : const {};
+    final rangeMap = range is Map
+        ? Map<String, dynamic>.from(range)
+        : const <String, dynamic>{};
     final rects = json['rects'];
     return DocSearchHit(
       page: _intOf(rangeMap['page']),

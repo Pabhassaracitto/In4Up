@@ -36,6 +36,11 @@ import 'package:in4up/features/tipitaka/services/tipitaka_coverage.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_karaoke.dart';
 import 'package:in4up/features/tipitaka/services/dpd_dictionary_service.dart';
 import 'package:in4up/features/tipitaka/widgets/dpd_word_lookup_sheet.dart';
+import 'package:in4up/features/tipitaka/widgets/tipitaka_selectable_text.dart';
+import 'package:in4up/features/tipitaka/widgets/tipitaka_word_lookup_sheet.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_lookup_target.dart';
+import 'package:in4up/features/dictionary/services/dictionary_service.dart';
+import 'package:in4up/features/dictionary/widgets/dictionary_selection_action.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
 import 'package:in4up/screens/read_mode/services/read_auto_scroll_policy.dart';
@@ -400,6 +405,27 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                         },
                       ),
                   ],
+                ),
+                // THƯ-52 — chế độ chấm từ giữ nguyên "chạm = chấm độ khó",
+                // nên đường TRA TỪ ở chế độ này nằm ngay trong sheet chấm:
+                // một hành động phụ, không đổi cử chỉ cũ.
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.search),
+                  title: Text(
+                    context.uiText(
+                      selectedLang == 'pi' || selectedLang == 'pli'
+                          ? 'Look up in the Pāḷi dictionary'
+                          : 'Tra từ điển',
+                    ),
+                  ),
+                  subtitle: Text(word),
+                  onTap: () async {
+                    final lookupWord = word;
+                    final lookupLanguage = selectedLang;
+                    Navigator.of(ctx).pop();
+                    await _openWordLookup(lookupWord, lookupLanguage);
+                  },
                 ),
                 if (current != null) ...[
                   const SizedBox(height: 12),
@@ -1181,20 +1207,58 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     );
   }
 
-  void _onPaliSelection(TipitakaSegment segment, TextSelection selection) {
+  /// THƯ-52 (TIPI-TAP-WORDLIST-001) — chọn một khoảng ở BẤT KỲ khối chữ nào:
+  /// Pāḷi, bản dịch chính, hay khối English.
+  ///
+  /// Trước đây CHỈ khối Pāḷi được nối selection, nên bôi chọn trong bản dịch
+  /// không làm gì (đúng khoảng thiếu mà thư nêu). `blockText` do chính khối
+  /// chữ gửi lên thay vì dựng lại từ `canonicalPaliText`: khi chú thích dị bản
+  /// hiện nội tuyến, chuỗi dựng lại KHÁC chuỗi đang hiển thị ⇒ offset lệch.
+  void _onTextSelection(
+    TipitakaSegment segment,
+    String language,
+    String blockText,
+    TextSelection selection,
+  ) {
     if (_selectionSheetOpen || selection.isCollapsed) return;
-    final text = cleanTipitakaText(segment.canonicalPaliText);
-    final start = selection.start.clamp(0, text.length).toInt();
-    final end = selection.end.clamp(0, text.length).toInt();
+    final start = selection.start.clamp(0, blockText.length).toInt();
+    final end = selection.end.clamp(0, blockText.length).toInt();
     if (start >= end) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _selectionSheetOpen) return;
-      _showSelectionActions(segment, text.substring(start, end), start, end);
+      _showSelectionActions(
+        segment,
+        language,
+        blockText,
+        blockText.substring(start, end),
+        start,
+        end,
+      );
+    });
+  }
+
+  /// THƯ-52 — CHẠM một từ: cắt đúng từ theo ranh giới Unicode rồi mở sheet
+  /// hành động (tra nguồn phù hợp + lưu Wordlist). Chạm vào khoảng trắng hay
+  /// dấu câu thì im lặng — KHÔNG đoán bừa một từ gần đó.
+  void _onWordTap(
+    TipitakaSegment segment,
+    String language,
+    String blockText,
+    int offset,
+  ) {
+    if (_selectionSheetOpen) return;
+    final target = tipitakaTapTargetAt(blockText, offset);
+    if (target == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _selectionSheetOpen) return;
+      _showWordQuickActions(segment, language, blockText, target);
     });
   }
 
   Future<void> _showSelectionActions(
     TipitakaSegment segment,
+    String language,
+    String blockText,
     String selectedText,
     int startOffset,
     int endOffset,
@@ -1202,6 +1266,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     _selectionSheetOpen = true;
     try {
       final isWord = normalizeDpdQuery(selectedText).isNotEmpty;
+      // THƯ-52 — hành động tra cứu phụ thuộc NGÔN NGỮ của khối đã chọn:
+      // Pāḷi → DPD; bản dịch → bộ từ điển đã cài (dùng chung màn Từ điển của
+      // app, không dựng kho tra cứu thứ hai).
+      final pali = isTipitakaPaliLanguage(language);
       final action = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppSurfaceTone.modal,
@@ -1221,9 +1289,17 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               if (isWord)
                 ListTile(
                   leading: const Icon(Icons.search),
-                  title: Text(context.uiText('Look up in the Pāḷi dictionary')),
-                  subtitle: Text(selectedText),
-                  onTap: () => Navigator.pop(context, 'dpd'),
+                  title: Text(
+                    context.uiText(
+                      pali
+                          ? 'Look up in the Pāḷi dictionary'
+                          : 'Tra từ điển',
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${tipitakaLanguageLabel(language)} · $selectedText',
+                  ),
+                  onTap: () => Navigator.pop(context, 'lookup'),
                 ),
               ListTile(
                 leading: const Icon(Icons.copy),
@@ -1245,8 +1321,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         ),
       );
       if (!mounted || action == null) return;
-      if (action == 'dpd') {
-        await _showDpdWordLookup(trimBoundaryPunct(selectedText));
+      if (action == 'lookup') {
+        await _openWordLookup(selectedText, language);
         return;
       }
       if (action == 'copy') {
@@ -1263,7 +1339,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       if (action == 'rate') {
         // F9 (#23) — cắt ký tự biên (`dhamma,` → `dhamma`) rồi vào sheet
         // chấm chuẩn; `_openWordRatingSheet` tự normalize thành phrase-key.
-        _rateWord(trimBoundaryPunct(selectedText), 'pi');
+        _rateWord(trimBoundaryPunct(selectedText), language);
         return;
       }
       await _saveSelection(
@@ -1271,7 +1347,112 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         selectedText,
         startOffset,
         endOffset,
+        selectionLanguage: language,
+        sourceText: blockText,
       );
+    } finally {
+      _selectionSheetOpen = false;
+    }
+  }
+
+  /// Nguồn tra đã xác định trên máy — KHÔNG tự tải, KHÔNG gọi mạng.
+  Future<_TipitakaLookupResolution> _resolveLookupSource(String language) async {
+    var dpdInstalled = false;
+    var dictionaryName = '';
+    if (isTipitakaPaliLanguage(language)) {
+      try {
+        dpdInstalled = await DpdDictionaryService.instance.isInstalled();
+      } catch (_) {
+        // Thiếu plugin/không đọc được bộ nhớ ⇒ coi như CHƯA cài và nói rõ,
+        // không được giả vờ đã tra ra nghĩa.
+        dpdInstalled = false;
+      }
+    }
+    try {
+      await DictionaryService.instance.ensureInitialized();
+      for (final dict in DictionaryService.instance.enabledDictionaries) {
+        if (tipitakaLanguageMatches(dict.sourceLang, language)) {
+          dictionaryName = dict.name;
+          break;
+        }
+      }
+    } catch (_) {
+      dictionaryName = '';
+    }
+    final kind = tipitakaLookupSourceFor(
+      language,
+      dpdInstalled: dpdInstalled,
+      dictionaryInstalled: dictionaryName.isNotEmpty,
+    );
+    final name = switch (kind) {
+      TipitakaLookupSource.dpd => 'DPD · Digital Pāḷi Dictionary',
+      TipitakaLookupSource.installedDictionary => dictionaryName,
+      TipitakaLookupSource.none => '',
+    };
+    return _TipitakaLookupResolution(kind: kind, name: name);
+  }
+
+  /// THƯ-52 — sheet cho MỘT từ vừa chạm: tra đúng nguồn, rồi lưu Wordlist do
+  /// người dùng chủ động. Không tự lưu, không tự mở mạng.
+  Future<void> _showWordQuickActions(
+    TipitakaSegment segment,
+    String language,
+    String blockText,
+    TipitakaTapTarget target,
+  ) async {
+    final word = trimBoundaryPunct(target.word);
+    if (word.isEmpty) return;
+    _selectionSheetOpen = true;
+    try {
+      final source = await _resolveLookupSource(language);
+      if (!mounted) return;
+      final action = await showAppGlassModalSheet<TipitakaWordAction>(
+        // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+        backgroundColor: AppSurfaceTone.modal,
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => TipitakaWordLookupSheet(
+          word: word,
+          languageLabel: tipitakaLanguageLabel(language),
+          citation: _citation(segment),
+          source: source.kind,
+          sourceName: source.name,
+          isWholeCluster: target.isWholeCluster,
+          showRating: _appearance.wordDifficultyEnabled,
+          onAction: (value) => Navigator.of(sheetContext).pop(value),
+        ),
+      );
+      if (!mounted || action == null) return;
+      switch (action) {
+        case TipitakaWordAction.lookup:
+          await _openWordLookup(word, language);
+          return;
+        case TipitakaWordAction.copy:
+          await Clipboard.setData(ClipboardData(
+            text: '$word\n— ${_citation(segment)} (In4Up Tipiṭaka)',
+          ));
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Đã sao chép lựa chọn.'))),
+          );
+          return;
+        case TipitakaWordAction.rate:
+          _rateWord(word, language);
+          return;
+        case TipitakaWordAction.save:
+          await _saveSelection(
+            segment,
+            word,
+            target.start,
+            target.end,
+            selectionLanguage: language,
+            sourceText: blockText,
+          );
+          return;
+        case TipitakaWordAction.dismiss:
+          return;
+      }
     } finally {
       _selectionSheetOpen = false;
     }
@@ -1290,6 +1471,38 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         child: DpdWordLookupSheet(query: query),
       ),
     );
+  }
+
+  /// Tra một từ bằng nguồn ĐÃ CÀI phù hợp ngôn ngữ — một đường duy nhất cho
+  /// mọi lối vào (vùng chọn, chạm một từ, sheet chấm độ khó ở chế độ học).
+  ///
+  /// Không có nguồn thì nói thẳng, KHÔNG mở màn trống và KHÔNG tự tải gì.
+  Future<void> _openWordLookup(String rawWord, String language) async {
+    final word = trimBoundaryPunct(rawWord);
+    if (word.isEmpty || !mounted) return;
+    final source = await _resolveLookupSource(language);
+    if (!mounted) return;
+    switch (source.kind) {
+      case TipitakaLookupSource.dpd:
+        await _showDpdWordLookup(word);
+        return;
+      case TipitakaLookupSource.installedDictionary:
+        // Cùng một màn Từ điển của app (ADR-0018) — chỉ tra bộ đã cài, không
+        // gửi nội dung lên mạng; chưa cài bộ nào thì màn đó tự hướng dẫn.
+        openDictionarySelection(context, word, source: 'tipitaka');
+        return;
+      case TipitakaLookupSource.none:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiText(
+                'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+              ),
+            ),
+          ),
+        );
+        return;
+    }
   }
 
   String _citation(TipitakaSegment segment) {
@@ -1402,12 +1615,18 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   Future<void> _saveWholeSegment(TipitakaSegment segment) async {
     final text = _segmentStudyText(segment);
     if (text.isEmpty) return;
+    // THƯ-52 — đoạn được lưu có thể là Pāḷi hoặc bản dịch (sách chỉ có bản
+    // dịch): ghi đúng ngôn ngữ thay vì mặc định `pi`.
+    final pali = cleanTipitakaText(segment.canonicalPaliText);
     await _saveSelection(
       segment,
       text,
       0,
       text.length,
       forceType: VocabularyType.paragraph,
+      selectionLanguage:
+          pali.isNotEmpty ? 'pi' : (segment.firstTranslation?.key ?? 'pi'),
+      sourceText: text,
     );
   }
 
@@ -1432,6 +1651,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         translationLanguage: language == 'pi'
             ? _segmentTranslationLanguage(segment)
             : language,
+        selectionLanguage: language,
       );
       if (!mounted) return;
       context.read<MascotController>().beginSession(MascotContextData(
@@ -1545,6 +1765,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     int startOffset,
     int endOffset, {
     VocabularyType? forceType,
+
+    /// Ngôn ngữ của khối chữ đã chọn (THƯ-52) — `pi` cho Pāḷi, mã bản dịch
+    /// cho khối bản dịch. Thiếu tham số này thì từ tiếng Việt chọn trong bản
+    /// dịch bị lưu thành từ Pāḷi.
+    String selectionLanguage = 'pi',
+
+    /// Toàn văn khối chứa từ — ngữ cảnh lưu xuống Wordlist.
+    String sourceText = '',
   }) async {
     try {
       final index = _segments.indexWhere((item) => item.id == segment.id);
@@ -1564,6 +1792,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         contextBefore: before,
         contextAfter: after,
         forceType: forceType,
+        selectionLanguage: selectionLanguage,
+        sourceText: sourceText,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1571,7 +1801,15 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           content: Text(
             result.wasExisting
                 ? context.uiText('Đã thêm ngữ cảnh Tipiṭaka vào từ đã có.')
-                : context.uiText('Đã lưu vào Worklist.'),
+                // THƯ-52 — nói rõ ĐÃ lưu TỪ NÀO và ở ngôn ngữ nào, để người
+                // dùng tìm lại được đúng thứ mình vừa chọn.
+                : context
+                    .uiText('Đã lưu “{value0}” vào Worklist.')
+                    .replaceAll(
+                      '{value0}',
+                      '${result.selectedText} · '
+                          '${tipitakaLanguageLabel(result.language)}',
+                    ),
           ),
         ),
       );
@@ -2390,7 +2628,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         onShareSegment: _shareSegment,
         onSpeakSegment: (value) =>
             _toggleSegmentTts(value, _loadedOffset + segmentIndex),
-        onPaliSelection: _onPaliSelection,
+        onTextSelection: _onTextSelection,
+        onWordTap: _onWordTap,
         onSaveSegment: _saveWholeSegment,
         onLearnSegment: _learnWholeSegment,
         onConsultSegment: _consultSegment,
@@ -2647,8 +2886,13 @@ class _SectionBlock extends StatelessWidget {
   final Future<void> Function(TipitakaSegment segment)? onEditHighlight;
   final Future<void> Function(TipitakaSegment segment)? onShareSegment;
   final Future<void> Function(TipitakaSegment segment)? onSpeakSegment;
-  final void Function(TipitakaSegment segment, TextSelection selection)?
-      onPaliSelection;
+  /// THƯ-52 — chọn một khoảng ở khối chữ nào (kèm ngôn ngữ + toàn văn khối).
+  final void Function(TipitakaSegment segment, String language, String blockText,
+      TextSelection selection)? onTextSelection;
+
+  /// THƯ-52 — chạm một từ (offset UTF-16 trong khối chữ).
+  final void Function(TipitakaSegment segment, String language, String blockText,
+      int offset)? onWordTap;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
   final Future<void> Function(TipitakaSegment segment)? onConsultSegment;
@@ -2683,7 +2927,8 @@ class _SectionBlock extends StatelessWidget {
     this.onEditHighlight,
     this.onShareSegment,
     this.onSpeakSegment,
-    this.onPaliSelection,
+    this.onTextSelection,
+    this.onWordTap,
     this.onSaveSegment,
     this.onLearnSegment,
     this.onConsultSegment,
@@ -2855,9 +3100,13 @@ class _SectionBlock extends StatelessWidget {
               onPhraseTap: tapFor('pi'),
               onPhraseCancel: cancelFor('pi'),
               onPhraseConfirm: confirmFor('pi', paliText),
-              onSelectionChanged: onPaliSelection == null
+              onSelectionChanged: onTextSelection == null
                   ? null
-                  : (selection) => onPaliSelection!(segment, selection),
+                  : (selection) =>
+                      onTextSelection!(segment, 'pi', paliText, selection),
+              onWordTap: onWordTap == null
+                  ? null
+                  : (offset) => onWordTap!(segment, 'pi', paliText, offset),
             ),
           ],
           // TPI-LEARN-002 F8 — wordStore cho MỌI khối (bản dịch/EN như Pāli):
@@ -2883,6 +3132,14 @@ class _SectionBlock extends StatelessWidget {
               onPhraseTap: tapFor(transLang),
               onPhraseCancel: cancelFor(transLang),
               onPhraseConfirm: confirmFor(transLang, translation.text),
+              onSelectionChanged: onTextSelection == null
+                  ? null
+                  : (selection) => onTextSelection!(
+                      segment, transLang, translation.text, selection),
+              onWordTap: onWordTap == null
+                  ? null
+                  : (offset) =>
+                      onWordTap!(segment, transLang, translation.text, offset),
             ),
           ],
           if (showEnglishBlock) ...[
@@ -2905,6 +3162,13 @@ class _SectionBlock extends StatelessWidget {
               onPhraseTap: tapFor('en'),
               onPhraseCancel: cancelFor('en'),
               onPhraseConfirm: confirmFor('en', englishText),
+              onSelectionChanged: onTextSelection == null
+                  ? null
+                  : (selection) =>
+                      onTextSelection!(segment, 'en', englishText, selection),
+              onWordTap: onWordTap == null
+                  ? null
+                  : (offset) => onWordTap!(segment, 'en', englishText, offset),
             ),
           ],
           if (!hasVisibleText)
@@ -3539,6 +3803,11 @@ class _TextBlock extends StatelessWidget {
   final Color color;
   final bool tinted;
   final ValueChanged<TextSelection>? onSelectionChanged;
+
+  /// THƯ-52 — chạm một điểm trong khối chữ (offset UTF-16). Chỉ dùng ở chế độ
+  /// đọc thường: chế độ chấm từ đã có nghĩa riêng cho cú chạm (F7) nên KHÔNG
+  /// bị chiếm dụng.
+  final ValueChanged<int>? onWordTap;
   final TipitakaWordDifficultyStore? wordStore;
   final bool fadeKnownWords;
 
@@ -3563,6 +3832,7 @@ class _TextBlock extends StatelessWidget {
     this.verse = false,
     this.tinted = false,
     this.onSelectionChanged,
+    this.onWordTap,
     this.wordStore,
     this.fadeKnownWords = false,
     this.karaoke,
@@ -3665,11 +3935,10 @@ class _TextBlock extends StatelessWidget {
               karaoke: activeKaraoke,
             )
           else
-            SelectableText(
-              text,
-              onSelectionChanged: onSelectionChanged == null
-                  ? null
-                  : (selection, _) => onSelectionChanged!(selection),
+            TipitakaSelectableText(
+              text: text,
+              onRangeSelected: onSelectionChanged,
+              onWordTap: onWordTap,
               style: TextStyle(
                 color: color,
                 fontSize: fontSize,
@@ -3835,6 +4104,17 @@ class _ReaderLoadingSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// THƯ-52 — nguồn tra đã xác định trên máy cho một khối chữ.
+///
+/// `name` là thứ hiện cho người dùng thấy mình đang tra ở đâu (`DPD`,
+/// tên bộ từ điển đã cài) — rỗng khi chưa có nguồn nào.
+class _TipitakaLookupResolution {
+  const _TipitakaLookupResolution({required this.kind, required this.name});
+
+  final TipitakaLookupSource kind;
+  final String name;
 }
 
 /// TPI-LEARN-002 F9 (#23) — vùng token đang chọn để đánh giá CỤM nhiều từ:

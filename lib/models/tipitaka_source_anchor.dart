@@ -19,6 +19,12 @@ class TipitakaSourceAnchor {
   final String sourceTable;
   final String sourceRowKey;
 
+  /// Ngôn ngữ của CHÍNH đoạn được chọn (`pi` cho Pāḷi, `vi`/`en`/`my`… cho
+  /// bản dịch). THƯ-52: cùng một đoạn có thể chọn từ ở khối Pāḷi và ở khối bản
+  /// dịch với offset trùng nhau — thiếu ngôn ngữ thì hai neo ghi đè nhau và
+  /// ngữ cảnh đã lưu biến thành "từ Pāḷi" trong khi người dùng chọn chữ Việt.
+  final String language;
+
   const TipitakaSourceAnchor({
     this.sourceType = 'tipitaka',
     required this.sourceDatabaseId,
@@ -32,13 +38,25 @@ class TipitakaSourceAnchor {
     required this.selectedText,
     this.sourceTable = '',
     this.sourceRowKey = '',
+    this.language = 'pi',
   });
 
   bool get isRangeValid =>
       startOffset >= 0 && endOffset >= startOffset && selectedText.isNotEmpty;
 
-  String get stableKey =>
-      '$sourceType:$bookId:$segmentId:$startOffset:$endOffset';
+  /// Khoá ổn định của neo nguồn.
+  ///
+  /// Pāḷi giữ ĐÚNG dạng cũ (`tipitaka:book:segment:start:end`) để dữ liệu đã
+  /// lưu trên máy người dùng không sinh neo trùng sau khi cập nhật app; ngôn
+  /// ngữ khác được nối thêm đuôi nên không bao giờ đè lên neo Pāḷi cùng offset.
+  String get stableKey {
+    final base = '$sourceType:$bookId:$segmentId:$startOffset:$endOffset';
+    final normalized = language.trim().toLowerCase().replaceAll('_', '-');
+    if (normalized.isEmpty || normalized == 'pi' || normalized == 'pli') {
+      return base;
+    }
+    return '$base:$normalized';
+  }
 
   TipitakaSourceAnchor copyWith({
     String? sourceDatabaseId,
@@ -52,6 +70,7 @@ class TipitakaSourceAnchor {
     String? selectedText,
     String? sourceTable,
     String? sourceRowKey,
+    String? language,
   }) {
     return TipitakaSourceAnchor(
       sourceType: sourceType,
@@ -66,6 +85,7 @@ class TipitakaSourceAnchor {
       selectedText: selectedText ?? this.selectedText,
       sourceTable: sourceTable ?? this.sourceTable,
       sourceRowKey: sourceRowKey ?? this.sourceRowKey,
+      language: language ?? this.language,
     );
   }
 
@@ -82,6 +102,7 @@ class TipitakaSourceAnchor {
         'selectedText': selectedText,
         'sourceTable': sourceTable,
         'sourceRowKey': sourceRowKey,
+        'language': language,
       };
 
   factory TipitakaSourceAnchor.fromJson(Map<String, dynamic> json) {
@@ -98,6 +119,8 @@ class TipitakaSourceAnchor {
       selectedText: json['selectedText'] as String? ?? '',
       sourceTable: json['sourceTable'] as String? ?? '',
       sourceRowKey: json['sourceRowKey'] as String? ?? '',
+      // Dữ liệu cũ chưa có trường này: mặc định `pi` để khoá ổn định không đổi.
+      language: json['language'] as String? ?? 'pi',
     );
   }
 
@@ -121,6 +144,11 @@ class TipitakaContextSnapshot {
   final int? paragraphNo;
   final DateTime capturedAt;
 
+  /// Ngôn ngữ của đoạn được chọn khi lưu (THƯ-52): chọn một từ Pāḷi và chọn
+  /// một từ trong bản dịch của CÙNG đoạn là hai ngữ cảnh khác nhau, không
+  /// được gộp làm một.
+  final String selectionLanguage;
+
   const TipitakaContextSnapshot({
     required this.paliText,
     this.translationText = '',
@@ -129,6 +157,7 @@ class TipitakaContextSnapshot {
     this.contextAfter = '',
     this.translationVersion = '',
     this.paragraphNo,
+    this.selectionLanguage = 'pi',
     required this.capturedAt,
   });
 
@@ -140,6 +169,7 @@ class TipitakaContextSnapshot {
         'contextAfter': contextAfter,
         'translationVersion': translationVersion,
         'paragraphNo': paragraphNo,
+        'selectionLanguage': selectionLanguage,
         'capturedAt': capturedAt.toIso8601String(),
       };
 
@@ -152,6 +182,7 @@ class TipitakaContextSnapshot {
       contextAfter: json['contextAfter'] as String? ?? '',
       translationVersion: json['translationVersion'] as String? ?? '',
       paragraphNo: (json['paragraphNo'] as num?)?.toInt(),
+      selectionLanguage: json['selectionLanguage'] as String? ?? 'pi',
       capturedAt: json['capturedAt'] == null
           ? DateTime.now()
           : DateTime.tryParse(json['capturedAt'] as String) ?? DateTime.now(),

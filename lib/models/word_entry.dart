@@ -549,9 +549,14 @@ class WordEntry {
     } else {
       tipitakaAnchors.add(anchor);
     }
+    // THƯ-52: ngữ cảnh gộp theo (đoạn + NGÔN NGỮ của đoạn chọn). Chọn từ ở
+    // khối Pāḷi rồi chọn từ ở khối bản dịch của cùng đoạn là hai ngữ cảnh
+    // thật khác nhau; gộp chúng lại là mất ngữ cảnh đã lưu.
     final contextIndex = tipitakaContexts.indexWhere(
-      (item) => item.paliText == snapshot.paliText &&
-          item.paragraphNo == snapshot.paragraphNo,
+      (item) =>
+          item.paliText == snapshot.paliText &&
+          item.paragraphNo == snapshot.paragraphNo &&
+          item.selectionLanguage == snapshot.selectionLanguage,
     );
     if (contextIndex >= 0) {
       tipitakaContexts[contextIndex] = snapshot;

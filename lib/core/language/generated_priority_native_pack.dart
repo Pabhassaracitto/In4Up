@@ -4386,6 +4386,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'ยังไม่มีคำศัพท์ให้ประเมิน',
     'ja': '評価する語彙がありません',
   },
+  'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.': {
+    'en': 'No dictionary for this language is installed on this device. You can still save the word to your Worklist.',
+    'zh': '本机未安装此语言的词典。你仍然可以把单词保存到 Worklist。',
+    'zh_TW': '本機未安裝此語言的詞典。你仍然可以把單字儲存到 Worklist。',
+    'hi': 'इस भाषा के लिए इस डिवाइस पर कोई शब्दकोश स्थापित नहीं है। आप फिर भी शब्द को Worklist में सहेज सकते हैं।',
+    'si': 'මෙම භාෂාව සඳහා මෙම උපාංගයේ ශබ්දකෝෂයක් ස්ථාපිත නැත. ඔබට තවමත් වචනය Worklist වෙත සුරකින්න පුළුවන්.',
+    'my': 'ဤဘာသာစကားအတွက် ဤစက်ပစ္စည်းတွင် အဘိဓာန် ထည့်သွင်းမထားပါ။ စကားလုံးကို Worklist သို့ သိမ်းနိုင်ပါသည်။',
+    'th': 'ยังไม่ได้ติดตั้งพจนานุกรมสำหรับภาษานี้บนเครื่องนี้ คุณยังบันทึกคำลง Worklist ได้',
+    'ja': 'この言語の辞書はこの端末にインストールされていません。それでも単語を Worklist に保存できます。',
+  },
   'Chưa có từ điển nào': {
     'en': 'No dictionaries yet',
     'zh': '还没有词典',
@@ -45415,6 +45425,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'ပုံများကို သိမ်းပြီးပါပြီ။ ဖတ်ရှုရန် စာသား မရှိသေးပါ။',
     'th': 'บันทึกรูปแล้ว ยังไม่มีข้อความให้โหลดเข้าอ่าน',
     'ja': '画像を保存しました。読み込み用のテキストはまだありません。',
+  },
+  'Đã lưu “{value0}” vào Worklist.': {
+    'en': 'Saved “{value0}” to your Worklist.',
+    'zh': '已把“{value0}”保存到 Worklist。',
+    'zh_TW': '已把「{value0}」儲存到 Worklist。',
+    'hi': '“{value0}” को Worklist में सहेजा गया।',
+    'si': '“{value0}” Worklist වෙත සුරකින ලදි.',
+    'my': '“{value0}” ကို Worklist သို့ သိမ်းပြီးပါပြီ။',
+    'th': 'บันทึก “{value0}” ลง Worklist แล้ว',
+    'ja': '「{value0}」を Worklist に保存しました。',
   },
   'Đã lưu: {value0}': {
     'en': 'Saved: {value0}',

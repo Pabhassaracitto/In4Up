@@ -44,6 +44,9 @@ class TipitakaLearnByHeartService {
       translationLanguage: translationLanguage,
       contextBefore: contextBefore,
       contextAfter: contextAfter,
+      // THƯ-52 — đoạn học có thể là Pāḷi hoặc bản dịch; neo nguồn phải mang
+      // đúng ngôn ngữ để không đè lên neo Pāḷi cùng offset.
+      selectionLanguage: language,
     );
     // Initial storage load must finish before deduplication.
     await provider.loadData();

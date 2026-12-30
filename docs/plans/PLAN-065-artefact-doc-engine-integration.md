@@ -5,6 +5,10 @@
 > ôn Anki ngay trên nút (§14, Phase 4b). Đợt thi công đầu ngay sau duyệt:
 > Phase A nhập XFDF, mindmap cơ bản hai chế độ, workflow spike engine —
 > cả ba đã vào code và CI đã xanh (App Analyze + spike engine + các lane hồi quy), còn chờ QA máy thật (chi tiết tiến độ ở §10.1).
+> Đợt hai (2026-12-30, owner duyệt "thực hiện như khuyến nghị"): S1 vendor
+> engine dạng submodule + S3 shim C-ABI `in4up-doc-ffi` và package
+> `in4up_docs`, kèm đường **nhập gói engine từ file cục bộ** ngang hàng với
+> tải từ mạng (§13.7 điểm 4). Còn lại: corpus S4, audit toạ độ S6, quyết iOS.
 > ADR chính thức (đề xuất ADR-0103) viết sau khi spike Phase 0 qua cổng.
 > Nguồn: owner — *«hãy xem dự án github artefact và suy xét xem chúng ta có
 > thể tận dụng gì để tích hợp vô in4up và nó sẽ trở nên ra sao»*.
@@ -441,8 +445,11 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 | Phase A — nhập XFDF (một phần) | ✅ code + CI xanh, chờ QA máy | `pdf_xfdf_import.dart` (parser thuần) + `pickAndReadXfdf` trong `pdf_export_service.dart` + nút ở `pdf_export_row.dart`; test `pdf_xfdf_import_test.dart` (kể cả vòng tròn xuất→nhập và luật y-up) chạy qua workflow `plan065_tests.yml`. Phần "mở bằng app ngoài" (intent sang Artefact) chưa làm — chờ Phase 1 có Document Engine thì làm cùng lúc, tránh hai đường mở file |
 | Mindmap cơ bản hai chế độ (§14) | ✅ code + CI xanh, chờ QA máy | `lib/features/mindmap/` (model/outline/layout/màn hình) + điểm mở từ menu tuỳ chọn tài liệu trong `library_screen.dart`; test `test/mindmap/` qua cùng workflow `plan065_tests.yml` |
 | Spike S2/S5 qua CI | ✅ ĐÃ CHẠY XANH lần đầu (2026-12-30) | Run `52663011345` (14m01s): host `cargo test -p artefact-mobile` xanh (13m22s) + build `libartefact.so` arm64-v8a xanh (11m13s), ghim rev `da4a929…`. Artifact bản đã strip = **36,8 MB**; bộ ba số thô/strip/gzip đầy đủ nằm ở job summary của run. Sandbox phát triển không tải được artifact/log qua blob storage (giới hạn mạng đã biết) nên số gzip chính xác đọc ở summary trên web |
-| S1 vendor engine, S3 shim C-ABI, S4 corpus, S6 audit toạ độ | ⏳ sau khi spike xanh | Chưa làm — chờ số đo S5 và quyết iOS (§13.7) |
-| i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này |
+| S1 vendor engine | ✅ code xong (chờ CI các lane liên quan) | Submodule `third_party/artefact` ghim rev `da4a929…` đúng khuôn sea-g2p/llama.cpp; `third_party/ARTEFACT_VENDOR.md` ghi patch-log (chưa có patch) + cảnh báo model CC-BY-SA phải loại trước khi phát hành gói; màn hình Document Engine có mục "Mã nguồn mở" (showLicensePage + đăng ký giấy phép Artefact) |
+| S3 shim C-ABI + package `in4up_docs` | ✅ code xong, chờ CI build lần đầu | Crate `packages/in4up_docs/rust` (`in4up-doc-ffi`, C ABI thuần không UniFFI: copy-buffer cho RGBA, chuỗi JSON tự do bằng hàm free, catch_unwind) nối `MobileSession` trực tiếp; package Dart `packages/in4up_docs` có loader theo đường dẫn tuyệt đối + `DocumentSession` với cổng whitelist hai lớp cho 155 công cụ (48 chỉ-đọc đã duyệt ∧ cờ runtime). Workflow mới `.github/workflows/in4up_docs_build.yml` (host test + Android arm64 + đo dung lượng — payload mẫu của gói Tier 2) |
+| Nhập gói engine từ cục bộ (owner chốt 2026-12-30) | ✅ code xong, chờ CI | `PackType.nativeEngine` (append-only, JSON additive) + `EnginePackInstaller` (verify bằng PackFile.verify: zip-slip/payload sha256, khoá platform/ABI/api, cài atomic vào `extension_packs/doc_engine/<ver>/<abi>/`) — cùng đích đến với đường tải mạng §13. UI nhập/gỡ ở màn hình Document Engine (nút trên thanh app của Home); `DocumentEngineGate` nuốt mọi hụt thành vắng mặt im lặng |
+| S4 corpus, S6 audit toạ độ | ⏳ sau S3 | Chưa làm — chờ shim build xanh trên CI rồi đối chiếu corpus + chốt lớp chuyển đổi toạ độ, sau đó mới quyết iOS (§13.7 điểm 3) |
+| i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này. Đợt S1/S3 đăng ký thêm 33 chuỗi cùng cơ chế chèn tay (khớp nguyên văn literal từ nguồn; overrides 4715 khóa, catalog 4633 mục) |
 
 ---
 
@@ -605,6 +612,11 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
 2. ✅ **Đồng ý** nguồn pack là GitHub Release kèm SHA256SUMS như hiện nay.
 3. ⏳ iOS: quyết sau spike S6 (Phase 1 vắng Document Engine trên iOS theo
    §13.2, hay đóng gói tĩnh subset) — điểm duy nhất còn mở trong ba điểm.
+4. ✅ **Bổ sung 2026-12-30**: nhập gói từ **file cục bộ** là đường chính thức
+   ngang hàng tải từ mạng — người dùng tải `.i4upack` về máy bằng bất kỳ
+   kênh nào rồi nhập trong app (verify sha256 + khoá nền tảng trước khi
+   cài, cùng thư mục đích `extension_packs/doc_engine/`). Tải từ mạng trong
+   app đấu vào cùng installer khi có bản phát hành.
 
 ---
 

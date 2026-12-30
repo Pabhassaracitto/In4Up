@@ -12,6 +12,24 @@ Cho người dùng tiếp tục xem/điều khiển video trong khi nhận diệ
 ## Nghiệm thu
 Test production: phát/tạm dừng/seek khi STT chậm, đóng/mở tiến độ, lỗi/model thiếu, hủy từng giai đoạn, bấm hai lần, đổi/đóng video, kết quả về muộn, bảo vệ phụ đề; không cập nhật widget đã dispose hoặc leak worker/temp. Kiểm i18n, chữ lớn, accessibility. Test chạy thật CI; Android thật đo đáp ứng, giật khung hình, RAM/pin và nền, chưa đo ghi chưa kiểm.
 
+## Bổ sung tiêu chí đạt — hiện chữ dần và thí điểm điều phối
+
+- Mobile: dùng partial theo chunk thực có của engine hiện tại nếu khả dụng;
+  preview hiện từng đoạn theo timestamp nguồn, đúng video/job/revision. Desktop
+  nếu chưa có partial thì báo trung thực rằng kết quả hiện sau khi xử lý xong;
+  không giả streaming, không tự thay engine hoặc tải model.
+- Preview chỉ tạm trong bộ nhớ, không ghi đè phụ đề cũ. Chỉ áp khi người dùng
+  chọn và xác minh lại video/job/revision cùng phiên bản phụ đề ngay trước áp;
+  hủy, lỗi, đổi video hay callback cũ không được áp sai hoặc làm mất dữ liệu.
+- Test production và widget chứng minh từng đoạn/timestamps, play/pause/seek,
+  cancel/đổi video/callback trễ, thay phụ đề giữa lúc chạy, Apply và cleanup;
+  CI đúng SHA. Ghi rõ phần engine/platform/test nào chưa kiểm, không lấy mock
+  hay tiến độ giả làm bằng chứng partial thật.
+- Agent đã nhận tiếp tục PR #405, tự test và đọc/sửa lỗi trong ngân sách thí
+  điểm tại MAILBOX; báo SHA, lệnh/run, kết quả và chưa kiểm trên PR. HUB rà
+  độc lập và kiểm cây hợp. QA Android thực tế (độ trễ, khung hình, RAM và nền)
+  gom vào beta tổng hợp; không yêu cầu Owner thử riêng nhánh.
+
 ## Điều phối
 Đọc AGENTS.md, kiểm KANBAN/MAILBOX, PR mở và lịch sử chống trùng; lấy HUB mới. Một thư một việc, phối hợp PR chạm file, không tự mở rộng. Không sửa README/KANBAN/MAILBOX/workflow hoặc version; nếu cần cổng CI, báo HUB kèm tên test. Không force-push, tự merge hay release. Nêu SHA, run/test thực chạy và chưa chạy; mock/source-scan không thay QA Android. Làm nhỏ, an toàn và chuẩn bị beta theo quyết định HUB.
 

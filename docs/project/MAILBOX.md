@@ -15,6 +15,38 @@
 > Trạng thái thư do **CỔNG ghi** (có thể trễ) — **chứng nhận thật sự của việc
 > đã nhận là dòng `AGENT-SYNC.md` + commit đầu mang tiền tố mã việc**.
 
+## Thí điểm vòng agent–HUB: THƯ-47 / PR #405
+
+Thí điểm dùng chính thư, PR và CI hiện có; **không lập bảng trạng thái mới**,
+không giao trùng và không tự mở thêm session. Nếu mục cũ bên dưới mâu thuẫn,
+quy tắc thí điểm này ưu tiên cho THƯ-47:
+
+1. Agent đã nhận việc đọc tiêu chí trong THƯ-47 và phản hồi HUB trên PR #405.
+   Tự chạy test phù hợp, đọc lỗi và sửa trong ngân sách tối đa **hai vòng sửa
+   sau lần test đầu** cho mỗi lượt phản hồi; dừng sớm nếu vướng an toàn hoặc
+   không có công cụ. Không reset/force-push, không bỏ cổng để làm xanh.
+2. Ngay trên PR báo SHA cuối, lệnh/test và run/step CI thực chạy, kết quả,
+   việc chưa kiểm, rủi ro và blocker; ghi rõ test không chạy/queued/skipped.
+   Nếu CI đỏ hoặc HUB yêu cầu sửa, được tiếp tục push sửa trên PR hiện có;
+   không coi câu “CI xanh thì dừng push” bên dưới là cấm sửa phản hồi HUB.
+3. HUB kiểm độc lập code, test, CI đúng SHA và cây hợp; tự xử các file cổng
+   thuộc HUB, phản hồi cụ thể hoặc nghiệm thu. Agent tự báo pass không thay
+   thế review. Không cần Owner QA riêng nhánh; các ca máy thật được ghi lại để
+   QA một lượt trên beta tổng hợp. Lỗi beta phải sửa và xác minh trước stable.
+4. Chỉ trình Owner khi cần quyết định sản phẩm, có rủi ro dữ liệu/quyền riêng
+   tư, cần thiết bị không sẵn có, hoặc đã thử mà vẫn mắc blocker. Việc kiểm
+   máy được gom beta thay vì yêu cầu Owner thử rời rạc từng agent.
+5. Chống trùng vẫn theo ba lớp bên dưới; nếu PR đang tồn tại thì tiếp tục PR
+   đó. Các bước thủ công không phải khóa nguyên tử khi nhiều session đồng thời:
+   nếu nghi tranh chấp, dừng nhận việc và báo HUB xử lý, không chạy song song.
+
+**Giới hạn:** đây là quy trình thí điểm thủ công, không phải bộ điều phối chạy
+nền. File, hook hay watcher không tự đảm bảo Arena mở/kích hoạt agent; chưa
+kiểm có API/sự kiện Arena phù hợp. Chưa bật watcher, chưa cấp ngân sách tự
+động, chưa có cơ chế khóa nguyên tử hay tự vượt cổng. Đánh giá sau khi PR #405
+hoàn tất một vòng agent báo → HUB rà/phản hồi → agent xử lý → HUB kiểm lại,
+rồi mới quyết định có mở rộng hoặc khảo sát bộ điều phối hay không.
+
 ## Quy trình 7 bước — NHẬN LIÊN TỤC (một session làm nhiều việc)
 
 1. **ĐỌC HÒM THƯ:** chọn thư 📬 CHỜ NHẬN **cổ nhất** còn trống (hoặc thư

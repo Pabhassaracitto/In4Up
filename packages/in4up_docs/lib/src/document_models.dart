@@ -28,7 +28,8 @@ String? _nullableStringOf(Object? value) => value is String ? value : null;
 int? _nullableIntOf(Object? value) => value is num ? value.toInt() : null;
 
 /// Kích thước trang như viewer trình bày (point, sau /Rotate — quy ước của
-/// engine; chuyển về rect y-up của In4Up là việc ở tầng trên, S6).
+/// engine). Quy đổi rect hiển thị về không gian lưu y-up của In4Up đi qua
+/// `engineDisplayRectToStored` trong doc_coordinates.dart (S6).
 class DocPageInfo {
   const DocPageInfo({
     required this.width,

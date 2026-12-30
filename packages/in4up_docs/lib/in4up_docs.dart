@@ -6,6 +6,7 @@
 /// app. Package này thuần FFI + model, không dart:io, không Flutter widget.
 library;
 
+export 'src/doc_coordinates.dart';
 export 'src/doc_engine_error.dart';
 export 'src/document_engine.dart';
 export 'src/document_models.dart';

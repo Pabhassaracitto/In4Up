@@ -186,27 +186,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void didUpdateWidget(covariant VideoPlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final oldSources = oldWidget.video.effectiveSourceUris;
+    final newSources = widget.video.effectiveSourceUris;
+    final sourcesChanged = oldSources.length != newSources.length ||
+        oldSources.entries.any((entry) => newSources[entry.key] != entry.value);
     final playbackChanged = oldWidget.video.id != widget.video.id ||
         oldWidget.video.filePath != widget.video.filePath ||
         oldWidget.video.sizeBytes != widget.video.sizeBytes ||
-        oldWidget.video.dateModified != widget.video.dateModified;
+        oldWidget.video.dateModified != widget.video.dateModified ||
+        sourcesChanged;
     final subtitleChanged = oldWidget.video.subtitlePath !=
         widget.video.subtitlePath;
     if (!playbackChanged && !subtitleChanged) return;
 
-    _videoRevision++;
-    _lifecycleRevision++;
     _subtitleRevision++;
     _transcriptVideo = widget.video;
-    _activeSource = null;
     _transcriptionStartGeneration++;
     _transcriptSaveGeneration++;
     _transcriptionStarting = false;
     _transcriptSaveInProgress = false;
-    _saveTimer?.cancel();
-    _saveTimer = null;
-    _resumed = false;
-    _initFailed = false;
     _originalCues = const [];
     _generatedTranscript = null;
     _usingGenerated = false;
@@ -220,21 +218,34 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _transcription = null;
     _releaseTranscription(previous);
 
-    final previousController = _controller;
-    _controller = null;
-    previousController?.removeListener(_onTick);
-    if (previousController != null) unawaited(previousController.dispose());
+    if (playbackChanged) {
+      _videoRevision++;
+      _lifecycleRevision++;
+      _activeSource = null;
+      _saveTimer?.cancel();
+      _saveTimer = null;
+      _resumed = false;
+      _initFailed = false;
+      _subtitleMutationTail = Future<void>.value();
 
-    // didUpdateWidget is already inside a build, so assign the new futures
-    // directly rather than calling setState again.
-    if (widget.supportsInAppPlayback ??
-        VideoPlaybackSupport.supportsInAppPlayback) {
-      _externalOnly = false;
-      _playerInit = _initPlayer();
-    } else {
-      _externalOnly = true;
-      _playerInit = Future<void>.value();
+      final previousController = _controller;
+      _controller = null;
+      previousController?.removeListener(_onTick);
+      if (previousController != null) unawaited(previousController.dispose());
+
+      // didUpdateWidget is already inside a build, so assign the new futures
+      // directly rather than calling setState again.
+      if (widget.supportsInAppPlayback ??
+          VideoPlaybackSupport.supportsInAppPlayback) {
+        _externalOnly = false;
+        _playerInit = _initPlayer();
+      } else {
+        _externalOnly = true;
+        _playerInit = Future<void>.value();
+      }
     }
+    // A subtitle-only update keeps the current player and playback position;
+    // only the subtitle snapshot and any in-flight result are invalidated.
     _subtitleLoad = _loadSubtitle();
   }
 

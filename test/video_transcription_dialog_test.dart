@@ -229,8 +229,9 @@ Future<void> pumpScreenUntil(
 
 Future<void> verifyScreenInvalidatesJob(
   WidgetTester tester,
-  VideoInfo Function(VideoInfo initial) replacement,
-) async {
+  VideoInfo Function(VideoInfo initial) replacement, {
+  bool restartPlayer = true,
+}) async {
   final session = NonModalFakeSession();
   final store = ScreenFakeTranscriptStore(null);
   final players = <ScreenFakePlayerController>[];
@@ -275,8 +276,14 @@ Future<void> verifyScreenInvalidatesJob(
 
   await tester.pumpWidget(build(replacement(initial)));
   await tester.pump();
-  expect(players, hasLength(2));
-  expect(oldPlayer.disposed, isTrue);
+  if (restartPlayer) {
+    expect(players, hasLength(2));
+    expect(oldPlayer.disposed, isTrue);
+  } else {
+    expect(players, hasLength(1));
+    expect(oldPlayer.disposed, isFalse);
+    expect(oldPlayer.value.isPlaying, isTrue);
+  }
 
   session.result.complete(nonModalRecognized());
   await pumpScreenUntil(tester, () => session.disposed.isCompleted);
@@ -488,6 +495,7 @@ void main() {
     await verifyScreenInvalidatesJob(
       tester,
       (initial) => initial.copyWith(subtitlePath: ''),
+      restartPlayer: false,
     );
   });
 }

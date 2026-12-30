@@ -12,25 +12,6 @@ import 'package:in4up_stt/models/stt_result.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:path/path.dart' as p;
 
-void reportVideoTestFailure(String description, Object error, StackTrace stack) {
-  final message = '$description\n$error\n$stack'
-      .replaceAll('%', '%25')
-      .replaceAll('\r', '%0D')
-      .replaceAll('\n', '%0A');
-  stderr.writeln('::error title=Video transcription test failure::$message');
-}
-
-void videoTest(String description, FutureOr<void> Function() body) {
-  test(description, () async {
-    try {
-      await body();
-    } catch (error, stack) {
-      reportVideoTestFailure(description, error, stack);
-      rethrow;
-    }
-  });
-}
-
 class FakeSession implements VideoTranscriptionSession {
   bool available = true;
   bool initialized = false;
@@ -91,7 +72,7 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  videoTest('cancellation during transcription keeps temp files until engine returns, then discards output', () async {
+  test('cancellation during transcription keeps temp files until engine returns, then discards output', () async {
     final input = File(p.join(root.path, 'original.mp4'));
     await input.writeAsString('original');
     final session = FakeSession();
@@ -123,7 +104,7 @@ void main() {
     expect(await input.readAsString(), 'original');
   });
 
-  videoTest('cancellation during final cleanup cannot publish the result', () async {
+  test('cancellation during final cleanup cannot publish the result', () async {
     final session = FakeSession();
     late final VideoTranscriptionJob job;
     job = VideoTranscriptionJob(
@@ -141,7 +122,7 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
-  videoTest('missing model fails before materializing video and disposes session', () async {
+  test('missing model fails before materializing video and disposes session', () async {
     final session = FakeSession()..available = false;
     var exported = false;
     final job = VideoTranscriptionJob(
@@ -158,7 +139,7 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
-  videoTest('English-only model cannot run with auto or another language', () async {
+  test('English-only model cannot run with auto or another language', () async {
     final session = FakeSession();
     var exported = false;
     final job = VideoTranscriptionJob(
@@ -177,7 +158,7 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
-  videoTest('cancellation during export is observed before starting STT', () async {
+  test('cancellation during export is observed before starting STT', () async {
     final session = FakeSession();
     final exportStarted = Completer<void>();
     final finishExport = Completer<void>();
@@ -207,7 +188,7 @@ void main() {
     expect(await work!.exists(), isFalse);
   });
 
-  videoTest('fallback URI is used when original permission is revoked', () async {
+  test('fallback URI is used when original permission is revoked', () async {
     final session = FakeSession();
     final sources = <String>[];
     Directory? work;
@@ -230,7 +211,7 @@ void main() {
     expect(await work!.exists(), isFalse);
   });
 
-  videoTest('known stale local metadata is rejected before extraction', () async {
+  test('known stale local metadata is rejected before extraction', () async {
     final input = File(p.join(root.path, 'source.mp4'));
     await input.writeAsString('a different size');
     final session = FakeSession();
@@ -250,7 +231,7 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
-  videoTest('stale content metadata is rejected before extraction', () async {
+  test('stale content metadata is rejected before extraction', () async {
     final session = FakeSession();
     var exported = false;
     final job = VideoTranscriptionJob(
@@ -269,7 +250,7 @@ void main() {
     expect(exported, isFalse);
   });
 
-  videoTest('content URI metadata change while transcribing discards cues', () async {
+  test('content URI metadata change while transcribing discards cues', () async {
     final session = FakeSession();
     var modified = 1000;
     final job = VideoTranscriptionJob(
@@ -288,7 +269,7 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
-  videoTest('content metadata becoming unavailable after extraction discards cues', () async {
+  test('content metadata becoming unavailable after extraction discards cues', () async {
     final session = FakeSession();
     var readable = true;
     final job = VideoTranscriptionJob(
@@ -306,7 +287,7 @@ void main() {
     await expectation;
   });
 
-  videoTest('local video modified while transcribing cannot publish stale cues', () async {
+  test('local video modified while transcribing cannot publish stale cues', () async {
     final input = File(p.join(root.path, 'original.mp4'));
     await input.writeAsString('original');
     final session = FakeSession();
@@ -326,7 +307,7 @@ void main() {
     expect(await input.readAsString(), 'replacement with a different size');
   });
 
-  videoTest('cancel before run does not initialize or export', () async {
+  test('cancel before run does not initialize or export', () async {
     final session = FakeSession();
     final job = VideoTranscriptionJob(session: session);
     await job.cancel();

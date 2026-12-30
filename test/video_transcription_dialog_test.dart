@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/models/video_info.dart';
@@ -11,25 +10,6 @@ import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:in4up/features/video/services/subtitle_parser.dart';
 import 'package:in4up_stt/models/stt_result.dart';
-
-void reportVideoTestFailure(String description, Object error, StackTrace stack) {
-  final message = '$description\n$error\n$stack'
-      .replaceAll('%', '%25')
-      .replaceAll('\r', '%0D')
-      .replaceAll('\n', '%0A');
-  stderr.writeln('::error title=Video transcription test failure::$message');
-}
-
-void videoWidgetTest(String description, Future<void> Function(WidgetTester) body) {
-  testWidgets(description, (tester) async {
-    try {
-      await body(tester);
-    } catch (error, stack) {
-      reportVideoTestFailure(description, error, stack);
-      rethrow;
-    }
-  });
-}
 
 Future<void> pumpUntil(
   WidgetTester tester,
@@ -179,7 +159,7 @@ void main() {
     await tester.pump();
   }
 
-  videoWidgetTest('progress does not block controls and Apply returns cues',
+  testWidgets('progress does not block controls and Apply returns cues',
       (tester) async {
     final session = NonModalFakeSession();
     var plays = 0;
@@ -250,7 +230,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  videoWidgetTest('cancel and a late native success never publish cues',
+  testWidgets('cancel and a late native success never publish cues',
       (tester) async {
     final session = NonModalFakeSession();
     List<SubtitleCue>? returned;
@@ -293,7 +273,7 @@ void main() {
     expect(returned, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  videoWidgetTest('replacement needs explicit confirmation; dismissal cancels', (tester) async {
+  testWidgets('replacement needs explicit confirmation; dismissal cancels', (tester) async {
     bool? decision;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
         TextButton(onPressed: () async { decision = await confirmVideoTranscriptReplacement(context); },
@@ -311,7 +291,7 @@ void main() {
     expect(decision, isTrue);
   });
 
-  videoWidgetTest('missing model offers a working route to model management', (tester) async {
+  testWidgets('missing model offers a working route to model management', (tester) async {
     final session = MissingModelSession();
     var completed = false;
     final video = VideoInfo(id: 'id', title: 'video', filePath: '/video',

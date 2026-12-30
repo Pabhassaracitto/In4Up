@@ -453,6 +453,42 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 | S4 corpus, S6 audit toạ độ | ⏳ bước tiếp theo | Shim đã xanh nên không còn chặn: đối chiếu corpus với pdfrx (S4), audit quy ước toạ độ/font hai engine (S6) rồi mới quyết iOS (§13.7 điểm 3) |
 | i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này. Đợt S1/S3 đăng ký thêm 33 chuỗi cùng cơ chế chèn tay (khớp nguyên văn literal từ nguồn; overrides 4715 khóa, catalog 4633 mục) |
 
+### 10.2 Đợt ba (2026-12-30): S4 corpus đối chiếu + S6 audit toạ độ/font
+
+Owner duyệt làm bước tiếp theo sau khi S1/S3 xanh. **Ngưỡng chốt TRƯỚC
+khi chạy** (ghi ở đây và trong header của
+`test/great_library/doc_engine_corpus_test.dart`; lane riêng
+`plan065_corpus.yml`: shim build host + PDFium cho pdfrx, cùng file —
+pdfrx làm chuẩn tham chiếu, engine qua shim là đối tượng đo):
+
+- **T1** số trang: engine == pdfrx trên mọi fixture.
+- **T2** marker `IN4UPMARKER` có trong text cả hai engine trích.
+- **T3** IoU của word-rect engine (đã quy đổi qua lớp S6) so với rect của
+  pdfrx >= 0.50.
+- **T4** kích thước trang hiển thị khớp trong sai số 1.5pt.
+- **T5** file mã hoá (RC4 R=4, fixture `corpus_encrypted.pdf` sinh bằng
+  `tool/corpus/generate_encrypted_fixture.py`): thiếu mật khẩu cả hai
+  cùng từ chối (engine phải báo kind `needsPassword` đọc được); đúng
+  mật khẩu cùng mở được và đọc được marker.
+- **T6** render trên host: đúng kích thước theo scale + có mực (bằng
+  chứng đường font host sống — phần "font ngoài Android" của S6).
+
+Fixture PDF dựng trong code (như tiền lệ `pdf_real_viewer_test`): trang
+thường 612×792, xoay 90/270, CropBox nhỏ hơn MediaBox, ba trang nhiều
+khổ (rect đo ở trang xoay 180). Lớp chuyển đổi S6 nằm ở
+`packages/in4up_docs/lib/src/doc_coordinates.dart`
+(`engineDisplayRectToStored`): rect hiển thị của engine (gốc trên-trái,
+y xuống, đã áp /Rotate — `crates/render/src/text.rs`) → rect lưu y-up
+của In4Up (ADR-0003), có test thuần số đo tay khóa bốn hướng xoay.
+
+Phạm vi đợt ba: phần PDF của S4 (đối chiếu pdfrx chỉ áp cho PDF). Nhóm
+Office (.docx bảng + Cyrillic/Hindi, .xlsx công thức, .pptx) của S4 dời
+sang cửa Phase 2 — không có pdfrx để đối chiếu, tiêu chí là engine mở
+được + trích được text; ghi tại đây để không thất lạc.
+
+Kết quả đo: (điền sau khi lane corpus chạy — xem run mới nhất của
+`plan065_corpus.yml`).
+
 ---
 
 ## 11. Câu hỏi mở cần owner chốt (trước hoặc ngay sau spike)

@@ -1,0 +1,109 @@
+name: PLAN-065 corpus đối chiếu S4 (engine vs pdfrx)
+
+# S4 của PLAN-065: cùng một file PDF (fixture dựng trong code + một file
+# mã hoá đã commit), đo cả hai engine — pdfrx làm chuẩn, Artefact qua shim
+# in4up-doc-ffi là đối tượng đo. Ngưỡng T1–T6 chốt trong header của
+# test/great_library/doc_engine_corpus_test.dart.
+# Cần: shim build bản host (.so Linux) + PDFium cho pdfrx trên runner.
+# Lane riêng (không gắn vào các lane test nhanh) vì build engine lạnh
+# tốn vài phút; cache cargo dùng chung khóa với in4up_docs_build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'test/great_library/doc_engine_corpus_test.dart'
+      - 'test/great_library/fixtures/**'
+      - 'packages/in4up_docs/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/ci/emit_failure_annotation.py'
+      - '.github/workflows/plan065_corpus.yml'
+      - 'third_party/artefact'
+      - '.gitmodules'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan065-corpus-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SHIM_DIR: packages/in4up_docs/rust
+
+jobs:
+  corpus:
+    name: Corpus đối chiếu engine vs pdfrx (host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout (kèm submodule artefact)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Flutter 3.44.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+
+      - name: Setup Rust 1.99.0 (ghim trong engine/rust-toolchain.toml của họ)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.0'
+
+      - name: Cache cargo (dùng chung khóa với lane shim host)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/in4up_docs/rust/target
+          key: in4up-docs-host-${{ hashFiles('packages/in4up_docs/rust/Cargo.toml', 'third_party/artefact/engine/Cargo.lock') }}
+          restore-keys: |
+            in4up-docs-host-
+
+      - name: Build shim bản host (.so Linux, đường FFI cho corpus)
+        working-directory: ${{ env.SHIM_DIR }}
+        run: |
+          set +e
+          cp "$GITHUB_WORKSPACE/third_party/artefact/engine/Cargo.lock" Cargo.lock
+          cargo build --release 2>&1 | tee cargo-build.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" cargo-build.log "cargo build (corpus)" 6
+            exit $code
+          fi
+          ls -la target/release/libin4up_doc_ffi.so
+
+      - name: Prepare native PDFium for pdfrx
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdfium"
+          curl -fsSL 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F7520/pdfium-linux-x64.tgz' | tar -xz -C "$RUNNER_TEMP/pdfium"
+          echo "PDFIUM_TEST_LIBRARY=$RUNNER_TEMP/pdfium/lib/libpdfium.so" >> "$GITHUB_ENV"
+          runner="$(find "$(dirname "$(dirname "$(command -v flutter)")")/bin/cache/artifacts/engine" -name flutter_tester -type f -print -quit)"
+          test -n "$runner"
+          mkdir -p "$(dirname "$runner")/lib"
+          cp "$RUNNER_TEMP/pdfium/lib/libpdfium.so" "$(dirname "$runner")/lib/libpdfium.so"
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Corpus đối chiếu (engine vs pdfrx)
+        env:
+          IN4UP_DOC_FFI: ${{ github.workspace }}/packages/in4up_docs/rust/target/release/libin4up_doc_ffi.so
+        run: |
+          set +e
+          flutter test test/great_library/doc_engine_corpus_test.dart \
+            --concurrency=1 -r expanded > corpus.log 2>&1
+          code=$?
+          cat corpus.log
+          if [ "$code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" corpus.log "PLAN-065 corpus" 8
+          fi
+          exit $code

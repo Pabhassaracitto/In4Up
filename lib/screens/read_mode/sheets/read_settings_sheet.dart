@@ -1023,9 +1023,14 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Tô màu phoneme',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaColorByType,
-            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
-            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
-            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
+            // I4U-SWITCH-TONE-001 — màu ở ĐÂY MANG NGHĨA, giữ lại.
+            // `IpaStyling.vowelColor` là đúng màu nguyên âm mà công tắc này
+            // bật/tắt trong văn bản, nên nút gạt phải nhắc lại màu đó.
+            // Cách giữ nghĩa mà không chìm: đổi CẢ THANH (không chỉ núm) rồi
+            // chọn núm tương phản. vowelColor #F0E442 luminance 0.744 > 0.32
+            // ⇒ núm glassDeep = 14,27:1.
+            activeTrackColor: IpaStyling.vowelColor,
+            activeThumbColor: AppColors.glassDeep,
             onChanged: tp.setIpaColorByType,
           ),
           Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
@@ -1033,9 +1038,11 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Mờ IPA từ đã thuộc',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaFadeKnown,
-            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
-            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
-            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
+            // I4U-SWITCH-TONE-001 — giữ nghĩa: `baseIpaColor` là màu dòng IPA
+            // xếp chồng trong văn bản mà công tắc này làm mờ. Đổi cả thanh,
+            // núm glassDeep: #4DD0E1 luminance 0.521 > 0.32 ⇒ 10,27:1.
+            activeTrackColor: IpaStyling.baseIpaColor,
+            activeThumbColor: AppColors.glassDeep,
             onChanged: tp.setIpaFadeKnown,
           ),
           SwitchListTile(
@@ -1046,9 +1053,11 @@ class _IpaColorOptions extends StatelessWidget {
               style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
             value: tp.ipaLegendVisible,
-            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
-            // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
-            // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
+            // I4U-SWITCH-TONE-001 — giữ nghĩa: dải chú giải IPA dùng chính
+            // `baseIpaColor` (xem `ipa_legend_strip.dart:106`), nên nút gạt
+            // nhắc lại màu đó. Đổi cả thanh, núm glassDeep ⇒ 10,27:1.
+            activeTrackColor: IpaStyling.baseIpaColor,
+            activeThumbColor: AppColors.glassDeep,
             onChanged: tp.setIpaLegendVisible,
           ),
           if (tp.ipaColorByType) ...[

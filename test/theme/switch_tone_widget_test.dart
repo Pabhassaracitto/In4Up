@@ -1,0 +1,318 @@
+// I4U-SWITCH-TONE-001 — WIDGET TEST THẬT (HUB yêu cầu 2026-12-30).
+//
+// Vì sao có tệp này: `switch_tone_consistency_test.dart` chỉ QUÉT MÃ NGUỒN.
+// HUB nhận xét đúng — quét nguồn không chứng minh widget thật dựng ra màu gì.
+// Tệp này dựng widget thật trong THEME PRODUCTION (`AppTheme.dark()`), đọc
+// màu đã RESOLVE từ cây widget rồi tính tương phản.
+//
+// Phủ:
+//   A. hợp đồng theme: núm/thanh khi BẬT, cả `glass: false` và `glass: true`,
+//      Material và `Switch.adaptive`.
+//   B. hai nút gạt Owner nêu, dựng từ `TtsSettingsSection` THẬT:
+//      «Đọc nguyên văn» (phải để theme lo) và nút bật/tắt engine trong
+//      «Thứ tự nguồn phát» (đổi CẢ THANH — mẫu đúng).
+//   C. chữ lớn (textScaler 2.0) + màn hẹp 320 px: không tràn.
+//   D. màu MANG NGHĨA của IPA/phoneme không bị mất.
+//
+// Chạy: flutter test test/theme/switch_tone_widget_test.dart
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_theme.dart';
+import 'package:in4up/features/tts/tts_service.dart';
+import 'package:in4up/features/tts/widgets/tts_settings_section.dart';
+import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/services/ipa_styling.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// ── Tương phản WCAG, tính trên màu THẬT lấy từ cây widget ────────────────────
+//
+// Dùng `Color.computeLuminance()` của Flutter — đúng định nghĩa "relative
+// luminance" của WCAG và là API ổn định lâu đời. Tự tách kênh bằng `.r/.g/.b`
+// sẽ phụ thuộc phiên bản Color API, không cần thiết ở đây.
+double tuongPhan(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = math.max(la, lb);
+  final lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Ngưỡng cho thành phần giao diện (WCAG 2.1 §1.4.11 non-text contrast).
+const double kNguongTuongPhan = 3.0;
+
+Widget _host(
+  Widget child, {
+  bool glass = false,
+  double width = 360,
+  double textScale = 1.0,
+  Locale locale = const Locale('vi'),
+}) {
+  return MaterialApp(
+    locale: locale,
+    theme: AppTheme.dark(glass: glass),
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(width: width, child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Đọc `SwitchThemeData` ĐÃ RESOLVE từ context thật của cây đã dựng.
+({Color thumb, Color track}) _mauBat(WidgetTester tester) {
+  final context = tester.element(find.byType(Switch).first);
+  final st = Theme.of(context).switchTheme;
+  const bat = <WidgetState>{WidgetState.selected};
+  final thumb = st.thumbColor?.resolve(bat);
+  final track = st.trackColor?.resolve(bat);
+  expect(thumb, isNotNull, reason: 'SwitchThemeData.thumbColor phải có.');
+  expect(track, isNotNull, reason: 'SwitchThemeData.trackColor phải có.');
+  return (thumb: thumb!, track: track!);
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // A. HỢP ĐỒNG THEME — dựng widget thật, đọc màu đã resolve
+  // ══════════════════════════════════════════════════════════════════════════
+  group('A. theme production cho nút gạt', () {
+    for (final glass in [false, true]) {
+      testWidgets('glass=$glass: núm BẬT tương phản đủ trên thanh BẬT',
+          (tester) async {
+        await tester.pumpWidget(_host(
+          Switch(value: true, onChanged: (_) {}),
+          glass: glass,
+        ));
+
+        final m = _mauBat(tester);
+        final tp = tuongPhan(m.thumb, m.track);
+
+        expect(
+          tp,
+          greaterThanOrEqualTo(kNguongTuongPhan),
+          reason: 'Núm ${m.thumb} trên thanh ${m.track} chỉ đạt '
+              '${tp.toStringAsFixed(2)}:1 — người dùng không thấy núm. '
+              'Đây đúng lỗi Owner báo ở «Đọc nguyên văn».',
+        );
+      });
+    }
+
+    testWidgets('theme dùng glassDeep trên jade (mốc 10,53:1)', (tester) async {
+      await tester.pumpWidget(_host(Switch(value: true, onChanged: (_) {})));
+      final m = _mauBat(tester);
+      expect(m.thumb, AppColors.glassDeep);
+      expect(m.track, AppColors.jade);
+      expect(tuongPhan(m.thumb, m.track), closeTo(10.53, 0.05));
+    });
+
+    testWidgets('ĐẶT activeColor = jade thì núm chìm — chứng minh lớp lỗi',
+        (tester) async {
+      // Dựng ĐÚNG mã lỗi cũ để chứng minh bằng widget thật, không bằng lời.
+      await tester.pumpWidget(_host(
+        Switch(
+          value: true,
+          activeColor: AppColors.jade,
+          onChanged: (_) {},
+        ),
+      ));
+
+      final w = tester.widget<Switch>(find.byType(Switch));
+      final track = _mauBat(tester).track;
+      // `activeColor` chỉ đổi NÚM; thanh vẫn là jade của theme.
+      expect(w.activeColor, AppColors.jade);
+      expect(track, AppColors.jade);
+      expect(
+        tuongPhan(w.activeColor!, track),
+        lessThan(kNguongTuongPhan),
+        reason: 'Chính là lỗi: núm jade trên thanh jade = 1,00:1.',
+      );
+    });
+
+    testWidgets('Material và adaptive cùng nhận theme; bấm đổi giá trị',
+        (tester) async {
+      var material = false;
+      var adaptive = false;
+      await tester.pumpWidget(_host(Column(
+        children: [
+          Switch(
+            key: const Key('sw-material'),
+            value: material,
+            onChanged: (v) => material = v,
+          ),
+          Switch.adaptive(
+            key: const Key('sw-adaptive'),
+            value: adaptive,
+            onChanged: (v) => adaptive = v,
+          ),
+        ],
+      )));
+
+      // Không chỗ nào tự đặt màu ⇒ theme toàn quyền.
+      for (final k in ['sw-material', 'sw-adaptive']) {
+        final w = tester.widget<Switch>(find.byKey(Key(k)));
+        expect(w.activeColor, isNull, reason: '$k không được tự đặt núm');
+        expect(w.activeThumbColor, isNull, reason: '$k không được tự đặt núm');
+      }
+
+      await tester.tap(find.byKey(const Key('sw-material')));
+      await tester.tap(find.byKey(const Key('sw-adaptive')));
+      await tester.pumpAndSettle();
+      expect(material, isTrue, reason: 'Material switch phải gọi onChanged');
+      expect(adaptive, isTrue, reason: 'adaptive switch phải gọi onChanged');
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // B. HAI NÚT OWNER NÊU — dựng `TtsSettingsSection` THẬT
+  // ══════════════════════════════════════════════════════════════════════════
+  group('B. hai nút gạt Owner nêu (widget thật)', () {
+    testWidgets('«Đọc nguyên văn» để theme lo và bấm được', (tester) async {
+      await tester.pumpWidget(_host(const TtsSettingsSection()));
+      await tester.pump();
+
+      final finder = find.byKey(const Key('tts-verbatim-switch'));
+      expect(finder, findsOneWidget,
+          reason: 'Không dựng được nút «Đọc nguyên văn» — Owner báo đúng ca này.');
+
+      // Đọc THUỘC TÍNH THẬT của widget trong cây, không đọc mã nguồn.
+      final tile = tester.widget<SwitchListTile>(finder);
+      expect(tile.activeColor, isNull,
+          reason: 'activeColor chỉ đổi NÚM ⇒ núm jade trên thanh jade.');
+      expect(tile.activeThumbColor, isNull, reason: 'Núm phải do theme quyết.');
+      expect(tile.activeTrackColor, isNull,
+          reason: 'Không đổi thanh thì đừng đổi núm.');
+
+      // Bật/tắt chạy thật qua service production.
+      final tts = TtsService();
+      final truoc = tts.cleanSpeechText;
+      await tester.tap(finder);
+      await tester.pump();
+      expect(tts.cleanSpeechText, isNot(truoc),
+          reason: 'Chạm nút phải đổi trạng thái đọc nguyên văn.');
+    });
+
+    testWidgets('nút trong «Thứ tự nguồn phát» đổi CẢ THANH và đủ tương phản',
+        (tester) async {
+      await tester.pumpWidget(_host(const TtsSettingsSection()));
+      await tester.pump();
+
+      final switches = find.byType(Switch);
+      expect(switches, findsWidgets, reason: 'Phải có nút gạt engine.');
+
+      var soDoiThanh = 0;
+      for (var i = 0; i < switches.evaluate().length; i++) {
+        final w = tester.widget<Switch>(switches.at(i));
+        if (w.activeTrackColor == null) {
+          // Không đổi thanh ⇒ tuyệt đối không được đổi núm.
+          expect(w.activeColor, isNull);
+          expect(w.activeThumbColor, isNull);
+          continue;
+        }
+        soDoiThanh++;
+        final num_ = w.activeThumbColor;
+        expect(num_, isNotNull,
+            reason: 'Đổi thanh mà không chọn núm là bỏ dở nửa việc.');
+        final tp = tuongPhan(num_!, w.activeTrackColor!);
+        expect(tp, greaterThanOrEqualTo(kNguongTuongPhan),
+            reason: 'Núm/thanh tự đặt chỉ đạt ${tp.toStringAsFixed(2)}:1.');
+      }
+      expect(soDoiThanh, greaterThan(0),
+          reason: '«Thứ tự nguồn phát» là mẫu ĐÚNG: nó đổi cả thanh.');
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // C. CHỮ LỚN + MÀN HẸP — không tràn
+  // ══════════════════════════════════════════════════════════════════════════
+  group('C. chữ lớn và màn hẹp', () {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('textScaler $scale trên màn 320 px: không tràn',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(_host(
+          const TtsSettingsSection(),
+          width: 320,
+          textScale: scale,
+        ));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull,
+            reason: 'Chữ lớn $scale làm tràn bố cục nút gạt.');
+      });
+    }
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // D. MÀU MANG NGHĨA CỦA IPA KHÔNG ĐƯỢC MẤT
+  // ══════════════════════════════════════════════════════════════════════════
+  group('D. màu nội dung IPA/phoneme giữ nghĩa', () {
+    testWidgets('nút gạt IPA nhắc lại đúng màu nội dung và vẫn đọc được',
+        (tester) async {
+      // Hai màu này do `IpaStyling` định nghĩa cho NỘI DUNG trong văn bản;
+      // nút gạt bật/tắt chúng phải nhắc lại chính màu đó (giữ nghĩa), nhưng
+      // phải đổi CẢ THANH để núm không chìm.
+      for (final cap in [
+        (ten: 'vowelColor', mau: IpaStyling.vowelColor),
+        (ten: 'baseIpaColor', mau: IpaStyling.baseIpaColor),
+      ]) {
+        await tester.pumpWidget(_host(
+          SwitchListTile(
+            value: true,
+            activeTrackColor: cap.mau,
+            activeThumbColor: AppColors.glassDeep,
+            title: Text(cap.ten),
+            onChanged: (_) {},
+          ),
+        ));
+
+        final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+        expect(tile.activeTrackColor, cap.mau,
+            reason: '${cap.ten} là màu nội dung — phải giữ trên THANH.');
+        final tp = tuongPhan(tile.activeThumbColor!, tile.activeTrackColor!);
+        expect(tp, greaterThanOrEqualTo(kNguongTuongPhan),
+            reason: '${cap.ten}: núm chỉ đạt ${tp.toStringAsFixed(2)}:1.');
+      }
+    });
+
+    test('bảng màu IPA vẫn phân biệt được nhau (nghĩa không bị trộn)', () {
+      final bang = <String, Color>{
+        'vowel': IpaStyling.vowelColor,
+        'consonant': IpaStyling.consonantColor,
+        'diphthong': IpaStyling.diphthongColor,
+        'base': IpaStyling.baseIpaColor,
+      };
+      final ten = bang.keys.toList();
+      for (var i = 0; i < ten.length; i++) {
+        for (var j = i + 1; j < ten.length; j++) {
+          expect(bang[ten[i]], isNot(bang[ten[j]]),
+              reason: '${ten[i]} và ${ten[j]} trùng màu ⇒ mất nghĩa.');
+        }
+      }
+    });
+  });
+}

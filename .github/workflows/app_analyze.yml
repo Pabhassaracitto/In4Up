@@ -460,8 +460,14 @@ jobs:
       # trong lib/, không dựng widget) nên rất nhanh và không cần thiết bị.
       # Nối vào ĐÂY vì thêm file test mà không nối vào oracle = 0 cổng
       # (bài học `ci(shell): nối test hình học rail vào oracle app_analyze`).
+      # Hai lớp: `switch_tone_widget_test` dựng WIDGET THẬT trong theme
+      # production (HUB yêu cầu — quét nguồn không chứng minh widget);
+      # `switch_tone_consistency_test` giữ lại làm guard bổ trợ chống hồi quy.
       - name: "I4U-SWITCH-TONE-001 — màu nút gạt nhất quán"
-        run: flutter test test/theme/switch_tone_consistency_test.dart -r expanded
+        run: |
+          flutter test -r expanded \
+            test/theme/switch_tone_widget_test.dart \
+            test/theme/switch_tone_consistency_test.dart
 
       # MASCOT-001/002 — registry hành động + chỉ mục «Mở nhanh» + cầu
       # ShellActionHub của linh vật Sara (PLAN-053, ADR-0041). Test thuần Dart.

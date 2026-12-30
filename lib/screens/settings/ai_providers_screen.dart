@@ -1453,6 +1453,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                         child: Column(
                           children: [
                             _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-llm'),
                               icon: Icons.psychology_outlined,
                               title: context.uiText('Hiểu & viết chữ'),
                               code: 'LLM',
@@ -1476,6 +1477,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                                   setState(() => _translationModel = v),
                             ),
                             _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-stt'),
                               icon: Icons.mic_none_outlined,
                               title: context.uiText('Nghe thành chữ'),
                               code: 'STT',
@@ -1488,6 +1490,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                               onChanged: (v) => setState(() => _sttModel = v),
                             ),
                             _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-tts'),
                               icon: Icons.volume_up_outlined,
                               title: context.uiText('Đọc chữ thành tiếng'),
                               code: 'TTS',
@@ -1622,6 +1625,9 @@ class _CapabilityGroupHeader extends StatelessWidget {
   final String code;
 
   const _CapabilityGroupHeader({
+    // AI-MODEL-KIND-001: `super.key` để widget test định vị được từng nhóm
+    // (HUB yêu cầu test widget thật, không quét chuỗi nguồn).
+    super.key,
     required this.icon,
     required this.title,
     required this.code,

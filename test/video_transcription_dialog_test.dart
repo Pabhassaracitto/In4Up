@@ -14,6 +14,9 @@ import 'package:in4up/features/video/services/subtitle_parser.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 import 'package:path/path.dart' as p;
 
+Future<T> withinTest<T>(Future<T> future) =>
+    future.timeout(const Duration(seconds: 10));
+
 class MissingModelSession implements VideoTranscriptionSession {
   bool disposed = false;
   @override
@@ -135,7 +138,7 @@ void main() {
     // Do not pumpAndSettle here: an indeterminate progress indicator is
     // intentionally animating while the fake native job is still running.
     await tester.pump();
-    await tester.runAsync(() => session.started.future);
+    await tester.runAsync(() => withinTest(session.started.future));
     await tester.pump();
   }
 
@@ -190,12 +193,12 @@ void main() {
     expect(find.text('Recognising speech...'), findsOneWidget);
 
     session.result.complete(nonModalRecognized());
-    await tester.runAsync(() => session.disposed.future);
+    await tester.runAsync(() => withinTest(session.disposed.future));
     await tester.pump();
     expect(find.text('Completed'), findsOneWidget);
     await tester.tap(find.text('Apply'));
     await tester.pump();
-    await tester.runAsync(() => done.future);
+    await tester.runAsync(() => withinTest(done.future));
     expect(returned?.single.text, 'hello');
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -234,12 +237,12 @@ void main() {
     expect(find.text('Cancelling...'), findsOneWidget);
 
     session.result.complete(nonModalRecognized());
-    await tester.runAsync(() => session.disposed.future);
+    await tester.runAsync(() => withinTest(session.disposed.future));
     await tester.pump();
     expect(find.text('Cancelled'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pump();
-    await tester.runAsync(() => done.future);
+    await tester.runAsync(() => withinTest(done.future));
     expect(returned, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

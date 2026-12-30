@@ -572,6 +572,8 @@ jobs:
               if '[E]' in line or 'EXCEPTION CAUGHT' in line or 'Error:' in line:
                   selected.update(range(max(0, i - 1), min(len(lines), i + 14)))
           excerpt = '\n'.join(lines[i] for i in sorted(selected))[-24000:]
+          if not excerpt:
+              excerpt = '\n'.join(lines)[-24000:]
           escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
           print('::error title=Video and library test failure::' + escaped)
           PY

@@ -11,6 +11,9 @@ import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:path/path.dart' as p;
 
+Future<T> withinTest<T>(Future<T> future) =>
+    future.timeout(const Duration(seconds: 10));
+
 SttSegment segment(double start, double end, String text) => SttSegment(
   id: 0, uid: '', startSeconds: start, endSeconds: end,
   text: text, words: const [], avgConfidence: 1,
@@ -139,7 +142,7 @@ void main() {
 
     expect(controller.start(video, language: 'en'), isTrue);
     expect(controller.start(video, language: 'en'), isFalse);
-    await session.started.future;
+    await withinTest(session.started.future);
     expect(factories, 1);
 
     controller.hide();
@@ -154,7 +157,7 @@ void main() {
     final applied = controller.apply();
     expect(applied?.video, same(video));
     expect(applied?.cues.single.text, 'hello');
-    expect((await controller.result)?.cues.single.text, 'hello');
+    expect((await withinTest(controller.result))?.cues.single.text, 'hello');
     expect(controller.apply(), isNull);
     expect(await input.readAsString(), 'original');
     expect(await work!.exists(), isFalse);
@@ -168,16 +171,16 @@ void main() {
       return makeJob(session, onWork: (directory) => work = directory);
     });
     controller.start(video, language: 'en');
-    await session.started.future;
+    await withinTest(session.started.future);
 
     controller.cancel();
     expect(controller.state, VideoTranscriptionState.cancelling);
     expect(session.cancelRequested, isTrue);
     controller.dismiss();
-    expect(await controller.result, isNull);
+    expect(await withinTest(controller.result), isNull);
 
     session.result.complete(controllerRecognized());
-    await session.disposed.future;
+    await withinTest(session.disposed.future);
     expect(controller.state, VideoTranscriptionState.closed);
     expect(await work!.exists(), isFalse);
     expect(await input.readAsString(), 'original');
@@ -192,13 +195,13 @@ void main() {
       return makeJob(session, onWork: (directory) => work = directory);
     });
     controller.start(video, language: 'en');
-    await session.started.future;
+    await withinTest(session.started.future);
 
     controller.dispose();
-    expect(await controller.result, isNull);
+    expect(await withinTest(controller.result), isNull);
     expect(session.cancelRequested, isTrue);
     session.result.complete(controllerRecognized());
-    await session.disposed.future;
+    await withinTest(session.disposed.future);
     expect(session.isDisposed, isTrue);
     expect(await work!.exists(), isFalse);
     expect(await input.readAsString(), 'original');
@@ -208,10 +211,10 @@ void main() {
     Directory? work;
     final job = makeJob(session, onWork: (directory) => work = directory);
     final running = job.run(video, language: 'en');
-    await session.started.future;
+    await withinTest(session.started.future);
     final expectation = expectLater(running, throwsStateError);
     session.result.complete(controllerRecognized());
-    await expectation;
+    await withinTest(expectation);
     expect(session.isDisposed, isTrue);
     expect(await work!.exists(), isFalse);
     expect(await input.readAsString(), 'original');

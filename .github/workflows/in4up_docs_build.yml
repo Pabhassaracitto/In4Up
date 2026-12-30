@@ -7,8 +7,9 @@ name: in4up_docs shim build (PLAN-065 S3)
 #    đo dung lượng và đính artifact — đây là payload mẫu của gói Tier 2 (§13)
 #    gồm cả đường nhập cục bộ (installer chỉ cần file .i4upack chứa .so này).
 # Không thuộc đường phát hành của app: không đụng APK/IPA nào.
-# Chưa dùng --locked cho shim (Cargo.lock của shim sẽ commit sau lần chạy
-# đầu sinh nó); engine bên trong vẫn khoá theo Cargo.lock của submodule.
+# Shim mượn Cargo.lock của engine tại rev ghim (cp trước khi build, cargo
+# chỉ thêm crate in4up-doc-ffi) để không trôi phiên bản phụ thuộc theo
+# crates.io — phân giải "mới nhất" có thể vượt rustc đã ghim.
 
 on:
   workflow_dispatch:
@@ -68,7 +69,18 @@ jobs:
 
       - name: cargo test -p in4up-doc-ffi (host)
         working-directory: ${{ env.SHIM_DIR }}
-        run: cargo test
+        run: |
+          set +e
+          cp "$GITHUB_WORKSPACE/third_party/artefact/engine/Cargo.lock" Cargo.lock
+          cargo test 2>&1 | tee cargo-test.log
+          code=${PIPESTATUS[0]}
+          {
+            echo '## cargo test (shim host)'
+            echo '```'
+            tail -n 250 cargo-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
 
   android-arm64:
     name: Build libin4up_doc_ffi.so arm64-v8a + đo dung lượng
@@ -130,10 +142,20 @@ jobs:
       - name: Build in4up-doc-ffi (release, arm64-v8a)
         working-directory: ${{ env.SHIM_DIR }}
         run: |
-          set -euo pipefail
+          set +e
+          cp "$GITHUB_WORKSPACE/third_party/artefact/engine/Cargo.lock" Cargo.lock
           cargo ndk -t arm64-v8a \
             -o "$GITHUB_WORKSPACE/docs-out" \
-            build --release
+            build --release 2>&1 | tee cargo-build.log
+          code=${PIPESTATUS[0]}
+          {
+            echo '## cargo build (shim android)'
+            echo '```'
+            tail -n 250 cargo-build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then exit $code; fi
+          set -e
           SO="$GITHUB_WORKSPACE/docs-out/arm64-v8a/libin4up_doc_ffi.so"
           ls -lh "$SO"
           test -s "$SO" || { echo "::error title=SHIM::cargo-ndk không tạo libin4up_doc_ffi.so"; exit 1; }

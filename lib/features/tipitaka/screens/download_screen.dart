@@ -27,8 +27,25 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
   bool _loading = true;
   bool _importing = false;
   bool _scanning = false;
-  bool _busy = false;
+
+  /// The destructive/maintenance action currently in flight. Set BEFORE the
+  /// confirmation dialog opens so a repeated tap can never open two dialogs
+  /// or queue two deletions (TIPI-DB-DELETE-AUDIT-001).
+  _PendingAction? _pendingAction;
+
+  /// Token for the operation currently queued behind the write lock. It can
+  /// only be cancelled while the operation is still waiting (not started).
+  TipitakaOperationCancelToken? _cancelToken;
+  bool _pendingStarted = false;
+
+  /// True once the confirmation dialog was accepted; the in-flight card is
+  /// only shown from that point, so it never looks like work started while
+  /// the user is still reading the dialog.
+  bool _pendingConfirmed = false;
+
   String? _error;
+
+  bool get _busy => _pendingAction != null;
 
   @override
   void initState() {
@@ -111,91 +128,210 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
     return ordered;
   }
 
+  void _resetPending() {
+    if (!mounted) return;
+    setState(() {
+      _pendingAction = null;
+      _cancelToken = null;
+      _pendingStarted = false;
+      _pendingConfirmed = false;
+    });
+  }
+
+  /// Runs a destructive action:
+  /// 1. reserve state + cancel token BEFORE asking for confirmation;
+  /// 2. a declined/cancelled confirmation changes nothing on disk;
+  /// 3. the service call is queued behind active writes (never interleaved),
+  ///    and while still queued the user may cancel it;
+  /// 4. every outcome (success / partial / nothing found / failure / abort)
+  ///    is reported truthfully — never a fake success.
+  Future<void> _runDestructive({
+    required _PendingAction action,
+    required String confirmTitle,
+    required String confirmMessage,
+    required Future<void> Function(TipitakaOperationCancelToken token) body,
+  }) async {
+    if (_busy) return;
+    final title = confirmTitle;
+    final message = confirmMessage;
+    final token = TipitakaOperationCancelToken();
+    setState(() {
+      _pendingAction = action;
+      _cancelToken = token;
+      _pendingStarted = false;
+      _pendingConfirmed = false;
+    });
+    var confirmed = false;
+    try {
+      confirmed = await _confirm(title, message);
+    } catch (_) {
+      confirmed = false;
+    }
+    if (!mounted) return;
+    if (!confirmed) {
+      _resetPending();
+      return;
+    }
+    setState(() => _pendingConfirmed = true);
+    token.onStarted(() {
+      if (!mounted) return;
+      setState(() => _pendingStarted = true);
+    });
+    try {
+      await body(token);
+    } on TipitakaOperationAbortedException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Đã hủy thao tác xóa.'))),
+        );
+      }
+    } finally {
+      _resetPending();
+    }
+  }
+
   Future<void> _deleteLanguage(String language) async {
     if (_busy) return;
     final successText = context.uiText('Đã xóa gói ngôn ngữ.');
     final failureText = context.uiText('Không thể xóa gói ngôn ngữ.');
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await _confirm(
-      context.uiText('Xác nhận xóa gói'),
-      context.uiText('Toàn bộ nội dung của gói này sẽ bị xóa khỏi thư viện.'),
+    final partialText = context.uiText('Đã xóa một phần dữ liệu.');
+    final emptyText = context.uiText('Không tìm thấy gói ngôn ngữ.');
+    await _runDestructive(
+      action: _PendingAction.deleteLanguage,
+      confirmTitle: context.uiText('Xác nhận xóa gói'),
+      confirmMessage: context.uiText(
+        'Toàn bộ nội dung của gói này sẽ bị xóa khỏi thư viện.',
+      ),
+      body: (token) async {
+        try {
+          final result =
+              await TipitakaDb.deleteLanguagePack(language, cancelToken: token);
+          await _refresh();
+          if (!mounted) return;
+          final message = result.isPartial
+              ? partialText
+              : result.isEmpty
+                  ? emptyText
+                  : successText;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        } on TipitakaOperationAbortedException {
+          rethrow;
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureText)));
+        }
+      },
     );
-    if (!confirmed || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      await TipitakaDb.deleteLanguagePack(language);
-      await _refresh();
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(successText)));
-    } catch (_) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _deleteDatabase() async {
     if (_busy) return;
     final successText = context.uiText('Đã xóa cơ sở dữ liệu Tipiṭaka.');
     final failureText = context.uiText('Không thể xóa cơ sở dữ liệu.');
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await _confirm(
-      context.uiText('Xóa cơ sở dữ liệu Tipiṭaka?'),
-      context.uiText(
-        'Thao tác này xóa DB đã cài, bản sao lưu và các gói đã tải. Bạn có thể import lại bất kỳ lúc nào.',
+    final partialText = context.uiText('Đã xóa một phần dữ liệu.');
+    final emptyText = context.uiText('Không có cơ sở dữ liệu để xóa.');
+    await _runDestructive(
+      action: _PendingAction.deleteDatabase,
+      confirmTitle: context.uiText('Xóa cơ sở dữ liệu Tipiṭaka?'),
+      confirmMessage: context.uiText(
+        'Thao tác này xóa DB đã cài, bản sao lưu, tệp import dở và các gói ngôn ngữ đã tải. Đánh dấu, ghi chú và tiến độ học lưu trong DB cũng bị xóa. Vị trí đọc và cài đặt hiển thị vẫn được giữ. Bạn sẽ cần import lại nếu muốn đọc tiếp.',
       ),
+      body: (token) async {
+        try {
+          final result = await TipitakaDb.deleteDatabase(cancelToken: token);
+          await _refresh();
+          if (!mounted) return;
+          final message = result.isPartial
+              ? partialText
+              : result.isEmpty
+                  ? emptyText
+                  : successText;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        } on TipitakaOperationAbortedException {
+          rethrow;
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureText)));
+        }
+      },
     );
-    if (!confirmed || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      await TipitakaDb.deleteDatabase();
-      await _refresh();
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(successText)));
-    } catch (_) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _purgeDemo() async {
     if (_busy) return;
     final successText = context.uiText('Đã dọn bản Demo.');
     final failureText = context.uiText('Không thể dọn bản Demo.');
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await TipitakaDb.purgeDemoData();
-      await _refresh();
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(successText)));
-    } catch (_) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final emptyText = context.uiText('Không tìm thấy dữ liệu Demo.');
+    await _runDestructive(
+      action: _PendingAction.purgeDemo,
+      confirmTitle: context.uiText('Dọn bản Demo?'),
+      confirmMessage: context.uiText(
+        'Các sách và đoạn của bản Demo sẽ bị xóa khỏi cơ sở dữ liệu. Dữ liệu thật đã import được giữ nguyên.',
+      ),
+      body: (token) async {
+        try {
+          final result = await TipitakaDb.purgeDemoData(cancelToken: token);
+          await _refresh();
+          if (!mounted) return;
+          final message = result.isPartial
+              ? context.uiText('Đã xóa một phần dữ liệu.')
+              : result.isEmpty
+                  ? emptyText
+                  : successText;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        } on TipitakaOperationAbortedException {
+          rethrow;
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureText)));
+        }
+      },
+    );
   }
 
   Future<void> _restoreDemo() async {
     if (_busy) return;
     final successText = context.uiText('Đã khôi phục bản mẫu.');
     final failureText = context.uiText('Không thể khôi phục bản mẫu.');
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
+    setState(() {
+      _pendingAction = _PendingAction.restoreDemo;
+      _cancelToken = null;
+      _pendingStarted = false;
+      _pendingConfirmed = true;
+    });
     try {
       await TipitakaDb.restoreBundledDemo();
       await _refresh();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(successText)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(successText)));
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureText)));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _resetPending();
+    }
+  }
+
+  void _cancelPending() {
+    final token = _cancelToken;
+    if (token == null) return;
+    final cancelled = token.cancel();
+    if (!cancelled && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('Không thể hủy vì thao tác đã bắt đầu.'),
+          ),
+        ),
+      );
     }
   }
 
@@ -310,24 +446,39 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
     };
   }
 
+  String _pendingLabel(BuildContext context) {
+    return switch (_pendingAction) {
+      _PendingAction.deleteDatabase =>
+        context.uiText('Đang xóa cơ sở dữ liệu…'),
+      _PendingAction.deleteLanguage =>
+        context.uiText('Đang xóa gói ngôn ngữ…'),
+      _PendingAction.purgeDemo => context.uiText('Đang dọn bản Demo…'),
+      _PendingAction.restoreDemo =>
+        context.uiText('Đang khôi phục bản mẫu…'),
+      null => '',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final info = _info;
+    final pending = _pendingAction;
+    final ready = info?.isReady == true;
     return Scaffold(
       appBar: AppBar(title: const Text('Tipiṭaka — Dữ liệu')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Icon(
-            info?.isReady == true ? Icons.cloud_done : Icons.cloud_off,
+            ready ? Icons.cloud_done : Icons.cloud_off,
             size: 52,
-            color: info?.isReady == true
+            color: ready
                 ? Theme.of(context).colorScheme.primary
                 : Theme.of(context).colorScheme.error,
           ),
           const SizedBox(height: 12),
           Text(
-            info?.isReady == true
+            ready
                 ? 'Cơ sở dữ liệu đã sẵn sàng'
                 : 'Chưa có cơ sở dữ liệu hợp lệ',
             textAlign: TextAlign.center,
@@ -336,7 +487,7 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
           const SizedBox(height: 8),
           if (_loading)
             const Center(child: CircularProgressIndicator())
-          else if (info?.isReady == true)
+          else if (ready)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.storage),
@@ -360,26 +511,40 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-          if (info?.isReady == true) ...[
-            const SizedBox(height: 12),
-            _DatabaseManagementCard(
-              info: info!,
-              imports: _imports,
-              languages: _installedLanguages,
-              demoPresent: _demoPresent,
-              busy: _busy,
-              onDeleteLanguage: _deleteLanguage,
-              onDeleteDatabase: _deleteDatabase,
-              onPurgeDemo: _purgeDemo,
-            ),
-          ] else if (!_loading && _demoDisabled) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _restoreDemo,
-              icon: const Icon(Icons.restore_outlined),
-              label: Text(context.uiText('Khôi phục bản mẫu')),
-            ),
-          ],
+          ValueListenableBuilder<int>(
+            valueListenable: TipitakaDb.pendingWriteOperations,
+            builder: (context, pendingWrites, child) {
+              if (_loading) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (pending != null && _pendingConfirmed) ...[
+                    const SizedBox(height: 12),
+                    _PendingOperationCard(
+                      label: _pendingLabel(context),
+                      waitingOnQueue: !_pendingStarted,
+                      cancellable: _cancelToken != null && !_pendingStarted,
+                      onCancel: _cancelPending,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _DatabaseManagementCard(
+                    info: info,
+                    imports: _imports,
+                    languages: _installedLanguages,
+                    demoPresent: _demoPresent,
+                    demoDisabled: _demoDisabled,
+                    busy: _busy,
+                    writesPending: pendingWrites > 0 && pending == null,
+                    onDeleteLanguage: _deleteLanguage,
+                    onDeleteDatabase: _deleteDatabase,
+                    onPurgeDemo: _purgeDemo,
+                    onRestoreDemo: _restoreDemo,
+                  ),
+                ],
+              );
+            },
+          ),
           ValueListenableBuilder<List<TipitakaTaskStatus>>(
             valueListenable: TipitakaTaskCoordinator.instance.tasks,
             builder: (context, tasks, child) {
@@ -404,7 +569,9 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
                                   : Icons.sync,
                         ),
                         title: Text(
-                          context.uiText('${task.label} · ${_taskPhaseLabel(context, task.phase)}'),
+                          context.uiText(
+                            '${task.label} · ${_taskPhaseLabel(context, task.phase)}',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -492,7 +659,7 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
           const OpenTipitakaCredit(compact: false),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: info?.isReady == true ? _openLibrary : null,
+            onPressed: ready ? _openLibrary : null,
             icon: const Icon(Icons.menu_book_rounded),
             label: const Text('Mở thư viện'),
           ),
@@ -502,32 +669,103 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
   }
 }
 
+enum _PendingAction { deleteDatabase, deleteLanguage, purgeDemo, restoreDemo }
+
+class _PendingOperationCard extends StatelessWidget {
+  final String label;
+  final bool waitingOnQueue;
+  final bool cancellable;
+  final VoidCallback onCancel;
+
+  const _PendingOperationCard({
+    required this.label,
+    required this.waitingOnQueue,
+    required this.cancellable,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            if (waitingOnQueue) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.uiText(
+                  'Đang chờ tác vụ khác xong trước khi bắt đầu.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            if (cancellable) ...[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: onCancel,
+                child: Text(context.uiText('Hủy thao tác này')),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// PSRC-160 — explicit, auditable management of the installed database:
 /// imported packs, demo cleanup and full deletion with confirmation.
 class _DatabaseManagementCard extends StatelessWidget {
-  final TipitakaDatabaseInfo info;
+  final TipitakaDatabaseInfo? info;
   final List<TipitakaImportRecord> imports;
   final List<String> languages;
   final bool demoPresent;
+  final bool demoDisabled;
   final bool busy;
+  final bool writesPending;
   final ValueChanged<String> onDeleteLanguage;
   final VoidCallback onDeleteDatabase;
   final VoidCallback onPurgeDemo;
+  final VoidCallback onRestoreDemo;
 
   const _DatabaseManagementCard({
     required this.info,
     required this.imports,
     required this.languages,
     required this.demoPresent,
+    required this.demoDisabled,
     required this.busy,
+    required this.writesPending,
     required this.onDeleteLanguage,
     required this.onDeleteDatabase,
     required this.onPurgeDemo,
+    required this.onRestoreDemo,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final current = info;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
@@ -539,8 +777,9 @@ class _DatabaseManagementCard extends StatelessWidget {
               leading: const Icon(Icons.tune_outlined),
               title: Text(context.uiText('Quản lý dữ liệu')),
               subtitle: Text(
-                '${(info.bytes / (1024 * 1024)).toStringAsFixed(1)} MB · '
-                '${info.path}',
+                current == null || !current.isReady
+                    ? context.uiText('Cơ sở dữ liệu chưa sẵn sàng')
+                    : '${(current.bytes / (1024 * 1024)).toStringAsFixed(1)} MB · ${current.path}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -584,6 +823,15 @@ class _DatabaseManagementCard extends StatelessWidget {
                   );
                 }),
             ],
+            if (writesPending) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.uiText(
+                  'Có tác vụ ghi dữ liệu đang chạy. Yêu cầu xóa sẽ xếp hàng và có thể hủy trước khi bắt đầu.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -595,6 +843,12 @@ class _DatabaseManagementCard extends StatelessWidget {
                     icon: const Icon(Icons.cleaning_services_outlined),
                     label: Text(context.uiText('Dọn bản Demo')),
                   ),
+                if (demoDisabled || current == null || !current.isReady)
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onRestoreDemo,
+                    icon: const Icon(Icons.restore_outlined),
+                    label: Text(context.uiText('Khôi phục bản mẫu')),
+                  ),
                 OutlinedButton.icon(
                   onPressed: busy ? null : onDeleteDatabase,
                   icon: Icon(Icons.delete_forever_outlined, color: scheme.error),
@@ -605,7 +859,7 @@ class _DatabaseManagementCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               context.uiText(
-                'Thao tác này xóa DB đã cài, bản sao lưu và các gói đã tải. Bạn có thể import lại bất kỳ lúc nào.',
+                'Thao tác này xóa DB đã cài, bản sao lưu, tệp import dở và các gói ngôn ngữ đã tải. Đánh dấu, ghi chú và tiến độ học lưu trong DB cũng bị xóa. Vị trí đọc và cài đặt hiển thị vẫn được giữ. Bạn sẽ cần import lại nếu muốn đọc tiếp.',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),

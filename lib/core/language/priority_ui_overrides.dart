@@ -4537,6 +4537,38 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
   'Đã xóa cơ sở dữ liệu Tipiṭaka.': {'en': 'Tipiṭaka database deleted.'},
   'Đã xóa gói ngôn ngữ.': {'en': 'Language pack removed.'},
 
+  // TIPI-DB-DELETE-AUDIT-001 — data manager explains busy / partial / retry
+  // states instead of staying silent, and states the real deletion scope.
+  'Cơ sở dữ liệu chưa sẵn sàng': {'en': 'The database is not ready yet'},
+  'Dọn bản Demo?': {'en': 'Remove the demo data?'},
+  'Hủy thao tác này': {'en': 'Cancel this operation'},
+  'Không có cơ sở dữ liệu để xóa.': {'en': 'There is no database to delete.'},
+  'Không thể hủy vì thao tác đã bắt đầu.': {
+    'en': 'It can no longer be cancelled because the operation has already started.',
+  },
+  'Không tìm thấy dữ liệu Demo.': {'en': 'No demo data was found.'},
+  'Không tìm thấy gói ngôn ngữ.': {'en': 'The language pack was not found.'},
+  'Các sách và đoạn của bản Demo sẽ bị xóa khỏi cơ sở dữ liệu. Dữ liệu thật đã import được giữ nguyên.': {
+    'en': 'The books and passages of the demo data will be removed from the database. Real imported data is kept.',
+  },
+  'Thao tác này xóa DB đã cài, bản sao lưu, tệp import dở và các gói ngôn ngữ đã tải. Đánh dấu, ghi chú và tiến độ học lưu trong DB cũng bị xóa. Vị trí đọc và cài đặt hiển thị vẫn được giữ. Bạn sẽ cần import lại nếu muốn đọc tiếp.': {
+    'en': 'This removes the installed database, its backup, partial import files and downloaded language packs. Highlights, notes and learning progress stored in the database are removed too. Reading positions and display settings are kept. You will need to import again to keep reading.',
+  },
+  'Đã hủy thao tác xóa.': {'en': 'The delete operation was cancelled.'},
+  'Đã xóa một phần dữ liệu.': {
+    'en': 'Some data was deleted, but part of it could not be removed.',
+  },
+  'Đang chờ tác vụ khác xong trước khi bắt đầu.': {
+    'en': 'Waiting for another task to finish before starting.',
+  },
+  'Có tác vụ ghi dữ liệu đang chạy. Yêu cầu xóa sẽ xếp hàng và có thể hủy trước khi bắt đầu.': {
+    'en': 'A data write task is running. A delete request will wait in line and can be cancelled before it starts.',
+  },
+  'Đang dọn bản Demo…': {'en': 'Removing the demo data…'},
+  'Đang khôi phục bản mẫu…': {'en': 'Restoring the bundled sample…'},
+  'Đang xóa cơ sở dữ liệu…': {'en': 'Deleting the database…'},
+  'Đang xóa gói ngôn ngữ…': {'en': 'Removing the language pack…'},
+
   'Dữ liệu đi kèm ứng dụng': {'en': 'Bundled with the app'},
   // ── I4U18-READ-IPA-001 (Agent F · F1) — hướng dẫn chế độ dòng tab Đọc ──
   'Đã mở theo dòng: chạm một dòng để hiện IPA, chạm một từ để tra nghĩa.': {

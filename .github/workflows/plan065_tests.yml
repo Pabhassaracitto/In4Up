@@ -136,8 +136,12 @@ jobs:
             tail -n 120 test.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" analyze.log "in4up_docs analyze" 4
-          python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" test.log "in4up_docs tests" 6
+          if [ "$analyze_code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" analyze.log "in4up_docs analyze" 4
+          fi
+          if [ "$test_code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" test.log "in4up_docs tests" 6
+          fi
           if [ "$analyze_code" -ne 0 ] || [ "$test_code" -ne 0 ]; then
             exit 1
           fi

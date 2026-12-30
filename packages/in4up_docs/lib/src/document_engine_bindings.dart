@@ -13,35 +13,35 @@ import 'package:ffi/ffi.dart';
 
 import 'doc_engine_error.dart';
 
-typedef _NativeApiVersion = Uint32 Function();
-typedef _DartApiVersion = int Function();
+typedef NativeApiVersion = Uint32 Function();
+typedef DartApiVersion = int Function();
 
-typedef _NativeCreateSession = Int32 Function(Pointer<Pointer<Void>>);
-typedef _DartCreateSession = int Function(Pointer<Pointer<Void>>);
+typedef NativeCreateSession = Int32 Function(Pointer<Pointer<Void>>);
+typedef DartCreateSession = int Function(Pointer<Pointer<Void>>);
 
-typedef _NativeDestroySession = Void Function(Pointer<Void>);
-typedef _DartDestroySession = void Function(Pointer<Void>);
+typedef NativeDestroySession = Void Function(Pointer<Void>);
+typedef DartDestroySession = void Function(Pointer<Void>);
 
-typedef _NativeStringOut = Int32 Function(Pointer<Pointer<Char>>);
-typedef _DartStringOut = int Function(Pointer<Pointer<Char>>);
+typedef NativeStringOut = Int32 Function(Pointer<Pointer<Char>>);
+typedef DartStringOut = int Function(Pointer<Pointer<Char>>);
 
-typedef _NativeLastError = Pointer<Char> Function();
-typedef _DartLastError = Pointer<Char> Function();
+typedef NativeLastError = Pointer<Char> Function();
+typedef DartLastError = Pointer<Char> Function();
 
-typedef _NativeFreeString = Void Function(Pointer<Char>);
-typedef _DartFreeString = void Function(Pointer<Char>);
+typedef NativeFreeString = Void Function(Pointer<Char>);
+typedef DartFreeString = void Function(Pointer<Char>);
 
-typedef _NativeFreeBuffer = Void Function(Pointer<Uint8>, Size);
-typedef _DartFreeBuffer = void Function(Pointer<Uint8>, int);
+typedef NativeFreeBuffer = Void Function(Pointer<Uint8>, Size);
+typedef DartFreeBuffer = void Function(Pointer<Uint8>, int);
 
-typedef _NativeOpen = Int32 Function(
+typedef NativeOpen = Int32 Function(
   Pointer<Void>,
   Pointer<Char>,
   Pointer<Char>,
   Pointer<Uint64>,
   Pointer<Pointer<Char>>,
 );
-typedef _DartOpen = int Function(
+typedef DartOpen = int Function(
   Pointer<Void>,
   Pointer<Char>,
   Pointer<Char>,
@@ -49,46 +49,46 @@ typedef _DartOpen = int Function(
   Pointer<Pointer<Char>>,
 );
 
-typedef _NativeClose = Int32 Function(Pointer<Void>, Uint64, Int32);
-typedef _DartClose = int Function(Pointer<Void>, int, int);
+typedef NativeClose = Int32 Function(Pointer<Void>, Uint64, Int32);
+typedef DartClose = int Function(Pointer<Void>, int, int);
 
 /// (handle, doc, outJson) — document_info / outline / reading_blocks /
 /// tools / export_formats dùng chung hình dạng này.
-typedef _NativeDocJson = Int32 Function(
+typedef NativeDocJson = Int32 Function(
   Pointer<Void>,
   Uint64,
   Pointer<Pointer<Char>>,
 );
-typedef _DartDocJson = int Function(
+typedef DartDocJson = int Function(
   Pointer<Void>,
   int,
   Pointer<Pointer<Char>>,
 );
 
 /// (handle, outJson) — riêng `tools` không có đỉnh doc.
-typedef _NativeSessionJson = Int32 Function(
+typedef NativeSessionJson = Int32 Function(
   Pointer<Void>,
   Pointer<Pointer<Char>>,
 );
-typedef _DartSessionJson = int Function(
+typedef DartSessionJson = int Function(
   Pointer<Void>,
   Pointer<Pointer<Char>>,
 );
 
-typedef _NativePageJson = Int32 Function(
+typedef NativePageJson = Int32 Function(
   Pointer<Void>,
   Uint64,
   Uint32,
   Pointer<Pointer<Char>>,
 );
-typedef _DartPageJson = int Function(
+typedef DartPageJson = int Function(
   Pointer<Void>,
   int,
   int,
   Pointer<Pointer<Char>>,
 );
 
-typedef _NativeRenderPage = Int32 Function(
+typedef NativeRenderPage = Int32 Function(
   Pointer<Void>,
   Uint64,
   Uint32,
@@ -103,7 +103,7 @@ typedef _NativeRenderPage = Int32 Function(
   Pointer<Uint32>,
   Pointer<Uint32>,
 );
-typedef _DartRenderPage = int Function(
+typedef DartRenderPage = int Function(
   Pointer<Void>,
   int,
   int,
@@ -119,7 +119,7 @@ typedef _DartRenderPage = int Function(
   Pointer<Uint32>,
 );
 
-typedef _NativeFileThumbnail = Int32 Function(
+typedef NativeFileThumbnail = Int32 Function(
   Pointer<Char>,
   Uint32,
   Pointer<Pointer<Uint8>>,
@@ -127,7 +127,7 @@ typedef _NativeFileThumbnail = Int32 Function(
   Pointer<Uint32>,
   Pointer<Uint32>,
 );
-typedef _DartFileThumbnail = int Function(
+typedef DartFileThumbnail = int Function(
   Pointer<Char>,
   int,
   Pointer<Pointer<Uint8>>,
@@ -136,7 +136,7 @@ typedef _DartFileThumbnail = int Function(
   Pointer<Uint32>,
 );
 
-typedef _NativeFindInPage = Int32 Function(
+typedef NativeFindInPage = Int32 Function(
   Pointer<Void>,
   Uint64,
   Uint32,
@@ -145,7 +145,7 @@ typedef _NativeFindInPage = Int32 Function(
   Int32,
   Pointer<Pointer<Char>>,
 );
-typedef _DartFindInPage = int Function(
+typedef DartFindInPage = int Function(
   Pointer<Void>,
   int,
   int,
@@ -155,112 +155,112 @@ typedef _DartFindInPage = int Function(
   Pointer<Pointer<Char>>,
 );
 
-typedef _NativeExecute = Int32 Function(
+typedef NativeExecute = Int32 Function(
   Pointer<Void>,
   Pointer<Char>,
   Pointer<Char>,
   Pointer<Pointer<Char>>,
 );
-typedef _DartExecute = int Function(
+typedef DartExecute = int Function(
   Pointer<Void>,
   Pointer<Char>,
   Pointer<Char>,
   Pointer<Pointer<Char>>,
 );
 
-typedef _NativeExportOffice = Int32 Function(
+typedef NativeExportOffice = Int32 Function(
   Pointer<Void>,
   Uint64,
   Pointer<Char>,
   Pointer<Char>,
 );
-typedef _DartExportOffice = int Function(
+typedef DartExportOffice = int Function(
   Pointer<Void>,
   int,
   Pointer<Char>,
   Pointer<Char>,
 );
 
-typedef _NativeSaveOffice =
+typedef NativeSaveOffice =
     Int32 Function(Pointer<Void>, Uint64, Pointer<Char>);
-typedef _DartSaveOffice = int Function(Pointer<Void>, int, Pointer<Char>);
+typedef DartSaveOffice = int Function(Pointer<Void>, int, Pointer<Char>);
 
 /// Bảng hàm đã tra cứu từ thư viện. Tra cứu một lần lúc nạp; thiếu symbol
 /// là ArgumentError lúc lookup — DocumentEngine.load bắt và đổi thành
 /// DocEngineException(libraryLoad).
 class In4UpDocNative {
   In4UpDocNative(this.library) {
-    apiVersion = library.lookupFunction<_NativeApiVersion, _DartApiVersion>(
+    apiVersion = library.lookupFunction<NativeApiVersion, DartApiVersion>(
         'in4up_doc_api_version');
     createSession = library
-        .lookupFunction<_NativeCreateSession, _DartCreateSession>(
+        .lookupFunction<NativeCreateSession, DartCreateSession>(
             'in4up_doc_create_session');
     destroySession = library
-        .lookupFunction<_NativeDestroySession, _DartDestroySession>(
+        .lookupFunction<NativeDestroySession, DartDestroySession>(
             'in4up_doc_destroy_session');
     engineVersion = library
-        .lookupFunction<_NativeStringOut, _DartStringOut>(
+        .lookupFunction<NativeStringOut, DartStringOut>(
             'in4up_doc_engine_version');
-    lastError = library.lookupFunction<_NativeLastError, _DartLastError>(
+    lastError = library.lookupFunction<NativeLastError, DartLastError>(
         'in4up_doc_last_error');
-    freeString = library.lookupFunction<_NativeFreeString, _DartFreeString>(
+    freeString = library.lookupFunction<NativeFreeString, DartFreeString>(
         'in4up_doc_free_string');
-    freeBuffer = library.lookupFunction<_NativeFreeBuffer, _DartFreeBuffer>(
+    freeBuffer = library.lookupFunction<NativeFreeBuffer, DartFreeBuffer>(
         'in4up_doc_free_buffer');
-    open = library.lookupFunction<_NativeOpen, _DartOpen>('in4up_doc_open');
-    close = library.lookupFunction<_NativeClose, _DartClose>('in4up_doc_close');
-    documentInfo = library.lookupFunction<_NativeDocJson, _DartDocJson>(
+    open = library.lookupFunction<NativeOpen, DartOpen>('in4up_doc_open');
+    close = library.lookupFunction<NativeClose, DartClose>('in4up_doc_close');
+    documentInfo = library.lookupFunction<NativeDocJson, DartDocJson>(
         'in4up_doc_document_info');
     outline = library
-        .lookupFunction<_NativeDocJson, _DartDocJson>('in4up_doc_outline');
-    renderPage = library.lookupFunction<_NativeRenderPage, _DartRenderPage>(
+        .lookupFunction<NativeDocJson, DartDocJson>('in4up_doc_outline');
+    renderPage = library.lookupFunction<NativeRenderPage, DartRenderPage>(
         'in4up_doc_render_page');
     fileThumbnail = library
-        .lookupFunction<_NativeFileThumbnail, _DartFileThumbnail>(
+        .lookupFunction<NativeFileThumbnail, DartFileThumbnail>(
             'in4up_doc_file_thumbnail');
-    readingBlocks = library.lookupFunction<_NativePageJson, _DartPageJson>(
+    readingBlocks = library.lookupFunction<NativePageJson, DartPageJson>(
         'in4up_doc_reading_blocks');
-    pagePlainText = library.lookupFunction<_NativePageJson, _DartPageJson>(
+    pagePlainText = library.lookupFunction<NativePageJson, DartPageJson>(
         'in4up_doc_page_plain_text');
-    findInPage = library.lookupFunction<_NativeFindInPage, _DartFindInPage>(
+    findInPage = library.lookupFunction<NativeFindInPage, DartFindInPage>(
         'in4up_doc_find_in_page');
-    tools = library.lookupFunction<_NativeSessionJson, _DartSessionJson>(
+    tools = library.lookupFunction<NativeSessionJson, DartSessionJson>(
         'in4up_doc_tools');
     execute = library
-        .lookupFunction<_NativeExecute, _DartExecute>('in4up_doc_execute');
-    exportFormats = library.lookupFunction<_NativeDocJson, _DartDocJson>(
+        .lookupFunction<NativeExecute, DartExecute>('in4up_doc_execute');
+    exportFormats = library.lookupFunction<NativeDocJson, DartDocJson>(
         'in4up_doc_export_formats');
     exportOffice = library
-        .lookupFunction<_NativeExportOffice, _DartExportOffice>(
+        .lookupFunction<NativeExportOffice, DartExportOffice>(
         'in4up_doc_export_office');
     saveOffice = library
-        .lookupFunction<_NativeSaveOffice, _DartSaveOffice>(
+        .lookupFunction<NativeSaveOffice, DartSaveOffice>(
             'in4up_doc_save_office');
   }
 
   final DynamicLibrary library;
 
-  late final _DartApiVersion apiVersion;
-  late final _DartCreateSession createSession;
-  late final _DartDestroySession destroySession;
-  late final _DartStringOut engineVersion;
-  late final _DartLastError lastError;
-  late final _DartFreeString freeString;
-  late final _DartFreeBuffer freeBuffer;
-  late final _DartOpen open;
-  late final _DartClose close;
-  late final _DartDocJson documentInfo;
-  late final _DartDocJson outline;
-  late final _DartRenderPage renderPage;
-  late final _DartFileThumbnail fileThumbnail;
-  late final _DartPageJson readingBlocks;
-  late final _DartPageJson pagePlainText;
-  late final _DartFindInPage findInPage;
-  late final _DartSessionJson tools;
-  late final _DartExecute execute;
-  late final _DartDocJson exportFormats;
-  late final _DartExportOffice exportOffice;
-  late final _DartSaveOffice saveOffice;
+  late final DartApiVersion apiVersion;
+  late final DartCreateSession createSession;
+  late final DartDestroySession destroySession;
+  late final DartStringOut engineVersion;
+  late final DartLastError lastError;
+  late final DartFreeString freeString;
+  late final DartFreeBuffer freeBuffer;
+  late final DartOpen open;
+  late final DartClose close;
+  late final DartDocJson documentInfo;
+  late final DartDocJson outline;
+  late final DartRenderPage renderPage;
+  late final DartFileThumbnail fileThumbnail;
+  late final DartPageJson readingBlocks;
+  late final DartPageJson pagePlainText;
+  late final DartFindInPage findInPage;
+  late final DartSessionJson tools;
+  late final DartExecute execute;
+  late final DartDocJson exportFormats;
+  late final DartExportOffice exportOffice;
+  late final DartSaveOffice saveOffice;
 
   /// Thông điệp lỗi engine trên luồng hiện tại (bản sao Dart, an toàn dùng
   /// sau các lần gọi Rust khác).

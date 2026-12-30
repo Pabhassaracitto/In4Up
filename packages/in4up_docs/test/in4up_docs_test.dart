@@ -35,7 +35,7 @@ void main() {
 
     test('mọi kind đều có khóa thông điệp không rỗng', () {
       for (final kind in DocEngineErrorKind.values) {
-        expect(messageKeyForKind(kind), isNotEmpty, reason: '${kind.name}');
+        expect(messageKeyForKind(kind), isNotEmpty, reason: kind.name);
         expect(
           DocEngineException(kind: kind).messageKey,
           messageKeyForKind(kind),

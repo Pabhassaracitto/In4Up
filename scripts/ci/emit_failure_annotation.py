@@ -52,6 +52,8 @@ ERROR_LINE = (
     # Gradle/Kotlin
     r"|^e: "
     r"|What went wrong"
+    # Dòng issue của `flutter analyze`: "  error • msg • path:line:col • lint"
+    r"|^[ ]{0,3}(?:info|warning|error) •"
     # `flutter test` không nạp được file test (lỗi biên dịch) — dòng này là
     # thứ DUY NHẤT phân biệt "test hỏng" với "test không compile được".
     r"|Failed to load"

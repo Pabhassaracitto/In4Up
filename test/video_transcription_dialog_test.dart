@@ -141,8 +141,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
-    // Do not pumpAndSettle here: an indeterminate progress indicator is
-    // intentionally animating while the fake native job is still running.
+    // Finish only the options route's pop transition. Do not pumpAndSettle:
+    // the non-modal progress indicator intentionally keeps scheduling frames.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     await tester.runAsync(() => withinTest(session.started.future));
     await tester.pump();
@@ -157,27 +158,37 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
-          builder: (context) => Column(
+          builder: (context) => Stack(
             children: [
-              TextButton(
-                onPressed: () => plays++,
-                child: const Text('play'),
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 16,
+                child: TextButton(
+                  onPressed: () => plays++,
+                  child: const Text('play'),
+                ),
               ),
-              TextButton(
-                onPressed: () async {
-                  try {
-                    returned = await showVideoTranscriptionDialog(
-                      context,
-                      video,
-                      jobFactory: () => makeJob(session),
-                    );
-                  } catch (error, stack) {
-                    if (!done.isCompleted) done.completeError(error, stack);
-                    return;
-                  }
-                  if (!done.isCompleted) done.complete();
-                },
-                child: const Text('open'),
+              Positioned(
+                left: 8,
+                right: 8,
+                top: 8,
+                child: TextButton(
+                  onPressed: () async {
+                    try {
+                      returned = await showVideoTranscriptionDialog(
+                        context,
+                        video,
+                        jobFactory: () => makeJob(session),
+                      );
+                    } catch (error, stack) {
+                      if (!done.isCompleted) done.completeError(error, stack);
+                      return;
+                    }
+                    if (!done.isCompleted) done.complete();
+                  },
+                  child: const Text('open'),
+                ),
               ),
             ],
           ),

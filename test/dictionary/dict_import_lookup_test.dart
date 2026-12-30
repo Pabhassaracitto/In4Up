@@ -633,10 +633,14 @@ void main() {
     final mdx = await writeMdx('bubble-long.mdx', {'hello': 'welcome friend'});
     final dict = (await DictionaryService.instance.importDictionaryBundle(
       absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    // Distinct words: a repeated single token is (rightly) treated as junk
+    // by the cleaner, so use real varying text longer than the 480-rune cap.
+    final longDefinition = [for (var i = 0; i < 200; i++) 'word$i'].join(' ');
     await DictDbService.insertBatch(dict.dbPath, [
-      {'headword': 'hello', 'definition': 'x ' * 400, 'dict_id': dict.id},
+      {'headword': 'hello', 'definition': longDefinition, 'dict_id': dict.id},
     ]);
     final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.entries, hasLength(2));
     expect(result.incomplete, isTrue);
     expect(result.entries.any((e) => e.text.runes.length == DictBubbleLookup.maxLineRunes), isTrue);
   });

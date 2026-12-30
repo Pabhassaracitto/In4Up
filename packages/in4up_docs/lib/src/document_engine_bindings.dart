@@ -181,11 +181,12 @@ typedef _DartExportOffice = int Function(
   Pointer<Char>,
 );
 
-typedef _NativeSaveOffice = Int32 Function(Pointer<Void>, Uint64, Pointer<Char>);
+typedef _NativeSaveOffice =
+    Int32 Function(Pointer<Void>, Uint64, Pointer<Char>);
 typedef _DartSaveOffice = int Function(Pointer<Void>, int, Pointer<Char>);
 
 /// Bảng hàm đã tra cứu từ thư viện. Tra cứu một lần lúc nạp; thiếu symbol
-/// là ArgumentError lúc lookup — [DocumentEngine.load] bắt và đổi thành
+/// là ArgumentError lúc lookup — DocumentEngine.load bắt và đổi thành
 /// DocEngineException(libraryLoad).
 class In4UpDocNative {
   In4UpDocNative(this.library) {
@@ -229,7 +230,8 @@ class In4UpDocNative {
         .lookupFunction<_NativeExecute, _DartExecute>('in4up_doc_execute');
     exportFormats = library.lookupFunction<_NativeDocJson, _DartDocJson>(
         'in4up_doc_export_formats');
-    exportOffice = library.lookupFunction<_NativeExportOffice, _DartExportOffice>(
+    exportOffice = library
+        .lookupFunction<_NativeExportOffice, _DartExportOffice>(
         'in4up_doc_export_office');
     saveOffice = library
         .lookupFunction<_NativeSaveOffice, _DartSaveOffice>(

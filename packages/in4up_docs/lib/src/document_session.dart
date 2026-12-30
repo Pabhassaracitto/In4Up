@@ -146,7 +146,8 @@ class DocumentSession {
   DocInfo info(int doc) {
     _requireAlive();
     return DocInfo.fromJson(decodeDocObject(
-        callOwnedString(_native, (out) => _native.documentInfo(_handle, doc, out))));
+        callOwnedString(
+            _native, (out) => _native.documentInfo(_handle, doc, out))));
   }
 
   /// Đóng tài liệu. [discard] xoá thay đổi chưa lưu thay vì lỗi.

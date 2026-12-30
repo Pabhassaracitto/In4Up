@@ -121,6 +121,21 @@ jobs:
       - name: Analyze + test thuần của in4up_docs
         working-directory: packages/in4up_docs
         run: |
-          set -euo pipefail
-          flutter analyze
-          flutter test --concurrency=1 -r expanded
+          set +e
+          flutter analyze 2>&1 | tee analyze.log
+          analyze_code=${PIPESTATUS[0]}
+          flutter test --concurrency=1 -r expanded 2>&1 | tee test.log
+          test_code=${PIPESTATUS[0]}
+          {
+            echo '## in4up_docs analyze'
+            echo '```'
+            cat analyze.log
+            echo '```'
+            echo '## in4up_docs test (tail)'
+            echo '```'
+            tail -n 120 test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$analyze_code" -ne 0 ] || [ "$test_code" -ne 0 ]; then
+            exit 1
+          fi

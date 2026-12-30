@@ -98,6 +98,9 @@ class IoEnginePackInstaller implements EnginePackInstallerApi {
       if (await target.exists()) {
         await target.delete(recursive: true);
       }
+      // rename(2) đòi thư mục cha của đích tồn tại — <version>/ chưa có khi
+      // cài lần đầu (tmpDir chỉ tạo gốc + thư mục tạm).
+      await Directory(p.dirname(abiDirPath)).create(recursive: true);
       await tmpDir.rename(target.path);
       tmpDir = null;
       return EnginePackImportResult.success(installed);

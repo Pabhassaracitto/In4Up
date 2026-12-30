@@ -79,7 +79,8 @@ class DocumentEngine {
     try {
       checkDocStatus(
         _native,
-        _native.fileThumbnail(pathPtr, maxSide, ptrOut, lenOut, widthOut, heightOut),
+        _native.fileThumbnail(
+            pathPtr, maxSide, ptrOut, lenOut, widthOut, heightOut),
       );
       return RenderedDocPage(
         width: widthOut.value,

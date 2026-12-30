@@ -246,7 +246,10 @@ class DocReadingBlock {
       start: _intOf(rangeMap['start']),
       end: _intOf(rangeMap['end']),
       glyphOfChar: glyphs is List
-          ? glyphs.whereType<num>().map((n) => n.toInt()).toList(growable: false)
+          ? glyphs
+                .whereType<num>()
+                .map((n) => n.toInt())
+                .toList(growable: false)
           : const <int>[],
     );
   }
@@ -278,7 +281,10 @@ class DocSearchHit {
       start: _intOf(rangeMap['start']),
       end: _intOf(rangeMap['end']),
       rects: rects is List
-          ? rects.whereType<num>().map((n) => n.toDouble()).toList(growable: false)
+          ? rects
+                .whereType<num>()
+                .map((n) => n.toDouble())
+                .toList(growable: false)
           : const <double>[],
       context: _stringOf(json['context']),
     );

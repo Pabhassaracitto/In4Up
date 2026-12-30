@@ -165,7 +165,8 @@ void main() {
     });
 
     test('thiếu khóa vẫn đọc được (JSON mỏng của engine cũ)', () {
-      final info = DocInfo.fromJson({'id': 1, 'kind': 'word', 'name': 'a.docx'});
+      final info =
+          DocInfo.fromJson({'id': 1, 'kind': 'word', 'name': 'a.docx'});
       expect(info.pageCount, 0);
       expect(info.pages, isEmpty);
       expect(info.path, isNull);
@@ -180,7 +181,8 @@ void main() {
       expect(entry.page, 4);
       expect(entry.children, 2);
       final noPage =
-          DocOutlineEntry.fromJson({'title': 'Mục lục', 'level': 0, 'children': 0});
+          DocOutlineEntry.fromJson(
+              {'title': 'Mục lục', 'level': 0, 'children': 0});
       expect(noPage.page, isNull);
     });
 

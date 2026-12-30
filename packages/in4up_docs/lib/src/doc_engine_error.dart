@@ -56,7 +56,8 @@ class DocEngineException implements Exception {
 
   @override
   String toString() =>
-      'DocEngineException(${kind.name}${engineMessage.isEmpty ? '' : ': $engineMessage'})';
+      'DocEngineException(${kind.name}'
+      '${engineMessage.isEmpty ? '' : ': $engineMessage'})';
 }
 
 /// Map mã trạng thái của shim (`IN4UP_DOC_*` trong rust/src/lib.rs) sang kind.
@@ -80,7 +81,8 @@ String messageKeyForKind(DocEngineErrorKind kind) => switch (kind) {
       DocEngineErrorKind.noDocument => 'Tài liệu chưa được mở',
       DocEngineErrorKind.needsPassword => 'Tài liệu này cần mật khẩu',
       DocEngineErrorKind.wrongPassword => 'Mật khẩu không đúng',
-      DocEngineErrorKind.libraryLoad => 'Không nạp được thư viện Document Engine',
+      DocEngineErrorKind.libraryLoad =>
+        'Không nạp được thư viện Document Engine',
       DocEngineErrorKind.notWhitelisted =>
         'Công cụ này không nằm trong danh sách được phép',
       DocEngineErrorKind.sessionDisposed => 'Phiên Document Engine đã đóng',

@@ -11,21 +11,14 @@ import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:in4up/features/video/services/subtitle_parser.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 
-Future<T> withinTest<T>(Future<T> future) =>
-    future.timeout(const Duration(seconds: 10));
-
-void videoWidgetTest(
-  String description,
-  Future<void> Function(WidgetTester) body,
-) {
-  testWidgets(description, (tester) async {
-    try {
-      await body(tester);
-    } catch (error, stack) {
-      debugPrint('Error: $error\n$stack');
-      rethrow;
-    }
-  });
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() predicate,
+) async {
+  for (var i = 0; i < 20 && !predicate(); i++) {
+    await tester.pump();
+  }
+  expect(predicate(), isTrue);
 }
 
 class MissingModelSession implements VideoTranscriptionSession {
@@ -162,11 +155,11 @@ void main() {
     }
     expect(find.text('Start'), findsNothing);
     expect(find.text('Cancel'), findsOneWidget);
-    await tester.runAsync(() => withinTest(session.started.future));
+    await pumpUntil(tester, () => session.started.isCompleted);
     await tester.pump();
   }
 
-  videoWidgetTest('progress does not block controls and Apply returns cues',
+  testWidgets('progress does not block controls and Apply returns cues',
       (tester) async {
     final session = NonModalFakeSession();
     var plays = 0;
@@ -227,17 +220,17 @@ void main() {
     expect(find.text('Recognising speech...'), findsOneWidget);
 
     session.result.complete(nonModalRecognized());
-    await tester.runAsync(() => withinTest(session.disposed.future));
+    await pumpUntil(tester, () => session.disposed.isCompleted);
     await tester.pump();
     expect(find.text('Completed'), findsOneWidget);
     await tester.tap(find.text('Apply'));
     await tester.pump();
-    await tester.runAsync(() => withinTest(done.future));
+    await pumpUntil(tester, () => done.isCompleted);
     expect(returned?.single.text, 'hello');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  videoWidgetTest('cancel and a late native success never publish cues',
+  testWidgets('cancel and a late native success never publish cues',
       (tester) async {
     final session = NonModalFakeSession();
     List<SubtitleCue>? returned;
@@ -271,16 +264,16 @@ void main() {
     expect(find.text('Cancelling...'), findsOneWidget);
 
     session.result.complete(nonModalRecognized());
-    await tester.runAsync(() => withinTest(session.disposed.future));
+    await pumpUntil(tester, () => session.disposed.isCompleted);
     await tester.pump();
     expect(find.text('Cancelled'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pump();
-    await tester.runAsync(() => withinTest(done.future));
+    await pumpUntil(tester, () => done.isCompleted);
     expect(returned, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  videoWidgetTest('replacement needs explicit confirmation; dismissal cancels', (tester) async {
+  testWidgets('replacement needs explicit confirmation; dismissal cancels', (tester) async {
     bool? decision;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
         TextButton(onPressed: () async { decision = await confirmVideoTranscriptReplacement(context); },
@@ -298,7 +291,7 @@ void main() {
     expect(decision, isTrue);
   });
 
-  videoWidgetTest('missing model offers a working route to model management', (tester) async {
+  testWidgets('missing model offers a working route to model management', (tester) async {
     final session = MissingModelSession();
     var completed = false;
     final video = VideoInfo(id: 'id', title: 'video', filePath: '/video',

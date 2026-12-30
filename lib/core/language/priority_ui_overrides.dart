@@ -1,11 +1,13 @@
 import 'translation_ui_labels.dart';
 import 'design2_ui_labels.dart';
 import 'vieneu_voice_folder_ui_labels.dart';
+import 'vocab_context_link_ui_labels.dart';
 
 /// High-quality native strings for priority locales (en, hi, zh, zh_TW, si).
 /// Merged first in [AppUITranslations.translate] so Home/settings labels
 /// do not stay Vietnamese when the catalog is incomplete.
 const Map<String, Map<String, String>> priorityUiOverrides = {
+  ...vocabContextLinkUiLabels,
   ...vieneuVoiceFolderUiLabels,
   'Xem yêu cầu xác nhận': {'en': 'Review confirmation', 'hi': 'पुष्टि का अनुरोध देखें', 'zh': '查看确认请求', 'zh_TW': '查看確認請求', 'si': 'තහවුරු කිරීමේ ඉල්ලීම බලන්න'},
   'Chat': {'en': 'Chat', 'hi': 'चैट', 'zh': '聊天', 'zh_TW': '聊天', 'si': 'කතාබහ'},

@@ -78,13 +78,15 @@ class _DictBubbleSettingsState extends State<DictBubbleSettings> with WidgetsBin
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(context.uiText('Bong bóng tra từ')),
-    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+    // Scrollable so large system text on small screens cannot overflow the
+    // dialog and push the actions off-screen (THƯ-50).
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(context.uiText('Bật bong bóng để nhập và tra từ trên ứng dụng khác. Cần quyền hiển thị trên ứng dụng khác; không đọc clipboard hoặc chụp màn hình.')),
         const SizedBox(height: 12),
         Text(_running ? context.uiText('Bong bóng đang bật.') : context.uiText('Bong bóng đang tắt.')),
         if (_error) Text(context.uiText('Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.')),
-      ]),
+      ])),
     actions: [
       if (!_permission) TextButton(onPressed: _busy ? null : _permissionSettings,
         child: Text(context.uiText('Mở cài đặt quyền'))),

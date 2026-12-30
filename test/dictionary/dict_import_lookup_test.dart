@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/dictionary/models/dict_entry.dart';
 import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:in4up/features/dictionary/services/dict_device_channel.dart';
@@ -559,6 +560,122 @@ void main() {
     expect(result.incomplete, isTrue);
     expect(result.lines, hasLength(3));
     expect(result.databaseError, isFalse);
+  });
+
+  // THƯ-50 follow-up (phản hồi Hub): hành vi qua ĐƯỜNG THẬT import → manifest
+  // → lookupSources → DictBubbleEntry, không chỉ model thuần/source-scan.
+  test('bubble entries carry headword, source label and full text; no invented phonetic', () async {
+    final mdx = await writeMdx('bubble-structured.mdx', {'hello': '<b>Hello</b> welcome friend'});
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.entries, hasLength(1));
+    final entry = result.entries.single;
+    expect(entry.headword, 'hello');
+    expect(entry.sourceLabel, dict.name);
+    expect(entry.phonetic, isNull);
+    expect(entry.text, contains('welcome friend'));
+    expect(entry.compact, contains('welcome'));
+    expect(result.lines, hasLength(1));
+  });
+
+  test('bubble entries carry source phonetic and preserve per-entry order and text', () async {
+    final mdx = await writeMdx('bubble-phonetic.mdx', {'hello': '<b>Hello</b> welcome friend'});
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    await DictDbService.insertBatch(dict.dbPath, [
+      {'headword': 'hello', 'definition': 'second sense here', 'phonetic': '/həˈləʊ/', 'dict_id': dict.id},
+    ]);
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.entries, hasLength(2));
+    // ORDER BY id ASC: hàng import trước, hàng insertBatch sau — không gộp.
+    expect(result.entries[0].text, contains('welcome friend'));
+    expect(result.entries[0].phonetic, isNull);
+    expect(result.entries[1].phonetic, '/həˈləʊ/');
+    expect(result.entries[1].text, contains('second sense here'));
+    expect(result.entries[1].sourceLabel, dict.name);
+    expect(result.lines, hasLength(2));
+  });
+
+  test('bubble lookup keeps multiple dictionaries separate, in manifest order', () async {
+    final service = DictionaryService.instance;
+    final first = await writeMdx('bubble-multi-a.mdx', {'hello': 'welcome friend'});
+    final second = await writeMdx('bubble-multi-b.mdx', {'hello': 'bonjour monde'});
+    await service.importDictionaryBundle(
+      absoluteFilePaths: [first], rootPath: '', mode: DictStorageMode.linked);
+    await service.importDictionaryBundle(
+      absoluteFilePaths: [second], rootPath: '', mode: DictStorageMode.linked);
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.entries, hasLength(2));
+    expect(result.entries[0].text, contains('welcome friend'));
+    expect(result.entries[1].text, contains('bonjour monde'));
+    expect(result.entries.map((e) => e.text).toSet(), hasLength(2));
+    expect(result.databaseError, isFalse);
+  });
+
+  test('bubble lookup: not-found and all-disabled yield empty entries, no error flags', () async {
+    final mdx = await writeMdx('bubble-empty.mdx', {'hello': 'welcome friend'});
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    final missing = await DictBubbleLookup.lookup('zzqqx', documents: docsDir);
+    expect(missing.entries, isEmpty);
+    expect(missing.lines, isEmpty);
+    expect(missing.noDictionaries, isFalse);
+    expect(missing.manifestError, isFalse);
+    await DictionaryService.instance.toggleDict(dict.id, false);
+    final disabled = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(disabled.noDictionaries, isTrue);
+    expect(disabled.entries, isEmpty);
+    expect(disabled.lines, isEmpty);
+  });
+
+  test('bubble lookup truncates a very long definition and flags incomplete', () async {
+    final mdx = await writeMdx('bubble-long.mdx', {'hello': 'welcome friend'});
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    await DictDbService.insertBatch(dict.dbPath, [
+      {'headword': 'hello', 'definition': 'x ' * 400, 'dict_id': dict.id},
+    ]);
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.incomplete, isTrue);
+    expect(result.entries.any((e) => e.text.runes.length == DictBubbleLookup.maxLineRunes), isTrue);
+  });
+
+  group('DictBubbleEntry.fromEntry (pure snapshot rules)', () {
+    DictEntry makeEntry({String headword = 'hello', String definition = 'a greeting', String? phonetic}) =>
+        DictEntry(headword: headword, definition: definition, phonetic: phonetic, dictId: 'd1');
+
+    test('explicit phonetic is trimmed; headword bounded; no phonetic invented', () {
+      final withPhonetic = DictBubbleEntry.fromEntry(
+        makeEntry(headword: 'w' * 200, phonetic: '  /həˈləʊ/  '), 'Src', fullText: 'a greeting');
+      expect(withPhonetic, isNotNull);
+      expect(withPhonetic!.phonetic, '/həˈləʊ/');
+      expect(withPhonetic.headword.runes.length, 120);
+      final without = DictBubbleEntry.fromEntry(makeEntry(), 'Src', fullText: 'a greeting');
+      expect(without, isNotNull);
+      expect(without!.phonetic, isNull);
+      expect(without.compact, contains('a greeting'));
+    });
+
+    test('compact falls back to full text; null when both are empty', () {
+      final fallback = DictBubbleEntry.fromEntry(
+        makeEntry(definition: ''), 'Src', fullText: 'fallback text');
+      expect(fallback!.compact, 'fallback text');
+      expect(DictBubbleEntry.fromEntry(makeEntry(definition: ''), 'Src', fullText: '   '), isNull);
+    });
+
+    test('result toMap serializes entries for the worker channel', () {
+      final snap = DictBubbleEntry.fromEntry(
+        makeEntry(phonetic: '/x/'), 'Src', fullText: 'a greeting')!;
+      final map = DictBubbleResult(lines: const ['Src: a greeting'], entries: [snap]).toMap();
+      expect(map['lines'], ['Src: a greeting']);
+      final entries = map['entries'] as List<Object?>;
+      final first = entries.single as Map<String, Object?>;
+      expect(first['headword'], 'hello');
+      expect(first['phonetic'], '/x/');
+      expect(first['source'], 'Src');
+      expect(first['text'], 'a greeting');
+    });
   });
 
   test('index-only phrase detection uses enabled dictionary without loading definitions', () async {

@@ -52,10 +52,20 @@ class VideoPlayerScreen extends StatefulWidget {
   final VideoInfo video;
   final Future<bool> Function(String path, String title)? onOpenAudioInListen;
 
+  /// Optional host/test seams. Null values preserve the production backends.
+  final bool? supportsInAppPlayback;
+  final VideoPlayerController Function(String path)? playerControllerFactory;
+  final VideoTranscriptionJob Function()? transcriptionJobFactory;
+  final VideoTranscriptStore? transcriptStore;
+
   const VideoPlayerScreen({
     super.key,
     required this.video,
     this.onOpenAudioInListen,
+    this.supportsInAppPlayback,
+    this.playerControllerFactory,
+    this.transcriptionJobFactory,
+    this.transcriptStore,
   });
 
   @override
@@ -75,8 +85,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   List<SubtitleCue> _originalCues = const [];
   VideoTranscript? _generatedTranscript;
   bool _usingGenerated = false;
-  late final Future<void> _subtitleLoad;
-  late final Future<void> _playerInit;
+  late Future<void> _subtitleLoad;
+  late Future<void> _playerInit;
   late VideoInfo _transcriptVideo;
   String? _activeSource;
   SubtitleCue? _currentCue;
@@ -89,8 +99,67 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   VideoTranscriptionController? _transcription;
   bool _transcriptionStarting = false;
   bool _transcriptSaveInProgress = false;
+  int _transcriptionStartGeneration = 0;
+  int _transcriptSaveGeneration = 0;
   bool _leaving = false;
   int _videoRevision = 0;
+  int _subtitleRevision = 0;
+  int _lifecycleRevision = 0;
+  Future<void> _subtitleMutationTail = Future<void>.value();
+
+  VideoTranscriptStore get _transcriptStore =>
+      widget.transcriptStore ?? VideoTranscriptStore.instance;
+
+  /// A subtitle mutation claims a new revision before its first await. A job
+  /// applies only with the revision captured when that job was started.
+  int _claimSubtitleMutation({int? expected}) {
+    if (expected != null && expected != _subtitleRevision) return -1;
+    return ++_subtitleRevision;
+  }
+
+  bool _isSubtitleCurrent(int revision) =>
+      mounted && !_leaving && revision == _subtitleRevision;
+
+  Future<void> _runSubtitleMutation(
+    int revision,
+    Future<void> Function(bool Function() isCurrent) action,
+  ) async {
+    await _runSubtitleMutationValue<Object?>(
+      revision,
+      (isCurrent) async {
+        await action(isCurrent);
+        return null;
+      },
+    );
+  }
+
+  /// Serializes persistent subtitle changes. A newer request invalidates the
+  /// older request even while the older one is waiting for file I/O.
+  Future<T?> _runSubtitleMutationValue<T>(
+    int revision,
+    Future<T> Function(bool Function() isCurrent) action,
+  ) {
+    final completer = Completer<T?>();
+    final previous = _subtitleMutationTail;
+    final tail = previous.catchError((Object _) {}).then((_) async {
+      if (!_isSubtitleCurrent(revision)) {
+        if (!completer.isCompleted) completer.complete(null);
+        return;
+      }
+      try {
+        final value = await action(() => _isSubtitleCurrent(revision));
+        if (!completer.isCompleted) {
+          completer.complete(_isSubtitleCurrent(revision) ? value : null);
+        }
+      } catch (error, stack) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stack);
+        }
+      }
+    });
+    _subtitleMutationTail = tail;
+    return completer.future;
+  }
 
   static const _accent = AppColors.categoryVideo;
 
@@ -103,7 +172,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     // và màn hình chỉ hiện "Không phát được video này". Biết trước điều đó để
     // KHÔNG đi vào nhánh lỗi và đưa ra đường xem được thật.
     _transcriptVideo = widget.video;
-    if (!VideoPlaybackSupport.supportsInAppPlayback) {
+    final supportsInAppPlayback = widget.supportsInAppPlayback ??
+        VideoPlaybackSupport.supportsInAppPlayback;
+    if (!supportsInAppPlayback) {
       _externalOnly = true;
       _playerInit = Future.value();
     } else {
@@ -115,17 +186,56 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void didUpdateWidget(covariant VideoPlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.video.id != widget.video.id ||
+    final playbackChanged = oldWidget.video.id != widget.video.id ||
         oldWidget.video.filePath != widget.video.filePath ||
         oldWidget.video.sizeBytes != widget.video.sizeBytes ||
-        oldWidget.video.dateModified != widget.video.dateModified) {
-      _videoRevision++;
-      // A result belongs to the source snapshot used by its job. Never leave
-      // that job alive to publish into a different video.
-      final previous = _transcription;
-      _transcription = null;
-      _releaseTranscription(previous);
+        oldWidget.video.dateModified != widget.video.dateModified;
+    final subtitleChanged = oldWidget.video.subtitlePath !=
+        widget.video.subtitlePath;
+    if (!playbackChanged && !subtitleChanged) return;
+
+    _videoRevision++;
+    _lifecycleRevision++;
+    _subtitleRevision++;
+    _transcriptVideo = widget.video;
+    _activeSource = null;
+    _transcriptionStartGeneration++;
+    _transcriptSaveGeneration++;
+    _transcriptionStarting = false;
+    _transcriptSaveInProgress = false;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    _resumed = false;
+    _initFailed = false;
+    _originalCues = const [];
+    _generatedTranscript = null;
+    _usingGenerated = false;
+    _cues = const [];
+    _translation = null;
+    _currentCue = null;
+
+    // A result belongs to the source snapshot used by its job. Never leave
+    // that job alive to publish into a different video or subtitle version.
+    final previous = _transcription;
+    _transcription = null;
+    _releaseTranscription(previous);
+
+    final previousController = _controller;
+    _controller = null;
+    previousController?.removeListener(_onTick);
+    if (previousController != null) unawaited(previousController.dispose());
+
+    // didUpdateWidget is already inside a build, so assign the new futures
+    // directly rather than calling setState again.
+    if (widget.supportsInAppPlayback ??
+        VideoPlaybackSupport.supportsInAppPlayback) {
+      _externalOnly = false;
+      _playerInit = _initPlayer();
+    } else {
+      _externalOnly = true;
+      _playerInit = Future<void>.value();
     }
+    _subtitleLoad = _loadSubtitle();
   }
 
   @override
@@ -133,6 +243,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
+      _lifecycleRevision++;
       // Background execution is not promised by this flow. Stop cooperatively
       // instead of leaving a hidden native job or a false continuation claim.
       _transcription?.cancel();
@@ -153,21 +264,30 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   Future<void> _initPlayer() async {
+    final revision = _videoRevision;
+    final video = widget.video;
+    bool current() => mounted && !_leaving && revision == _videoRevision;
     try {
       // A physical video can be indexed through both SAF and MediaStore.
       // If one permission was revoked, try its other known URI without
       // changing the stable library id or saved playback position.
       VideoPlayerController? selected;
       final candidates = <String>{
-        widget.video.filePath,
-        ...widget.video.effectiveSourceUris.values,
+        video.filePath,
+        ...video.effectiveSourceUris.values,
       };
       for (final path in candidates) {
-        final candidate = path.startsWith('content://')
-            ? VideoPlayerController.contentUri(Uri.parse(path))
-            : VideoPlayerController.file(File(path));
+        if (!current()) return;
+        final candidate = widget.playerControllerFactory?.call(path) ??
+            (path.startsWith('content://')
+                ? VideoPlayerController.contentUri(Uri.parse(path))
+                : VideoPlayerController.file(File(path)));
         try {
           await candidate.initialize();
+          if (!current()) {
+            await candidate.dispose();
+            return;
+          }
           selected = candidate;
           _activeSource = path;
           break;
@@ -177,87 +297,125 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       }
       if (selected == null) throw StateError('No accessible video source');
       final controller = selected;
-      if (!mounted) {
+      if (!current()) {
         await controller.dispose();
         return;
       }
       controller.addListener(_onTick);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       setState(() => _controller = controller);
 
       // Reopen đúng vị trí: seek tới vị trí phát gần nhất (nếu đáng kể).
-      final resumeMs = widget.video.lastPositionMs;
+      final resumeMs = video.lastPositionMs;
       if (resumeMs > 5000 &&
           resumeMs < controller.value.duration.inMilliseconds - 3000) {
         await controller.seekTo(Duration(milliseconds: resumeMs));
-        if (!mounted) return;
+        if (!current()) {
+          if (identical(_controller, controller)) {
+            _controller = null;
+            controller.removeListener(_onTick);
+            await controller.dispose();
+          }
+          return;
+        }
       }
       _resumed = true;
       await controller.play();
-      if (!mounted) return;
+      if (!current()) {
+        if (identical(_controller, controller)) {
+          _controller = null;
+          controller.removeListener(_onTick);
+          await controller.dispose();
+        }
+        return;
+      }
       // Lưu vị trí định kỳ để không mất khi app bị kill.
       _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _persistPosition());
     } catch (e) {
-      if (!mounted) return;
+      if (!current()) return;
       setState(() => _initFailed = true);
     }
   }
 
   Future<void> _loadSubtitle() async {
+    final revision = _videoRevision;
+    final subtitleRevision = _subtitleRevision;
+    final video = widget.video;
+    bool current() => mounted && !_leaving && revision == _videoRevision &&
+        subtitleRevision == _subtitleRevision;
     var original = <SubtitleCue>[];
-    final sub = widget.video.subtitlePath;
+    final sub = video.subtitlePath;
     if (sub != null && sub.isNotEmpty) {
       try {
         String? readable = sub;
         if (sub.startsWith('content://')) {
           readable = await VideoDeviceChannel.copyContentToCache(sub);
+          if (!current()) return;
         }
         if (readable != null) {
           final content = await File(readable).readAsString();
-          original = SubtitleParser.parse(content, ext: VideoLibraryLogic.extensionOf(sub));
+          if (!current()) return;
+          original = SubtitleParser.parse(
+            content,
+            ext: VideoLibraryLogic.extensionOf(sub),
+          );
         }
       } catch (_) {
         // A corrupt or inaccessible subtitle must not prevent video playback.
       }
     }
     VideoTranscript? generated;
+    var transcriptVideo = video;
     try {
       // Inspect the same URI that actually opened, not merely a stale library
       // scan. Unknown metadata remains best-effort, not a fingerprint.
       await _playerInit;
+      if (!current()) return;
       final source = _activeSource;
       if (source != null) {
         var size = 0;
         DateTime? modified;
         if (source.startsWith('content://')) {
           final metadata = await VideoDeviceChannel.sourceMetadata(source);
+          if (!current()) return;
           size = metadata?['sizeBytes'] ?? 0;
           final ms = metadata?['modifiedMs'];
           if (ms != null) modified = DateTime.fromMillisecondsSinceEpoch(ms);
         } else {
           final stat = await File(source).stat();
+          if (!current()) return;
           if (stat.type == FileSystemEntityType.file) {
             size = stat.size;
             modified = stat.modified;
           }
         }
-        _transcriptVideo = widget.video.copyWith(
+        transcriptVideo = video.copyWith(
           filePath: source,
-          sizeBytes: size > 0 ? size : widget.video.sizeBytes,
+          sizeBytes: size > 0 ? size : video.sizeBytes,
           dateModified: modified,
         );
       }
-      generated = await VideoTranscriptStore.instance.load(_transcriptVideo);
+      generated = await _transcriptStore.load(transcriptVideo);
+      if (!current()) return;
     } catch (error) {
+      if (!current()) return;
       debugPrint('[Video] saved transcript unavailable: $error');
     }
-    if (!mounted) return;
+    if (!current()) return;
     setState(() {
+      _transcriptVideo = transcriptVideo;
       _originalCues = original;
       _generatedTranscript = generated;
       _usingGenerated = generated?.enabled ?? false;
       _cues = _usingGenerated ? generated!.cues : original;
       _translation = null;
-      _currentCue = SubtitleParser.cueAt(_cues, _controller?.value.position ?? Duration.zero);
+      _currentCue = SubtitleParser.cueAt(
+        _cues,
+        _controller?.value.position ?? Duration.zero,
+      );
     });
   }
 
@@ -470,17 +628,34 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         // Keep playback paused until the user explicitly resumes it.
       } else if (action is int) {
         if (action < 0 || action >= _cues.length || !_usingGenerated) continue;
-        final edited = await showVideoSubtitleEditDialog(context, _cues[action], controller.value.duration);
-        if (!mounted) return;
+        final revision = _subtitleRevision;
+        final cuesSnapshot = _cues;
+        final edited = await showVideoSubtitleEditDialog(
+          context,
+          cuesSnapshot[action],
+          controller.value.duration,
+        );
+        if (!mounted || _leaving || revision != _subtitleRevision ||
+            !identical(_cues, cuesSnapshot)) return;
         if (edited != null) {
-          final cues = [..._cues]..[action] = edited;
+          final cues = [...cuesSnapshot]..[action] = edited;
           cues.sort((a, b) => a.start.compareTo(b.start));
-          await _saveGeneratedTranscript(cues);
+          await _saveGeneratedTranscript(cues, expectedRevision: revision);
         }
       } else if (action == 'restore') {
+        final revision = _claimSubtitleMutation();
+        if (revision < 0) return;
         try {
-          final restored = await VideoTranscriptStore.instance.restorePrevious(_transcriptVideo);
-          if (!mounted) return;
+          final restored = await _runSubtitleMutationValue<VideoTranscript>(
+            revision,
+            (isCurrent) => _transcriptStore.restorePrevious(
+              _transcriptVideo,
+              isCurrent: isCurrent,
+            ),
+          );
+          if (!mounted || restored == null || !_isSubtitleCurrent(revision)) {
+            return;
+          }
           setState(() {
             _generatedTranscript = restored;
             _usingGenerated = true;
@@ -490,22 +665,34 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           });
         } catch (error) {
           debugPrint('[Video] restore transcript failed: $error');
-          if (mounted) _subtitleSaveError();
+          if (_isSubtitleCurrent(revision)) _subtitleSaveError();
         }
       } else if (action == 'toggle') {
+        final revision = _claimSubtitleMutation();
+        if (revision < 0) return;
+        final enabled = !_usingGenerated;
+        final generated = _generatedTranscript;
+        final original = _originalCues;
         try {
-          final enabled = !_usingGenerated;
-          await VideoTranscriptStore.instance.setEnabled(_transcriptVideo, enabled);
-          if (!mounted) return;
+          await _runSubtitleMutation(
+            revision,
+            (isCurrent) => _transcriptStore.setEnabled(
+              _transcriptVideo,
+              enabled,
+              isCurrent: isCurrent,
+            ),
+          );
+          if (!mounted || !_isSubtitleCurrent(revision) ||
+              (enabled && generated == null)) return;
           setState(() {
             _usingGenerated = enabled;
-            _cues = enabled ? _generatedTranscript!.cues : _originalCues;
+            _cues = enabled ? generated!.cues : original;
             _translation = null;
             _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
           });
         } catch (error) {
           debugPrint('[Video] change subtitle source failed: $error');
-          if (mounted) _subtitleSaveError();
+          if (_isSubtitleCurrent(revision)) _subtitleSaveError();
         }
       } else if (action == 'listen') {
         await _createTranscriptInListen();
@@ -538,18 +725,31 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _releaseTranscription(previous);
     }
 
+    final videoRevision = _videoRevision;
+    final subtitleRevision = _subtitleRevision;
+    final lifecycleRevision = _lifecycleRevision;
+    bool flowCurrent() => mounted && !_leaving &&
+        videoRevision == _videoRevision &&
+        subtitleRevision == _subtitleRevision &&
+        lifecycleRevision == _lifecycleRevision;
+
+    final startGeneration = ++_transcriptionStartGeneration;
     _transcriptionStarting = true;
     try {
+      // Do not start from an incomplete subtitle snapshot. The revision checks
+      // also cover a route/video change while this future is pending.
+      await _subtitleLoad;
+      if (!flowCurrent()) return;
       final hasExistingSubtitle = _generatedTranscript != null ||
           _originalCues.isNotEmpty ||
           (widget.video.subtitlePath?.isNotEmpty ?? false) ||
           (_transcriptVideo.subtitlePath?.isNotEmpty ?? false);
       if (hasExistingSubtitle) {
         final confirmed = await confirmVideoTranscriptReplacement(context);
-        if (!mounted || !confirmed || _leaving) return;
+        if (!flowCurrent() || !confirmed) return;
       }
       final selected = await showVideoTranscriptionOptions(context);
-      if (selected == null || !mounted || _leaving) return;
+      if (selected == null || !flowCurrent()) return;
 
       final current = _transcription;
       if (current != null && !current.isClosed) {
@@ -560,7 +760,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       // Do not pause or resume the player here. The user keeps the exact
       // playback state they had before opening the transcription flow.
       final video = _transcriptVideo.copyWith(duration: player.value.duration);
-      final transcription = VideoTranscriptionController();
+      final transcription = VideoTranscriptionController(
+        jobFactory: widget.transcriptionJobFactory,
+      );
       _transcription = transcription;
       setState(() {});
       if (!transcription.start(
@@ -570,37 +772,52 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       )) {
         transcription.dismiss();
       }
-      unawaited(_consumeTranscription(transcription));
+      unawaited(_consumeTranscription(
+        transcription,
+        videoRevision: videoRevision,
+        subtitleRevision: subtitleRevision,
+        lifecycleRevision: lifecycleRevision,
+      ));
     } finally {
-      _transcriptionStarting = false;
+      if (startGeneration == _transcriptionStartGeneration) {
+        _transcriptionStarting = false;
+      }
     }
   }
 
   Future<void> _consumeTranscription(
-    VideoTranscriptionController transcription,
-  ) async {
-    final revision = _videoRevision;
+    VideoTranscriptionController transcription, {
+    required int videoRevision,
+    required int subtitleRevision,
+    required int lifecycleRevision,
+  }) async {
+    bool sourceCurrent() => mounted && !_leaving &&
+        videoRevision == _videoRevision &&
+        lifecycleRevision == _lifecycleRevision &&
+        identical(_transcription, transcription) &&
+        _isCurrentTranscriptSource(transcription.video ?? widget.video);
     final result = await transcription.result;
-    if (!mounted || _leaving || revision != _videoRevision ||
-        !identical(_transcription, transcription)) return;
+    if (!sourceCurrent()) return;
 
-    if (result != null && _isCurrentTranscriptSource(result.video)) {
+    if (result != null && subtitleRevision == _subtitleRevision &&
+        _isCurrentTranscriptSource(result.video)) {
+      final saveGeneration = ++_transcriptSaveGeneration;
       _transcriptSaveInProgress = true;
       try {
         await _saveGeneratedTranscript(
           result.cues,
           video: result.video,
-          isCurrent: () =>
-              mounted && !_leaving && revision == _videoRevision &&
-              identical(_transcription, transcription) &&
+          expectedRevision: subtitleRevision,
+          isCurrent: () => sourceCurrent() &&
               _isCurrentTranscriptSource(result.video),
         );
       } finally {
-        _transcriptSaveInProgress = false;
+        if (saveGeneration == _transcriptSaveGeneration) {
+          _transcriptSaveInProgress = false;
+        }
       }
     }
-    if (!mounted || _leaving || revision != _videoRevision ||
-        !identical(_transcription, transcription)) return;
+    if (!sourceCurrent()) return;
     setState(() => _transcription = null);
     _releaseTranscription(transcription);
   }
@@ -625,31 +842,39 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   Future<void> _saveGeneratedTranscript(
     List<SubtitleCue> cues, {
     VideoInfo? video,
+    int? expectedRevision,
     bool Function()? isCurrent,
   }) async {
-    final target = video ?? _transcriptVideo;
     if (isCurrent != null && !isCurrent()) return;
+    final revision = _claimSubtitleMutation(expected: expectedRevision);
+    if (revision < 0) return;
     try {
-      await VideoTranscriptStore.instance.save(target, cues);
-      final saved = await VideoTranscriptStore.instance.load(target);
-      if (saved == null) throw StateError('Saved transcript unavailable');
-      final current = isCurrent == null
-          ? _isCurrentTranscriptSource(target)
-          : isCurrent();
-      if (!mounted || _leaving || !current) return;
-      setState(() {
-        _generatedTranscript = saved;
-        _usingGenerated = true;
-        _cues = cues;
-        _translation = null;
-        _currentCue = SubtitleParser.cueAt(
-          cues,
-          _controller?.value.position ?? Duration.zero,
-        );
+      await _runSubtitleMutation(revision, (subtitleCurrent) async {
+        final target = video ?? _transcriptVideo;
+        bool current() => subtitleCurrent() &&
+            (isCurrent?.call() ?? _isCurrentTranscriptSource(target));
+        if (!current()) return;
+        await _transcriptStore.save(target, cues, isCurrent: current);
+        if (!current()) return;
+        final saved = await _transcriptStore.load(target);
+        if (!current()) return;
+        if (saved == null) throw StateError('Saved transcript unavailable');
+        setState(() {
+          _generatedTranscript = saved;
+          _usingGenerated = true;
+          _cues = cues;
+          _translation = null;
+          _currentCue = SubtitleParser.cueAt(
+            cues,
+            _controller?.value.position ?? Duration.zero,
+          );
+        });
       });
     } catch (error) {
       debugPrint('[Video] save transcript failed: $error');
-      if (mounted && !_leaving && (isCurrent == null || isCurrent())) {
+      if (mounted && !_leaving &&
+          (isCurrent == null || isCurrent()) &&
+          revision == _subtitleRevision) {
         _subtitleSaveError();
       }
     }
@@ -728,14 +953,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void dispose() {
     _leaving = true;
+    _videoRevision++;
+    _lifecycleRevision++;
+    _subtitleRevision++;
+    _transcriptionStartGeneration++;
+    _transcriptSaveGeneration++;
     WidgetsBinding.instance.removeObserver(this);
     final transcription = _transcription;
     _transcription = null;
     _releaseTranscription(transcription);
     _saveTimer?.cancel();
     unawaited(_persistPosition());
-    _controller?.removeListener(_onTick);
-    _controller?.dispose();
+    final controller = _controller;
+    _controller = null;
+    controller?.removeListener(_onTick);
+    if (controller != null) unawaited(controller.dispose());
     super.dispose();
   }
 

@@ -1,7 +1,15 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/language/app_language.dart';
 import 'package:in4up/features/video/models/video_info.dart';
+import 'package:in4up/features/video/services/video_transcript_store.dart';
+import 'package:in4up/features/video/widgets/video_player_screen.dart';
+import 'package:in4up/providers/text_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
 import 'package:in4up/features/video/services/video_transcription_job.dart';
 import 'package:in4up/features/video/widgets/video_transcript_confirmation.dart';
 import 'package:in4up/features/video/widgets/video_transcription_dialog.dart';
@@ -10,6 +18,88 @@ import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:in4up/features/video/services/subtitle_parser.dart';
 import 'package:in4up_stt/models/stt_result.dart';
+
+class ScreenFakePlayerController extends VideoPlayerController {
+  ScreenFakePlayerController() : super.file(File('/'));
+
+  bool disposed = false;
+
+  @override
+  Future<void> initialize() async {
+    value = value.copyWith(
+      duration: const Duration(seconds: 10),
+      isInitialized: true,
+      isPlaying: true,
+    );
+  }
+
+  @override
+  Future<void> play() async {
+    value = value.copyWith(isPlaying: true);
+  }
+
+  @override
+  Future<void> pause() async {
+    value = value.copyWith(isPlaying: false);
+  }
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    value = value.copyWith(position: position);
+  }
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    value = value.copyWith(playbackSpeed: speed);
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    await super.dispose();
+  }
+}
+
+class ScreenFakeTextProvider extends ChangeNotifier implements TextProvider {
+  @override
+  bool get translationSourceIsPinned => false;
+
+  @override
+  AppLanguage get translationSourceLanguage => AppLanguageCatalog.english;
+
+  @override
+  AppLanguage get translationTargetLanguage => AppLanguageCatalog.vietnamese;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class ScreenFakeTranscriptStore extends VideoTranscriptStore {
+  ScreenFakeTranscriptStore(this.initial)
+      : super(directory: () async => throw UnimplementedError());
+
+  VideoTranscript? initial;
+  int saveCount = 0;
+
+  @override
+  Future<VideoTranscript?> load(VideoInfo video) async => initial;
+
+  @override
+  Future<void> save(
+    VideoInfo video,
+    List<SubtitleCue> cues, {
+    bool enabled = true,
+    bool Function()? isCurrent,
+  }) async {
+    saveCount++;
+    if (isCurrent != null && !isCurrent()) return;
+    initial = VideoTranscript(
+      cues: cues,
+      enabled: enabled,
+      hasPrevious: initial?.hasPrevious ?? false,
+    );
+  }
+}
 
 Future<void> pumpUntil(
   WidgetTester tester,
@@ -126,6 +216,74 @@ SttTranscribeOutput nonModalRecognized() => SttTranscribeOutput(
         audioFingerprint: '',
       ),
     );
+
+Future<void> pumpScreenUntil(
+  WidgetTester tester,
+  bool Function() predicate,
+) async {
+  for (var i = 0; i < 100 && !predicate(); i++) {
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  expect(predicate(), isTrue);
+}
+
+Future<void> verifyScreenInvalidatesJob(
+  WidgetTester tester,
+  VideoInfo Function(VideoInfo initial) replacement,
+) async {
+  final session = NonModalFakeSession();
+  final store = ScreenFakeTranscriptStore(null);
+  final players = <ScreenFakePlayerController>[];
+  final initial = VideoInfo(
+    id: 'screen-video',
+    title: 'video',
+    filePath: '/',
+    duration: const Duration(seconds: 10),
+    addedAt: DateTime(2026),
+  );
+
+  Widget build(VideoInfo value) => ChangeNotifierProvider<TextProvider>.value(
+        value: ScreenFakeTextProvider(),
+        child: MaterialApp(
+          home: VideoPlayerScreen(
+            video: value,
+            supportsInAppPlayback: true,
+            playerControllerFactory: (path) {
+              final player = ScreenFakePlayerController();
+              players.add(player);
+              return player;
+            },
+            transcriptionJobFactory: () => NonModalFakeJob(session),
+            transcriptStore: store,
+          ),
+        ),
+      );
+
+  await tester.pumpWidget(build(initial));
+  await pumpScreenUntil(
+    tester,
+    () => find.byIcon(Icons.subtitles_outlined).evaluate().isNotEmpty,
+  );
+  await tester.tap(find.byIcon(Icons.subtitles_outlined));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.auto_awesome));
+  await pumpScreenUntil(tester, () => find.text('Start').evaluate().isNotEmpty);
+  await tester.tap(find.text('Start'));
+  await pumpScreenUntil(tester, () => session.started.isCompleted);
+  expect(players, hasLength(1));
+  final oldPlayer = players.single;
+
+  await tester.pumpWidget(build(replacement(initial)));
+  await tester.pump();
+  expect(players, hasLength(2));
+  expect(oldPlayer.disposed, isTrue);
+
+  session.result.complete(nonModalRecognized());
+  await pumpScreenUntil(tester, () => session.disposed.isCompleted);
+  await tester.pump();
+  expect(store.saveCount, 0);
+  await tester.pumpWidget(const SizedBox.shrink());
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -315,5 +473,21 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(completed, isTrue);
+  });
+
+  testWidgets('player invalidates a running job when the video changes',
+      (tester) async {
+    await verifyScreenInvalidatesJob(
+      tester,
+      (initial) => initial.copyWith(id: 'other-video', filePath: '/other'),
+    );
+  });
+
+  testWidgets('player invalidates a running job when the subtitle snapshot changes',
+      (tester) async {
+    await verifyScreenInvalidatesJob(
+      tester,
+      (initial) => initial.copyWith(subtitlePath: ''),
+    );
   });
 }

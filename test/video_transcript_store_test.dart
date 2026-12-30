@@ -113,4 +113,19 @@ void main() {
     await Future.wait([store.save(source, first), store.save(source, edited)]);
     expect((await store.load(source))!.cues.single.text, 'corrected');
   });
+
+  test('stale revision guard preserves the current pointer', () async {
+    final source = video('a');
+    await store.save(source, first);
+    var current = false;
+    await store.save(source, edited, isCurrent: () => current);
+    expect((await store.load(source))!.cues.single.text, 'hello');
+    await store.setEnabled(source, false, isCurrent: () => current);
+    expect((await store.load(source))!.enabled, isTrue);
+    await expectLater(
+      store.restorePrevious(source, isCurrent: () => current),
+      throwsStateError,
+    );
+    expect((await store.load(source))!.cues.single.text, 'hello');
+  });
 }

@@ -535,9 +535,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   Future<void> _showSubtitles() async {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
+    final videoRevision = _videoRevision;
+    bool currentPlayer() => mounted && !_leaving &&
+        videoRevision == _videoRevision && identical(_controller, controller);
     await _subtitleLoad;
-    if (!mounted) return;
-    while (mounted) {
+    if (!currentPlayer()) return;
+    while (currentPlayer()) {
       final action = await showAppGlassModalSheet<Object>(
         // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
         backgroundColor: AppSurfaceTone.modal,
@@ -589,7 +592,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           );
         },
       );
-      if (!mounted || action == null) return;
+      if (!currentPlayer() || action == null) return;
       if (action == 'generate') {
         await _startVideoTranscription(controller);
         // The transcription panel is non-modal. Do not immediately reopen the
@@ -600,7 +603,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         final cue = _cues[action.index];
         final text = cue.text;
         await controller.pause();
-        if (!mounted) return;
+        if (!currentPlayer()) return;
         final sample = VideoCueSampleSession(
           transport: VideoPlayerSampleTransport(controller),
           start: cue.start, end: cue.end, speed: _speed,
@@ -646,7 +649,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           cuesSnapshot[action],
           controller.value.duration,
         );
-        if (!mounted || _leaving || revision != _subtitleRevision ||
+        if (!currentPlayer() || revision != _subtitleRevision ||
             !identical(_cues, cuesSnapshot)) return;
         if (edited != null) {
           final cues = [...cuesSnapshot]..[action] = edited;
@@ -664,7 +667,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               isCurrent: isCurrent,
             ),
           );
-          if (!mounted || restored == null || !_isSubtitleCurrent(revision)) {
+          if (!currentPlayer() || restored == null ||
+              !_isSubtitleCurrent(revision)) {
             return;
           }
           setState(() {
@@ -693,7 +697,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               isCurrent: isCurrent,
             ),
           );
-          if (!mounted || !_isSubtitleCurrent(revision) ||
+          if (!currentPlayer() || !_isSubtitleCurrent(revision) ||
               (enabled && generated == null)) return;
           setState(() {
             _usingGenerated = enabled;
@@ -722,7 +726,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   Future<void> _startVideoTranscription(VideoPlayerController player) async {
-    if (_leaving || _transcriptionStarting || _transcriptSaveInProgress) return;
+    if (_leaving || !identical(_controller, player) ||
+        _transcriptionStarting || _transcriptSaveInProgress) return;
     final existing = _transcription;
     if (existing != null && !existing.isClosed) {
       // A second tap reopens the existing attempt; it never starts a neighbor.
@@ -740,6 +745,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     final subtitleRevision = _subtitleRevision;
     final lifecycleRevision = _lifecycleRevision;
     bool flowCurrent() => mounted && !_leaving &&
+        identical(_controller, player) &&
         videoRevision == _videoRevision &&
         subtitleRevision == _subtitleRevision &&
         lifecycleRevision == _lifecycleRevision;

@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 # see third_party/ARTEFACT_VENDOR.md). We call MobileSession directly in Rust;
 # the UniFFI scaffolding of artefact-mobile is not used (PLAN-065 §8: Dart
 # bindings for UniFFI 0.32 are PR-stage and sync callbacks cannot cross).
-artefact = { path = "../../../third_party/artefact/engine/mobile" }
+artefact-mobile = { path = "../../../third_party/artefact/engine/mobile" }
 serde_json = "1"
 
 [profile.release]

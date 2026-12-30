@@ -246,7 +246,7 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 
 ### 📋 Đề xuất (chưa nhận) (63)
 
-- **DICT-BUBBLE-AUDIT-001** — Tìm và khôi phục bong bóng tra từ Android
+- **DICT-BUBBLE-AUDIT-001** — Nâng cấp bong bóng tra từ Android
 - **WEB-TRANSLATION-TARGET-001** — Web Reader chọn ngôn ngữ dịch riêng
 - **CABIN-SESSION-RESET-001** — Cabin bắt đầu phiên mới không lẫn chữ phiên cũ
 - **I4U-VIDEO-FLOW-001** — Video tạo lời không khóa trải nghiệm
@@ -332,7 +332,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| DICT-BUBBLE-AUDIT-001 | Tìm và khôi phục bong bóng tra từ Android | 📋 proposed — chờ nhận THU-50 | [THU-50](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) |
+| DICT-BUBBLE-AUDIT-001 | Nâng cấp bong bóng tra từ Android | 📋 proposed — chờ nhận THU-50 | [THU-50](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) |
 | WEB-TRANSLATION-TARGET-001 | Web Reader chọn ngôn ngữ dịch riêng | 📋 proposed — chờ nhận THU-49 | [THU-49](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) |
 | CABIN-SESSION-RESET-001 | Cabin bắt đầu phiên mới không lẫn chữ phiên cũ | 📋 proposed — chờ nhận THU-48 | [THU-48](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) |
 | I4U-VIDEO-FLOW-001 | Video tạo lời không khóa trải nghiệm | 📋 proposed — chờ nhận THU-47 | [THU-47](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) |

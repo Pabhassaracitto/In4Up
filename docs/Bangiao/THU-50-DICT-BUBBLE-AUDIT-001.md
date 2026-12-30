@@ -1,18 +1,23 @@
-# THƯ 50 — HUB In4Up → agent In4Up: Tìm và khôi phục bong bóng tra từ Android
+# THƯ 50 — HUB In4Up → agent In4Up: Nâng cấp bong bóng tra từ Android
 
 > CẤP VIỆC: `DICT-BUBBLE-AUDIT-001`
-> TRẠNG THÁI: 📋 proposed — chờ nhận
+> TRẠNG THÁI: 📋 proposed — chờ nhận; Owner đã tìm thấy bong bóng
 
-## Hiện tượng và hiện trạng
-Owner báo trước có bong bóng từ điển nay không thấy. Trên HUB màn `dictionary_screen.dart` có icon “Bong bóng tra từ” chỉ Android, mở `DictBubbleSettings` xin quyền hiển thị trên app khác rồi bật/tắt; có mã không chứng minh APK người dùng có hoặc chạy thành công. Phân biệt bong bóng nhập từ thủ công với bong bóng dịch/chọn chữ và Sara; không tự đổi loại tính năng.
+## Mục tiêu và hiện trạng
+Owner xác nhận **đã thấy bong bóng từ điển**: hủy giả thuyết đang thiếu nút, không mở việc sửa lỗi không tái hiện. Owner đồng ý nâng cấp theo đề xuất HUB. Trước code khảo sát hiện trạng thực, không làm lại chức năng đã có: `dictionary_screen.dart`, `dict_bubble_settings.dart`, `dict_bubble_entrypoint.dart`, `dict_bubble_lookup.dart` và service/overlay Android; đối chiếu PR/agent và lịch sử. Phân biệt từ điển nhập từ thủ công với bong bóng dịch, Sara.
 
-## Việc cần làm
-Kiểm tuyến vào từ màn chính đến Từ điển, icon ở màn nhỏ/chữ lớn, APK/build flags, đăng ký native/foreground service, quyền overlay/thông báo theo API Android, lifecycle và trạng thái permission; tìm vì sao không thấy hoặc bật không hiện nếu tái hiện. Sửa điểm vào/khả năng khám phá và lỗi xác thực được, có hướng dẫn ngắn, báo lỗi/quyền rõ và bật/tắt chủ động. Không tự khởi động overlay, đọc clipboard, xin accessibility, chụp màn hình hay upload dữ liệu. Không sửa/xóa từ điển người dùng; không tuyên bố sửa xong nếu chưa tái hiện.
+## Làm theo thứ tự ưu tiên
+1. **Tra nhanh:** chạm bong bóng đến ô nhập/kết quả gọn, dùng các từ điển cục bộ đã cài và hành vi nguồn hiện có. Có nghe phát âm/lưu từ nếu cơ chế đang có hỗ trợ thật, quyền và luồng an toàn; không làm giả tính năng hay tự tải thêm. Nêu rõ khả năng chưa nối; tránh biến cải thiện UX thành viết lại engine.
+2. **Thu gọn thông minh:** kéo về mép thu gọn, chạm để mở, kéo vị trí hoặc tắt dễ; nhớ vị trí và trạng thái theo lựa chọn người dùng, xử lý đổi kích thước/xoay/multiwindow/insets và màn hình nhỏ. Không che nút hệ thống hoặc nội dung quan trọng; hỗ trợ người không kéo được bằng thao tác truy cập khác. Không tự bật lại khi chưa có lựa chọn/cho phép rõ ràng; bảo toàn hành vi tắt.
+3. **Nghĩa gọn trước, mở rộng sau:** hiện từ, nghĩa chính và phiên âm nếu nguồn thực sự cung cấp, cho mở thêm nghĩa/các bộ khác; giữ nguồn, không làm mất hay tự sửa nghĩa, không suy đoán phiên âm hoặc xếp hạng. Xử lý không có từ điển/không tìm thấy và kết quả đến muộn; hiển thị chữ lớn/TalkBack/i18n.
+4. **Menu chọn chữ Android — chỉ WP0 khảo sát:** tra cứu tính khả thi của action “Tra bằng In4Up” trong menu văn bản; điều kiện bảo mật, giới hạn ứng dụng khác/API, UX, chi phí và tests. Báo phương án HUB duyệt riêng trước khi thêm intent/manifest hay code sản phẩm. Không hứa hoạt động mọi ứng dụng.
 
-## Nghiệm thu
-Test entrypoint Android vs web/desktop, thiếu/cấp/thu hồi quyền, quay về settings, start/stop liên tiếp, app nền/trở lại, đóng bubble và lỗi service, thiếu từ điển, tra mẫu bộ đã cài, TalkBack/chữ lớn/i18n. Test thực trong CI đúng SHA; QA Android thật (phiên bản, quyền và thử trên app khác) ghi chưa kiểm nếu thiếu máy. Không tự thêm quyền mới.
+## An toàn và nghiệm thu
+Không tự khởi động overlay, đọc/theo dõi clipboard, xin quyền trợ năng/accessibility, chụp màn hình hay tải/gửi nội dung lên mạng. Không tự thay/xóa từ điển/giọng hay ghi dữ liệu người dùng khi chưa chủ động. Xin quyền overlay chính đáng theo cơ chế hiện có, báo trạng thái/lỗi và cho tắt.
+
+Test production/native seams + widget: bật/tắt và quyền cấp/từ chối/thu hồi, foreground/background/restart/xoay/màn nhỏ/insets, vị trí khôi phục và tắt không tự bật, không kẹt/che màn hình, tra nhiều nguồn/không có nguồn/không tìm thấy, kết quả muộn, nghĩa dài, mở rộng/thu gọn, nghe/lưu khi được hỗ trợ, hủy/lỗi, semantics/TalkBack, text scale và locale. Không chỉ source-scan; test thật chạy CI SHA cuối. QA Android với nhiều kích thước, ứng dụng khác và quyền thực ghi **chưa kiểm** nếu không có máy. Không kết luận tính năng đã hoàn thành chỉ từ CI.
 
 ## Điều phối
-Đọc AGENTS.md, kiểm KANBAN/MAILBOX, PR mở và lịch sử chống trùng; lấy HUB mới. Một thư một việc, phối hợp PR chạm file, không tự mở rộng. Không sửa README/KANBAN/MAILBOX/workflow hoặc version; nếu cần cổng CI, báo HUB kèm tên test. Không force-push, tự merge hay release. Nêu SHA, run/test thực chạy và chưa chạy; mock/source-scan không thay QA Android. Làm nhỏ, an toàn và chuẩn bị beta theo quyết định HUB.
+Đọc AGENTS.md, kiểm KANBAN/MAILBOX, PR mở và lịch sử chống trùng; lấy HUB mới. Một thư một việc, phối hợp vùng từ điển/Tipiṭaka, không tự mở rộng. Không sửa README/KANBAN/MAILBOX/workflow hoặc version; nếu cần cổng CI báo HUB kèm test. Không force-push, tự merge hay release. Báo SHA, test thực chạy/chưa chạy, chức năng còn thiếu và kết quả WP0 chọn chữ; chuẩn bị beta theo quyết định HUB.
 
 Nhận việc qua `python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md`, rồi `--nhan DICT-BUBBLE-AUDIT-001` với nhánh session thực; ghi AGENT-SYNC và mở PR sớm.

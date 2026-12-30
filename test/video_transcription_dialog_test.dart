@@ -143,8 +143,11 @@ void main() {
     await tester.tap(find.text('Start'));
     // Finish only the options route's pop transition. Do not pumpAndSettle:
     // the non-modal progress indicator intentionally keeps scheduling frames.
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
+    for (var i = 0; i < 20 && find.text('Start').evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Start'), findsNothing);
+    expect(find.text('Cancel'), findsOneWidget);
     await tester.runAsync(() => withinTest(session.started.future));
     await tester.pump();
   }

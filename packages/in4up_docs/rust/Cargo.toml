@@ -20,3 +20,30 @@ serde_json = "1"
 
 [profile.release]
 strip = true
+
+# Mirror của [patch.*] ở engine/Cargo.toml tại rev đã ghim (xem
+# third_party/ARTEFACT_VENDOR.md): các crate vendored đã vá (hayro-syntax có
+# `TypedIter::committed`, lopdf, vello, krilla fork...) CHỈ có hiệu lực khi
+# patch nằm trong workspace đang build — thiếu mục này, cargo lấy bản
+# crates.io chưa vá và pdfcraft-content không biên dịch được. Khi nâng rev
+# engine S1, phải mirror lại mục này.
+[patch.crates-io]
+hayro-interpret = { path = "../../../third_party/artefact/engine/vendor/hayro-interpret" }
+hayro = { path = "../../../third_party/artefact/engine/vendor/hayro" }
+hayro-syntax = { path = "../../../third_party/artefact/engine/vendor/hayro-syntax" }
+hayro-cmap = { path = "../../../third_party/artefact/engine/vendor/hayro-cmap" }
+hayro-postscript = { path = "../../../third_party/artefact/engine/vendor/hayro-postscript" }
+hayro-jbig2 = { path = "../../../third_party/artefact/engine/vendor/hayro-jbig2" }
+lopdf = { path = "../../../third_party/artefact/engine/vendor/lopdf" }
+vello_cpu = { path = "../../../third_party/artefact/engine/vendor/vello_cpu" }
+vello_common = { path = "../../../third_party/artefact/engine/vendor/vello_common" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c5a1cbfb5f9049f9270955caffb5bee5997aebf7" }
+
+[patch."https://github.com/storytold/wordcraft"]
+wordcraft-fonts = { path = "../../../third_party/artefact/engine/vendor/wordcraft-fonts" }
+
+[patch."https://github.com/storytold/gridcraft"]
+gridcraft-pdf = { path = "../../../third_party/artefact/engine/vendor/gridcraft-pdf" }
+
+[patch."https://github.com/storytold/deckcraft"]
+deckcraft-fonts = { path = "../../../third_party/artefact/engine/vendor/deckcraft-fonts" }

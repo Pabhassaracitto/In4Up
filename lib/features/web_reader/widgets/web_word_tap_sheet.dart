@@ -1,3 +1,4 @@
+import '../services/web_translation_target.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -238,14 +239,15 @@ class WebWordTapSheet extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {
+              onPressed: () async {
+                final target = await WebTranslationTarget().load();
+                if (!context.mounted) return;
                 final textProvider = context.read<TextProvider>();
                 ReadSelectionTranslateSheet.show(
                   context,
                   text: word,
                   titleText: 'Dịch từ',
-                  targetCode:
-                      textProvider.translationTargetLanguage.translationCode,
+                  targetCode: target.translationCode,
                   sourceCode: textProvider.translationSourceIsPinned
                       ? textProvider.translationSourceLanguage.translationCode
                       : null,

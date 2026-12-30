@@ -4,7 +4,7 @@
 > trên, tiến hành", kèm yêu cầu mindmap bước sau gắn được ảnh/âm thanh và
 > ôn Anki ngay trên nút (§14, Phase 4b). Đợt thi công đầu ngay sau duyệt:
 > Phase A nhập XFDF, mindmap cơ bản hai chế độ, workflow spike engine —
-> cả ba đã vào code, chờ CI + QA máy thật (chi tiết tiến độ ở §10.1).
+> cả ba đã vào code và CI đã xanh (App Analyze + spike engine + các lane hồi quy), còn chờ QA máy thật (chi tiết tiến độ ở §10.1).
 > ADR chính thức (đề xuất ADR-0103) viết sau khi spike Phase 0 qua cổng.
 > Nguồn: owner — *«hãy xem dự án github artefact và suy xét xem chúng ta có
 > thể tận dụng gì để tích hợp vô in4up và nó sẽ trở nên ra sao»*.
@@ -438,9 +438,9 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 
 | Hạng mục | Trạng thái | Bằng chứng / ghi chú |
 |---|---|---|
-| Phase A — nhập XFDF (một phần) | ✅ code xong, chờ CI + QA máy | `pdf_xfdf_import.dart` (parser thuần) + `pickAndReadXfdf` trong `pdf_export_service.dart` + nút ở `pdf_export_row.dart`; test `pdf_xfdf_import_test.dart` (kể cả vòng tròn xuất→nhập và luật y-up). Phần "mở bằng app ngoài" (intent sang Artefact) chưa làm — chờ Phase 1 có Decision Engine thì làm cùng lúc, tránh hai đường mở file |
-| Mindmap cơ bản hai chế độ (§14) | ✅ code xong, chờ CI + QA máy | `lib/features/mindmap/` (model/outline/layout/màn hình) + điểm mở từ menu tuỳ chọn tài liệu trong `library_screen.dart`; test `test/mindmap/` |
-| Spike S2/S5 qua CI | 🔨 đã đặt workflow, chờ runner chạy | `.github/workflows/artefact_engine_spike.yml`: host `cargo test -p artefact-mobile` + build Android arm64, ghim rev `da4a929…`, báo dung lượng thô/strip/gzip. Sandbox phát triển không có cargo nên việc này cố ý chạy trên GitHub Actions |
+| Phase A — nhập XFDF (một phần) | ✅ code + CI xanh, chờ QA máy | `pdf_xfdf_import.dart` (parser thuần) + `pickAndReadXfdf` trong `pdf_export_service.dart` + nút ở `pdf_export_row.dart`; test `pdf_xfdf_import_test.dart` (kể cả vòng tròn xuất→nhập và luật y-up) chạy qua workflow `plan065_tests.yml`. Phần "mở bằng app ngoài" (intent sang Artefact) chưa làm — chờ Phase 1 có Document Engine thì làm cùng lúc, tránh hai đường mở file |
+| Mindmap cơ bản hai chế độ (§14) | ✅ code + CI xanh, chờ QA máy | `lib/features/mindmap/` (model/outline/layout/màn hình) + điểm mở từ menu tuỳ chọn tài liệu trong `library_screen.dart`; test `test/mindmap/` qua cùng workflow `plan065_tests.yml` |
+| Spike S2/S5 qua CI | ✅ ĐÃ CHẠY XANH lần đầu (2026-12-30) | Run `52663011345` (14m01s): host `cargo test -p artefact-mobile` xanh (13m22s) + build `libartefact.so` arm64-v8a xanh (11m13s), ghim rev `da4a929…`. Artifact bản đã strip = **36,8 MB**; bộ ba số thô/strip/gzip đầy đủ nằm ở job summary của run. Sandbox phát triển không tải được artifact/log qua blob storage (giới hạn mạng đã biết) nên số gzip chính xác đọc ở summary trên web |
 | S1 vendor engine, S3 shim C-ABI, S4 corpus, S6 audit toạ độ | ⏳ sau khi spike xanh | Chưa làm — chờ số đo S5 và quyết iOS (§13.7) |
 | i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này |
 

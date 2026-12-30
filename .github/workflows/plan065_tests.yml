@@ -1,0 +1,77 @@
+name: PLAN-065 regression tests (XFDF import + mindmap)
+
+# Chạy đúng các bộ test của đợt thi công đầu PLAN-065: nhập XFDF (Phase A)
+# và mindmap hai chế độ (mô hình/dàn ý/bố cục). Tách riêng như các lane
+# hồi quy khác để lỗi hiện rõ theo mảng; không build/phát hành gì.
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'lib/features/pdf_reader/**'
+      - 'lib/features/mindmap/**'
+      - 'lib/screens/read_mode/widgets/library_screen.dart'
+      - 'lib/core/language/**'
+      - 'test/pdf_reader/pdf_xfdf_import_test.dart'
+      - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/mindmap/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/plan065_tests.yml'
+  pull_request:
+    paths:
+      - 'lib/features/pdf_reader/**'
+      - 'lib/features/mindmap/**'
+      - 'lib/screens/read_mode/widgets/library_screen.dart'
+      - 'lib/core/language/**'
+      - 'test/pdf_reader/pdf_xfdf_import_test.dart'
+      - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/mindmap/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/plan065_tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan065-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan065-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: XFDF import/export + mindmap tests
+        id: plan065-tests
+        timeout-minutes: 6
+        run: |
+          set +e
+          flutter test test/pdf_reader/pdf_xfdf_import_test.dart \
+            test/pdf_reader/pdf_xfdf_export_test.dart \
+            test/mindmap/mind_outline_test.dart \
+            test/mindmap/mind_layout_test.dart \
+            --concurrency=1 -r expanded > plan065_test.log 2>&1
+          code=$?
+          cat plan065_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py plan065_test.log "PLAN-065 tests" 8
+          fi
+          exit $code
+
+      - name: Upload PLAN-065 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan065-test-log
+          path: plan065_test.log
+          if-no-files-found: ignore

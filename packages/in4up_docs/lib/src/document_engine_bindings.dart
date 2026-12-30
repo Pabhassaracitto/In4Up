@@ -65,6 +65,16 @@ typedef _DartDocJson = int Function(
   Pointer<Pointer<Char>>,
 );
 
+/// (handle, outJson) — riêng `tools` không có đỉnh doc.
+typedef _NativeSessionJson = Int32 Function(
+  Pointer<Void>,
+  Pointer<Pointer<Char>>,
+);
+typedef _DartSessionJson = int Function(
+  Pointer<Void>,
+  Pointer<Pointer<Char>>,
+);
+
 typedef _NativePageJson = Int32 Function(
   Pointer<Void>,
   Uint64,
@@ -244,7 +254,7 @@ class In4UpDocNative {
   late final _DartPageJson readingBlocks;
   late final _DartPageJson pagePlainText;
   late final _DartFindInPage findInPage;
-  late final _DartDocJson tools;
+  late final _DartSessionJson tools;
   late final _DartExecute execute;
   late final _DartDocJson exportFormats;
   late final _DartExportOffice exportOffice;

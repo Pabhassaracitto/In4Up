@@ -11,6 +11,25 @@ import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:path/path.dart' as p;
 
+void reportVideoTestFailure(String description, Object error, StackTrace stack) {
+  final message = '$description\n$error\n$stack'
+      .replaceAll('%', '%25')
+      .replaceAll('\r', '%0D')
+      .replaceAll('\n', '%0A');
+  stderr.writeln('::error title=Video transcription test failure::$message');
+}
+
+void videoTest(String description, Future<void> Function() body) {
+  test(description, () async {
+    try {
+      await body();
+    } catch (error, stack) {
+      reportVideoTestFailure(description, error, stack);
+      rethrow;
+    }
+  });
+}
+
 Future<T> withinTest<T>(Future<T> future) =>
     future.timeout(const Duration(seconds: 10));
 
@@ -130,7 +149,7 @@ void main() {
     );
   }
 
-  test('hide/show keeps one job and Apply returns the exact source snapshot',
+  videoTest('hide/show keeps one job and Apply returns the exact source snapshot',
       () async {
     final session = ControllerFakeSession();
     Directory? work;
@@ -164,7 +183,7 @@ void main() {
     controller.dispose();
   });
 
-  test('cancel followed by close discards a late native success', () async {
+  videoTest('cancel followed by close discards a late native success', () async {
     final session = ControllerFakeSession();
     Directory? work;
     final controller = VideoTranscriptionController(jobFactory: () {
@@ -187,7 +206,7 @@ void main() {
     controller.dispose();
   });
 
-  test('dispose invalidates a running job and releases its temp directory',
+  videoTest('dispose invalidates a running job and releases its temp directory',
       () async {
     final session = ControllerFakeSession();
     Directory? work;
@@ -206,7 +225,7 @@ void main() {
     expect(await work!.exists(), isFalse);
     expect(await input.readAsString(), 'original');
   });
-  test('temp cleanup still runs when session disposal fails', () async {
+  videoTest('temp cleanup still runs when session disposal fails', () async {
     final session = ControllerFakeSession()..throwOnDispose = true;
     Directory? work;
     final job = makeJob(session, onWork: (directory) => work = directory);
@@ -220,7 +239,7 @@ void main() {
     expect(await input.readAsString(), 'original');
   });
 
-  test('segments preserve start/end, clamp to duration, sort and reject invalid', () {
+  videoTest('segments preserve start/end, clamp to duration, sort and reject invalid', () {
     final cues = VideoTranscriptionJob.cuesFromSegments([
       segment(4, 12, ' later '),
       segment(-1, 2.5, 'first'),

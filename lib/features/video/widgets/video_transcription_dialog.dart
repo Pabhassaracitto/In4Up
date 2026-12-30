@@ -150,12 +150,18 @@ Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
         top: topInset + 8,
         left: 8,
         right: 8,
-        child: _VideoTranscriptionOverlaySession(
-          controller: controller,
-          onOpenModels: () {
-            openModels = true;
-            controller.dismiss();
-          },
+        child: Material(
+          // Overlay entries are above the route's Scaffold. Provide the
+          // Material ancestor required by InkWell/buttons without adding a
+          // modal barrier or changing the non-modal hit-test behavior.
+          type: MaterialType.transparency,
+          child: _VideoTranscriptionOverlaySession(
+            controller: controller,
+            onOpenModels: () {
+              openModels = true;
+              controller.dismiss();
+            },
+          ),
         ),
       );
     },

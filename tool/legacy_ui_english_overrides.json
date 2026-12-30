@@ -4665,5 +4665,20 @@
   "Đã có lời đồng bộ — lần bấm lặp tiếp theo sẽ theo khoảng.": "Synced lyrics are now available — the next repeat tap will follow the interval.",
   "Đã có lời đồng bộ — vùng hiện tại đang ở câu cuối nhận diện được.": "Synced lyrics are now available — the current region is in the last recognized sentence.",
   "Sẽ lặp theo khoảng — mốc câu chưa đủ tin cậy trên bài này": "Will repeat by interval — sentence markers are not reliable enough on this track",
-  "Theo câu: mốc câu chưa đủ tin cậy trên bài này": "By sentence: sentence markers are not reliable enough on this track"
+  "Theo câu: mốc câu chưa đủ tin cậy trên bài này": "By sentence: sentence markers are not reliable enough on this track",
+  "Nhập XFDF": "Import XFDF",
+  "Nhập chú thích từ XFDF": "Import annotations from XFDF",
+  "File này không phải tệp XFDF": "This file is not an XFDF file",
+  "Tệp XFDF quá lớn": "XFDF file is too large",
+  "Tệp XFDF không có chú thích nào dùng được": "This XFDF file has no usable annotations",
+  "Tệp XFDF trỏ tới tài liệu khác — vị trí có thể lệch trang.": "This XFDF points to a different document — positions may be on the wrong pages.",
+  "Bỏ qua một số chú thích không hỗ trợ": "Some unsupported annotations were skipped",
+  "Xem dạng sơ đồ": "View as mind map",
+  "Không đọc được nội dung tài liệu này": "Could not read this document",
+  "Sơ đồ": "Mind map",
+  "Dàn ý": "Outline",
+  "Kiểu bố cục": "Layout",
+  "Hai phía": "Both sides",
+  "Một phía": "One side",
+  "Tài liệu này chưa có dàn ý để vẽ sơ đồ": "This document has no outline to draw as a mind map"
 }

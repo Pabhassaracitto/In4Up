@@ -22,6 +22,7 @@ class ControllerFakeSession implements VideoTranscriptionSession {
   final disposed = Completer<void>();
   bool cancelRequested = false;
   bool isDisposed = false;
+  bool throwOnDispose = false;
 
   @override
   Future<void> initialize() async {}
@@ -48,6 +49,7 @@ class ControllerFakeSession implements VideoTranscriptionSession {
   void dispose() {
     isDisposed = true;
     if (!disposed.isCompleted) disposed.complete();
+    if (throwOnDispose) throw StateError('dispose failed');
   }
 }
 
@@ -201,6 +203,20 @@ void main() {
     expect(await work!.exists(), isFalse);
     expect(await input.readAsString(), 'original');
   });
+  test('temp cleanup still runs when session disposal fails', () async {
+    final session = ControllerFakeSession()..throwOnDispose = true;
+    Directory? work;
+    final job = makeJob(session, onWork: (directory) => work = directory);
+    final running = job.run(video, language: 'en');
+    await session.started.future;
+    final expectation = expectLater(running, throwsStateError);
+    session.result.complete(controllerRecognized());
+    await expectation;
+    expect(session.isDisposed, isTrue);
+    expect(await work!.exists(), isFalse);
+    expect(await input.readAsString(), 'original');
+  });
+
   test('segments preserve start/end, clamp to duration, sort and reject invalid', () {
     final cues = VideoTranscriptionJob.cuesFromSegments([
       segment(4, 12, ' later '),

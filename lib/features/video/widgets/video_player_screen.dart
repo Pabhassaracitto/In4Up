@@ -423,6 +423,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       if (!mounted || action == null) return;
       if (action == 'generate') {
         await _startVideoTranscription(controller);
+        // The transcription panel is non-modal. Do not immediately reopen the
+        // subtitle sheet and put a modal barrier back over the player.
+        return;
       } else if (action is _StudyVideoCue) {
         if (action.index < 0 || action.index >= _cues.length) continue;
         final cue = _cues[action.index];

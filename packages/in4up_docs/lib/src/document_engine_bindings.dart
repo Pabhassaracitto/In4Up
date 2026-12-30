@@ -213,8 +213,8 @@ class In4UpDocNative {
         'in4up_doc_page_plain_text');
     findInPage = library.lookupFunction<_NativeFindInPage, _DartFindInPage>(
         'in4up_doc_find_in_page');
-    tools = library
-        .lookupFunction<_NativeDocJson, _DartDocJson>('in4up_doc_tools');
+    tools = library.lookupFunction<_NativeSessionJson, _DartSessionJson>(
+        'in4up_doc_tools');
     execute = library
         .lookupFunction<_NativeExecute, _DartExecute>('in4up_doc_execute');
     exportFormats = library.lookupFunction<_NativeDocJson, _DartDocJson>(
@@ -255,13 +255,15 @@ class In4UpDocNative {
   String readLastError() {
     final ptr = lastError();
     if (ptr == nullptr) return '';
-    return ptr.toDartString();
+    // `toDartString` chỉ có trên Pointer<Utf8> — cast cùng vùng nhớ (char
+    // của shim luôn là byte UTF-8 do CString::new từ String Rust).
+    return ptr.cast<Utf8>().toDartString();
   }
 
   /// Nhận quyền sở hữu chuỗi từ shim: copy sang Dart rồi trả lại Rust.
   String takeString(Pointer<Char> ptr) {
     if (ptr == nullptr) return '';
-    final value = ptr.toDartString();
+    final value = ptr.cast<Utf8>().toDartString();
     freeString(ptr);
     return value;
   }

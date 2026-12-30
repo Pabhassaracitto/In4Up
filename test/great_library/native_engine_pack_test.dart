@@ -16,6 +16,7 @@ PackManifest engineManifest({
   String abi = 'arm64-v8a',
   String engineVersion = '0.14.0',
   int apiVersion = 1,
+  String? minAppVersion,
   PackType type = PackType.nativeEngine,
 }) =>
     PackManifest(
@@ -26,6 +27,7 @@ PackManifest engineManifest({
       abi: abi,
       engineVersion: engineVersion,
       apiVersion: apiVersion,
+      minAppVersion: minAppVersion,
       version: 1,
       status: PackStatus.published,
     );

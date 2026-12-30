@@ -7,8 +7,7 @@
 // bản dựng mặc định; vắng mặt = tính năng tài liệu nâng cao vắng mặt trong
 // im lặng (DocumentEngineGate).
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show LicenseRegistry, LicenseWithAuthors;
+import 'package:flutter/foundation.dart' show LicenseEntry, LicenseRegistry;
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../../features/great_library/services/engine_pack_installer.dart';
@@ -23,12 +22,14 @@ void _registerArtefactLicense() {
   if (_artefactLicenseRegistered) return;
   _artefactLicenseRegistered = true;
   LicenseRegistry.addLicense(() async* {
-    yield const LicenseWithAuthors(
+    // LicenseWithAuthors đã bị gỡ khỏi SDK; LicenseEntry là dạng gốc mà
+    // LicenseRegistry/`showLicensePage` vẫn dùng ở mọi phiên bản.
+    yield LicenseEntry(<String>[
       'Artefact (Document Engine)',
-      <String>['Artefact contributors'],
+      'Đóng góp: Artefact contributors',
       'MIT OR Apache-2.0. Nguồn và NOTICE/ATTRIBUTION đầy đủ: '
-      'third_party/artefact trong mã nguồn In4Up (ghim rev da4a929).',
-    );
+          'third_party/artefact trong mã nguồn In4Up (ghim rev da4a929).',
+    ]);
   });
 }
 

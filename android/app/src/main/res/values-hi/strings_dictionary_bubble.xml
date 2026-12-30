@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">पूर्वावलोकन अधूरा है। पूरा शब्दकोश खोलें।</string>
     <string name="dict_bubble_no_result">कोई परिणाम नहीं।</string>
     <string name="dict_bubble_open_failed">ऐप नहीं खुला। In4Up स्वयं खोलें।</string>
+    <string name="dict_bubble_show_more">और दिखाएँ</string>
+    <string name="dict_bubble_show_less">कम दिखाएँ</string>
 </resources>

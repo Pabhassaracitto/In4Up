@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">පෙරදසුන අසම්පූර්ණයි. සම්පූර්ණ ශබ්දකෝෂය විවෘත කරන්න.</string>
     <string name="dict_bubble_no_result">ප්‍රතිඵල නැත.</string>
     <string name="dict_bubble_open_failed">යෙදුම විවෘත කළ නොහැක. In4Up විවෘත කරන්න.</string>
+    <string name="dict_bubble_show_more">තවත් පෙන්වන්න</string>
+    <string name="dict_bubble_show_less">අඩුවෙන් පෙන්වන්න</string>
 </resources>

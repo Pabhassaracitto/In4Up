@@ -4,9 +4,74 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import '../models/dict_entry.dart';
 import '../models/dict_info.dart';
 import 'dict_text_cleaner.dart';
 import 'dictionary_service.dart';
+
+/// One structured entry for the overlay's "meaning first, expand later"
+/// layout (THƯ-50). [compact] is the existing popup preview text
+/// ([DictEntry.compactDefinition]: first senses only); [text] is the full
+/// cleaned line exactly as the flat [DictBubbleResult.lines] preview carried.
+/// The native panel shows the first entry's compact text, then expands to
+/// every entry's [text] in source order — meanings are never re-ranked,
+/// merged or rewritten. [phonetic] is only ever a value the source entry
+/// itself provided (its phonetic field, or IPA the cleaner extracted and
+/// validated from the entry text); it is never guessed.
+class DictBubbleEntry {
+  final String headword;
+  final String? phonetic;
+  final String sourceLabel;
+  final String compact;
+  final String text;
+  const DictBubbleEntry({
+    required this.headword,
+    this.phonetic,
+    required this.sourceLabel,
+    required this.compact,
+    required this.text,
+  });
+
+  Map<String, Object?> toMap() => {
+    'headword': headword,
+    'phonetic': phonetic,
+    'source': sourceLabel,
+    'compact': compact,
+    'text': text,
+  };
+
+  static String _bounded(String raw, int maxRunes) =>
+      String.fromCharCodes(raw.runes.take(maxRunes));
+
+  static String? _sourcePhonetic(DictEntry entry) {
+    final explicit = (entry.phonetic ?? '').trim();
+    if (explicit.isNotEmpty) return _bounded(explicit, 120);
+    final extracted = entry.definitionView.ipa?.trim();
+    if (extracted != null && extracted.isNotEmpty) {
+      return _bounded(extracted, 120);
+    }
+    return null;
+  }
+
+  /// Builds the snapshot for one looked-up [entry] from dictionary [label].
+  /// Returns null when the entry has no readable text at all.
+  static DictBubbleEntry? fromEntry(DictEntry entry, String label,
+      {required String fullText}) {
+    final source = _bounded(label.trim(), 100);
+    final compactRaw = entry.compactDefinition.trim();
+    final compact = _bounded(
+        compactRaw.isEmpty ? fullText.trim() : compactRaw,
+        DictBubbleLookup.maxLineRunes);
+    if (compact.isEmpty && fullText.trim().isEmpty) return null;
+    return DictBubbleEntry(
+      headword: _bounded(entry.headword.trim(), 120),
+      phonetic: _sourcePhonetic(entry),
+      sourceLabel: source,
+      compact: compact,
+      text: _bounded(fullText.trim(), DictBubbleLookup.maxLineRunes),
+    );
+  }
+}
 
 /// A compact, read-only snapshot for the Android overlay isolate. It never
 /// instantiates DictionaryService or migrates/writes the shared manifest.
@@ -17,14 +82,17 @@ class DictBubbleResult {
   final bool incomplete;
   final bool databaseError;
   final List<String> lines;
+  final List<DictBubbleEntry> entries;
   const DictBubbleResult({this.invalidQuery = false, this.manifestError = false,
     this.noDictionaries = false, this.incomplete = false,
-    this.databaseError = false, this.lines = const []});
+    this.databaseError = false, this.lines = const [],
+    this.entries = const []});
 
   Map<String, Object> toMap() => {
     'invalidQuery': invalidQuery, 'manifestError': manifestError,
     'noDictionaries': noDictionaries, 'incomplete': incomplete,
     'databaseError': databaseError, 'lines': lines,
+    'entries': [for (final entry in entries) entry.toMap()],
   };
 }
 
@@ -78,6 +146,7 @@ class DictBubbleLookup {
         limitPerSource: 3, maxTotalResults: maxLines);
       final names = {for (final info in sources) info.id: info.name};
       final lines = <String>[];
+      final entries = <DictBubbleEntry>[];
       var incomplete = sourceCap || report.truncatedSources.isNotEmpty;
       for (final entry in report.entries) {
         if (lines.length == maxLines) { incomplete = true; break; }
@@ -90,8 +159,11 @@ class DictBubbleLookup {
         final truncated = String.fromCharCodes(plain.runes.take(maxLineRunes));
         if (plain.runes.length > maxLineRunes) incomplete = true;
         lines.add('$label: $truncated');
+        final snapshot = DictBubbleEntry.fromEntry(entry, label, fullText: truncated);
+        if (snapshot != null) entries.add(snapshot);
       }
       return DictBubbleResult(lines: lines, incomplete: incomplete,
+        entries: entries,
         databaseError: report.failedSources.isNotEmpty);
     } catch (_) {
       // Includes read while the UI is rewriting manifest: surface retry rather

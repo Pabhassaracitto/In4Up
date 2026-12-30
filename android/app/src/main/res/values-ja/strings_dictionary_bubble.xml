@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">プレビューは不完全です。辞書の全表示を開いてください。</string>
     <string name="dict_bubble_no_result">結果がありません。</string>
     <string name="dict_bubble_open_failed">アプリを開けません。In4Upを手動で開いてください。</string>
+    <string name="dict_bubble_show_more">もっと表示</string>
+    <string name="dict_bubble_show_less">折りたたむ</string>
 </resources>

@@ -290,6 +290,7 @@
         <!-- Explicitly enabled, non-exported lookup bubble; no screen capture. -->
         <service
             android:name="com.in4up.dictionary.DictionaryBubbleService"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

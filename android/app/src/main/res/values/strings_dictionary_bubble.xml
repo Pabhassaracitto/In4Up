@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">Preview incomplete. Open full dictionary.</string>
     <string name="dict_bubble_no_result">No results.</string>
     <string name="dict_bubble_open_failed">Could not open the app. Open In4Up manually.</string>
+    <string name="dict_bubble_show_more">Show more</string>
+    <string name="dict_bubble_show_less">Show less</string>
 </resources>

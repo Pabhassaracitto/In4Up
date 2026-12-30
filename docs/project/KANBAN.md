@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**342 card** — 🔨 **122** đang làm · 📋 **59** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**346 card** — 🔨 **122** đang làm · 📋 **63** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -244,8 +244,12 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (59)
+### 📋 Đề xuất (chưa nhận) (63)
 
+- **DICT-BUBBLE-AUDIT-001** — Nâng cấp bong bóng tra từ Android
+- **WEB-TRANSLATION-TARGET-001** — Web Reader chọn ngôn ngữ dịch riêng
+- **CABIN-SESSION-RESET-001** — Cabin bắt đầu phiên mới không lẫn chữ phiên cũ
+- **I4U-VIDEO-FLOW-001** — Video tạo lời không khóa trải nghiệm
 - **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
 - **VIENEU-VOICE-INFO-001** — Thông tin giới tính, miền và phong cách để chọn giọng đọc
 - **SHERPA-CLONE-001** — Thẩm định clone giọng sherpa-onnx ZipVoice trên Android
@@ -328,6 +332,10 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| DICT-BUBBLE-AUDIT-001 | Nâng cấp bong bóng tra từ Android | 📋 proposed — chờ nhận THU-50 | [THU-50](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) |
+| WEB-TRANSLATION-TARGET-001 | Web Reader chọn ngôn ngữ dịch riêng | 📋 proposed — chờ nhận THU-49 | [THU-49](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) |
+| CABIN-SESSION-RESET-001 | Cabin bắt đầu phiên mới không lẫn chữ phiên cũ | 📋 proposed — chờ nhận THU-48 | [THU-48](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) |
+| I4U-VIDEO-FLOW-001 | Video tạo lời không khóa trải nghiệm | 📋 proposed — chờ nhận THU-47 | [THU-47](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) |
 | VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 📋 proposed — chờ nhận THU-46; WP0 Go/No-Go | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) |
 | VIENEU-VOICE-INFO-001 | Thông tin giới tính, miền và phong cách để chọn giọng đọc | 📋 proposed — chờ nhận THU-45; thử qua beta | [THU-45](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) |
 | SHERPA-CLONE-001 | Thẩm định clone giọng sherpa-onnx ZipVoice trên Android | 📋 proposed — chờ nhận THU-44; WP0 Go/No-Go | [THU-44](../Bangiao/THU-44-SHERPA-CLONE-001.md) |

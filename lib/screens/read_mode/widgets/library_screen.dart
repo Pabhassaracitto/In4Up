@@ -14,6 +14,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/utils/system_insets.dart';
 
 import '../../../features/home_widgets/services/home_widget_bridge.dart';
+import '../../../features/mindmap/mind_map_screen.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/widgets/pdf_open_messages.dart';
@@ -628,6 +629,66 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
                 _openFile(file);
               },
             ),
+            // PLAN-065 §14: xem tài liệu văn bản dạng mindmap hai chế độ.
+            // Đọc nội dung trực tiếp (docx qua TextSourceLoader như luồng
+            // mở văn bản) — không đụng phiên đọc đang chạy của TextProvider.
+            if (file.type == RecentFileType.localText && file.localPath != null)
+              ListTile(
+                leading: Icon(
+                  Icons.account_tree_outlined,
+                  color: TabPalette.read.color,
+                ),
+                title: const Text(
+                  'Xem dạng sơ đồ',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final nav = Navigator.of(context);
+                  final failMsg = context.uiText(
+                    'Không đọc được nội dung tài liệu này',
+                  );
+                  final path = file.localPath!;
+                  Navigator.pop(context);
+                  String? body;
+                  try {
+                    final bytes = await File(path).readAsBytes();
+                    final lower = path.toLowerCase();
+                    if (lower.endsWith('.docx') ||
+                        TextSourceLoader.looksLikeZip(bytes)) {
+                      body = TextSourceLoader.docxToPlainText(bytes);
+                    } else if (lower.endsWith('.md') ||
+                        lower.endsWith('.markdown')) {
+                      body = TextSourceLoader.markdownToPlainText(
+                        TextSourceLoader.decodePlainTextBytes(bytes),
+                      );
+                    } else {
+                      body =
+                          TextSourceLoader.decodePlainTextBytes(bytes);
+                    }
+                  } catch (_) {
+                    body = null;
+                  }
+                  if (!mounted) return;
+                  if (body == null || body.trim().isEmpty) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(failMsg),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                    return;
+                  }
+                  await nav.push(
+                    MaterialPageRoute(
+                      builder: (_) => MindMapScreen(
+                        title: file.title,
+                        body: body!,
+                      ),
+                    ),
+                  );
+                },
+              ),
             if (HomeWidgetBridge.instance.isAndroidHost &&
                 file.type != RecentFileType.cloud)
               ListTile(

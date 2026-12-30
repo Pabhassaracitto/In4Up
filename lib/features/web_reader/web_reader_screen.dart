@@ -968,7 +968,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
                       ),
                       child: SwitchListTile(
                         value: compat,
-                        // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                        // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
                         // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
                         // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                         contentPadding:

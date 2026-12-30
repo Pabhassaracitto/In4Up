@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// SWITCH-TONE-001 — cổng giữ MÀU NÚT GẠT nhất quán.
+/// I4U-SWITCH-TONE-001 — cổng giữ MÀU NÚT GẠT nhất quán.
 ///
 /// Bối cảnh (owner báo 2026-11-24): trong CÙNG một màn, nút gạt khi bật hiện
 /// màu khác nhau — «Thứ tự nguồn phát» thì đúng, «Đọc nguyên văn» thì lạc.

@@ -289,7 +289,7 @@ class _MediaExportSheetState extends State<_MediaExportSheet> {
                   SwitchListTile.adaptive(
                     value: _keepLrc,
                     onChanged: (v) => setState(() => _keepLrc = v),
-                    // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                    // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
                     // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
                     // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -308,7 +308,7 @@ class _MediaExportSheetState extends State<_MediaExportSheet> {
                 SwitchListTile.adaptive(
                   value: _registerInRecent,
                   onChanged: (v) => setState(() => _registerInRecent = v),
-                  // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                  // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
                   // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
                   // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20),

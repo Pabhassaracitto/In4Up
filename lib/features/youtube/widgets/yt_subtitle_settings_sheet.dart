@@ -336,7 +336,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _autoFollow,
-              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
               // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
@@ -361,7 +361,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: !_hideMediaSize,
-              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
               // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
@@ -379,7 +379,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _showCacheSize,
-              // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
               // track; thumb accent trên track jade của `SwitchThemeData` chỉ
               // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(

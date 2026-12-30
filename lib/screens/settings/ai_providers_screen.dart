@@ -799,7 +799,7 @@ class _ProviderCardState extends State<_ProviderCard> {
                 label: l10n.aiProviderEnabled,
                 child: Switch.adaptive(
                   value: _config.enabled,
-                  // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                  // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
                   // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
                   // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                   onChanged: (v) =>
@@ -1614,7 +1614,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
 /// mã LLM/STT/TTS để người biết nghề đối chiếu nhanh, nên nó nhỏ và mờ hơn.
 ///
 /// Huy hiệu mã KHÔNG tô màu riêng theo loại: màn này vừa được dọn cho nhất
-/// quán màu (SWITCH-TONE-001), thêm ba màu mới vào đây là đi ngược lại. Phân
+/// quán màu (I4U-SWITCH-TONE-001), thêm ba màu mới vào đây là đi ngược lại. Phân
 /// biệt loại bằng BIỂU TƯỢNG + CHỮ, không bằng màu.
 class _CapabilityGroupHeader extends StatelessWidget {
   final IconData icon;

@@ -881,7 +881,7 @@ class _TranslationEngineSettingsSheetState
           style: TextStyle(color: Colors.grey[600], fontSize: 11),
         ),
         value: _offlineOnly ?? false,
-        // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+        // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
         // track; thumb accent trên track jade của `SwitchThemeData` chỉ
         // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
         onChanged: (v) {

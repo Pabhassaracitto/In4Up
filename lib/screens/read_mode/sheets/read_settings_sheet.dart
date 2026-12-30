@@ -1023,7 +1023,7 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Tô màu phoneme',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaColorByType,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaColorByType,
@@ -1033,7 +1033,7 @@ class _IpaColorOptions extends StatelessWidget {
             title: const Text('Mờ IPA từ đã thuộc',
                 style: TextStyle(color: Colors.white, fontSize: 14)),
             value: tp.ipaFadeKnown,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaFadeKnown,
@@ -1046,7 +1046,7 @@ class _IpaColorOptions extends StatelessWidget {
               style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
             value: tp.ipaLegendVisible,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: tp.setIpaLegendVisible,
@@ -1345,7 +1345,7 @@ class _GrammarHighlightSection extends StatelessWidget {
               ),
               Switch(
                 value: settings.enabled,
-                // SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+                // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
                 // track; thumb accent trên track jade của `SwitchThemeData` chỉ
                 // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
                 onChanged: (value) => tp.setGrammarHighlightEnabled(value),
@@ -1472,7 +1472,7 @@ class _GrammarHighlightSection extends StatelessWidget {
               style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
             ),
             value: settings.showLegend,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (value) => tp.setGrammarLegendVisible(value),
@@ -2314,7 +2314,7 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Hiện số thứ tự và timestamp',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.showLineNumbers,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (_) => tp.toggleLineNumbers(),
@@ -2326,7 +2326,7 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Tự động tối ưu độ dài câu để dễ đọc',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.useAutoSplit,
-            // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+            // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
             // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
             // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
             onChanged: (v) => tp.toggleAutoSplit(v),

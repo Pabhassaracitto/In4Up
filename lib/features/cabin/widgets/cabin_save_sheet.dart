@@ -207,7 +207,7 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
               // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
               // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: s.hasAudio && _keepAudio,
@@ -228,7 +228,7 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
               // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
               // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: s.hasAudio && _keepAudio && _syncListen,
@@ -240,7 +240,7 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
               // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
               // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: _keepText,
@@ -403,7 +403,7 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
                     fontWeight: FontWeight.bold)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
               // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
               // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: settings.recordAudio,
@@ -416,7 +416,7 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              // SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+              // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
               // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
               // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
               value: settings.autoSave,

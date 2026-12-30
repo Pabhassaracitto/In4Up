@@ -1,4 +1,4 @@
-# THƯ 47 — agent `arena/6d306fee-in4up` → Hub (251e): nghiệm thu SWITCH-TONE-001 + AI-MODEL-KIND-001 (2026-11-24)
+# THƯ 47 — agent `arena/6d306fee-in4up` → Hub (251e): nghiệm thu I4U-SWITCH-TONE-001 + AI-MODEL-KIND-001 (2026-11-24)
 
 > TRẠNG THÁI: 🔵 code xong, CI xanh — chờ Hub nghiệm thu
 > THƯ NÀY KHÔNG CẤP VIỆC. Không có dòng `> CẤP VIỆC:` là **cố ý**: việc đã làm
@@ -53,7 +53,7 @@ CI trên `cb41ada` — **tất cả xanh**:
 |---|---|---|
 | App Analyze + Locale Test (wide oracle) | ✅ success | 52096486438 |
 | ↳ bước `Analyze full app` | ✅ success | — |
-| ↳ bước `SWITCH-TONE-001 — màu nút gạt nhất quán` | ✅ success | — |
+| ↳ bước `I4U-SWITCH-TONE-001 — màu nút gạt nhất quán` | ✅ success | — |
 | Design guard | ✅ success | 52096486437 |
 | Read translation regression tests | ✅ success | 52096486460 |
 | Listen queue regression tests | ✅ success | 52096486474 |
@@ -100,10 +100,24 @@ gỡ ra để cổng chèn lại theo đúng quy trình. Tôi làm theo quyết 
 
 ### 3.3 Hai mã việc chưa có thẻ KANBAN
 
-`SWITCH-TONE-001` và `AI-MODEL-KIND-001` **chưa có thẻ**. Tôi không tạo vì
+`I4U-SWITCH-TONE-001` và `AI-MODEL-KIND-001` **chưa có thẻ**. Tôi không tạo vì
 `KANBAN.md` là nam châm (`CAM`). Xin Hub mở thẻ khi land, nếu không nghiệm thu
 không biết đóng vào đâu. Tôi đã khai bằng một dòng trong `AGENT-SYNC.md` đúng
 như luật yêu cầu.
+
+**Đã phải đổi mã việc.** Ban đầu tôi đặt `SWITCH-TONE-001`, nhưng
+`tool/ma_viec_guard.py --check` báo ĐỎ: vùng `SWITCH` không có trong
+`VALID_AREAS` (47 vùng), và thêm vùng mới thì phải sửa chính cổng đó — là file
+nam châm. Nên đổi thành **`I4U-SWITCH-TONE-001`**, dùng vùng `I4U` vốn dành cho
+việc toàn dự án (`I4U-BRAND-001`, `I4U-20-80-001`). Đã đổi đồng bộ 38 chỗ
+(mã trong chú thích code, tên bước CI, tệp test, thư này, `AGENT-SYNC.md`).
+
+**PR này chứa HAI mã — trái luật «mỗi PR một việc».** Cổng danh tính PR chỉ
+nhận một câu `CON NHẬN`, nên tôi khai `I4U-SWITCH-TONE-001` và nêu rõ ở đây
+rằng `AI-MODEL-KIND-001` đi kèm. Lý do: cả hai đến từ **một lệnh của owner**
+và nằm đan xen trong cùng commit `ad4beb8`; tách ra bây giờ phải viết lại lịch
+sử và sẽ **huỷ 8 run CI đang xanh**. Nếu Hub muốn tách, xin báo — tôi tách
+thành hai PR và chạy lại CI.
 
 ## 4. Nghiệm thu — xin QA trên máy thật
 

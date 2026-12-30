@@ -7,30 +7,36 @@
 // bản dựng mặc định; vắng mặt = tính năng tài liệu nâng cao vắng mặt trong
 // im lặng (DocumentEngineGate).
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show LicenseEntry, LicenseRegistry;
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../../features/great_library/services/engine_pack_installer.dart';
 import '../../features/great_library/services/engine_pack_wiring.dart';
 
-bool _artefactLicenseRegistered = false;
-
-/// Đăng ký một lần thông tin giấy phép Artefact cho trang "Mã nguồn mở"
-/// của Flutter (engine là submodule, không tự xuất hiện trong danh sách
-/// license của pub).
-void _registerArtefactLicense() {
-  if (_artefactLicenseRegistered) return;
-  _artefactLicenseRegistered = true;
-  LicenseRegistry.addLicense(() async* {
-    // LicenseWithAuthors đã bị gỡ khỏi SDK; LicenseEntry là dạng gốc mà
-    // LicenseRegistry/`showLicensePage` vẫn dùng ở mọi phiên bản.
-    yield LicenseEntry(<String>[
-      'Artefact (Document Engine)',
-      'Đóng góp: Artefact contributors',
-      'MIT OR Apache-2.0. Nguồn và NOTICE/ATTRIBUTION đầy đủ: '
+/// Hiện thông tin giấy phép Artefact trong một dialog tự chứa. (Đi đường
+/// LicenseRegistry/showLicensePage từng dùng LicenseWithAuthors — đã bị gỡ
+/// khỏi SDK 3.44, còn LicenseEntry thành lớp trừu tượng không khởi tạo trực
+/// tiếp được; dialog tránh phụ thuộc API hay đổi của SDK.)
+Future<void> _showArtefactLicense(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Mã nguồn mở'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'Artefact (Document Engine)\n\n'
+          'Đóng góp: Artefact contributors\n\n'
+          'MIT OR Apache-2.0. Nguồn và NOTICE/ATTRIBUTION đầy đủ: '
           'third_party/artefact trong mã nguồn In4Up (ghim rev da4a929).',
-    ]);
-  });
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Đóng'),
+        ),
+      ],
+    ),
+  );
 }
 
 class EnginePackScreen extends StatefulWidget {
@@ -49,7 +55,6 @@ class _EnginePackScreenState extends State<EnginePackScreen> {
   @override
   void initState() {
     super.initState();
-    _registerArtefactLicense();
     _load();
   }
 
@@ -195,10 +200,7 @@ class _EnginePackScreenState extends State<EnginePackScreen> {
             subtitle: const Text(
                 'Artefact (MIT hoặc Apache-2.0) cùng các thư viện đi kèm trong engine'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'In4Up',
-            ),
+            onTap: () => _showArtefactLicense(context),
           ),
           if (_messageKey != null) ...[
             const SizedBox(height: 12),

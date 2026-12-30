@@ -555,10 +555,7 @@ jobs:
           set +e
           files="test/video_library_logic_test.dart test/video_scan_failure_test.dart test/subtitle_parser_test.dart test/video_subtitle_sheet_test.dart test/video_subtitle_edit_dialog_test.dart test/video_transcript_store_test.dart test/video_transcription_job_test.dart test/video_transcription_lifecycle_test.dart test/video_transcription_dialog_test.dart test/video_stt_session_test.dart test/video_stt_manager_retry_test.dart test/video_ab_loop_state_test.dart test/video_ab_loop_wiring_test.dart test/audio_library_filters_test.dart test/audio_playlist_test.dart test/youtube_search_parser_test.dart test/yt_dlp_sidecar_test.dart test/yt_player_embed_test.dart test/yt_progressive_loading_test.dart"
           files="$files test/cabin/cabin_stt_scratch_test.dart test/media_tools/whisper_chunk_guard_test.dart test/video_cue_study_sheet_test.dart test/video_cue_translation_session_test.dart test/yt_word_state_store_test.dart test/video_cue_sample_session_test.dart"
-          # Keep a stalled widget/native test from consuming the 25-minute job.
-          # Expanded output remains in the uploaded artifact for diagnosis.
-          timeout -k 10s 3m flutter test --concurrency=1 --timeout=20s \
-            --reporter=expanded $files > i4u18_lib_test.log 2>&1
+          flutter test $files > i4u18_lib_test.log 2>&1
           code=$?
           cat i4u18_lib_test.log
           if [ "$code" -ne 0 ]; then
@@ -572,8 +569,6 @@ jobs:
               if '[E]' in line or 'EXCEPTION CAUGHT' in line or 'Error:' in line:
                   selected.update(range(max(0, i - 1), min(len(lines), i + 14)))
           excerpt = '\n'.join(lines[i] for i in sorted(selected))[-24000:]
-          if not excerpt:
-              excerpt = '\n'.join(lines)[-24000:]
           escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
           print('::error title=Video and library test failure::' + escaped)
           PY

@@ -9,24 +9,25 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
+import 'artefact_license_text.dart';
 import '../../features/great_library/services/engine_pack_installer.dart';
 import '../../features/great_library/services/engine_pack_wiring.dart';
 
-/// Hiện thông tin giấy phép Artefact trong một dialog tự chứa. (Đi đường
-/// LicenseRegistry/showLicensePage từng dùng LicenseWithAuthors — đã bị gỡ
-/// khỏi SDK 3.44, còn LicenseEntry thành lớp trừu tượng không khởi tạo trực
-/// tiếp được; dialog tránh phụ thuộc API hay đổi của SDK.)
+/// Hiện giấy phép Artefact trong một dialog tự chứa với văn bản ĐẦY ĐỦ
+/// (MIT + Apache-2.0 + NOTICE — xem artefact_license_text.dart), cuộn và
+/// chọn/chép được. (Đi đường LicenseRegistry/showLicensePage từng dùng
+/// LicenseWithAuthors — đã bị gỡ khỏi SDK 3.44, còn LicenseEntry thành
+/// lớp trừu tượng không khởi tạo trực tiếp được; dialog tránh phụ thuộc
+/// API hay đổi của SDK.)
 Future<void> _showArtefactLicense(BuildContext context) {
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Mã nguồn mở'),
       content: const SingleChildScrollView(
-        child: Text(
-          'Artefact (Document Engine)\n\n'
-          'Đóng góp: Artefact contributors\n\n'
-          'MIT OR Apache-2.0. Nguồn và NOTICE/ATTRIBUTION đầy đủ: '
-          'third_party/artefact trong mã nguồn In4Up (ghim rev da4a929).',
+        child: SelectableText(
+          kArtefactLicenseText,
+          style: TextStyle(fontSize: 12, height: 1.45),
         ),
       ),
       actions: [

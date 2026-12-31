@@ -471,6 +471,44 @@ void main() {
       expect(topicsOf('a'), ['Travel']);
     });
 
+    test(
+        'hoàn tác GIỮ chủ đề khác tạo sau thao tác (delta metadata — HUB '
+        'blocker 1: trước đây clear() toàn bộ metadata xoá mất chủ đề mới)',
+        () async {
+      await seed();
+      await provider.addCustomTopic('Đã học', select: false);
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      // Người dùng tạo thêm chủ đề khác SAU khi xoá, trước khi hoàn tác.
+      await provider.addCustomTopic('Món mới', select: false);
+      final undone = await provider.undoTopicOperation(result.journal!.id);
+      expect(undone.ok, isTrue);
+      // Chủ đề mới KHÔNG bị xoá; chủ đề nguồn được trả về metadata.
+      expect(provider.isCustomTopic('Món mới'), isTrue);
+      expect(provider.isCustomTopic('Đã học'), isTrue);
+      expect(provider.isCustomTopic('Food'), isTrue);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      expect(opStatus(result.journal!.id),
+          TopicOperationJournal.statusRolledBack);
+    });
+
+    test('hoàn tác gộp đích mới: bỏ đúng đích khỏi metadata, giữ chủ đề khác',
+        () async {
+      await seed();
+      await provider.addCustomTopic('Đã học', select: false);
+      final result = await provider.mergeTopic('Food', 'Ăn uống');
+      expect(result.ok, isTrue);
+      await provider.addCustomTopic('Món mới', select: false);
+      final undone = await provider.undoTopicOperation(result.journal!.id);
+      expect(undone.ok, isTrue);
+      expect(provider.isCustomTopic('Ăn uống'), isFalse);
+      expect(provider.isCustomTopic('Đã học'), isTrue);
+      expect(provider.isCustomTopic('Món mới'), isTrue);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Food']);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+    });
+
     test('gộp sang đích mới: thêm customTopics, từ giữ vị trí nhãn', () async {
       await seed();
       final result = await provider.mergeTopic('Food', 'Ăn uống');
@@ -663,12 +701,137 @@ void main() {
               target: 'Food'),
           throwsA(isA<TopicPlanException>()));
     });
+
+    test(
+        'kill giữa undo (journal `undoing`): restart TIẾP TỤC hoàn tác — '
+        'từ + metadata, giữ chủ đề khác (HUB blocker 2)', () async {
+      await seed();
+      await provider.addCustomTopic('Food', select: false);
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      await provider.addCustomTopic('Món mới', select: false);
+      final op = result.journal!;
+
+      // Giả lập kill NGAY SAU khi ghi ý định `undoing`, trước khi trả dữ
+      // liệu: 'a' đã kịp được hoàn tác (before), 'b' chưa; metadata còn ở
+      // trạng thái sau thao tác (Food bị bỏ) + chủ đề người dùng thêm.
+      await Hive.box<String>('vocab_topic_ops_v1').put(
+        op.id,
+        jsonEncode(
+            op.copyWith(status: TopicOperationJournal.statusUndoing)
+                .toJson()),
+      );
+      final rawA =
+          Map<String, dynamic>.from(jsonDecode(wordBox().get('a')!) as Map);
+      rawA['topics'] = ['Food'];
+      await wordBox().put('a', jsonEncode(rawA));
+      await Hive.box<String>('vocabulary_meta')
+          .put('custom_topics', jsonEncode(['Món mới']));
+
+      final fresh = VocabularyProvider();
+      addTearDown(fresh.dispose);
+      await fresh.loadData();
+      // Idempotent tiếp tục hoàn tác: 'a' đã before ⇒ bỏ qua, 'b' trả về.
+      expect(fresh.allWords.firstWhere((w) => w.id == 'a').topics, ['Food']);
+      expect(fresh.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      // Metadata: Food trả về, Món mới được bảo toàn.
+      expect(fresh.isCustomTopic('Food'), isTrue);
+      expect(fresh.isCustomTopic('Món mới'), isTrue);
+      expect(opStatus(op.id), TopicOperationJournal.statusRolledBack);
+      expect(fresh.latestUndoableTopicOperation, isNull);
+    });
+
+    test('kill giữa undo khi CHƯA đụng dữ liệu: recovery hoàn tất tất cả',
+        () async {
+      await seed();
+      await provider.addCustomTopic('Food', select: false);
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      final op = result.journal!;
+      await Hive.box<String>('vocab_topic_ops_v1').put(
+        op.id,
+        jsonEncode(
+            op.copyWith(status: TopicOperationJournal.statusUndoing)
+                .toJson()),
+      );
+      // Chưa đụng từ nào — recovery chạy reverse trên trạng thái after.
+      final fresh = VocabularyProvider();
+      addTearDown(fresh.dispose);
+      await fresh.loadData();
+      expect(fresh.allWords.firstWhere((w) => w.id == 'a').topics, ['Food']);
+      expect(fresh.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(topicsOf('a'), ['Food']);
+      expect(fresh.isCustomTopic('Food'), isTrue);
+      expect(opStatus(op.id), TopicOperationJournal.statusRolledBack);
+    });
+
+    test(
+        'journal hỏng: từ chối thao tác mới, lượt đọc được vẫn được phục hồi, '
+        'không tự sửa bản hỏng (HUB: đừng gọi fail-closed nếu vẫn tiếp tục sửa)',
+        () async {
+      await seed();
+      // Một lượt pending ĐỌC ĐƯỢC (giả lập kill giữa lượt khác) + bản hỏng.
+      final plan = provider.previewTopicChange(
+          kind: TopicOperationKind.delete, source: 'Travel');
+      final op = TopicOperationJournal(
+        id: 'op-pending',
+        plan: plan,
+        status: TopicOperationJournal.statusPending,
+        createdAt: DateTime.now(),
+      );
+      await Hive.box<String>('vocab_topic_ops_v1')
+          .put(op.id, jsonEncode(op.toJson()));
+      await Hive.box<String>('vocab_topic_ops_v1').put('junk', '{not-json');
+
+      expect(provider.unreadableTopicOps, 1);
+      final refused = await provider.deleteTopic('Food');
+      expect(refused.ok, isFalse);
+      expect(refused.failure, TopicMutationFailure.stale);
+      final refusedUndo =
+          await provider.undoTopicOperation('không-tồn-tại');
+      expect(refusedUndo.ok, isFalse);
+      expect(refusedUndo.failure, TopicMutationFailure.stale);
+
+      // Restart: lượt pending đọc được vẫn được rollback idempotent (dữ
+      // liệu đã ở before ⇒ bỏ qua, đánh dấu rolledBack); bản hỏng giữ
+      // nguyên và thao tác chủ đề VẪN bị chặn.
+      await provider.loadData();
+      expect(opStatus('op-pending'),
+          TopicOperationJournal.statusRolledBack);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      expect(provider.unreadableTopicOps, 1);
+      final stillRefused = await provider.mergeTopic('Travel', 'Khác');
+      expect(stillRefused.ok, isFalse);
+      expect(stillRefused.failure, TopicMutationFailure.stale);
+    });
+
+    test('undo trên lượt đang `undoing`: không áp dụng hai lần', () async {
+      await seed();
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      // Mô phỏng trạng thái sau kill giữa undo: journal đã `undoing`.
+      await Hive.box<String>('vocab_topic_ops_v1').put(
+        result.journal!.id,
+        jsonEncode(result.journal!
+            .copyWith(status: TopicOperationJournal.statusUndoing)
+            .toJson()),
+      );
+      // undoTopicOperation chỉ nhận lượt `applied` ⇒ từ chối, không ghi gì.
+      final again =
+          await provider.undoTopicOperation(result.journal!.id);
+      expect(again.ok, isFalse);
+      expect(again.failure, TopicMutationFailure.stale);
+      // Dữ liệu còn nguyên ở after (undo chưa chạy) — recovery sẽ hoàn tất.
+      expect(topicsOf('a'), isEmpty);
+    });
   });
 
-/// Provider GIẢ cho tầng UI: không đụng Hive/plugin trong vùng testWidgets.
-/// Đường dữ liệu thật đã được kiểm ở group provider phía trên (test() thường,
-/// không FakeAsync); bảng chỉ cần chứng minh luồng xem-trước → xác-nhận →
-/// gọi đúng thao tác của provider.
+  // Bảng chỉ chứng minh luồng xem-trước → xác-nhận → gọi đúng thao tác
+  // (provider giả, không Hive/plugin trong vùng testWidgets); đường dữ
+  // liệu thật đã được kiểm ở group provider phía trên (test() thường).
   group('VOCAB-TOPIC-MANAGE-001: bảng quản lý chủ đề (widget, provider giả)', () {
     // KHÔNG Hive, KHÔNG plugin, KHÔNG timer thật trong isolate widget:
     // dữ liệu nạp thẳng vào bộ nhớ qua `allWords` (addWord sẽ đụng Hive).

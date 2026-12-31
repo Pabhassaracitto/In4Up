@@ -198,6 +198,13 @@ class TopicOperationJournal {
   static const String statusRolledBack = 'rolledBack';
   static const String statusFailed = 'failed';
 
+  /// Ý định HOÀN TÁC đã ghi bền trước khi đụng dữ liệu (phản hồi HUB
+  /// 2026-12-31): kill giữa undo để lại `undoing` — khởi động lại sẽ TIẾP
+  /// TỤC hoàn tác idempotent (từng từ ở before ⇒ bỏ qua; ở after ⇒ trả về
+  /// before; lệch cả hai ⇒ giữ `undoing` để thử lại), thay vì bỏ lô nửa
+  /// vời như khi chỉ phục hồi `pending`/`failed`.
+  static const String statusUndoing = 'undoing';
+
   final String id;
   final TopicChangePlan plan;
   final String status;

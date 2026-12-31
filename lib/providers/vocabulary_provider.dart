@@ -27,6 +27,16 @@ import '../services/vocab_sync_service.dart';
 import '../services/vocabulary/vocab_topic_manager.dart';
 import 'vocabulary_bridge.dart';
 
+/// Kết quả đọc journal chủ đề: các bản ghi đọc được + số bản ghi HỎNG.
+/// Bản hỏng ⇒ trạng thái journal CHƯA XÁC ĐỊNH ĐƯỢC (không biết có lượt
+/// ghi dở đang treo hay không) ⇒ mọi thao tác chủ đề mới bị từ chối cho
+/// tới khi bản hỏng được dọn (fail-closed thật, không tự sửa — HUB).
+class _TopicOpsSnapshot {
+  const _TopicOpsSnapshot(this.ops, this.unreadable);
+  final List<TopicOperationJournal> ops;
+  final int unreadable;
+}
+
 class VocabularyProvider extends ChangeNotifier {
   static const String _boxName = 'vocabulary_v2';
   static const String _metaBoxName = 'vocabulary_meta';
@@ -127,19 +137,31 @@ class VocabularyProvider extends ChangeNotifier {
     }
   }
 
-  List<TopicOperationJournal> _readTopicOperations() {
-    if (!Hive.isBoxOpen(_topicOpsBoxName)) return const [];
+  /// Kết quả đọc journal: các bản ghi đọc được + số bản ghi HỎNG.
+  /// Bản hỏng ⇒ trạng thái journal CHƯA XÁC ĐỊNH ĐƯỢC (không biết có lượt
+  /// ghi dở hay không) ⇒ mọi thao tác chủ đề mới bị từ chối cho tới khi
+  /// bản hỏng được dọn (fail-closed thật, không tự sửa — phản hồi HUB).
+  _TopicOpsSnapshot _loadTopicOperations() {
+    if (!Hive.isBoxOpen(_topicOpsBoxName)) {
+      return const _TopicOpsSnapshot(<TopicOperationJournal>[], 0);
+    }
     final out = <TopicOperationJournal>[];
+    var unreadable = 0;
     for (final raw in _topicOpsBox.values) {
       try {
         out.add(
             TopicOperationJournal.fromJson(jsonDecode(raw) as Map<String, dynamic>));
       } catch (e) {
+        unreadable++;
         debugPrint('⚠️ VocabularyProvider: corrupt topic op skipped: $e');
       }
     }
-    return out;
+    return _TopicOpsSnapshot(out, unreadable);
   }
+
+  /// Số bản ghi journal chủ đề không đọc được. >0 ⇒ thao tác chủ đề bị
+  /// từ chối (xem [_loadTopicOperations]).
+  int get unreadableTopicOps => _loadTopicOperations().unreadable;
 
   /// The latest operation which still has safely undoable deltas. Loaded from
   /// the journal during [loadData], so a process restart does not lose undo.
@@ -1269,6 +1291,11 @@ class VocabularyProvider extends ChangeNotifier {
   }) =>
       _runTopicOperation(() async {
         await ensureBoxOpen();
+        // Journal hỏng ⇒ không biết có lượt ghi dở đang treo hay không:
+        // từ chối thao tác mới thay vì giả vờ fail-closed (phản hồi HUB).
+        if (_loadTopicOperations().unreadable > 0) {
+          return const TopicMutationResult.stale();
+        }
         TopicChangePlan plan;
         try {
           plan = previewTopicChange(kind: kind, source: source, target: target);
@@ -1332,7 +1359,12 @@ class VocabularyProvider extends ChangeNotifier {
   Future<TopicMutationResult> undoTopicOperation(String opId) =>
       _runTopicOperation(() async {
         await ensureBoxOpen();
-        final op = _readTopicOperations()
+        final snapshot = _loadTopicOperations();
+        // Journal hỏng ⇒ không xác định được trạng thái dữ liệu: từ chối.
+        if (snapshot.unreadable > 0) {
+          return const TopicMutationResult.stale();
+        }
+        final op = snapshot.ops
             .where((o) =>
                 o.id == opId &&
                 o.status == TopicOperationJournal.statusApplied)
@@ -1345,6 +1377,23 @@ class VocabularyProvider extends ChangeNotifier {
           }
         }
         try {
+          // GHI Ý ĐỊNH hoàn tác BỀN VỮNG trước khi đụng dữ liệu (phản hồi
+          // HUB): kill giữa undo để lại `undoing` — mở lại app sẽ TIẾP TỤC
+          // hoàn tác idempotent thay vì bỏ lô nửa before/nửa after.
+          await _topicOpsBox.put(
+            op.id,
+            jsonEncode(op
+                .copyWith(status: TopicOperationJournal.statusUndoing)
+                .toJson()),
+          );
+        } catch (e) {
+          // Không ghi được ý định ⇒ CHƯA đụng dữ liệu nào, thao tác vẫn
+          // `applied` nguyên vẹn, undo có thể thử lại.
+          debugPrint(
+              'VocabularyProvider.undoTopicOperation: không ghi được ý định: $e');
+          return const TopicMutationResult.writeFailed(rolledBack: true);
+        }
+        try {
           await _writeTopicJournal(op, forward: false);
           _applySessionTopicState(op.plan.impact, forward: false);
           final undone = op.copyWith(
@@ -1353,13 +1402,10 @@ class VocabularyProvider extends ChangeNotifier {
           notifyListeners();
           return TopicMutationResult.success(undone);
         } catch (e) {
-          debugPrint('VocabularyProvider.undoTopicOperation failed: $e');
-          await _topicOpsBox.put(
-            op.id,
-            jsonEncode(
-                op.copyWith(status: TopicOperationJournal.statusFailed)
-                    .toJson()),
-          );
+          // GIỮ `undoing` (đã bền): recovery sẽ tiếp tục hoàn tác khi mở
+          // lại app/đọc lại Hive thay vì bỏ lô nửa vời.
+          debugPrint(
+              'VocabularyProvider.undoTopicOperation failed — giữ undoing để phục hồi: $e');
           notifyListeners();
           return const TopicMutationResult.writeFailed(rolledBack: false);
         }
@@ -1415,12 +1461,29 @@ class VocabularyProvider extends ChangeNotifier {
         throw TopicWriteException('hive write failed: ${change.wordId}');
       }
     }
-    final custom = forward
-        ? op.plan.impact.customTopicsAfter
-        : op.plan.impact.customTopicsBefore;
-    _customTopics
-      ..clear()
-      ..addAll(custom);
+    // Metadata: áp dụng ĐÚNG delta của lượt này (phản hồi HUB 2026-12-31 —
+    // TRƯỚC ĐÂY clear() toàn bộ rồi gán lại ⇒ chủ đề người dùng tạo SAU
+    // thao tác bị xoá mất khi rollback/undo). Thêm/bỏ đúng cặp
+    // {trước→sau} của chính lượt; chủ đề không liên quan được bảo toàn.
+    // Chiều xuôi kiểm chặt (fail-closed); chiều ngược khoan dung để phục
+    // hồi idempotent dù metadata đã sang after hay còn ở before.
+    final metaBefore = op.plan.impact.customTopicsBefore;
+    final metaAfter = op.plan.impact.customTopicsAfter;
+    final metaAdded = forward
+        ? metaAfter.difference(metaBefore)
+        : metaBefore.difference(metaAfter);
+    final metaRemoved = forward
+        ? metaBefore.difference(metaAfter)
+        : metaAfter.difference(metaBefore);
+    if (forward) {
+      for (final t in metaRemoved) {
+        if (!_customTopics.contains(t)) {
+          throw TopicWriteException('metadata "$t" missing before removal');
+        }
+      }
+    }
+    _customTopics.addAll(metaAdded);
+    _customTopics.removeAll(metaRemoved);
     await _saveMetaSet(_customTopicsKey, _customTopics);
   }
 
@@ -1449,11 +1512,27 @@ class VocabularyProvider extends ChangeNotifier {
       a.topics.length == b.topics.length && a.topics.containsAll(b.topics);
 
   Future<void> _recoverTopicOperations() async {
-    final ops = _readTopicOperations()
+    final snapshot = _loadTopicOperations();
+    if (snapshot.unreadable > 0) {
+      // Không dọn được trạng thái không đọc được: không tự chế hành vi,
+      // chỉ ghi rõ và CHẶN thao tác mới (xem [unreadableTopicOps]).
+      debugPrint(
+          '⚠️ VocabularyProvider: ${snapshot.unreadable} bản ghi journal chủ đề hỏng — '
+          'thao tác chủ đề bị từ chối cho tới khi bản hỏng được dọn');
+    }
+    // Phục hồi idempotent: `pending`/`failed` = lượt ghi dở ⇒ rollback về
+    // before; `undoing` = undo dở ⇒ TIẾP TỤC hoàn tác (từng từ đã ở before
+    // thì bỏ qua, còn ở after thì trả về before, metadata áp delta — chạy
+    // lại an toàn nhiều lần, phản hồi HUB về kill giữa undo).
+    final ops = snapshot.ops
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final op in ops) {
-      if (op.status != TopicOperationJournal.statusPending &&
-          op.status != TopicOperationJournal.statusFailed) {
+      const recoverable = {
+        TopicOperationJournal.statusPending,
+        TopicOperationJournal.statusFailed,
+        TopicOperationJournal.statusUndoing,
+      };
+      if (!recoverable.contains(op.status)) {
         continue;
       }
       try {

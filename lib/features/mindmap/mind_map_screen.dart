@@ -63,33 +63,11 @@ class _MindMapScreenState extends State<MindMapScreen> {
   }
 
   Future<void> _editNodeLabel(MindNode node) async {
-    final controller = TextEditingController(text: node.text);
     final saved = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(dialogContext.uiText('Sửa nhãn')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: dialogContext.uiText('Nhãn của nút'),
-          ),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(dialogContext.uiText('Huỷ')),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text),
-            child: Text(dialogContext.uiText('Lưu')),
-          ),
-        ],
-      ),
+      builder: (dialogContext) =>
+          _NodeLabelDialog(initialText: node.text),
     );
-    controller.dispose();
     if (saved == null || !mounted) return;
     if (mindRenameNode(_root, node.id, saved)) setState(() {});
   }
@@ -351,6 +329,59 @@ class _MindMapScreenState extends State<MindMapScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Hộp sửa nhãn tự giữ vòng đời controller: huỷ trong dispose() của
+/// chính dialog để TextField còn nằm trong cây lúc route đóng (hoạt
+/// hình thoát) không dùng phải controller đã huỷ.
+class _NodeLabelDialog extends StatefulWidget {
+  const _NodeLabelDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_NodeLabelDialog> createState() => _NodeLabelDialogState();
+}
+
+class _NodeLabelDialogState extends State<_NodeLabelDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Sửa nhãn')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: context.uiText('Nhãn của nút'),
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(context.uiText('Lưu')),
+        ),
+      ],
     );
   }
 }

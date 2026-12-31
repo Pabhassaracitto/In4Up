@@ -383,7 +383,23 @@ class _WordListScreenState extends State<WordListScreen> {
           ? null
           : SnackBarAction(
               label: context.uiText('Hoàn tác'),
-              onPressed: () => p.undoTopicOperation(journal.id),
+              onPressed: () async {
+                final undo = await p.undoTopicOperation(journal.id);
+                if (undo.ok || !mounted) return;
+                // Hoàn tác không thành công phải phản hồi, không im lặng.
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(switch (undo.failure) {
+                    TopicMutationFailure.write =>
+                      undo.rolledBack
+                          ? context.uiText(
+                              'Không ghi được; mọi thay đổi đã được hoàn tác.')
+                          : context.uiText(
+                              'Lỗi ghi chưa hoàn tác được; hãy khởi động lại ứng dụng.'),
+                    _ => context.uiText(
+                        'Dữ liệu đã thay đổi; hãy xem lại rồi thử lại.'),
+                  }),
+                ));
+              },
             ),
     ));
   }

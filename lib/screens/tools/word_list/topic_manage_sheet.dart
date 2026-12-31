@@ -526,6 +526,14 @@ class _TopicManageSheetState extends State<_TopicManageSheet> {
                         fontSize: AppTypography.footnoteSize,
                         color: AppColors.textSecondary),
                   ),
+                  // Phản hồi HUB: nêu rõ giới hạn LWW nhiều thiết bị ngay
+                  // ở bước xem trước, không để người dùng mong đợi quá.
+                  Text(
+                    'Máy khác sửa cùng từ muộn hơn có thể giữ nhãn cũ sau khi đồng bộ.',
+                    style: const TextStyle(
+                        fontSize: AppTypography.footnoteSize,
+                        color: AppColors.textSecondary),
+                  ),
                   if (plan.kind == TopicOperationKind.merge && plan.targetIsNew) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Text('Chủ đề đích mới',

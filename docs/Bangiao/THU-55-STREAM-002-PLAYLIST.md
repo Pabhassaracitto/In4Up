@@ -9,7 +9,7 @@ Owner yêu cầu 2026-12-31: «khảo sát OmniBeat trên GitHub để chưng c�
 In4Up, và cho biết chi phí dung lượng nên theo kiểu plugin hay tích hợp sẵn». Kết quả
 khảo sát: `docs/plans/PLAN-065-dai-phat-thanh-chung-cat-omnibeat.md` (§11 là khuyến
 nghị phạm vi), quyết định: `docs/adr/0103-dai-phat-thanh-nhung-nhan-du-lieu-tai-theo-nhu-cau.md`,
-số đo sinh bằng `tool/omnibeat_survey.py`.
+số đo sinh bằng `scripts/omnibeat_survey.py`.
 
 Hai kết luận định hình thẻ này:
 

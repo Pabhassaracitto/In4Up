@@ -8,7 +8,7 @@
   nhận mã ba phần.
 - **Kèm theo:** [PLAN-065](../plans/PLAN-065-dai-phat-thanh-chung-cat-omnibeat.md)
   (khảo sát + số đo), [`docs/reports/OMNIBEAT-SURVEY-2026-12-31.md`](../reports/OMNIBEAT-SURVEY-2026-12-31.md)
-  (bảng sinh tự động), `tool/omnibeat_survey.py`.
+  (bảng sinh tự động), `scripts/omnibeat_survey.py`.
 - **Liên quan:** ADR-0091 (model VieNeu 188 MB ra khỏi APK, thư viện native vài MB
   ở lại), ADR-0099 (linh vật 2D nhúng / 3D tải theo nhu cầu), ADR-0067 (cổng
   model theo nhu cầu), ADR-0036 D1/D3 (gói `.i4upack`, `pack_download_manager`),

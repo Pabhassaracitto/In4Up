@@ -9,7 +9,7 @@
 - **Đối tượng khảo sát:** [`Vikindor/omnibeat`](https://github.com/Vikindor/omnibeat)
   tại commit `60304ed51ce8` (v1.22.1, 2026-11-22), giấy phép **AGPL-3.0-only**.
 - **Số liệu:** toàn bộ bảng trong tài liệu này sinh bằng
-  `python3 tool/omnibeat_survey.py --omnibeat <bản checkout>`; bản in đầy đủ ở
+  `python3 scripts/omnibeat_survey.py --omnibeat <bản checkout>`; bản in đầy đủ ở
   [`docs/reports/OMNIBEAT-SURVEY-2026-12-31.md`](../reports/OMNIBEAT-SURVEY-2026-12-31.md).
   Cột **LOC dự kiến** là ước lượng có ghi căn cứ, không phải số đo — đã đánh dấu rõ.
 - **Không làm trong tài liệu này:** không sửa `KANBAN.md` / `PLAN.md` /
@@ -176,7 +176,7 @@ bản sắc đó:
 | Hạng mục | Số | Nguồn |
 |---|---:|---|
 | Ngân sách dung lượng Android arm64 của repo | **195,8 MB** baseline, **+9,8 MB** cho phép | `tool/baseline_app_sizes.json` + `tool/size_guard.py` (budget 5 %) |
-| `assets/` hiện tại | **14,0 MB** (fonts 5,9 · dictionary 3,5 · db 1,7 · iconize 1,5 · icons 0,9…) | `tool/omnibeat_survey.py` |
+| `assets/` hiện tại | **14,0 MB** (fonts 5,9 · dictionary 3,5 · db 1,7 · iconize 1,5 · icons 0,9…) | `scripts/omnibeat_survey.py` |
 | Tỉ lệ byte/dòng Dart trong `lib/features` | **36,7 byte/dòng** (223.648 dòng / 7,8 MB) | như trên |
 | Chi phí mã của cả đường ống đài | **~2.550 dòng ≈ 91 KB ≈ 0,91 %** ngân sách | §6 bảng chi tiết |
 | OmniBeat APK (để so sánh) | 5,3–6,4 MB | GitHub Releases |
@@ -304,7 +304,7 @@ Vì sao ngưỡng đặt ở đó (không phải cảm tính):
 
 ```bash
 git clone --depth 1 https://github.com/Vikindor/omnibeat.git /tmp/omnibeat
-python3 tool/omnibeat_survey.py --omnibeat /tmp/omnibeat \
+python3 scripts/omnibeat_survey.py --omnibeat /tmp/omnibeat \
   > docs/reports/OMNIBEAT-SURVEY-2026-12-31.md
 python3 tool/size_guard.py --list          # ngân sách dung lượng của repo
 ```

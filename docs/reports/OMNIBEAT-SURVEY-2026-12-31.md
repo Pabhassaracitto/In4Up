@@ -1,6 +1,6 @@
 # Sổ đo OmniBeat → In4Up (sinh tự động)
 
-- Sinh bởi: `tool/omnibeat_survey.py`
+- Sinh bởi: `scripts/omnibeat_survey.py`
 - Repo: `/home/user/In4Up`
 
 ## 1. OmniBeat đo tại chỗ

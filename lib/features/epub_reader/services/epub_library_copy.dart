@@ -94,7 +94,7 @@ Future<bool> _isSameBook(File file, EpubBook book, EpubLoader loader) async {
 }
 
 /// Chép nguồn vào một tệp tạm RIÊNG cho lượt nhập này, nằm ngay trong thư mục
-/// đích (cùng hệ tệp để hard link/rename không lỗi khác ổ). Tên gồm pid, bộ
+/// đích (cùng hệ tệp để rename không lỗi khác ổ). Tên gồm pid, bộ
 /// đếm trong tiến trình, mốc thời gian và số ngẫu nhiên bảo mật — hai lượt
 /// nhập (kể cả khác tiến trình) không thể trùng tên.
 Future<File> _writeUniquePartCopy(
@@ -128,31 +128,25 @@ int _nextPartSeq() => ++_partSeq;
 /// cuốn sách đã lưu, kể cả khi nhiều lượt nhập (tiến trình/isolate khác)
 /// đang chạy cùng lúc. Trả false khi đích đã thuộc về người khác.
 ///
-/// Đường chính là hard link: `link(2)` thất bại nếu đích đã tồn tại, và đích
-/// xuất hiện với nội dung hoàn chỉnh ngay lập tức — không có cửa sổ nào mà
-/// người đọc thấy tệp rỗng hay tệp nửa vời. Nếu hệ tệp không tạo được hard
-/// link, tạo đích trống bằng O_EXCL (`create(exclusive: true)`) rồi rename
-/// đè lên CHÍNH đích trống của mình; rename không bao giờ chạm tới sách của
-/// lượt khác vì đích đó không thể được cấp cho hai người.
+/// Cơ chế là `create(exclusive: true)` — tức `open(2)` với `O_EXCL` trên
+/// POSIX, nguyên tử ở cấp hệ tệp: đúng một lượt được cấp tên đích, không tồn
+/// tại "kiểm tra rồi ghi" như `exists()` trước đây. Lượt thắng được một đích
+/// trống của chính mình rồi `rename` tệp tạm hoàn chỉnh đè lên nó; lượt thua
+/// `PathExistsException`. Không dùng `Link.create`: trên POSIX đó là
+/// symbolic link, và sau khi dọn tệp tạm đích sẽ thành liên kết treo.
 Future<bool> _claimTarget(File part, File target) async {
   try {
-    await Link(target.path).create(part.absolute.path);
-    return true;
-  } on FileSystemException {
-    if (await target.exists()) return false;
-  }
-  var placeholderCreated = false;
-  try {
     await target.create(exclusive: true);
-    placeholderCreated = true;
-    await part.rename(target.path);
-    return true;
   } on PathExistsException {
     return false;
+  }
+  try {
+    await part.rename(target.path);
+    return true;
   } catch (_) {
-    if (placeholderCreated) {
-      await _deleteQuietly(target);
-    }
+    // Rename lỗi giữa chừng: đích trống là của lượt này — dọn đi để tên này
+    // không bị một file 0 byte giữ chỗ vĩnh viễn, rồi báo lỗi gốc lên trên.
+    await _deleteQuietly(target);
     rethrow;
   }
 }

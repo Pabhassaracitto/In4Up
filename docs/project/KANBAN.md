@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**352 card** — 🔨 **124** đang làm · 📋 **66** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**354 card** — 🔨 **124** đang làm · 📋 **68** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -246,8 +246,10 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (66)
+### 📋 Đề xuất (chưa nhận) (68)
 
+- **WEB-THUA-TU-PHAP-001** — Tích hợp Thừa Tự Pháp vào Web Reader
+- **DICT-SKYPEDIA-001** — Tải từ điển Anh–Việt Skypedia để tra offline
 - **STREAM-002-PLAYLIST** — Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX
 - **PODCAST-RSS-001** — Podcast/RSS P1 clean-room: feed, OPML và stream
 - **VOCAB-TOPIC-MANAGE-001** — Xóa và gộp chủ đề Wordlist an toàn
@@ -337,6 +339,8 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| WEB-THUA-TU-PHAP-001 | Tích hợp Thừa Tự Pháp vào Web Reader | 📋 proposed — chờ nhận THU-58, sau lỗi | [THU-58](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) |
+| DICT-SKYPEDIA-001 | Tải từ điển Anh–Việt Skypedia để tra offline | 📋 proposed — chờ nhận THU-57, sau lỗi | [THU-57](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) |
 | STREAM-002-PLAYLIST | Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX | 📋 proposed — THƯ-55 · nhánh arena/7de0348c-in4up | [THƯ-55 STREAM](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) · PLAN-065 §7 · ADR-0103 (nhánh `a424b0d`) · commit `a424b0d` |
 | PODCAST-RSS-001 | Podcast/RSS P1 clean-room: feed, OPML và stream | 📋 proposed — chờ nhận THU-56, sau lỗi | [THU-56](../Bangiao/THU-56-PODCAST-RSS-001.md) |
 | VOCAB-TOPIC-MANAGE-001 | Xóa và gộp chủ đề Wordlist an toàn | 📋 proposed — chờ nhận THU-54, sau lỗi | [THU-54](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) |

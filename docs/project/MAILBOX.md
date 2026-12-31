@@ -116,6 +116,8 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 CHỜ NHẬN · sau lỗi |
+| THU-57 | `DICT-SKYPEDIA-001` | [Tải từ điển Anh–Việt Skypedia dùng offline](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) | 📬 CHỜ NHẬN · sau lỗi, rà giấy phép |
 | THU-56 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-56-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi · đổi số từ THU-55 để tránh trùng |
 | THU-55 | `STREAM-002-PLAYLIST` | [Bộ phân giải playlist đài phát thanh](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) | 📬 CHỜ NHẬN · chỉ nhánh `arena/7de0348c-in4up` |
 | THU-54 | `VOCAB-TOPIC-MANAGE-001` | [Xóa và gộp chủ đề Wordlist an toàn](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) | 📬 CHỜ NHẬN · sau lỗi, khảo sát bảo toàn dữ liệu |

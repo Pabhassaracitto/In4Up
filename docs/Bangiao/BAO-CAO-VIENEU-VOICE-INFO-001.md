@@ -95,8 +95,15 @@ trong CI (`test/tts/vieneu_state_contract_test.dart`, step
 - Dữ liệu xấu: JSON hỏng/`[]`/`null`, thiếu trường, giới tính `m`, miền lạ,
   featured 0/-3/1.5/'x', alias trùng tên canonical (bị bỏ), hai tên sanitize về
   cùng ID (giữ giọng đầu).
-- Namespace: fixture Nano (11 giọng Owner cấp — **chưa xác minh**, THƯ-46 sở
-  hữu) vs asset Turbo: Mỹ Duyên/Đức Trí khác miền, alias Turbo không áp cho
+- Namespace: fixture **giả độc lập** (synthetic, không phải asset production)
+  mô phỏng 11 giọng Nano Owner nêu giới tính/miền — **chưa xác minh**, THƯ-46 sở
+  hữu. Fixture chỉ gán phong cách ở 7 giọng Owner ghi rõ «tin tức»/«truyện»;
+  Adam, Trúc Ly, Minh Quân, Mạnh Dũng **để trống phong cách** và trở thành ca
+  kiểm «thiếu metadata thì UI không được suy» (có assertion riêng).
+- Rà **mapping đầy đủ**: 25 preset ↔ ID lưu trữ duy nhất, round-trip tên/ID/
+  alias, giữ ID cũ `minh_quan_pro`; giọng người dùng trùng tên preset (vd. tự
+  clone «Trúc Ly») **không** nhận metadata preset.
+- Namespace so với asset Turbo: Mỹ Duyên/Đức Trí khác miền, alias Turbo không áp cho
   Nano, alias Nano không rò sang Turbo, ID không trùng, `assetPath` Nano = null
   ⇒ không sinh giọng ảo.
 - Hiển thị + widget thật (`showVoicePickerSheet`): chữ đúng theo ví dụ

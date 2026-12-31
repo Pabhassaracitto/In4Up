@@ -598,6 +598,13 @@ class PlayerProvider extends ChangeNotifier
     );
   }
 
+  /// Append [items] to the tail of the current queue without interrupting the
+  /// active track, playback status, repeat mode, or in-flight load.
+  ///
+  /// LISTEN-MULTI-FILE-001: returns the number of items actually appended.
+  /// Contrast with [startQueue]/[loadSong], which replace the queue.
+  int enqueue(List<AudioQueueItem> items) => _queue.append(items);
+
   Future<bool> _watchInitialLoad(Future<bool> pending, int intent) async {
     final loaded = await pending;
     if (!loaded && !_disposed && intent == _intentGeneration &&

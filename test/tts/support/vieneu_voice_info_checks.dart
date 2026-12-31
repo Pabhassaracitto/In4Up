@@ -32,6 +32,7 @@ import 'package:in4up/features/tts/engines/tts_engine.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/voice_metadata_display.dart';
 import 'package:in4up/features/tts/widgets/voice_picker_sheet.dart';
+import 'package:in4up_stt/tts/vieneu_tts_paths.dart' show kVieneuDefaultVoiceId;
 import 'package:in4up_stt/tts/vieneu_voice_metadata.dart';
 
 /// Ký tự chỉ có trong tiếng Việt (không trùng chữ có dấu của fr/es/pt/it).
@@ -73,37 +74,44 @@ String _read(String path) => File(path).readAsStringSync();
 VoiceTextTranslator _tr(String locale) =>
     (String source) => AppUITranslations.translate(source, locale);
 
-/// Fixture do OWNER cung cấp cho THƯ-45 (11 giọng Nano). Đây KHÔNG phải asset
-/// đã xác minh: THƯ-46 chịu trách nhiệm thẩm định. Chỉ dùng để chứng minh
-/// namespace hoạt động, không đưa 11 giọng này vào runtime.
+/// Fixture GIẢ ĐỘC LẬP (synthetic) để kiểm namespace hai profile — KHÔNG phải
+/// asset production và KHÔNG phải roster đã xác minh. Chỉ phản ánh đúng những
+/// gì Owner nêu trong THƯ-45: giới tính + miền cho cả 11 giọng, và phong cách
+/// **chỉ** ở 7 giọng Owner ghi rõ «tin tức»/«truyện». Bốn giọng Adam, Trúc Ly,
+/// Minh Quân, Mạnh Dũng Owner KHÔNG nêu phong cách ⇒ fixture để trống (cố ý),
+/// vừa là ca kiểm «thiếu metadata thì UI không được suy».
+/// THƯ-46 chịu trách nhiệm thẩm định asset Nano thật.
 const String _nanoOwnerFixture = '''
 {
-  "meta": {"note": "Owner-provided Nano roster (chưa xác minh nguồn/revision)"},
+  "meta": {
+    "note": "SYNTHETIC test fixture — không phải asset production; chỉ giới tính/miền như Owner nêu, phong cách chỉ khi Owner ghi rõ"
+  },
   "default_voice": "Adam",
   "presets": {
-    "Adam": {"gender": "male", "region": "Nam", "style": "tu_nhien"},
+    "Adam": {"gender": "male", "region": "Nam"},
     "Ái Hân": {"gender": "female", "region": "Nam", "style": "tin_tuc"},
     "Mỹ Duyên": {"gender": "female", "region": "Bắc", "style": "doc_truyen"},
     "Đức Trí": {"gender": "male", "region": "Bắc", "style": "doc_truyen"},
     "Hữu Quân": {"gender": "male", "region": "Bắc", "style": "tin_tuc"},
     "Xuân Tiên": {"gender": "female", "region": "Bắc", "style": "tin_tuc"},
     "Mai Anh": {"gender": "female", "region": "Bắc", "style": "tin_tuc"},
-    "Trúc Ly": {"gender": "female", "region": "Bắc", "style": "tu_nhien"},
+    "Trúc Ly": {"gender": "female", "region": "Bắc"},
     "Anh Khôi": {"gender": "male", "region": "Bắc", "style": "doc_truyen"},
-    "Minh Quân": {"gender": "male", "region": "Bắc", "style": "tu_nhien"},
-    "Mạnh Dũng": {"gender": "male", "region": "Bắc", "style": "tu_nhien"}
+    "Minh Quân": {"gender": "male", "region": "Bắc"},
+    "Mạnh Dũng": {"gender": "male", "region": "Bắc"}
   }
 }
 ''';
 
-/// Fixture alias Nano: KHÔNG được lấy alias Turbo (`Anh Khôi` → Thiện Minh…).
+/// Fixture giả thứ hai: kiểm alias riêng của Nano KHÔNG được lấy alias Turbo
+/// (`Anh Khôi` → Thiện Minh…). Tên «Ân Nam» là giả, không có trong danh sách
+/// Owner; fixture cố ý không khai phong cách vì test này không cần.
 const String _nanoWithOwnAliasFixture = '''
 {
   "default_voice": "Adam",
   "presets": {
-    "Adam": {"gender": "male", "region": "Nam", "style": "tu_nhien"},
-    "Ân Nam": {"gender": "male", "region": "Bắc", "style": "tu_nhien",
-               "aliases": ["Anh Khôi"]}
+    "Adam": {"gender": "male", "region": "Nam"},
+    "Ân Nam": {"gender": "male", "region": "Bắc", "aliases": ["Anh Khôi"]}
   }
 }
 ''';
@@ -542,6 +550,59 @@ void registerVieneuVoiceInfoChecks() {
           isNot(turbo.defaultVoice!.storageId));
     });
 
+    test('rà MAPPING đầy đủ: 25 preset, ID duy nhất, round-trip tên/ID/alias', () {
+      // HUB yêu cầu rà độc lập: không chỉ vài ví dụ, mà toàn bộ catalog.
+      final ids = turbo.voices.map((v) => v.storageId).toList();
+      expect(ids.toSet().length, ids.length, reason: 'ID lưu trữ phải duy nhất');
+      expect(turbo.voices.length, 25);
+      for (final info in turbo.voices) {
+        expect(info.storageId.trim(), isNotEmpty, reason: info.name);
+        // Tra ngược từ ID lưu trữ ra đúng giọng đó (nguồn cho prefs/engine).
+        expect(turbo.byStorageId(info.storageId)!.name, info.name);
+        // Tra từ tên (không phân biệt hoa/thường, có/không dấu).
+        expect(turbo.resolve(info.name)!.name, info.name);
+        expect(turbo.resolve(info.name.toUpperCase())!.name, info.name);
+        // Giọng mặc định dùng ID cũ; các giọng khác dùng tiền tố preset_.
+        if (info.isDefault) {
+          expect(info.storageId, kVieneuDefaultVoiceId);
+          expect(info.storageId, 'minh_quan_pro');
+        } else {
+          expect(info.storageId.startsWith('preset_'), isTrue,
+              reason: '${info.name} → ${info.storageId}');
+        }
+        // Alias của chính giọng đó phải trỏ về nó, không trỏ sang giọng khác.
+        for (final alias in info.aliases) {
+          expect(turbo.resolve(alias)!.name, info.name,
+              reason: 'alias «$alias» của ${info.name}');
+        }
+      }
+      // Alias trùng tên canonical khác phải bị loại, không âm thầm đổi giọng.
+      expect(turbo.droppedAliases, isEmpty);
+    });
+
+    test('giọng NGƯỜI DÙNG trùng tên preset không lấy metadata preset', () {
+      // Ca thật: người dùng import/clone một giọng tự đặt tên «Trúc Ly».
+      // Catalog có giọng cùng tên, nhưng engine chỉ gắn metadata cho giọng
+      // đóng sẵn (origin == 'preset'), nên UI không được hiện metadata preset.
+      final presetInfo = turbo.byName('Trúc Ly')!;
+      final userVoice = _voice(
+        id: 'trúc_ly_của_tôi',
+        name: 'Trúc Ly',
+        origin: 'cloned',
+        gender: 'unknown',
+      );
+      final labels = voiceLabelSetFor(userVoice);
+      expect(labels.isUserCreated, isTrue);
+      expect(labels.attributes, isEmpty);
+      expect(voiceMetadataLineFor(userVoice), 'Giọng do bạn tạo');
+      expect(voiceUsageHintFor(userVoice), isNull);
+      // Không có dấu hiệu nào của preset trong nhãn của giọng người dùng.
+      expect(voiceMetadataLineFor(userVoice), isNot(contains('Miền')));
+      expect(voiceMetadataLineFor(userVoice), isNot(contains('Phong cách')));
+      expect(voiceMetadataLineFor(userVoice),
+          isNot(contains(presetInfo.storageId)));
+    });
+
     test('Nano chưa có asset ⇒ KHÔNG sinh giọng ảo', () {
       expect(VieneuVoiceProfile.nanoV3.assetPath, isNull,
           reason: 'THƯ-46 mới thẩm định/integrate Nano');
@@ -562,9 +623,38 @@ void registerVieneuVoiceInfoChecks() {
       expect(turbo.voices.length, 25);
     });
 
-    test('licence/ghi chú: fixture này do Owner cấp, chưa xác minh', () {
-      // Khoá lại sự thật: file asset Nano KHÔNG có trong cây mã nguồn hôm nay.
+    test('licence/ghi chú: fixture là dữ liệu GIẢ, asset Nano chưa có', () {
+      // Khoá lại sự thật: file asset Nano KHÔNG có trong cây mã nguồn hôm nay,
+      // nên fixture trong test là dữ liệu giả độc lập — không phải roster đã
+      // xác minh, không phải asset production.
       expect(File('assets/tts/vieneu/voices_v3_nano.json').existsSync(), isFalse);
+      expect(VieneuVoiceProfile.nanoV3.assetPath, isNull);
+      expect(_nanoOwnerFixture, contains('SYNTHETIC test fixture'));
+    });
+
+    test('fixture chỉ gán phong cách khi Owner nêu — 4 giọng kia để trống', () {
+      // Owner nêu giới tính + miền cho cả 11 giọng, nhưng CHỈ nêu phong cách
+      // («tin tức»/«truyện») cho 7 giọng. Không được tự thêm cho 4 giọng còn
+      // lại: đó là bịa metadata cho một catalog chưa xác minh.
+      for (final name in <String>['Adam', 'Trúc Ly', 'Minh Quân', 'Mạnh Dũng']) {
+        final info = nano.byName(name)!;
+        expect(info.style, VieneuVoiceStyle.unknown, reason: '$name không có style');
+        // Giới tính/miền (Owner CÓ nêu) vẫn giữ đúng.
+        expect(info.gender, isNot(VieneuVoiceGender.unknown), reason: name);
+        expect(info.region, isNot(VieneuVoiceRegion.unknown), reason: name);
+        final voice = _fromInfo(info);
+        expect(voiceLabelSetFor(voice).usageStyle, VieneuVoiceStyle.unknown);
+        expect(voiceUsageHintFor(voice), isNull, reason: '$name không được có gợi ý');
+        expect(voiceSecondaryLineFor(voice), isNot(contains('Gợi ý')), reason: name);
+        // Nhãn vẫn có giới tính/miền — chỉ thiếu phong cách, không suy.
+        expect(voiceMetadataLineFor(voice), contains('Miền'));
+        expect(voiceMetadataLineFor(voice), isNot(contains('Phong cách')));
+      }
+      // Giọng CÓ nguồn phong cách thì vẫn hiện + gợi ý đúng nhãn.
+      final aiHan = nano.byName('Ái Hân')!;
+      expect(aiHan.style, VieneuVoiceStyle.news);
+      expect(voiceUsageHintFor(_fromInfo(aiHan)),
+          'Gợi ý: bản tin và thông báo');
     });
   });
 
@@ -654,6 +744,43 @@ void registerVieneuVoiceInfoChecks() {
       // Locale khác: gợi ý dịch theo cùng nguồn, không rơi về tiếng Việt.
       expect(voiceUsageHintFor(_voice(style: 'tin_tuc'), _tr('zh')),
           '适合新闻与公告');
+    });
+
+    test('thiếu phong cách ⇒ KHÔNG suy gợi ý (mọi giọng thiếu style)', () {
+      // Quy tắc chung, không chỉ fixture: style không có nguồn thì không nhãn
+      // phong cách, không câu gợi ý, không suy từ tên/locale/description.
+      final turbo = VieneuVoiceCatalog.parse(
+        _read('assets/tts/vieneu/voices_v3_turbo.json'),
+        profile: VieneuVoiceProfile.turboV3,
+      );
+      final nano = VieneuVoiceCatalog.parse(
+        _nanoOwnerFixture,
+        profile: VieneuVoiceProfile.nanoV3,
+      );
+      var checked = 0;
+      for (final catalog in <VieneuVoiceCatalog>[turbo, nano]) {
+        for (final info in catalog.voices) {
+          if (info.style != VieneuVoiceStyle.unknown) continue;
+          checked++;
+          final voice = _fromInfo(info);
+          expect(voiceLabelSetFor(voice).usageStyle, VieneuVoiceStyle.unknown);
+          expect(voiceUsageHintFor(voice), isNull, reason: info.name);
+          expect(voiceSecondaryLineFor(voice), isNot(contains('Gợi ý')),
+              reason: info.name);
+          expect(voiceLabelSetFor(voice).attributes.where((a) =>
+              a == VoiceAttribute.styleNatural ||
+              a == VoiceAttribute.styleStorytelling ||
+              a == VoiceAttribute.styleNews), isEmpty, reason: info.name);
+        }
+      }
+      expect(checked, greaterThanOrEqualTo(4),
+          reason: 'fixture Nano có 4 giọng cố ý thiếu phong cách');
+      // Và một giọng hoàn toàn không có metadata: không nhãn, không gợi ý.
+      final blank = _voice(name: 'Lạ', gender: 'unknown');
+      expect(voiceUsageHintFor(blank), isNull);
+      expect(voiceSecondaryLineFor(blank), isNot(contains('Gợi ý')));
+      expect(voiceMetadataLineFor(blank),
+          'Chưa có thông tin về giọng (giới tính, miền, phong cách)');
     });
 
     test('dòng metadata không bao giờ rỗng và không lộ ID lưu trữ', () {
@@ -771,6 +898,24 @@ void registerVieneuVoiceInfoChecks() {
           findsOneWidget);
       expect(find.text('Giọng do bạn tạo'), findsOneWidget);
       expect(find.textContaining('neural · neural'), findsNothing);
+    });
+
+    testWidgets('thiếu phong cách: sheet KHÔNG hiện «Phong cách»/«Gợi ý»',
+        (tester) async {
+      // Đúng ca HUB nêu: chỉ có giới tính + miền (Adam/Trúc Ly/Minh Quân/Mạnh
+      // Dũng trong fixture Nano). UI phải hiện đúng 2 thông tin đó và KHÔNG
+      // tự thêm phong cách hay câu gợi ý.
+      final voices = <TtsVoice>[
+        _voice(id: 'preset_Trúc Ly', name: 'Trúc Ly', gender: 'female',
+            region: 'north'),
+        _voice(id: 'preset_Adam', name: 'Adam', gender: 'male', region: 'south'),
+      ];
+      await _openPicker(tester, voices: voices);
+
+      expect(find.text('Giọng nữ · Miền Bắc'), findsOneWidget);
+      expect(find.text('Giọng nam · Miền Nam'), findsOneWidget);
+      expect(find.textContaining('Phong cách'), findsNothing);
+      expect(find.textContaining('Gợi ý'), findsNothing);
     });
 
     testWidgets('chọn xong trả đúng ID lưu trữ cho engine', (tester) async {

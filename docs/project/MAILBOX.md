@@ -129,7 +129,7 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 | THU-49 | `WEB-TRANSLATION-TARGET-001` | [Web Reader chọn ngôn ngữ dịch riêng](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-48 | `CABIN-SESSION-RESET-001` | [Cabin bắt đầu phiên mới không lẫn chữ phiên cũ](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-47 | `I4U-VIDEO-FLOW-001` | [Video tạo lời không khóa trải nghiệm](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
-| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
+| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 🔨 ĐÃ NHẬN · PR #402 · WP1 Go có điều kiện; parser thử nghiệm nhập riêng |
 | THU-45 | `VIENEU-VOICE-INFO-001` | [Thông tin giới tính, miền và phong cách để chọn giọng đọc](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
 | THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |

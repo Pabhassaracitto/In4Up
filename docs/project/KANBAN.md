@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**355 card** — 🔨 **124** đang làm · 📋 **69** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**355 card** — 🔨 **125** đang làm · 📋 **68** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -119,8 +119,9 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (124)
+### 🔨 Đang làm (125)
 
+- **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
 - **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
@@ -246,7 +247,7 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (69)
+### 📋 Đề xuất (chưa nhận) (68)
 
 - **PDF-DOCENGINE-QA-001** — QA đóng băng Document Engine, Mindmap và XFDF
 - **WEB-THUA-TU-PHAP-001** — Tích hợp Thừa Tự Pháp vào Web Reader
@@ -261,7 +262,6 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **WEB-TRANSLATION-TARGET-001** — Web Reader chọn ngôn ngữ dịch riêng
 - **CABIN-SESSION-RESET-001** — Cabin bắt đầu phiên mới không lẫn chữ phiên cũ
 - **I4U-VIDEO-FLOW-001** — Video tạo lời không khóa trải nghiệm
-- **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
 - **VIENEU-VOICE-INFO-001** — Thông tin giới tính, miền và phong cách để chọn giọng đọc
 - **SHERPA-CLONE-001** — Thẩm định clone giọng sherpa-onnx ZipVoice trên Android
 - **TTS-MP3-EXPORT-001** — Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp
@@ -353,7 +353,7 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 | WEB-TRANSLATION-TARGET-001 | Web Reader chọn ngôn ngữ dịch riêng | 📋 proposed — chờ nhận THU-49 | [THU-49](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) |
 | CABIN-SESSION-RESET-001 | Cabin bắt đầu phiên mới không lẫn chữ phiên cũ | 📋 proposed — chờ nhận THU-48 | [THU-48](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) |
 | I4U-VIDEO-FLOW-001 | Video tạo lời không khóa trải nghiệm | 📋 proposed — chờ nhận THU-47 | [THU-47](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) |
-| VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 📋 proposed — chờ nhận THU-46; WP0 Go/No-Go | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) |
+| VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 🔨 doing — THƯ-46 WP1 Go có điều kiện; parser thử nghiệm nhập riêng, chưa nghiệm thu WP1 | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) · PR #402 `1fae1958` |
 | VIENEU-VOICE-INFO-001 | Thông tin giới tính, miền và phong cách để chọn giọng đọc | 📋 proposed — chờ nhận THU-45; thử qua beta | [THU-45](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) |
 | SHERPA-CLONE-001 | Thẩm định clone giọng sherpa-onnx ZipVoice trên Android | 📋 proposed — chờ nhận THU-44; WP0 Go/No-Go | [THU-44](../Bangiao/THU-44-SHERPA-CLONE-001.md) |
 | TTS-MP3-EXPORT-001 | Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp | 📋 proposed — chờ nhận THU-43; thử qua beta | [THU-43](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) |

@@ -281,10 +281,10 @@ class TopicMutationResult {
   final bool rolledBack;
 }
 
-/// So sánh danh sách nhãn NGUYÊN VĂN, theo thứ tự.
-bool sameTopicList(Iterable<String> a, Iterable<String> b) {
-  final la = a.toList();
-  final lb = b.toList();
+/// So sánh danh sách nhãn NGUYÊN VĂN, theo thứ tự; null được coi là rỗng.
+bool sameTopicList(Iterable<String>? a, Iterable<String>? b) {
+  final la = a?.toList() ?? const <String>[];
+  final lb = b?.toList() ?? const <String>[];
   if (la.length != lb.length) return false;
   for (var i = 0; i < la.length; i++) {
     if (la[i] != lb[i]) return false;

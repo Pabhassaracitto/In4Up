@@ -307,11 +307,12 @@ void main() {
       await provider.flushPendingWordSaves();
     }
 
-    Box<String> get wordBox => Hive.box<String>('vocabulary_v2');
+    // Trong closure của group không khai được getter ⇒ dùng hàm lồng.
+    Box<String> wordBox() => Hive.box<String>('vocabulary_v2');
 
     List<String> topicsOf(String id) =>
         WordEntry.fromJson(
-                jsonDecode(wordBox.get(id)!) as Map<String, dynamic>)
+                jsonDecode(wordBox().get(id)!) as Map<String, dynamic>)
             .topics
             .toList();
 
@@ -327,7 +328,7 @@ void main() {
     });
 
     tearDown(() async {
-      if (Hive.isBoxOpen('vocabulary_v2')) await wordBox.clear();
+      if (Hive.isBoxOpen('vocabulary_v2')) await wordBox().clear();
       if (Hive.isBoxOpen('vocab_topic_ops_v1')) {
         await Hive.box<String>('vocab_topic_ops_v1').clear();
       }
@@ -445,9 +446,9 @@ void main() {
       // trong khi bộ nhớ nguyên vẹn.
       await provider.loadData();
       final raw =
-          Map<String, dynamic>.from(jsonDecode(wordBox.get('a')!) as Map);
+          Map<String, dynamic>.from(jsonDecode(wordBox().get('a')!) as Map);
       raw['topics'] = ['Food', 'Spice'];
-      await wordBox.put('a', jsonEncode(raw));
+      await wordBox().put('a', jsonEncode(raw));
       result = await provider.deleteTopic('Food');
       expect(result.ok, isFalse);
       expect(result.failure, TopicMutationFailure.stale);
@@ -492,9 +493,9 @@ void main() {
       await Hive.box<String>('vocab_topic_ops_v1')
           .put(op.id, jsonEncode(op.toJson()));
       final raw =
-          Map<String, dynamic>.from(jsonDecode(wordBox.get('b')!) as Map);
+          Map<String, dynamic>.from(jsonDecode(wordBox().get('b')!) as Map);
       raw['topics'] = ['Travel'];
-      await wordBox.put('b', jsonEncode(raw));
+      await wordBox().put('b', jsonEncode(raw));
       expect(topicsOf('a'), ['Food']);
       expect(topicsOf('b'), ['Travel']);
 
@@ -526,10 +527,10 @@ void main() {
           .put(op.id, jsonEncode(op.toJson()));
       // Giả lỗi nặng hơn: cả hai entry đã kịp ghi after nhưng rollback chết.
       for (final (id, after) in [('a', <String>[]), ('b', ['Travel'])]) {
-        final raw = Map<String, dynamic>.from(jsonDecode(wordBox.get(id)!)
+        final raw = Map<String, dynamic>.from(jsonDecode(wordBox().get(id)!)
             as Map);
         raw['topics'] = after;
-        await wordBox.put(id, jsonEncode(raw));
+        await wordBox().put(id, jsonEncode(raw));
       }
 
       final fresh = VocabularyProvider();

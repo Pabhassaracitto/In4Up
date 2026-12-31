@@ -2,7 +2,10 @@
 
 - **Trạng thái:** 🔨 proposed — agent lập theo yêu cầu owner 2026-12-31
   (session `arena/7de0348c-in4up`); **chờ owner ratify**.
-- **Mã việc (đề xuất, chưa có trong KANBAN):** `OMNI-001` … `OMNI-009`.
+- **Mã việc (đề xuất, chưa có trong KANBAN):** `STREAM-002-PLAYLIST` …
+  `STREAM-010-ARTWORK` — danh sách đầy đủ ở PLAN-065 §7. Vùng `STREAM` vì cổng
+  `tool/ma_viec_guard.py` chỉ nhận vùng trong `VALID_AREAS`, và `hop_thu.py` chỉ
+  nhận mã ba phần.
 - **Kèm theo:** [PLAN-065](../plans/PLAN-065-dai-phat-thanh-chung-cat-omnibeat.md)
   (khảo sát + số đo), [`docs/reports/OMNIBEAT-SURVEY-2026-12-31.md`](../reports/OMNIBEAT-SURVEY-2026-12-31.md)
   (bảng sinh tự động), `tool/omnibeat_survey.py`.
@@ -66,10 +69,10 @@ UI radio đi vào APK như mọi feature khác.
 
 ### D4. Radio cụ thể
 
-1. **Nhúng:** `OMNI-001..007` (≤ 138 KB mã) + **gói khởi động** 150 đài đã kiểm
+1. **Nhúng:** `STREAM-003-STATION-STORE..007` (≤ 138 KB mã) + **gói khởi động** 150 đài đã kiểm
    (25–60 KB) để mở lần đầu không mạng vẫn nghe được.
 2. **Mạng + cache TTL:** danh mục Radio Browser (0 B nhúng), ảnh bìa (LRU trên đĩa).
-3. **Tải theo nhu cầu:** chỉ *bản sao toàn danh mục để offline thật* (`OMNI-009`),
+3. **Tải theo nhu cầu:** chỉ *bản sao toàn danh mục để offline thật* (`STREAM-009-OFFLINE-PACK`),
    đóng gói kiểu `.i4upack` với `PackType` mới `radio` **thêm ở cuối enum**
    (append-only, SPEC_VOCAB_MASTERY) và đi qua `pack_download_manager` (resume
    byte-range + verify SHA-256) — **không** dựng trình tải thứ hai.
@@ -92,7 +95,7 @@ giấy phép.
 nhập tay + `hidebroken`); không có widget/Android Auto như OmniBeat; ICY trên
 iOS/desktop phải đo thiết bị; nếu cần thông báo media trên khóa màn hình thì phải
 khai báo lại `audio_service` (hiện `pubspec.lock` ghi *direct main* nhưng
-`pubspec.yaml` không còn khai — khoá lệch, xử lý ở `OMNI-004`).
+`pubspec.yaml` không còn khai — khoá lệch, xử lý ở `STREAM-006-LIVE-PLAY`).
 
 ## Phương án đã loại
 

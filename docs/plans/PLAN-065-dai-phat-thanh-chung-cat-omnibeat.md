@@ -111,7 +111,7 @@ data(export) + model`.
 | `RadioBrowserClient` | 360 | ✅ **giữ kiến trúc** | `.../radio/radio_browser_client.dart` | Mirror failover qua DNS + xáo thứ tự, cache facet (quốc gia/ngôn ngữ) TTL 3 ngày, `url_resolved` ưu tiên hơn `url`, `hidebroken=true`, phân trang `limit/offset`. Bỏ `AtomicFile` (dùng cache của repo). |
 | `StationRepository` | 732 | ⚠️ **~450 dòng** | `.../radio/station_store.dart` (Hive, như `AudioLibrary`) | Giữ: yêu thích, tag, sắp xếp, playlist nhiều tab, sleep timer, khôi phục đài cuối. Bỏ: 30 khoá DataStore, theme, widget prefs, cờ «xoá tracking param». |
 | `StationExport` + `SimpleStationTextCodec` | 357 + ~70 | ✅ **giữ** | `.../radio/omnibeat_import.dart` | Cửa di trú: đọc JSON `schemaVersion 2` + TXT (`Tên\nURL\ntag,tag`). Chế độ Merge/Replace. |
-| `StationArtworkCache` | 271 | ⚠️ **nguyên tắc, không mã** | Cache ảnh bìa: LRU theo byte + TTL + chỉ tải khi mạng «không tính phí» | Repo đã có `cached_network_image`? **Chưa** — nếu cần thì đây là quyết định riêng (xem §7 OMNI-006). |
+| `StationArtworkCache` | 271 | ⚠️ **nguyên tắc, không mã** | Cache ảnh bìa: LRU theo byte + TTL + chỉ tải khi mạng «không tính phí» | Repo đã có `cached_network_image`? **Chưa** — nếu cần thì đây là quyết định riêng (xem §7 STREAM-010-ARTWORK). |
 | `PlaybackService` (Media3 `MediaLibraryService`) | 1.110 | ❌ **không port** | In4Up đã có `AudioPlayerService` (just_audio) | Việc cần làm chỉ là *mở* API phát URL sống + hàng đợi đài; **cấm** đụng UltraTimeStretch/`lib/ffi/`. |
 | UI Compose (31 file) | 8.512 | ❌ | Dựng lại 1 sheet + 1 danh sách bằng token I4U | Mỗi màn hình một màu nhấn, vùng chạm ≥48 dp, không neon. |
 | Widget Glance | 452 | ❌ | Repo đã có `lib/features/home_widgets/` | Không mở hệ widget thứ hai. |
@@ -255,18 +255,24 @@ Vì sao ngưỡng đặt ở đó (không phải cảm tính):
 
 > Nhánh con không được sửa `KANBAN.md`; đây là danh sách để HUB/owner tạo thẻ.
 > Mỗi thẻ ghi kèm **ngân sách byte** — vượt là CI `size_guard` đỏ.
+>
+> **Mã việc dùng vùng `STREAM`** (không phải `OMNI-…` như bản nháp đầu): cổng
+> `tool/ma_viec_guard.py` chỉ nhận vùng có trong `VALID_AREAS` (đã có `STREAM`),
+> và `tool/hop_thu.py` chỉ nhận mã **ba phần** `<VÙNG>-<SỐ>-<VIỆC>` — mã hai
+> phần như `OMNI-002` sẽ bị cả hai cổng từ chối. Đổi ngay ở tài liệu để không
+> sinh thẻ KANBAN sai dạng.
 
 | Mã | Việc | Ngân sách | Nghiệm thu |
 |---|---|---|---|
-| `OMNI-001` | Model `RadioStation` + kho Hive (yêu thích/tag/sắp xếp) | ≤ 20 KB | Test thuần: thêm/xoá/sắp xếp/khôi phục; không mạng |
-| `OMNI-002` | `StreamPlaylistResolver` (PLS/M3U/XSPF/ASX, URL tương đối, `Content-Type`) | ≤ 15 KB | ≥ 20 test với fixture chuỗi thật; không import Flutter |
-| `OMNI-003` | Client Radio Browser (mirror DNS + xáo, facet cache 3 ngày, `hidebroken`) | ≤ 18 KB | Test với transport giả; lỗi mạng ⇒ dùng cache cũ |
-| `OMNI-004` | Mở `playStream(Uri)` + hàng đợi đài + sleep timer | ≤ 15 KB | Máy thật: phát 3 định dạng, mất mạng giữa chừng có thông báo; **không đụng** `lib/ffi/` |
-| `OMNI-005` | Nhập JSON v2 + TXT của OmniBeat (Merge/Replace) | ≤ 15 KB | Nhập file thật của OmniBeat, không mất đài, chống file rác |
-| `OMNI-006` | Ảnh bìa + LRU đĩa (hoặc quyết định bỏ ở bản đầu) | 0–10 KB | Có/không ảnh đều không crash |
-| `OMNI-007` | UI: sheet «Tìm đài» + danh sách trong Tab Nghe (ARB đủ 4 locale) | ≤ 45 KB | HIG/token xanh, không chuỗi `vi` khi locale ≠ vi |
-| `OMNI-008` | Gói khởi động 150 đài (dữ liệu, không mã) | 25–60 KB | Mở máy bay: vẫn thấy đài seed; mỗi URL có `lastcheckok` tại thời điểm soạn |
-| `OMNI-009` (tuỳ chọn) | Pack `radio` offline toàn danh mục qua `great_library` | 3,5–25 MB **tải sau** | Tải/resume/verify SHA-256/xoá sạch; không có trong APK |
+| `STREAM-003-STATION-STORE` | Model `RadioStation` + kho Hive (yêu thích/tag/sắp xếp) | ≤ 20 KB | Test thuần: thêm/xoá/sắp xếp/khôi phục; không mạng |
+| `STREAM-002-PLAYLIST` | `StreamPlaylistResolver` (PLS/M3U/XSPF/ASX, URL tương đối, `Content-Type`) | ≤ 15 KB | ≥ 20 test với fixture chuỗi thật; không import Flutter |
+| `STREAM-005-CATALOG` | Client Radio Browser (mirror DNS + xáo, facet cache 3 ngày, `hidebroken`) | ≤ 18 KB | Test với transport giả; lỗi mạng ⇒ dùng cache cũ |
+| `STREAM-006-LIVE-PLAY` | Mở `playStream(Uri)` + hàng đợi đài + sleep timer | ≤ 15 KB | Máy thật: phát 3 định dạng, mất mạng giữa chừng có thông báo; **không đụng** `lib/ffi/` |
+| `STREAM-004-OMNIBEAT-IMPORT` | Nhập JSON v2 + TXT của OmniBeat (Merge/Replace) | ≤ 15 KB | Nhập file thật của OmniBeat, không mất đài, chống file rác |
+| `STREAM-010-ARTWORK` | Ảnh bìa + LRU đĩa (hoặc quyết định bỏ ở bản đầu) | 0–10 KB | Có/không ảnh đều không crash |
+| `STREAM-007-STATION-UI` | UI: sheet «Tìm đài» + danh sách trong Tab Nghe (ARB đủ 4 locale) | ≤ 45 KB | HIG/token xanh, không chuỗi `vi` khi locale ≠ vi |
+| `STREAM-008-SEED-PACK` | Gói khởi động 150 đài (dữ liệu, không mã) | 25–60 KB | Mở máy bay: vẫn thấy đài seed; mỗi URL có `lastcheckok` tại thời điểm soạn |
+| `STREAM-009-OFFLINE-PACK` (tuỳ chọn) | Pack `radio` offline toàn danh mục qua `great_library` | 3,5–25 MB **tải sau** | Tải/resume/verify SHA-256/xoá sạch; không có trong APK |
 
 **Cổng dung lượng cho cả nhánh:** `flutter build apk --analyze-size` — Δ APK arm64
 ≤ **1,5 MB** (kỳ vọng ~0,3–0,6 MB); vượt là dừng lại hỏi owner.
@@ -290,7 +296,7 @@ Vì sao ngưỡng đặt ở đó (không phải cảm tính):
    là *direct main*, nhưng `pubspec.yaml` **không còn khai báo**. Nếu bản radio cần
    thông báo media trên khóa màn hình thì phải **khai báo lại tường minh** (gói đã
    từng có trong cây phụ thuộc, không phải công nghệ mới) — hoặc chấp nhận phát
-   không có notification ở bản đầu. Việc này thuộc `OMNI-004`, cần owner chốt.
+   không có notification ở bản đầu. Việc này thuộc `STREAM-006-LIVE-PLAY`, cần owner chốt.
 
 ---
 
@@ -345,14 +351,14 @@ vi hẹp hơn bảng 9 card ở §7, và chia theo **cái gì cần máy thật 
    trong danh sách chờ có tỉ lệ giá-trị/dung-lượng tốt như vậy.
 3. **Nhân có giá trị độc lập với radio.** Đã kiểm: `lib/` **không có** chỗ nào đọc
    `.m3u`/`.pls`/`.xspf` ⇒ người dùng có playlist `.m3u` trong máy/Drive hiện phải
-   thêm từng file một. `OMNI-002` sửa luôn lỗ hổng đó cho thư viện audio cục bộ —
+   thêm từng file một. `STREAM-002-PLAYLIST` sửa luôn lỗ hổng đó cho thư viện audio cục bộ —
    lợi ích có thật **kể cả khi không bao giờ làm UI radio**.
 
 ### 11.2 Vì sao chưa nên làm cả gói ngay
 
 - **Nút thắt của dự án là nghiệm thu thiết bị, không phải viết thêm.** Nhánh này
   đang **124 thẻ đang làm**, khoảng **100 thẻ chờ nghiệm thu máy**. Ba card radio
-  (`OMNI-004` âm thanh, `OMNI-007` UI, `OMNI-008` seed) đều **cần máy thật** ⇒
+  (`STREAM-006-LIVE-PLAY` âm thanh, `STREAM-007-STATION-UI` UI, `STREAM-008-SEED-PACK` seed) đều **cần máy thật** ⇒
   chúng làm nặng đúng chỗ đang nghẽn. Bốn card còn lại thì **không cần máy**.
 - **Radio là nguồn live đầu tiên, đi ngược câu chuyện offline-first.** Không phải
   lý do để bỏ, nhưng là lý do để nó **không** được làm mặc định: phải có nhãn
@@ -364,11 +370,11 @@ vi hẹp hơn bảng 9 card ở §7, và chia theo **cái gì cần máy thật 
 
 | Đợt | Card | Vì sao đợt này | Cần máy thật? |
 |---|---|---|---|
-| **Ngay** | `OMNI-002` resolver (+ dùng cho `.m3u`/`.pls` cục bộ) | Thuần Dart, test được, 15 KB, có lợi cả khi không làm UI | ❌ |
-| **Ngay** | `OMNI-001` model + kho đài (Hive) | 20 KB, test máy được, là nền của mọi thứ sau | ❌ |
-| **Ngay** | `OMNI-005` nhập JSON/TXT OmniBeat | 15 KB, mở cửa di trú người dùng OmniBeat | ❌ |
-| **Sau beta 1.29.0** (khi nợ nghiệm thu máy giảm) | `OMNI-003` client danh mục → `OMNI-004` stream + notification → `OMNI-007` UI → `OMNI-008` seed | Chuỗi này mới cần máy thật để nghiệm thu | ✅ |
-| **Không làm** | `OMNI-009` mirror offline toàn danh mục; time-stretch radio; ghi âm/tải nội dung đài | Dữ liệu chết theo tháng; time-stretch luồng sống = trôi buffer; bản quyền | — |
+| **Ngay** | `STREAM-002-PLAYLIST` resolver (+ dùng cho `.m3u`/`.pls` cục bộ) | Thuần Dart, test được, 15 KB, có lợi cả khi không làm UI | ❌ |
+| **Ngay** | `STREAM-003-STATION-STORE` model + kho đài (Hive) | 20 KB, test máy được, là nền của mọi thứ sau | ❌ |
+| **Ngay** | `STREAM-004-OMNIBEAT-IMPORT` nhập JSON/TXT OmniBeat | 15 KB, mở cửa di trú người dùng OmniBeat | ❌ |
+| **Sau beta 1.29.0** (khi nợ nghiệm thu máy giảm) | `STREAM-005-CATALOG` client danh mục → `STREAM-006-LIVE-PLAY` stream + notification → `STREAM-007-STATION-UI` UI → `STREAM-008-SEED-PACK` seed | Chuỗi này mới cần máy thật để nghiệm thu | ✅ |
+| **Không làm** | `STREAM-009-OFFLINE-PACK` mirror offline toàn danh mục; time-stretch radio; ghi âm/tải nội dung đài | Dữ liệu chết theo tháng; time-stretch luồng sống = trôi buffer; bản quyền | — |
 
 ### 11.4 Điều kiện đổi ý (stop rules)
 
@@ -376,7 +382,7 @@ vi hẹp hơn bảng 9 card ở §7, và chia theo **cái gì cần máy thật 
   riêng radio. Radio không phải ngoại lệ.
 - Nếu mục tiêu là **một tính năng mới để kể trong bản kế** ⇒ radio là ứng viên rẻ
   nhất và đúng bản sắc «Nghe» nhất; làm đợt 1 + đợt 2 liền nhau.
-- Nếu Radio Browser đổi API/ngừng dịch vụ trước khi `OMNI-003` xong ⇒ dừng ở đợt 1
+- Nếu Radio Browser đổi API/ngừng dịch vụ trước khi `STREAM-005-CATALOG` xong ⇒ dừng ở đợt 1
   (resolver + kho + nhập tay vẫn dùng được, chỉ mất phần «tìm đài»).
 
 **Kết luận một câu:** nên tích hợp — nhưng lấy **~50 KB phần không cần máy thật**

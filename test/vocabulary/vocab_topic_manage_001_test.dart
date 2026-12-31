@@ -65,7 +65,10 @@ class _SheetFakeProvider extends VocabularyProvider {
   @override
   Future<TopicMutationResult> deleteTopic(String source) async {
     deleteCalls.add(source);
-    if (nextFailure != null) {
+    if (nextFailure == TopicMutationFailure.stale) {
+      return const TopicMutationResult.stale();
+    }
+    if (nextFailure == TopicMutationFailure.write) {
       return TopicMutationResult.writeFailed(rolledBack: nextRolledBack);
     }
     final plan = previewTopicChange(
@@ -85,7 +88,10 @@ class _SheetFakeProvider extends VocabularyProvider {
   @override
   Future<TopicMutationResult> mergeTopic(String source, String target) async {
     mergeTargets.add(target);
-    if (nextFailure != null) {
+    if (nextFailure == TopicMutationFailure.stale) {
+      return const TopicMutationResult.stale();
+    }
+    if (nextFailure == TopicMutationFailure.write) {
       return TopicMutationResult.writeFailed(rolledBack: nextRolledBack);
     }
     final plan = previewTopicChange(

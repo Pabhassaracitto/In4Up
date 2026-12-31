@@ -186,6 +186,12 @@ jobs:
       - name: "VIENEU-NANO-001 — parser catalog regression"
         run: |
           set -e
+          if [ -d tool/vieneu_nano ]; then
+            test -f tool/vieneu_nano/spike.py && test -f tool/vieneu_nano/test_spike.py
+            python3 -m unittest discover -s tool/vieneu_nano -p 'test_*.py' -v
+          else
+            echo 'Chưa có spike Nano trên cây này.'
+          fi
           parser=packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart
           test_file=test/tts/vieneu_nano_catalog_test.dart
           if [ ! -f "$parser" ] && [ ! -f "$test_file" ]; then

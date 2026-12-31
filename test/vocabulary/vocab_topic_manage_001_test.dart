@@ -42,6 +42,67 @@ WordEntry _word(
       listenData: SkillReviewData(nextReview: DateTime(2027, 2, 1)),
     );
 
+class _SheetFakeProvider extends VocabularyProvider {
+  final List<String> deleteCalls = <String>[];
+  final List<String> mergeTargets = <String>[];
+  TopicMutationFailure? nextFailure;
+  bool nextRolledBack = true;
+
+  @override
+  TopicChangePlan previewTopicChange({
+    required TopicOperationKind kind,
+    required String source,
+    String? target,
+  }) =>
+      planTopicChange(
+        words: allWords,
+        customTopics: const <String>{},
+        kind: kind,
+        source: source,
+        target: target,
+      );
+
+  @override
+  Future<TopicMutationResult> deleteTopic(String source) async {
+    deleteCalls.add(source);
+    if (nextFailure != null) {
+      return TopicMutationResult.writeFailed(rolledBack: nextRolledBack);
+    }
+    final plan = previewTopicChange(
+        kind: TopicOperationKind.delete, source: source);
+    for (final change in plan.changes) {
+      allWords.firstWhere((w) => w.id == change.wordId).topics =
+          List.of(change.after);
+    }
+    return TopicMutationResult.success(TopicOperationJournal(
+      id: 'fake-delete',
+      plan: plan,
+      status: TopicOperationJournal.statusApplied,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<TopicMutationResult> mergeTopic(String source, String target) async {
+    mergeTargets.add(target);
+    if (nextFailure != null) {
+      return TopicMutationResult.writeFailed(rolledBack: nextRolledBack);
+    }
+    final plan = previewTopicChange(
+        kind: TopicOperationKind.merge, source: source, target: target);
+    for (final change in plan.changes) {
+      allWords.firstWhere((w) => w.id == change.wordId).topics =
+          List.of(change.after);
+    }
+    return TopicMutationResult.success(TopicOperationJournal(
+      id: 'fake-merge',
+      plan: plan,
+      status: TopicOperationJournal.statusApplied,
+      createdAt: DateTime.now(),
+    ));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -598,9 +659,13 @@ void main() {
     });
   });
 
-  group('VOCAB-TOPIC-MANAGE-001: bảng quản lý chủ đề (widget)', () {
+/// Provider GIẢ cho tầng UI: không ghi Hive trong vùng testWidgets.
+/// Đúng dữ liệu dữ liệu thật chỉ được kiểm ở group provider phía trên
+/// (test() thường, không FakeAsync); bảng chỉ cần chứng minh luồng
+/// xem-trước → xác-nhận → gọi đúng thao tác của provider.
+  group('VOCAB-TOPIC-MANAGE-001: bảng quản lý chủ đề (widget, provider giả)', () {
     late Directory root;
-    late VocabularyProvider provider;
+    late _SheetFakeProvider provider;
 
     setUpAll(() async {
       root = await Directory.systemTemp.createTemp('vocab-topic-manage-ui-');
@@ -619,7 +684,7 @@ void main() {
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
-      provider = VocabularyProvider();
+      provider = _SheetFakeProvider();
     });
 
     tearDown(() async {
@@ -631,6 +696,14 @@ void main() {
       }
       provider.dispose();
     });
+
+    /// Bơm đủ khung hình cho chuyển động modal nhưng CÓ TRẦN — không
+    /// pumpAndSettle vô hạn (mọi ca treo sẽ thành assertion đo được).
+    Future<void> pumpFor(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
 
     Future<void> pumpSheet(WidgetTester tester) async {
       await tester.pumpWidget(
@@ -654,15 +727,15 @@ void main() {
         ),
       );
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
     }
 
     Future<void> settleToPreview(WidgetTester tester, String topic) async {
       await pumpSheet(tester);
       await tester.tap(find.byKey(ValueKey('topic-manage-delete:$topic')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('topic-manage-preview')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
     }
 
     testWidgets('liệt kê chủ đề + số từ; đóng không ghi gì', (tester) async {
@@ -675,12 +748,14 @@ void main() {
       expect(find.text('2 words'), findsOneWidget);
       expect(find.text('1 words'), findsOneWidget);
       await tester.tap(find.byKey(const Key('topic-manage-close')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
           ['Food']);
+      expect(provider.deleteCalls, isEmpty);
+      expect(provider.mergeTargets, isEmpty);
     });
 
-    testWidgets('xoá: xem trước báo số từ chịu tác động, xác nhận ghi Hive',
+    testWidgets('xoá: xem trước báo số từ chịu tác động, xác nhận gọi provider',
         (tester) async {
       provider.addWord(_word('a', ['Food'], text: 'rice'));
       provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
@@ -689,62 +764,76 @@ void main() {
       expect(find.textContaining('Food'), findsWidgets);
 
       await tester.tap(find.byKey(const Key('topic-manage-confirm')));
-      await tester.pumpAndSettle();
-      // Bảng đóng sau khi ghi thành công.
+      await pumpFor(tester);
+      // Bảng đóng sau khi thao tác thành công; provider nhận đúng nguồn.
       expect(find.byKey(const Key('topic-manage-close')), findsNothing);
+      expect(provider.deleteCalls, ['Food']);
       expect(provider.allWords.firstWhere((w) => w.id == 'a').topics, isEmpty);
       expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
           ['Travel']);
-      expect(provider.latestUndoableTopicOperation, isNotNull);
     });
 
-    testWidgets('Hủy ở bước xem trước không ghi gì', (tester) async {
+    testWidgets('Hủy ở bước xem trước không gọi provider', (tester) async {
       provider.addWord(_word('a', ['Food'], text: 'rice'));
       await settleToPreview(tester, 'Food');
       await tester.tap(find.byKey(const Key('topic-manage-cancel')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
           ['Food']);
-      expect(provider.latestUndoableTopicOperation, isNull);
+      expect(provider.deleteCalls, isEmpty);
+      expect(provider.mergeTargets, isEmpty);
     });
 
     testWidgets('gộp: chọn đích mới, xem trước rồi xác nhận', (tester) async {
       provider.addWord(_word('a', ['Food'], text: 'rice'));
       await pumpSheet(tester);
       await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('topic-merge-new')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.enterText(
           find.byKey(const Key('topic-merge-target-input')), 'Ăn uống');
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('topic-manage-preview')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       expect(find.textContaining('words affected'), findsOneWidget);
       expect(find.textContaining('Ăn uống'), findsWidgets);
 
       await tester.tap(find.byKey(const Key('topic-manage-confirm')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
+      expect(provider.mergeTargets, ['Ăn uống']);
       expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
           ['Ăn uống']);
-      expect(provider.isCustomTopic('Ăn uống'), isTrue);
     });
 
     testWidgets('gộp cùng tên nguồn ⇒ chặn ở bước cấu hình', (tester) async {
       provider.addWord(_word('a', ['Food'], text: 'rice'));
       await pumpSheet(tester);
       await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('topic-merge-new')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.enterText(
           find.byKey(const Key('topic-merge-target-input')), 'Food');
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await tester.tap(find.byKey(const Key('topic-manage-preview')));
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       // Chưa sang được bước xem trước: vẫn còn nút preview.
       expect(find.byKey(const Key('topic-manage-preview')), findsOneWidget);
       expect(find.textContaining('differ from the source'), findsOneWidget);
+      expect(provider.mergeTargets, isEmpty);
+    });
+
+    testWidgets('ghi lỗi (stale): bảng KHÔNG đóng, hiện thông báo sửa lại',
+        (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      await settleToPreview(tester, 'Food');
+      provider.nextFailure = TopicMutationFailure.stale;
+      await tester.tap(find.byKey(const Key('topic-manage-confirm')));
+      await pumpFor(tester);
+      // Bảng còn mở để người dùng xem lại.
+      expect(find.byKey(const Key('topic-manage-close')), findsOneWidget);
+      expect(find.textContaining('review and try again'), findsOneWidget);
     });
   });
 }

@@ -22,6 +22,7 @@ import 'mixed_language_8020.dart';
 import 'mlkit_pack_catalog.dart';
 import 'mlkit_pack_downloads.dart';
 import 'role_swap_controls.dart';
+import '../iconize/widgets/iconize_toggle_button.dart';
 import 'translation_display_mode.dart';
 import 'translation_language_picker.dart';
 import 'translation_service.dart';
@@ -182,6 +183,10 @@ class TranslationToolbar extends StatelessWidget {
                               const SizedBox(width: 8),
                               languageButton,
                               const Spacer(),
+                              // READ-ICONIZE-002: toggle Icon hóa cho Tab
+                              // Đọc — cùng widget với panel dịch PDF.
+                              const IconizeToggleButton(),
+                              const SizedBox(width: 4),
                               settingsButton,
                             ],
                           ),
@@ -231,6 +236,9 @@ class TranslationToolbar extends StatelessWidget {
                           roleSwapButton,
                         ] else
                           const Spacer(),
+                        const SizedBox(width: 4),
+                        // READ-ICONIZE-002: toggle Icon hóa cho Tab Đọc.
+                        const IconizeToggleButton(),
                         const SizedBox(width: 4),
                         settingsButton,
                       ],

@@ -22,6 +22,7 @@ import 'read_background_picker.dart';
 import 'read_line_hint.dart';
 import 'quick_library_sheet.dart'; // ← THÊM
 import '../../../core/theme/tab_palette.dart';
+import '../../../utils/system_insets.dart';
 class ReadTopBar extends StatelessWidget {
   const ReadTopBar({super.key});
 
@@ -502,25 +503,34 @@ class ReadFocusTitleBar extends StatelessWidget {
   final TextProvider tp;
   final ReadModeController controller;
 
+  /// READ-EDGE-AUDIT-001 (THƯ 25): `true` khi thanh được đặt CUỐI cột
+  /// (`_focusTitlePosition == 'bottom'`) — khi đó không có chrome nào bên
+  /// dưới nên thanh phải tự chừa cụm đáy + thanh điều hướng. `false` (mặc
+  /// định) = vị trí TRÊN hoặc ẩn — chừa thêm là đẩy vùng đọc xuống vô ích.
+  final bool applyBottomInset;
+
   const ReadFocusTitleBar({
     super.key,
     required this.tp,
     required this.controller,
+    this.applyBottomInset = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        const Icon(Icons.article_outlined, size: 14, color: Colors.white38),
+        const SizedBox(width: 6),
+        Expanded(child: _TitleButton(tp: tp, controller: controller)),
+      ],
+    );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
       color: AppSurfaceTone.elevated,
-      child: Row(
-        children: [
-          const Icon(Icons.article_outlined, size: 14, color: Colors.white38),
-          const SizedBox(width: 6),
-          Expanded(child: _TitleButton(tp: tp, controller: controller)),
-        ],
-      ),
+      // Chừa nằm TRONG container màu ⇒ dải dưới đúng màu `elevated`.
+      child: applyBottomInset ? BottomSafeArea(child: row) : row,
     );
   }
 }

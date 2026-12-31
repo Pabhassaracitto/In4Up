@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/surface_tone.dart';
 import '../../../providers/text_provider.dart';
+import '../../../utils/system_insets.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
 import '../services/read_background_resolver.dart';
@@ -32,7 +33,14 @@ import 'read_focus_sentence_nav.dart';
 import 'text_line_widget.dart';
 
 class ReadFocusView extends StatefulWidget {
-  const ReadFocusView({super.key});
+  const ReadFocusView({super.key, this.bottomChromePresent = true});
+
+  /// READ-EDGE-AUDIT-001 (THƯ 25): `false` = không có chrome đáy nào bên
+  /// dưới (dock/toolbar đang ẩn hoặc bị gộp) ⇒ cả khối Focus phải tự chừa
+  /// cụm đáy + thanh điều hướng, nếu không nút «Câu trước/sau» nằm sau thanh
+  /// điều hướng. `true` (mặc định) = chrome bên dưới đã chừa rồi — chừa thêm
+  /// là cộng đúp. Dải chừa nằm TRONG [ColoredBox] nên đúng màu nền đọc.
+  final bool bottomChromePresent;
 
   @override
   State<ReadFocusView> createState() => _ReadFocusViewState();
@@ -106,50 +114,56 @@ class _ReadFocusViewState extends State<ReadFocusView> {
             : textProvider.currentLineIndex.clamp(0, lineCount - 1).toInt();
         _scheduleCenter(index);
 
-        return ColoredBox(
-          color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView.builder(
-                  controller: _scroll,
-                  // Đệm dọc để dòng đầu / dòng cuối vẫn căn giữa được.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 24,
-                  ),
-                  itemCount: lineCount,
-                  itemBuilder: (context, i) => TextLineWidget(
-                    key: controller.lineKey(i),
-                    index: i,
-                    scrollController: _scroll,
-                    focusMode: true,
-                    dimmed: i != index,
-                  ),
+        final column = Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                controller: _scroll,
+                // Đệm dọc để dòng đầu / dòng cuối vẫn căn giữa được.
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
+                itemCount: lineCount,
+                itemBuilder: (context, i) => TextLineWidget(
+                  key: controller.lineKey(i),
+                  index: i,
+                  scrollController: _scroll,
+                  focusMode: true,
+                  dimmed: i != index,
                 ),
               ),
-              ReadFocusSentenceNav(
-                index: index,
-                lineCount: lineCount,
-                previousLabel: context.uiText('Câu trước'),
-                nextLabel: context.uiText('Câu sau'),
-                onPrevious: index > 0
-                    ? () => _move(
-                          -1,
-                          followPlayback: followPlayback,
-                          index: index,
-                        )
-                    : null,
-                onNext: index + 1 < lineCount
-                    ? () => _move(
-                          1,
-                          followPlayback: followPlayback,
-                          index: index,
-                        )
-                    : null,
-              ),
-            ],
-          ),
+            ),
+            ReadFocusSentenceNav(
+              index: index,
+              lineCount: lineCount,
+              previousLabel: context.uiText('Câu trước'),
+              nextLabel: context.uiText('Câu sau'),
+              onPrevious: index > 0
+                  ? () => _move(
+                        -1,
+                        followPlayback: followPlayback,
+                        index: index,
+                      )
+                  : null,
+              onNext: index + 1 < lineCount
+                  ? () => _move(
+                        1,
+                        followPlayback: followPlayback,
+                        index: index,
+                      )
+                  : null,
+            ),
+          ],
+        );
+
+        return ColoredBox(
+          color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
+          // READ-EDGE-AUDIT-001: chừa đáy NGAY TRONG nền đọc (không bọc
+          // ngoài ⇒ dải chừa không lộ màu nền khác của shell).
+          child: widget.bottomChromePresent
+              ? column
+              : BottomSafeArea(child: column),
         );
       },
     );

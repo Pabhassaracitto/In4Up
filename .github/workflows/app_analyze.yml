@@ -181,6 +181,30 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      # THƯ-46: parser Nano chưa có trên mọi nhánh. Nếu có mã thì bắt buộc
+      # có test và chạy thật; cây chưa có cả hai chỉ báo chưa áp dụng.
+      - name: "VIENEU-NANO-001 — parser catalog regression"
+        run: |
+          set -e
+          parser=packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart
+          test_file=test/tts/vieneu_nano_catalog_test.dart
+          if [ ! -f "$parser" ] && [ ! -f "$test_file" ]; then
+            echo "Chưa có parser/test Nano trên cây này; không phải bằng chứng test đã chạy."
+            exit 0
+          fi
+          if [ ! -f "$parser" ] || [ ! -f "$test_file" ]; then
+            echo "::error::Parser Nano và test phải có cùng nhau."
+            exit 1
+          fi
+          set +e
+          flutter test --no-pub -r expanded "$test_file" > vieneu_nano_catalog_test.log 2>&1
+          code=$?
+          cat vieneu_nano_catalog_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py vieneu_nano_catalog_test.log "VieNeu Nano catalog" 6
+          fi
+          exit "$code"
+
       - name: Analyze full app (chỉ ERROR là fatal)
         id: analyze
         run: |
@@ -2141,6 +2165,28 @@ jobs:
       - run: flutter pub get
       - name: Verify priority translations
         run: python3 tool/generate_priority_native_pack.py --check
+      # THƯ-35: file chỉ có sau khi nhánh tính năng được nhập.
+      - name: Learn-before-test regression (THU-35)
+        timeout-minutes: 5
+        run: |
+          if [ ! -f test/srs/learn_before_test_test.dart ]; then
+            echo "Chưa có test THƯ-35 trên nhánh này."
+            exit 0
+          fi
+          set +e
+          timeout -k 10s 4m flutter test --no-pub \
+            test/srs/learn_before_test_test.dart --timeout 45s -r expanded \
+            > learn_before_test.log 2>&1
+          code=$?
+          cat learn_before_test.log
+          exit "$code"
+      - name: Upload learn-before-test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: learn-before-test-log
+          path: learn_before_test.log
+          if-no-files-found: ignore
       - name: Review, PCM and Piper regressions
         timeout-minutes: 5
         run: |

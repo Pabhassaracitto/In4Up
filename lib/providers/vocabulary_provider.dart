@@ -24,6 +24,7 @@ import '../services/vocabulary/vocabulary_form_index.dart';
 import '../services/vocabulary/vocabulary_reconciliation.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
+import '../services/vocabulary/vocab_topic_manager.dart';
 import 'vocabulary_bridge.dart';
 
 class VocabularyProvider extends ChangeNotifier {
@@ -36,6 +37,10 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _conceptBoxName = 'concept_nodes_v1';
   static const String _customLanguagesKey = 'custom_languages';
   static const String _customTopicsKey = 'custom_topics';
+
+  /// VOCAB-TOPIC-MANAGE-001 (THƯ-54) — journal bền vững cho xoá/gộp chủ đề.
+  /// Only additive: client cũ bỏ qua box này, không đổi schema từ vựng.
+  static const String _topicOpsBoxName = 'vocab_topic_ops_v1';
 
   final List<WordEntry> _words = [];
 
@@ -96,6 +101,44 @@ class VocabularyProvider extends ChangeNotifier {
     if (!Hive.isBoxOpen(_formLinkOpsBoxName)) {
       await Hive.openBox<String>(_formLinkOpsBoxName);
     }
+  }
+
+  static Future<void> _ensureTopicOpsBoxOpen() async {
+    if (!Hive.isBoxOpen(_topicOpsBoxName)) {
+      await Hive.openBox<String>(_topicOpsBoxName);
+    }
+  }
+
+  Box<String> get _topicOpsBox => Hive.box<String>(_topicOpsBoxName);
+
+  /// Tuần tự hoá mọi thao tác xoá/gộp/hoàn tác chủ đề trong cùng một phiên,
+  /// chặn hai lượt cùng đọc một before-snapshot rồi ghi đè nhau.
+  Future<void> _topicOpTail = Future.value();
+
+  Future<T> _runTopicOperation<T>(Future<T> Function() body) async {
+    final previous = _topicOpTail;
+    final gate = Completer<void>();
+    _topicOpTail = gate.future;
+    try {
+      await previous.catchError((_) {});
+      return await body();
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
+
+  List<TopicOperationJournal> _readTopicOperations() {
+    if (!Hive.isBoxOpen(_topicOpsBoxName)) return const [];
+    final out = <TopicOperationJournal>[];
+    for (final raw in _topicOpsBox.values) {
+      try {
+        out.add(
+            TopicOperationJournal.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+      } catch (e) {
+        debugPrint('⚠️ VocabularyProvider: corrupt topic op skipped: $e');
+      }
+    }
+    return out;
   }
 
   /// The latest operation which still has safely undoable deltas. Loaded from
@@ -771,6 +814,7 @@ class VocabularyProvider extends ChangeNotifier {
       await Hive.openBox<String>('vocabulary_output_v1');
     }
     await _ensureFormLinkOpsBoxOpen();
+    await _ensureTopicOpsBoxOpen();
   }
 
   Box<String> get _box => Hive.box<String>(_boxName);
@@ -956,6 +1000,9 @@ class VocabularyProvider extends ChangeNotifier {
           return null;
         }
       }).whereType<ConceptNode>());
+      // VOCAB-TOPIC-MANAGE-001: lượt xoá/gộp bị kill giữa lô được rollback
+      // fail-closed khi mở lại app, không âm thầm hoàn tất nửa vời.
+      await _recoverTopicOperations();
       debugPrint('VocabularyProvider: loaded ${_words.length} words');
     } catch (e) {
       debugPrint('VocabularyProvider._reloadFromHive error: $e');
@@ -1174,6 +1221,254 @@ class VocabularyProvider extends ChangeNotifier {
     if (_filterTopic == topic) _filterTopic = null;
     await _saveMetaSet(_customTopicsKey, _customTopics);
     notifyListeners();
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // VOCAB-TOPIC-MANAGE-001 (THƯ-54) — XOÁ / GỘP CHỦ ĐỀ AN TOÀN
+  //
+  // Mọi lượt ghi đi qua journal `vocab_topic_ops_v1`:
+  //   pending → (ghi từng entry + metadata) → applied
+  // Lỗi giữa lô ⇒ rollback về before; kill/restart ⇒ rollback pending;
+  // lượt applied có undo bền vững qua [undoTopicOperation].
+  // ═══════════════════════════════════════════════════════
+
+  TopicChangePlan previewTopicChange({
+    required TopicOperationKind kind,
+    required String source,
+    String? target,
+  }) =>
+      planTopicChange(
+        words: _words,
+        customTopics: _customTopics,
+        kind: kind,
+        source: source,
+        target: target,
+        filterTopic: _filterTopic,
+        reviewTopicScope: _reviewTopicScope,
+      );
+
+  TopicOperationJournal? get latestUndoableTopicOperation {
+    final applied = _readTopicOperations()
+        .where((op) => op.status == TopicOperationJournal.statusApplied)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return applied.isEmpty ? null : applied.last;
+  }
+
+  Future<TopicMutationResult> deleteTopic(String source) =>
+      _executeTopicChange(kind: TopicOperationKind.delete, source: source);
+
+  Future<TopicMutationResult> mergeTopic(String source, String target) =>
+      _executeTopicChange(
+          kind: TopicOperationKind.merge, source: source, target: target);
+
+  Future<TopicMutationResult> _executeTopicChange({
+    required TopicOperationKind kind,
+    required String source,
+    String? target,
+  }) =>
+      _runTopicOperation(() async {
+        await ensureBoxOpen();
+        TopicChangePlan plan;
+        try {
+          plan = previewTopicChange(kind: kind, source: source, target: target);
+        } on TopicPlanException catch (e) {
+          return TopicMutationResult.invalid(e.failure);
+        }
+        // Fail-closed khi thao tác trùng/đồng thời hoặc sync đổi dữ liệu
+        // giữa lúc xem trước và lúc bấm xác nhận. Không đọc được storage
+        // (box đóng/hỏng) cũng tính là stale — không ghi khi không chắc.
+        final bool matches;
+        try {
+          matches = _matchesCurrentTopicState(plan);
+        } catch (e) {
+          debugPrint('VocabularyProvider: topic state check failed: $e');
+          return const TopicMutationResult.stale();
+        }
+        if (!matches) {
+          return const TopicMutationResult.stale();
+        }
+        final op = TopicOperationJournal(
+          id: const Uuid().v4(),
+          plan: plan,
+          status: TopicOperationJournal.statusPending,
+          createdAt: DateTime.now(),
+        );
+        await _topicOpsBox.put(op.id, jsonEncode(op.toJson()));
+        try {
+          await _writeTopicJournal(op, forward: true);
+          _applySessionTopicState(op.plan.impact, forward: true);
+          final applied = op.copyWith(
+            status: TopicOperationJournal.statusApplied,
+            appliedAt: DateTime.now(),
+          );
+          await _topicOpsBox.put(applied.id, jsonEncode(applied.toJson()));
+          notifyListeners();
+          return TopicMutationResult.success(applied);
+        } catch (e) {
+          debugPrint('VocabularyProvider._executeTopicChange rollback: $e');
+          var rollbackOk = true;
+          try {
+            await _writeTopicJournal(op, forward: false);
+            _applySessionTopicState(op.plan.impact, forward: false);
+          } catch (rollbackError) {
+            rollbackOk = false;
+            debugPrint(
+                'VocabularyProvider._executeTopicChange ROLLBACK FAILED: $rollbackError');
+          }
+          await _topicOpsBox.put(
+            op.id,
+            jsonEncode(op.copyWith(
+              status: rollbackOk
+                  ? TopicOperationJournal.statusRolledBack
+                  : TopicOperationJournal.statusFailed,
+            ).toJson()),
+          );
+          notifyListeners();
+          return TopicMutationResult.writeFailed(rolledBack: rollbackOk);
+        }
+      });
+
+  Future<TopicMutationResult> undoTopicOperation(String opId) =>
+      _runTopicOperation(() async {
+        await ensureBoxOpen();
+        final op = _readTopicOperations()
+            .where((o) =>
+                o.id == opId &&
+                o.status == TopicOperationJournal.statusApplied)
+            .firstOrNull;
+        if (op == null) return const TopicMutationResult.stale();
+        for (final change in op.plan.changes) {
+          final w = _words.where((e) => e.id == change.wordId).firstOrNull;
+          if (w == null || !sameTopicList(w.topics, change.after)) {
+            return const TopicMutationResult.stale();
+          }
+        }
+        try {
+          await _writeTopicJournal(op, forward: false);
+          _applySessionTopicState(op.plan.impact, forward: false);
+          final undone = op.copyWith(
+              status: TopicOperationJournal.statusRolledBack);
+          await _topicOpsBox.put(undone.id, jsonEncode(undone.toJson()));
+          notifyListeners();
+          return TopicMutationResult.success(undone);
+        } catch (e) {
+          debugPrint('VocabularyProvider.undoTopicOperation failed: $e');
+          await _topicOpsBox.put(
+            op.id,
+            jsonEncode(
+                op.copyWith(status: TopicOperationJournal.statusFailed)
+                    .toJson()),
+          );
+          notifyListeners();
+          return const TopicMutationResult.writeFailed(rolledBack: false);
+        }
+      });
+
+  bool _matchesCurrentTopicState(TopicChangePlan plan) {
+    final byId = {for (final w in _words) w.id: w};
+    for (final change in plan.changes) {
+      final w = byId[change.wordId];
+      if (w == null || !sameTopicList(w.topics, change.before)) return false;
+      final raw = _box.get(change.wordId);
+      if (raw != null) {
+        try {
+          final stored =
+              WordEntry.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+          if (!sameTopicList(stored.topics, change.before)) return false;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+    return _customTopics.length == plan.impact.customTopicsBefore.length &&
+        _customTopics.containsAll(plan.impact.customTopicsBefore);
+  }
+
+  /// Ghi/journal theo một hướng; mỗi entry chỉ đổi `topics` + `updatedAt`.
+  /// [TopicWriteException] khi ghi Hive lỗi hoặc entry đã phân nhánh ngoài
+  /// before/after ⇒ caller rollback.
+  Future<void> _writeTopicJournal(
+    TopicOperationJournal op, {
+    required bool forward,
+  }) async {
+    final changes = forward
+        ? op.plan.changes
+        : List<TopicWordChange>.of(op.plan.changes).reversed.toList();
+    for (final change in changes) {
+      final expected = forward ? change.before : change.after;
+      final next = forward ? change.after : change.before;
+      final w = _words.where((e) => e.id == change.wordId).firstOrNull;
+      if (w == null) {
+        throw TopicWriteException('entry ${change.wordId} missing');
+      }
+      if (!sameTopicList(w.topics, expected) &&
+          !sameTopicList(w.topics, next)) {
+        throw TopicWriteException('entry ${change.wordId} diverged');
+      }
+      if (sameTopicList(w.topics, next)) continue;
+      w.topics = List.of(next);
+      w.updatedAt = DateTime.now();
+      final saved = await _saveWord(w);
+      if (!saved) {
+        w.topics = List.of(expected);
+        throw TopicWriteException('hive write failed: ${change.wordId}');
+      }
+    }
+    final custom = forward
+        ? op.plan.impact.customTopicsAfter
+        : op.plan.impact.customTopicsBefore;
+    _customTopics
+      ..clear()
+      ..addAll(custom);
+    await _saveMetaSet(_customTopicsKey, _customTopics);
+  }
+
+  void _applySessionTopicState(
+    TopicChangeImpact impact, {
+    required bool forward,
+  }) {
+    if (forward) {
+      if (_filterTopic == impact.filterTopicBefore) {
+        _filterTopic = impact.filterTopicAfter;
+      }
+      if (_topicScopeEquals(_reviewTopicScope, impact.scopeBefore)) {
+        _reviewTopicScope = impact.scopeAfter;
+      }
+    } else {
+      if (_filterTopic == impact.filterTopicAfter) {
+        _filterTopic = impact.filterTopicBefore;
+      }
+      if (_topicScopeEquals(_reviewTopicScope, impact.scopeAfter)) {
+        _reviewTopicScope = impact.scopeBefore;
+      }
+    }
+  }
+
+  bool _topicScopeEquals(ReviewTopicScope a, ReviewTopicScope b) =>
+      a.topics.length == b.topics.length && a.topics.containsAll(b.topics);
+
+  Future<void> _recoverTopicOperations() async {
+    final ops = _readTopicOperations()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    for (final op in ops) {
+      if (op.status != TopicOperationJournal.statusPending &&
+          op.status != TopicOperationJournal.statusFailed) {
+        continue;
+      }
+      try {
+        await _writeTopicJournal(op, forward: false);
+        _applySessionTopicState(op.plan.impact, forward: false);
+        await _topicOpsBox.put(
+          op.id,
+          jsonEncode(
+              op.copyWith(status: TopicOperationJournal.statusRolledBack)
+                  .toJson()),
+        );
+      } catch (e) {
+        debugPrint('⚠️ VocabularyProvider._recoverTopicOperations failed: $e');
+      }
+    }
   }
 
   // ═══════════════════════════════════════════════════════
@@ -1949,6 +2244,7 @@ class VocabularyProvider extends ChangeNotifier {
 
   Future<void> clearAllData() async {
     await _box.clear();
+    if (Hive.isBoxOpen(_topicOpsBoxName)) await _topicOpsBox.clear();
     _words.clear();
     notifyListeners();
   }

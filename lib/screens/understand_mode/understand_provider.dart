@@ -29,6 +29,11 @@ class UnderstandProvider extends ChangeNotifier {
   int _currentLineIndex = -1;
   int get currentLineIndex => _currentLineIndex;
 
+  /// Vị trí phát thật gần nhất (THƯ-53: nguồn thời gian duy nhất của hiệu ứng
+  /// lời). Chỉ đọc — không `notifyListeners`, vì lớp phủ hạt tự hỏi theo ticker
+  /// riêng, không được làm dựng lại cả danh sách lời.
+  Duration get position => _lastPosition;
+
   // Keep the latest player clock even before LRC exists. Transcription can
   // finish while paused, without a later playback tick to select the line.
   Duration _lastPosition = Duration.zero;

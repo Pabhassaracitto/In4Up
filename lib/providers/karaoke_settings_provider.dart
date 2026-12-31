@@ -5,6 +5,7 @@
 // Lưu qua SharedPreferences để giữ giữa các lần mở app.
 
 import 'package:flutter/material.dart';
+import 'package:in4up/models/lyrics_effect_mode.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme/app_colors.dart';
@@ -20,6 +21,11 @@ class KaraokeStyle {
   final Color inactiveColor;
   final Color highlightBackground;
   final TextAlign textAlign;
+
+  /// THƯ-53 — hiệu ứng lời động cho DÒNG ĐANG PHÁT. Mặc định [plain] (chữ
+  /// thường): đây là lựa chọn người dùng bật, không bao giờ tự bật; mọi lỗi
+  /// hoặc thiếu điều kiện (giảm chuyển động, thiếu mốc) đều quay về plain.
+  final LyricsEffectMode lyricsEffect;
 
   /// Trục 1 — bản gốc (dòng karaoke): rõ → mờ → ẩn.
   final SubtitleVisibility sourceVisibility;
@@ -37,6 +43,7 @@ class KaraokeStyle {
     this.inactiveColor = const Color(0xFF8A8A9E),
     this.highlightBackground = AppColors.jade,
     this.textAlign = TextAlign.center,
+    this.lyricsEffect = LyricsEffectMode.plain,
     // Phím tương thích kiểu cũ: `KaraokeStyle(showTranslation: true)` của
     // test/code cũ → translationVisibility = clear, false → hidden.
     bool showTranslation = false,
@@ -58,6 +65,7 @@ class KaraokeStyle {
     Color? inactiveColor,
     Color? highlightBackground,
     TextAlign? textAlign,
+    LyricsEffectMode? lyricsEffect,
     bool? showTranslation,
     SubtitleVisibility? sourceVisibility,
     SubtitleVisibility? translationVisibility,
@@ -79,6 +87,7 @@ class KaraokeStyle {
       inactiveColor: inactiveColor ?? this.inactiveColor,
       highlightBackground: highlightBackground ?? this.highlightBackground,
       textAlign: textAlign ?? this.textAlign,
+      lyricsEffect: lyricsEffect ?? this.lyricsEffect,
       sourceVisibility: sourceVisibility ?? this.sourceVisibility,
       translationVisibility: resolvedTranslation,
     );
@@ -96,6 +105,9 @@ class KaraokeSettingsProvider extends ChangeNotifier {
   // Design 3 — 2 trục độc lập Gốc × Dịch (ghi name của SubtitleVisibility).
   static const _kSourceVisibility = 'karaoke_source_visibility';
   static const _kTranslationVisibility = 'karaoke_translation_visibility';
+  // THƯ-53 — hiệu ứng lời động. Khoá mới, KHÔNG có ⇒ mặc định plain (mọi bản
+  // cài cũ giữ nguyên hành vi chữ thường).
+  static const _kLyricsEffect = 'karaoke_lyrics_effect';
 
   KaraokeStyle _style = const KaraokeStyle();
   KaraokeStyle get style => _style;
@@ -129,6 +141,9 @@ class KaraokeSettingsProvider extends ChangeNotifier {
                 _style.highlightBackground,
         textAlign: _alignFromString(prefs.getString(_kAlign)) ??
             _style.textAlign,
+        lyricsEffect:
+            lyricsEffectModeFromId(prefs.getString(_kLyricsEffect)) ??
+                _style.lyricsEffect,
         sourceVisibility: _visibilityFromString(
                 prefs.getString(_kSourceVisibility)) ??
             _style.sourceVisibility,
@@ -158,6 +173,8 @@ class KaraokeSettingsProvider extends ChangeNotifier {
         await prefs.setInt(_kActiveColor, style.activeColor.toARGB32());
         await prefs.setInt(_kHighlight, style.highlightBackground.toARGB32());
         await prefs.setString(_kAlign, style.textAlign.name);
+        await prefs.setString(
+            _kLyricsEffect, lyricsEffectModeToId(style.lyricsEffect));
         await prefs.setString(
             _kSourceVisibility, style.sourceVisibility.name);
         await prefs.setString(

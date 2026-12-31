@@ -1174,6 +1174,11 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                     style: karaoke.style,
                                     autoFollow: _autoScroll,
                                     compact: true,
+                                    // THƯ-53: nguồn thời gian của hiệu ứng là
+                                    // vị trí phát thật (đã cập nhật bởi
+                                    // PlayerProvider → UnderstandProvider).
+                                    effectMode: karaoke.style.lyricsEffect,
+                                    positionOf: () => understand.position,
                                     translationForLine: (line) => resolveLrcTranslation(
                                       context.read<TextProvider>().lines,
                                       line.text,

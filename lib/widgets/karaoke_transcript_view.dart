@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/models/lyrics_effect_mode.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
+import 'package:in4up/services/lyrics_effect_timing.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -24,6 +26,9 @@ class KaraokeTranscriptView extends StatefulWidget {
     this.onLineLongPress,
     this.translationForLine,
     this.compact = false,
+    this.effectMode = LyricsEffectMode.plain,
+    this.positionOf,
+    this.effectBudget,
   });
 
   final List<LrcLine> lines;
@@ -36,6 +41,15 @@ class KaraokeTranscriptView extends StatefulWidget {
   final ValueChanged<LrcLine>? onLineLongPress;
   final String? Function(LrcLine line)? translationForLine;
   final bool compact;
+
+  /// THƯ-53 — hiệu ứng lời động cho dòng đang phát. Mặc định plain.
+  final LyricsEffectMode effectMode;
+
+  /// Vị trí phát thật; `null` ⇒ hiệu ứng không bật (chữ thường).
+  final Duration Function()? positionOf;
+
+  /// Ngân sách hạt; `null` ⇒ tự chọn mức nhẹ cho panel compact.
+  final LyricsEffectBudget? effectBudget;
 
   @override
   State<KaraokeTranscriptView> createState() => _KaraokeTranscriptViewState();
@@ -60,6 +74,25 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
 
   bool get _hasCurrent => widget.currentLineIndex >= 0 &&
       widget.currentLineIndex < widget.lines.length;
+
+  /// Ngân sách hạt: panel lời nhỏ (compact) mặc định mức NHẸ — ít hạt hơn cho
+  /// vùng chữ thấp ~140 dp; tab Hiểu/khung lớn dùng mức chuẩn.
+  LyricsEffectBudget get _effectBudget =>
+      widget.effectBudget ?? LyricsEffectBudget.forCompact(widget.compact);
+
+  /// Cửa sổ thời gian của một dòng: [mốc dòng, mốc dòng kế). Dòng cuối dùng
+  /// độ dài dự phòng; mốc trùng/ngược ⇒ `null` ⇒ dòng đó hiện chữ thường.
+  LyricsEffectWindow? _effectWindowFor(int index) {
+    if (index < 0 || index >= widget.lines.length) return null;
+    final line = widget.lines[index];
+    final nextStart = index + 1 < widget.lines.length
+        ? widget.lines[index + 1].timestamp
+        : null;
+    return LyricsEffectWindow.fromLine(
+      start: line.timestamp,
+      nextStart: nextStart,
+    );
+  }
 
   @override
   void initState() {
@@ -269,6 +302,10 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
                     translationRevealed: active && _translationPeek,
                     onTranslationTap: () =>
                         setState(() => _translationPeek = !_translationPeek),
+                    effectMode: widget.effectMode,
+                    effectWindow: _effectWindowFor(index),
+                    positionOf: widget.positionOf,
+                    effectBudget: _effectBudget,
                   ),
                 ),
               ),

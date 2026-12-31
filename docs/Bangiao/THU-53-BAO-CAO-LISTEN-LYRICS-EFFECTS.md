@@ -12,6 +12,10 @@
 
 Nhận theo hộp thư: `python3 tool/hop_thu.py --kiem-thu --tep docs/Bangiao/THU-53-…md` → `OK` ; `python3 tool/hop_thu.py --nhan LISTEN-LYRICS-EFFECTS-001 --nhanh arena/f7d0db2d-in4up` → in hướng dẫn. Đã **thêm một dòng** vào `docs/project/AGENT-SYNC.md` (file chỉ-thêm). **Không** sửa `KANBAN.md` / `MAILBOX.md` / `README*` / `.github/workflows/*` / `pubspec.yaml` — đúng `tool/nam_cham.txt`. Cổng đổi thẻ 📋 → 🔨 khi land.
 
+**PR:** #419 (base `arena/01a0251e-in4up`). **Commit trên nhánh:** `f868113` (nhận việc) · `db11c8e` (khảo sát) · `5cb4e11` (code) · `5a55c59` (test) · head hiện tại.
+
+> **Một chỗ agent con KHÔNG được ghi (đã kiểm bằng máy):** dòng của mình trong `AGENT-SYNC.md` chỉ được **THÊM**, không được **SỬA** — `tool/nam_cham.txt` khai `THEM|docs/project/AGENT-SYNC.md` và `tool/nam_cham_guard.py` coi việc thay một dòng cũ là ĐỎ. Vì vậy dòng `LISTEN-LYRICS-EFFECTS-001` vẫn ghi `🟡 mới nhận — chưa có commit` dù đã có 5 commit: **cập nhật trạng thái dòng đó là việc của cổng/HUB**, không phải của thợ. Mọi bằng chứng nằm ở PR #419 + tài liệu này.
+
 **Không đụng (chống trùng việc):** #409 (karaoke Tipiṭaka chậm/nhảy bố cục + tô câu) — giữ nguyên luồng Tipiṭaka; THƯ-38 (#386 chọn nhiều tệp), THƯ-39 (#392 A–B), THƯ-47 (#405 phụ đề Video) — không chạm.
 
 ---

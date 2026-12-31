@@ -8,6 +8,9 @@ Future<void> pumpOutline(WidgetTester tester) async {
   await tester.pumpWidget(
     const MaterialApp(
       locale: Locale('vi'),
+      // Không khai supportedLocales thì MaterialApp mặc định chỉ hỗ trợ
+      // en_US và localeOf rơi về en_US — uiText dịch sang tiếng Anh.
+      supportedLocales: [Locale('vi'), Locale('en')],
       home: MindMapScreen(title: 'Gốc', body: '- A\n- B'),
     ),
   );

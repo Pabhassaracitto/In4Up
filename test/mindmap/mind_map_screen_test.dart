@@ -1,6 +1,7 @@
 // THƯ-59 — màn Mindmap: menu ⋮ ở chế độ Dàn ý sửa nhãn và xoá nút
 // (widget test). Nhãn qua uiText nên bơm với locale vi.
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/mindmap/mind_map_screen.dart';
 
@@ -11,6 +12,13 @@ Future<void> pumpOutline(WidgetTester tester) async {
       // Không khai supportedLocales thì MaterialApp mặc định chỉ hỗ trợ
       // en_US và localeOf rơi về en_US — uiText dịch sang tiếng Anh.
       supportedLocales: [Locale('vi'), Locale('en')],
+      // Delegate Global* như app thật (main.dart): thiếu chúng thì
+      // không có MaterialLocalizations cho locale vi và AppBar ném.
+      localizationsDelegates: [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: MindMapScreen(title: 'Gốc', body: '- A\n- B'),
     ),
   );

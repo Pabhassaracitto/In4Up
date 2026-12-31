@@ -103,6 +103,10 @@ trong CI (`test/tts/vieneu_state_contract_test.dart`, step
 - Rà **mapping đầy đủ**: 25 preset ↔ ID lưu trữ duy nhất, round-trip tên/ID/
   alias, giữ ID cũ `minh_quan_pro`; giọng người dùng trùng tên preset (vd. tự
   clone «Trúc Ly») **không** nhận metadata preset.
+- Chốt quy tắc gắn metadata vào **một hàm thuần** `vieneuCatalogMetadataFor()`
+  (giọng đóng sẵn + ID có trong catalog + tên hiển thị không mâu thuẫn tên
+  canonical) để engine không thể gắn nhãn sai cho giọng người dùng tự đặt tên;
+  test khoá cả 8 nhánh + pin engine phải dùng hàm này.
 - Namespace so với asset Turbo: Mỹ Duyên/Đức Trí khác miền, alias Turbo không áp cho
   Nano, alias Nano không rò sang Turbo, ID không trùng, `assetPath` Nano = null
   ⇒ không sinh giọng ảo.

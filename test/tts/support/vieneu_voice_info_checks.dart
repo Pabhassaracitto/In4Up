@@ -580,6 +580,82 @@ void registerVieneuVoiceInfoChecks() {
       expect(turbo.droppedAliases, isEmpty);
     });
 
+    test('guard metadata: chỉ giọng đóng sẵn + tên khớp canonical', () {
+      // Hàm thuần engine dùng để quyết định gắn metadata (không cần plugin).
+      // 1) Giọng đóng sẵn, ID + tên khớp ⇒ có metadata.
+      final trucLy = vieneuCatalogMetadataFor(
+        catalog: turbo,
+        voiceId: 'preset_Trúc Ly',
+        origin: 'preset',
+        storedName: 'Trúc Ly',
+      );
+      expect(trucLy!.name, 'Trúc Ly');
+      expect(trucLy.region, VieneuVoiceRegion.north);
+      // 2) Giọng CLONE dù ID/tên trùng hệt ⇒ KHÔNG metadata.
+      expect(
+        vieneuCatalogMetadataFor(
+          catalog: turbo,
+          voiceId: 'preset_Trúc Ly',
+          origin: 'cloned',
+          storedName: 'Trúc Ly',
+        ),
+        isNull,
+      );
+      // 3) Người dùng đổi tên trong thư mục trùng ID preset ⇒ KHÔNG metadata
+      //    (nhãn của preset sẽ là thông tin sai cho giọng đó).
+      expect(
+        vieneuCatalogMetadataFor(
+          catalog: turbo,
+          voiceId: 'preset_Trúc Ly',
+          origin: 'preset',
+          storedName: 'Giọng của tôi',
+        ),
+        isNull,
+      );
+      // 4) ID không có trong catalog ⇒ không bịa.
+      expect(
+        vieneuCatalogMetadataFor(
+          catalog: turbo,
+          voiceId: 'preset_Không Tồn Tại',
+          origin: 'preset',
+          storedName: 'Không Tồn Tại',
+        ),
+        isNull,
+      );
+      // 5) Catalog hỏng/rỗng ⇒ null, không ném.
+      expect(
+        vieneuCatalogMetadataFor(
+          catalog: null,
+          voiceId: 'minh_quan_pro',
+          origin: 'preset',
+          storedName: 'Hải Đăng',
+        ),
+        isNull,
+      );
+      // 6) Giọng mặc định giữ ID cũ, tên canonical «Hải Đăng».
+      final haiDang = vieneuCatalogMetadataFor(
+        catalog: turbo,
+        voiceId: 'minh_quan_pro',
+        origin: 'preset',
+        storedName: 'Hải Đăng',
+      );
+      expect(haiDang!.isDefault, isTrue);
+      // 7) Không có tên để đối chiếu ⇒ vẫn nhận theo ID (nguồn duy nhất).
+      expect(
+        vieneuCatalogMetadataFor(
+          catalog: turbo,
+          voiceId: 'minh_quan_pro',
+          origin: 'preset',
+        )!.name,
+        'Hải Đăng',
+      );
+      // 8) Engine PHẢI dùng đúng hàm này — pin chống tái phát.
+      final engine =
+          File('lib/features/tts/engines/vieneu_tts_engine.dart').readAsStringSync();
+      expect(engine, contains('vieneuCatalogMetadataFor('));
+      expect(engine, isNot(contains("origin == 'preset' ? catalog?.byStorageId")));
+    });
+
     test('giọng NGƯỜI DÙNG trùng tên preset không lấy metadata preset', () {
       // Ca thật: người dùng import/clone một giọng tự đặt tên «Trúc Ly».
       // Catalog có giọng cùng tên, nhưng engine chỉ gắn metadata cho giọng

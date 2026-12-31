@@ -510,6 +510,31 @@ class VieneuVoiceCatalog {
   }
 }
 
+/// Metadata của catalog cho MỘT giọng đã lưu trên máy (nguồn duy nhất cho UI).
+///
+/// Chỉ trả về khi CẢ BA điều kiện đều đúng:
+///   1. giọng đó là giọng ĐÓNG SẴN (`origin == 'preset'`) — dữ liệu giọng người
+///      dùng import/clone là của người dùng, không tự phân loại;
+///   2. catalog có đúng ID lưu trữ đó;
+///   3. tên hiển thị đi kèm không mâu thuẫn với tên canonical (khi có tên).
+///
+/// Điều kiện (3) chặn ca người dùng tự đặt thư mục trùng ID preset nhưng đổi
+/// tên: gán nhãn giới tính/miền/phong cách của preset lúc đó là thông tin SAI.
+VieneuVoiceInfo? vieneuCatalogMetadataFor({
+  required VieneuVoiceCatalog? catalog,
+  required String voiceId,
+  required String origin,
+  String? storedName,
+}) {
+  if (catalog == null || origin != 'preset') return null;
+  final info = catalog.byStorageId(voiceId);
+  if (info == null) return null;
+  final name = storedName?.trim() ?? '';
+  if (name.isEmpty) return info;
+  if (_fold(name) != _fold(info.name)) return null;
+  return info;
+}
+
 /// Hai catalog PHẢI không dùng chung ID lưu trữ (nếu chung, giọng của profile
 /// này sẽ ghi đè thư mục giọng của profile kia). Trả về danh sách ID trùng để
 /// test/báo cáo; rỗng = an toàn.

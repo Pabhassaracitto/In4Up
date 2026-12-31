@@ -470,6 +470,7 @@ class VieneuTtsEngine implements TtsEngine {
       // `_materializeSample`), nên phải hiện ra để người dùng chọn được.
       final resolved = await resolveVieneuVoiceFiles(entity);
       if (!resolved.isVoice) continue;
+      final displayName = vieneuVoiceDisplayName(voiceId, names: names);
       if (resolved.resolvedByContent) {
         debugPrint('ℹ️ VieNeu: giọng "$voiceId" nhận theo nội dung '
             '(ref=${resolved.refCodesPath == null ? '-' : p.basename(resolved.refCodesPath!)}, '
@@ -477,16 +478,22 @@ class VieneuTtsEngine implements TtsEngine {
       }
       index[voiceId] = _VoiceFiles(
         id: voiceId,
-        name: vieneuVoiceDisplayName(voiceId, names: names),
+        name: displayName,
         origin: origin,
         refCodesPath: resolved.refCodesPath ?? '',
         speakerEmbeddingPath: resolved.speakerEmbeddingPath,
         samplePath: resolved.samplePath,
-        // THƯ-45: chỉ giọng ĐÓNG SẴN mới nhận metadata của gói giọng. Giọng
-        // người dùng import/clone trùng tên presets (hiếm nhưng có thể) KHÔNG
-        // được gán giới tính/miền/phong cách của presets — dữ liệu người dùng
-        // là của người dùng, không tự phân loại.
-        metadata: origin == 'preset' ? catalog?.byStorageId(voiceId) : null,
+        // THƯ-45: chỉ giọng ĐÓNG SẴN mới nhận metadata của gói giọng, và chỉ
+        // khi tên hiển thị không mâu thuẫn với tên canonical. Giọng người dùng
+        // import/clone trùng tên/trùng thư mục presets KHÔNG được gán giới
+        // tính/miền/phong cách của presets — dữ liệu người dùng là của người
+        // dùng, tự phân loại sai còn tệ hơn «chưa có thông tin».
+        metadata: vieneuCatalogMetadataFor(
+          catalog: catalog,
+          voiceId: voiceId,
+          origin: origin,
+          storedName: displayName,
+        ),
       );
     }
   }

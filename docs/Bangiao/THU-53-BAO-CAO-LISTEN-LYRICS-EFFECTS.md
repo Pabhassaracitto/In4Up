@@ -118,7 +118,24 @@ KaraokeSettingsSheet                           ← 3 chip + ghi chú giảm chuy
 | `python3 tool/generate_priority_native_pack.py` + `--check` | `4960 entry × 8 locale` khớp file sinh |
 | `python3 scripts/check_commit_ready.py` | xem log ở PR (lint kính + số liệu README + pack i18n) |
 
-**CHƯA chạy (không có Flutter/Dart SDK — `flutter: command not found`):** `flutter analyze`, `flutter test` cho **cả** bộ test cũ (karaoke_*) và 3 test mới. Đây là **giới hạn môi trường**, không phải kết quả xanh.
+**CI GitHub Actions — kết quả THẬT trên head `5a55c59`** (sandbox không có SDK nên CI là oracle biên dịch):
+
+| Workflow | Run | Job/bước then chốt | Kết quả |
+|---|---|---|---|
+| App Analyze + Locale Test (wide oracle) | **53017491028** | `Analyze full app (chỉ ERROR là fatal)` | ✅ success (0 lỗi biên dịch — gồm cả 3 tệp test mới vì `flutter analyze` quét cả `test/`) |
+| 〃 | 53017491028 | `Rule 5 test — chrome UI không tiếng Việt (locale ≠ vi)` | ✅ success (5 chuỗi mới không rò tiếng Việt) |
+| Listen queue regression tests | **53017490852** | matrix `karaoke_view_test`, `karaoke_timing_test`, `karaoke_tabs_integration_test`, `read_listen_understand_owner_requests_test`… | ✅ success (6m17s) — không hồi quy karaoke/cuộn/2 trục phụ đề |
+| Design guard | **53017490855** | design_lint + bảng tab + preview + **README stats trên bản tạm** | ✅ success |
+| Read translation regression tests | **53017490912** | — | ✅ success |
+| Deploy Flutter web | **53017490955** | build web | ✅ success (biên dịch cả bản web) |
+
+**CHƯA chạy: 3 test MỚI.** `.github/workflows/*` là file nam châm (agent con không sửa) và matrix của `listen_queue_tests.yml` liệt kê từng tệp, **không tự nhặt tệp mới** ⇒ 3 tệp dưới đây mới chỉ được **biên dịch** (analyze xanh), **chưa được THI HÀNH**:
+
+- `test/listen_lyrics_effect_timing_test.dart`
+- `test/listen_lyrics_effect_sampler_test.dart`
+- `test/listen_lyrics_effect_overlay_test.dart`
+
+Muốn có kết quả thật thì HUB thêm 3 dòng vào matrix (xem §8.1). Cho tới lúc đó, mọi câu về "test xanh" của thư này chỉ đúng ở mức **biên dịch + các bộ test cũ liên quan**, KHÔNG phải "3 test mới đã đạt".
 
 **Nợ kỹ thuật có sẵn, KHÔNG do nhánh này:** `python3 tool/generate_legacy_ui_fallbacks.py` **đỏ trên cây sạch** (`1081 reviewed overrides… vượt sàn 1068`). Đã kiểm bằng `git stash`: lỗi y hệt trước khi sửa. Không sửa (file `tool/*.py` là nam châm) — cần HUB/owner dọn. Nhánh này **không cần** file sinh đó vì chuỗi mới đã nằm trong `tool/priority_native_pack.json` (8 locale) và `AppUITranslations` fallback `en` từ chính pack.
 
@@ -139,3 +156,5 @@ KaraokeSettingsSheet                           ← 3 chip + ghi chú giảm chuy
 **Sửa (tối thiểu, không đổi hành vi mặc định):** `lib/providers/karaoke_settings_provider.dart` (+ `lyricsEffect`, khoá `karaoke_lyrics_effect`) · `lib/widgets/karaoke_settings_sheet.dart` (+ 3 chip) · `lib/widgets/karaoke_lyrics_line.dart` (+ 4 tham số, chỉ bọc khi `isActive && animated && có mốc`) · `lib/widgets/karaoke_transcript_view.dart` (+ 3 tham số, tính cửa sổ dòng) · 2 screen (truyền `effectMode` + `positionOf`) · `lib/screens/understand_mode/understand_provider.dart` (+ getter `position`) · `tool/priority_native_pack.json` + `lib/core/language/generated_priority_native_pack.dart` (5 chuỗi × 8 locale) · `docs/project/AGENT-SYNC.md` (1 dòng).
 
 **Không đổi:** `pubspec.yaml`, `README*`, `KANBAN.md`, `MAILBOX.md`, workflow, `lib/ffi/**`, luồng Tipiṭaka, `LrcLine`/parser LRC.
+
+**Số liệu README cần HUB ghi khi land** (agent con không sửa README — nam châm; CI `Design guard` đã xanh vì nó đo trên bản tạm): `1181` Dart files · `491,256` dòng · `641` file `*_test.dart`.

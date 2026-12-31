@@ -35,3 +35,20 @@ Căn cứ: https://github.com/Pabhassaracitto/In4Up/pull/402#issuecomment-808733
 2. Khi có tệp: xác nhận revision, so sánh `constants.json` với `constants.npz`, và chạy spike Python `onnxruntime` trên Linux (PyPI có thể truy cập) để xác minh graph 16 bước trước khi làm Android.
 3. Chờ CI đúng SHA cho parser; không gộp vào sản phẩm.
 4. Giữ Turbo làm mặc định. Không đổi `kVieneuDefaultVoiceId`.
+
+## 5. Cập nhật 2026-12-31 — phản hồi HUB 2026-12-30 (SHA `2459365`)
+
+Nguồn: comment HUB 2026-12-30T20:08:43Z trên PR #402. HUB xác nhận fixture/parser tách namespace có giá trị; **chưa nghiệm thu WP1**, chưa nối runtime, Turbo vẫn mặc định.
+
+**CI tại `2459365`** (workflow `App Analyze + Locale Test (wide oracle)`, run `52113935658`): thất bại.
+- Nguyên nhân đã truy được: bước `Bản sao agent-kit khớp bản thật` đỏ vì `tool/test_ma_viec_guard.py` khác `tool/agent-kit/test_ma_viec_guard.py`.
+- Lệch này **đã có sẵn ở commit nền `8c60917`**, không do nhánh này gây ra. Mọi nhánh dựa trên nền này sẽ đỏ ở bước đó. Đây là file thuộc cổng; agent không tự sửa. Cách sửa do HUB quyết định.
+- Các bước test Nano chạy sau bước đỏ này, nên chưa có bằng chứng test Nano đã chạy hay đã qua.
+
+**Test cần nối vào lane thực** (HUB xử cổng): `test/tts/vieneu_nano_catalog_test.dart`, phụ thuộc `packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart`.
+
+**Không chạy được trong sandbox:**
+- Flutter/Dart SDK: không có trên PyPI, npm hay host được phép (đã kiểm 2026-12-31).
+- Tải graph: `huggingface.co` và `objects.githubusercontent.com` không kết nối được (đã kiểm 2026-12-31). Không có spike ONNX 16/8 bước, revision/checksum thật, RTF hay Android.
+
+**Kết luận:** WP1 chưa đủ điều kiện nghiệm thu trong đợt beta này nếu chỉ dựa vào nhánh này. Cần: (1) HUB xử lý lệch agent-kit trên nền để cổng không còn đỏ; (2) Owner cung cấp tệp graph Nano hoặc mở đường mạng tới HF/objects; (3) máy/CI có Flutter để chạy test parser và đo Android.

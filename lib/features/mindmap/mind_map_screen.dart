@@ -337,25 +337,14 @@ class _MindMapScreenState extends State<MindMapScreen> {
                       fontFamily: 'monospace',
                     ),
                   ),
-                PopupMenuButton<String>(
+                // Nút ⋮ mở cùng sheet hành động như giữ-lâu ở Sơ đồ.
+                // (PopupMenuButton trong Row này đo chiều rộng bất
+                // thường ở một số bản Flutter gây tràn layout.)
+                IconButton(
                   tooltip: context.uiText('Thao tác với nút'),
                   icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (action) => _runNodeAction(node, action),
-                  itemBuilder: (menuContext) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Text(menuContext.uiText('Sửa nhãn')),
-                    ),
-                    PopupMenuItem(
-                      value: 'add',
-                      child: Text(menuContext.uiText('Thêm nút con')),
-                    ),
-                    if (!isRoot)
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(menuContext.uiText('Xoá nút')),
-                      ),
-                  ],
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _showNodeActions(node),
                 ),
               ],
             ),

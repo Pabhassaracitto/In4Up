@@ -55,6 +55,7 @@ class DictionaryBubbleService : Service() {
         private const val STOP = "com.in4up.dictionary.bubble.STOP"
         private const val CHANNEL = "in4up_dictionary_bubble"
         private const val ID = 0x5D31
+        private const val LOOKUP_TIMEOUT_MS = 15_000L
         private const val PREFS = "in4up_dictionary_bubble"
         private const val KEY_POS_X = "pos_x"
         private const val KEY_POS_Y = "pos_y"
@@ -70,9 +71,14 @@ class DictionaryBubbleService : Service() {
     private var engine: FlutterEngine? = null
     private var worker: MethodChannel? = null
     private var ready = false
-    // The timeout hides stale UI, but does not cancel SQLite I/O. Do not queue
-    // additional work while an earlier request is still outstanding.
-    private var lookupInFlight = false
+    // Finite-recovery request state (see DictBubbleLookupGuard): the timeout
+    // does not merely hide stale UI — a worker that never calls back is
+    // destroyed and recreated, and late callbacks from it are ignored. Do not
+    // queue additional work while an earlier request is still outstanding.
+    private val lookupGuard = DictBubbleLookupGuard()
+    private val lookupInFlight: Boolean
+        get() = lookupGuard.inFlight
+    private var destroyed = false
     private var bubble: TextView? = null
     private var panel: View? = null
     private var input: EditText? = null
@@ -352,7 +358,30 @@ class DictionaryBubbleService : Service() {
         bubble = label
     }
 
+    /**
+     * Recreates the lookup worker after a timeout. The old engine is destroyed
+     * first (killing its isolate, including any SQLite work stuck inside), so
+     * workers never accumulate; the guard's generation bump makes every late
+     * callback from the old engine stale. If recreation itself fails there is
+     * no honest "ready" state to return to, so the service stops and the user
+     * can re-enable the bubble cleanly (position is persisted).
+     */
+    private fun restartWorker() {
+        if (destroyed) return
+        try { worker?.setMethodCallHandler(null) } catch (_: Exception) {}
+        worker = null
+        ready = false
+        try { engine?.destroy() } catch (_: Exception) {}
+        engine = null
+        try {
+            createWorker()
+        } catch (_: Exception) {
+            stopSelf()
+        }
+    }
+
     private fun createWorker() {
+        if (destroyed || engine != null) return
         val loader = FlutterInjector.instance().flutterLoader()
         loader.startInitialization(applicationContext)
         loader.ensureInitializationComplete(applicationContext, null)
@@ -534,16 +563,27 @@ class DictionaryBubbleService : Service() {
         if (!ready || worker == null || lookupInFlight) {
             resultPrefix = listOf(text(R.string.dict_bubble_wait)); renderResult(); return
         }
-        lookupInFlight = true
+        val requestId = lookupGuard.begin()
+        if (requestId == 0) {
+            resultPrefix = listOf(text(R.string.dict_bubble_wait)); renderResult(); return
+        }
+        val workerGeneration = lookupGuard.currentWorkerGeneration
         resultView.text = text(R.string.dict_bubble_loading)
         handler.postDelayed({
-            if (seq == generation && panel != null) {
-                generation++; output?.text = text(R.string.dict_bubble_retry)
+            // Only the still-pending request can time out, exactly once. A
+            // worker that never answered is destroyed and recreated so its
+            // stuck SQLite work cannot block later lookups forever; the
+            // generation bump makes its late callback (if any) stale.
+            if (lookupGuard.timeout(requestId, workerGeneration)) {
+                restartWorker()
+                if (seq == generation && panel != null) {
+                    generation++; output?.text = text(R.string.dict_bubble_retry)
+                }
             }
-        }, 15000)
+        }, LOOKUP_TIMEOUT_MS)
         worker?.invokeMethod("lookup", trimmed, object : MethodChannel.Result {
             override fun success(value: Any?) {
-                lookupInFlight = false
+                if (!lookupGuard.complete(requestId, workerGeneration)) return
                 if (seq != generation || panel == null) return
                 val map = value as? Map<*, *> ?: run {
                     resultPrefix = listOf(text(R.string.dict_bubble_retry)); renderResult(); return
@@ -570,7 +610,7 @@ class DictionaryBubbleService : Service() {
                 generation++ // prevent timeout changing a completed result
             }
             override fun error(code: String, message: String?, details: Any?) {
-                lookupInFlight = false
+                if (!lookupGuard.complete(requestId, workerGeneration)) return
                 if (seq == generation && panel != null) { generation++; resultView.text = text(R.string.dict_bubble_retry) }
             }
             override fun notImplemented() { error("unavailable", null, null) }
@@ -603,6 +643,8 @@ class DictionaryBubbleService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
+        lookupGuard.reset()
         isRunning = false; ready = false; handler.removeCallbacksAndMessages(null)
         try { displayManager.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
         // Persist the resting position for the next explicit opt-in.

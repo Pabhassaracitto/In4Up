@@ -50,6 +50,11 @@ void main() {
     expect(service, contains('panelTargetSize()'));
     expect(service, contains('renderResult()'));
     expect(service, contains('parseEntries'));
+    // Finite recovery (phản hồi Hub): timeout phải qua guard + restart worker,
+    // không chỉ ẩn UI — callback cũ bị bỏ qua bằng id/generation.
+    expect(service, contains('DictBubbleLookupGuard'));
+    expect(service, contains('lookupGuard.timeout'));
+    expect(service, contains('restartWorker()'));
     expect(service, contains('R.string.dict_bubble_show_more'));
     expect(service, contains('R.string.dict_bubble_show_less'));
     expect(lookup, contains('DictBubbleEntry.fromEntry'));

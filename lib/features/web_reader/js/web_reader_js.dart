@@ -44,8 +44,8 @@ class WebReaderJS {
     } catch (e) { return /[\\w']+|[^\\w\\s]+|\\s+/g; }
   })();
   const WORD_ONLY_RE = (() => {
-    try { return new RegExp("^[\\\\p{L}\\\\p{M}\\\\p{N}_']+$", "u"); }
-    catch (e) { return /^[\\w']+$/; }
+    try { return new RegExp("^[\\\\p{L}\\\\p{M}\\\\p{N}_']+\$", "u"); }
+    catch (e) { return /^[\\w']+\$/; }
   })();
 
   // ── Cleanup script (xóa highlight cũ) ─────────────────

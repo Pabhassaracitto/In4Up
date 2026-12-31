@@ -1003,16 +1003,25 @@ class _PrioritySelector extends StatelessWidget {
                           color: isSelected ? color : AppColors.textMuted,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          context.uiText(p.label),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isSelected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                        // I4U-SWITCH-TONE-001 (vòng 3): `Wrap` cấp cho con
+                        // đúng bề ngang còn lại, nên nhãn KHÔNG bọc co giãn
+                        // sẽ tràn. Đo được trên màn 320 px: tràn 21 px ở cỡ
+                        // chữ thường, 165 px ở 1.3× và 309 px ở 2×.
+                        // `Flexible` (không đặt maxLines) cho nhãn xuống
+                        // dòng trong chip — giữ đủ chữ, hơn là cắt bằng
+                        // dấu ba chấm ở chế độ chữ lớn.
+                        Flexible(
+                          child: Text(
+                            context.uiText(p.label),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isSelected
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -1168,22 +1177,32 @@ class _EngineOrderSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        context.uiText(engine.isOnline ? 'Online' : 'Offline'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: engine.isOnline
-                              ? const Color(0xFF90CAF9)
-                              : AppColors.success,
+                    // I4U-SWITCH-TONE-001 (vòng 3): huy hiệu Online/Offline
+                    // trước đây cứng bề ngang. Tên engine co được, nhưng
+                    // huy hiệu thì không ⇒ ở chữ lớn trên màn 320 px hàng
+                    // tiêu đề tràn 10 px. Cho nó co theo, cắt ba chấm nếu
+                    // hết chỗ — mất vài ký tự còn hơn vạch vàng-đen.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          context
+                              .uiText(engine.isOnline ? 'Online' : 'Offline'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: engine.isOnline
+                                ? const Color(0xFF90CAF9)
+                                : AppColors.success,
+                          ),
                         ),
                       ),
                     ),

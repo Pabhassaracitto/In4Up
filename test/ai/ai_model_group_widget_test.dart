@@ -87,12 +87,25 @@ Future<void> _moHopThoai(
   ));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 150));
-  // Khối model nằm dưới trong danh sách cuộn của hộp thoại.
+
+  // Hộp thoại là `DraggableScrollableSheet` > `ListView`: danh sách dựng
+  // LƯỜI, phần tử ngoài khung nhìn CHƯA TỒN TẠI trong cây. Vòng CI trước
+  // đỏ đúng vì chuyện này — `find.byType(ModelPickerField)` trả 0, không
+  // phải vì nhóm hỏng. Phải cuộn cho tới khi khối model được dựng.
   final moc = find.byKey(const Key('ai-model-group-llm'));
-  if (moc.evaluate().isNotEmpty) {
-    await tester.ensureVisible(moc);
-    await tester.pump();
+  if (moc.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      moc,
+      240,
+      // `.first` = `ListView` của hộp thoại: nó là TỔ TIÊN nên đứng trước
+      // trong thứ tự duyệt, còn mỗi `TextField` của biểu mẫu cũng tạo một
+      // `Scrollable` riêng — `.last` sẽ bắt nhầm vào ô nhập.
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 80,
+    );
   }
+  await tester.ensureVisible(moc);
+  await tester.pump();
 }
 
 /// Mọi chuỗi hiển thị trong nhánh con của [khoa]. Dự án dùng lớp `Text` đệm

@@ -477,7 +477,16 @@ jobs:
           tail -n 60 switch_tone_test.log
           if [ "$code" -ne 0 ]; then
             python3 scripts/ci/emit_failure_annotation.py \
-              switch_tone_test.log "I4U-SWITCH-TONE-001 tests" 6
+              switch_tone_test.log "I4U-SWITCH-TONE-001 tests" 12
+            # Annotation RIÊNG, ngắn: chỉ widget gây tràn kèm file:dòng.
+            # Khối này hay bị ngân sách annotation cắt mất, mà nó đúng là
+            # thứ duy nhất chỉ được đích danh chỗ phải sửa.
+            grep -A 3 "error-causing widget was" switch_tone_test.log \
+              | grep -o "[a-z_/]*\.dart:[0-9]*:[0-9]*" | sort -u \
+              | head -20 > /tmp/culprits.txt || true
+            if [ -s /tmp/culprits.txt ]; then
+              echo "::error title=I4U-SWITCH-TONE-001 widget gây tràn::$(paste -sd '%0A' /tmp/culprits.txt)"
+            fi
           fi
           exit $code
 

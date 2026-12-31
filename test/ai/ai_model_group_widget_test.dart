@@ -111,6 +111,13 @@ Future<void> _moHopThoai(
 /// Mọi chuỗi hiển thị trong nhánh con của [khoa]. Dự án dùng lớp `Text` đệm
 /// của `localized_material` nên `find.text` không bắt được; đọc qua
 /// `RichText` là cách duy nhất chắc chắn.
+/// Loại luôn glyph của `Icon`: `Icon` cũng dựng `RichText`, nội dung là một
+/// ký tự trong vùng dùng riêng (U+E000–U+F8FF) — vòng CI trước test `locale
+/// en` đỏ oan vì tưởng đó là một nhãn rỗng.
+bool _laChuThat(String t) =>
+    t.trim().isNotEmpty &&
+    !t.runes.any((c) => c >= 0xE000 && c <= 0xF8FF);
+
 List<String> _chuTrong(WidgetTester tester, String khoa) {
   return tester
       .widgetList<RichText>(find.descendant(
@@ -118,6 +125,7 @@ List<String> _chuTrong(WidgetTester tester, String khoa) {
         matching: find.byType(RichText),
       ))
       .map((w) => w.text.toPlainText())
+      .where(_laChuThat)
       .toList();
 }
 

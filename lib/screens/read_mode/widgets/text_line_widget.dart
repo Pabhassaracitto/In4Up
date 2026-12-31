@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../features/grammar/models/grammar_category.dart';
+import '../../../features/iconize/widgets/iconize_sentence_scope.dart';
 import '../../../features/grammar/models/grammar_highlight_settings.dart';
 import '../../../features/grammar/models/grammar_palette.dart';
 import '../../../features/grammar/services/grammar_style_mapper.dart';
@@ -590,27 +591,41 @@ class TextLineWidget extends StatelessWidget {
     // lần = đọc từ + pop tra nhanh, chạm đúp = đọc + dịch cả dòng, giữ + kéo
     // = chọn nhiều từ (READ-SELECT-002). Màu chữ/POS/CEFR vẫn do
     // `_wordStyle` quyết định nên nhìn không đổi.
-    return WordTapPlainText(
-      key: ValueKey<String>('read-wordtap-line-$index'),
-      content: data.content,
-      words: data.analyzedWords,
-      wordIpa: wordIpa,
-      readingPalette: palette,
-      readingSurface: lineSurface,
-      lineIndex: index,
-      fontSize: _fontSizeOf(data),
-      fontFamily: data.fontFamily,
-      lineHeight: data.lineHeight,
-      textColor: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
-      textAlign: data.textAlign,
-      wordStyle: (wordIndex, selected) => _wordStyle(
-        data,
-        grammarSettings,
-        grammarPalette,
-        palette,
-        lineSurface,
-        wordIndex,
-        selected,
+    // READ-ICONIZE-002: dòng gốc Tab Đọc đi qua IconizeSentenceScope — toggle
+    // "Icon hóa" tắt / engine chưa sẵn sàng thì result = null, WordTapPlainText
+    // vẽ y như cũ (không đổi hành vi chạm/chọn/karaoke). declaredLang lấy từ
+    // nguồn dịch hiệu dụng — cùng nguồn PDF panel dùng (TranslationService
+    // sourceLang qua TextProvider).
+    return IconizeSentenceScope(
+      text: data.content,
+      declaredLang: context
+          .read<TextProvider>()
+          .translationSourceLanguage
+          .translationCode,
+      builder: (context, iconizeResult, iconizeBundle) => WordTapPlainText(
+        key: ValueKey<String>('read-wordtap-line-$index'),
+        content: data.content,
+        words: data.analyzedWords,
+        wordIpa: wordIpa,
+        readingPalette: palette,
+        readingSurface: lineSurface,
+        lineIndex: index,
+        fontSize: _fontSizeOf(data),
+        fontFamily: data.fontFamily,
+        lineHeight: data.lineHeight,
+        textColor: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
+        textAlign: data.textAlign,
+        iconizeResult: iconizeResult,
+        iconizeBundle: iconizeBundle,
+        wordStyle: (wordIndex, selected) => _wordStyle(
+          data,
+          grammarSettings,
+          grammarPalette,
+          palette,
+          lineSurface,
+          wordIndex,
+          selected,
+        ),
       ),
     );
   }

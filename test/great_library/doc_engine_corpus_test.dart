@@ -289,7 +289,11 @@ void main() {
       });
 
       test('file mã hoá RC4: cùng từ chối, cùng mở đúng mật khẩu', () async {
-        const path = 'test/great_library/fixtures/corpus_encrypted.pdf';
+        // Engine đòi đường dẫn TUYỆT ĐỐI (S4 đo được: open() từ chối
+        // đường tương đối) — pdfrx thì nhận cả hai.
+        final path =
+            '${Directory.current.path}/test/great_library/fixtures/'
+            'corpus_encrypted.pdf';
         await expectLater(PdfDocument.openFile(path), throwsA(anything));
         final pdoc = await PdfDocument.openFile(
           path,

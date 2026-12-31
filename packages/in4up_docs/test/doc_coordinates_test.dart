@@ -50,8 +50,12 @@ void main() {
       expectStored(convert(690, 70, 712, 170, w: 792, h: 612, rotation: 90));
     });
 
-    test('xoay 180: cả hai trục lật', () {
-      expectStored(convert(442, 80, 542, 102, w: 612, h: 792, rotation: 180));
+    test('xoay 180: engine chỉ lật trục x (đo bằng corpus S4)', () {
+      // Rect thô của engine cho trang xoay 180 nằm ở dy 690..712 (KHÔNG lật
+      // y như hình học quay thông thường) — xem doc_coordinates.dart.
+      expectStored(
+        convert(442, 690, 542, 712, w: 612, h: 792, rotation: 180),
+      );
     });
 
     test('xoay 270: trang ngang, chữ dọc ngược', () {

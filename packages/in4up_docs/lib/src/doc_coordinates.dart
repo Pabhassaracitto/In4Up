@@ -61,7 +61,11 @@ int snapDocRotation(int degrees) {
 ) =>
     switch (rotation) {
       90 => (dy, dx),
-      180 => (displayWidth - dx, displayHeight - dy),
+      // S4 đo được: với trang xoay 180, text-space của engine chỉ lật trục
+      // x, trục y GIỮ NGUYÊN (rect thô dy≈696..718 cho chữ ở uy≈700..716 —
+      // hiển thị đúng phải dy≈76..92). Khác trực giác quay 180° nên khóa
+      // bằng corpus; các hướng 0/90/270 khớp hình học quay thông thường.
+      180 => (displayWidth - dx, dy),
       270 => (displayHeight - dy, displayWidth - dx),
       _ => (dx, displayHeight - dy),
     };

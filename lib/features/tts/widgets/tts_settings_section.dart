@@ -178,7 +178,11 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
-                activeColor: widget.primaryColor,
+                // I4U-SWITCH-TONE-001: KHÔNG đặt activeColor ở đây.
+                // `activeColor` đổi màu THUMB, còn track vẫn lấy jade từ
+                // `SwitchThemeData`. Đặt activeColor = jade ⇒ thumb jade trên
+                // track jade = tương phản 1.00:1, thumb biến mất. Bỏ đi để
+                // theme áp dụng thumb `glassDeep` (#06121E trên jade = 10.53:1).
                 value: !_ttsService.cleanSpeechText,
                 onChanged: (verbatim) =>
                     _ttsService.setCleanSpeechText(!verbatim),
@@ -1911,7 +1915,8 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
-          activeColor: const Color(0xFF64B5F6),
+          // I4U-SWITCH-TONE-001: bỏ `Color(0xFF64B5F6)` — xanh dương lạc khỏi
+          // bảng màu, lại nằm trên track jade (1.24:1). Theme lo màu.
           value: _pinAll,
           onChanged: (v) => _togglePin(v),
           title: Text(

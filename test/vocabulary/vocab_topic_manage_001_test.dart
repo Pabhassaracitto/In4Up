@@ -1,0 +1,749 @@
+// VOCAB-TOPIC-MANAGE-001 (THƯ-54) — xoá và gộp chủ đề Wordlist an toàn.
+//
+// Bằng chứng qua ba tầng, dữ liệu giả độc lập (Hive tmp, không đụng
+// Dropbox/user data):
+//  1. Service thuần `planTopicChange` — so khớp chính xác từng ký tự, giữ
+//     thứ tự nhãn, không đụng nghĩa/ảnh/ngữ cảnh/SRS.
+//  2. Provider + Hive thật — ghi qua journal `vocab_topic_ops_v1`:
+//     pending → applied, undo bền vững, phục hồi fail-closed khi restart
+//     gặp `pending`/`failed`, tuần tự hoá thao tác đồng thời, stale khi
+//     dữ liệu phân nhánh khỏi before.
+//  3. Widget `showTopicManageSheet` — danh sách + số từ → chọn thao tác →
+//     xem trước → xác nhận; Hủy ở mọi bước không ghi gì.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/models/review_topic_scope.dart';
+import 'package:in4up/models/word_entry.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/screens/tools/word_list/topic_manage_sheet.dart';
+import 'package:in4up/services/vocabulary/vocab_topic_manager.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+WordEntry _word(
+  String id,
+  List<String> topics, {
+  String? text,
+  String language = 'en',
+}) =>
+    WordEntry(
+      id: id,
+      word: text ?? 'word-$id',
+      meaning: 'meaning-$id',
+      language: language,
+      topics: topics,
+      understandData:
+          SkillReviewData(nextReview: DateTime(2027, 1, 1)),
+      listenData: SkillReviewData(nextReview: DateTime(2027, 2, 1)),
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('VOCAB-TOPIC-MANAGE-001: service thuần (không Hive)', () {
+    test('xoá nhãn khỏi từ đơn chủ đề và đa chủ đề, giữ thứ tự', () {
+      final words = [
+        _word('a', ['Food']),
+        _word('b', ['Food', 'Travel']),
+        _word('c', ['Travel']),
+        _word('d', []),
+      ];
+      final plan = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+      );
+      expect(plan.kind, TopicOperationKind.delete);
+      expect(plan.source, 'Food');
+      expect(plan.target, isNull);
+      expect(plan.targetIsNew, isFalse);
+      expect(plan.affectedWordCount, 2);
+      expect(plan.changes.map((c) => c.wordId), ['a', 'b']);
+      expect(plan.changes[0].before, ['Food']);
+      expect(plan.changes[0].after, isEmpty);
+      expect(plan.changes[1].before, ['Food', 'Travel']);
+      expect(plan.changes[1].after, ['Travel']);
+      // Dữ liệu gốc KHÔNG bị đụng: plan chỉ đọc.
+      expect(words[0].topics, ['Food']);
+      expect(words[1].topics, ['Food', 'Travel']);
+      expect(words[0].word, 'word-a');
+      // Nghĩa/ảnh/ngữ cảnh/SRS không nằm trong diff.
+      expect(words[0].meaning, 'meaning-a');
+      expect(words[0].understandData!.nextReview, DateTime(2027, 1, 1));
+    });
+
+    test('gộp sang đích mới: thay tại vị trí nguồn, đích vào customTopics',
+        () {
+      final words = [
+        _word('a', ['Fruit']),
+        _word('b', ['Travel', 'Fruit']),
+        _word('c', ['Fruit', 'Food']),
+      ];
+      final plan = planTopicChange(
+        words: words,
+        customTopics: {'Fruit'},
+        kind: TopicOperationKind.merge,
+        source: 'Fruit',
+        target: 'Trái cây',
+      );
+      expect(plan.targetIsNew, isTrue);
+      expect(plan.impact.customTopicsAfter, {'Trái cây'});
+      expect(plan.changes[0].after, ['Trái cây']);
+      // Nhãn đích đứng TẠI VỊ TRÍ của nhãn nguồn, không đè nhãn khác.
+      expect(plan.changes[1].after, ['Travel', 'Trái cây']);
+      expect(plan.changes[2].after, ['Trái cây', 'Food']);
+    });
+
+    test('gộp sang đích có sẵn: khử trùng, không tạo nhãn lặp', () {
+      final words = [
+        _word('a', ['Fruit']),
+        _word('b', ['Food', 'Fruit']),
+        _word('c', ['Fruit', 'Food']),
+      ];
+      final plan = planTopicChange(
+        words: words,
+        customTopics: {'Fruit', 'Food'},
+        kind: TopicOperationKind.merge,
+        source: 'Fruit',
+        target: 'Food',
+      );
+      expect(plan.targetIsNew, isFalse);
+      expect(plan.impact.customTopicsAfter, {'Food'});
+      expect(plan.changes[0].after, ['Food']);
+      expect(plan.changes[1].after, ['Food']);
+      expect(plan.changes[2].after, ['Food']);
+    });
+
+    test('so khớp chính xác từng ký tự: Fruit và fruit là hai chủ đề', () {
+      final words = [
+        _word('lo', ['fruit']),
+        _word('up', ['Fruit']),
+      ];
+      // Gộp Fruit → FRUIT: đích mới (không khớp chính xác với 'fruit').
+      final plan = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.merge,
+        source: 'Fruit',
+        target: 'FRUIT',
+      );
+      expect(plan.affectedWordCount, 1);
+      expect(plan.changes.single.wordId, 'up');
+      expect(plan.changes.single.after, ['FRUIT']);
+      // Từ 'fruit' (thường) không bị kéo vào.
+      expect(words[0].topics, ['fruit']);
+    });
+
+    test('nhãn rỗng bị bỏ qua, không phá danh sách', () {
+      final words = [_word('a', ['Food', ''])];
+      final plan = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+      );
+      expect(plan.changes.single.after, isEmpty);
+    });
+
+    test('chủ đề custom không có từ: xoá chỉ bỏ tên khỏi metadata', () {
+      final plan = planTopicChange(
+        words: [_word('a', ['Food'])],
+        customTopics: {'Đã học', 'Food'},
+        kind: TopicOperationKind.delete,
+        source: 'Đã học',
+      );
+      expect(plan.changes, isEmpty);
+      expect(plan.affectedWordCount, 0);
+      expect(plan.impact.customTopicsAfter, {'Food'});
+    });
+
+    test('đầu vào không hợp lệ ném đúng lỗi', () {
+      final words = [_word('a', ['Food'])];
+      List<Object?> errors(Function() run) {
+        try {
+          run();
+        } on TopicPlanException catch (e) {
+          return [e.failure];
+        }
+        return [];
+      }
+
+      expect(
+          errors(() => planTopicChange(
+              words: words,
+              customTopics: {},
+              kind: TopicOperationKind.delete,
+              source: '')),
+          [TopicPlanFailure.emptySource]);
+      expect(
+          errors(() => planTopicChange(
+              words: words,
+              customTopics: {},
+              kind: TopicOperationKind.delete,
+              source: 'Missing')),
+          [TopicPlanFailure.sourceMissing]);
+      expect(
+          errors(() => planTopicChange(
+              words: words,
+              customTopics: {},
+              kind: TopicOperationKind.merge,
+              source: 'Food',
+              target: '')),
+          [TopicPlanFailure.emptyTarget]);
+      expect(
+          errors(() => planTopicChange(
+              words: words,
+              customTopics: {},
+              kind: TopicOperationKind.merge,
+              source: 'Food',
+              target: 'Food')),
+          [TopicPlanFailure.sameName]);
+    });
+
+    test('impact bộ lọc WordList: xoá bỏ lọc, gộp theo đích', () {
+      final words = [_word('a', ['Food'])];
+      final deleted = planTopicChange(
+        words: words,
+        customTopics: {'Food'},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+        filterTopic: 'Food',
+      );
+      expect(deleted.impact.filterTopicBefore, 'Food');
+      expect(deleted.impact.filterTopicAfter, isNull);
+
+      final merged = planTopicChange(
+        words: words,
+        customTopics: {'Food'},
+        kind: TopicOperationKind.merge,
+        source: 'Food',
+        target: 'Ăn uống',
+        filterTopic: 'Food',
+      );
+      expect(merged.impact.filterTopicAfter, 'Ăn uống');
+
+      final untouched = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+        filterTopic: 'Other',
+      );
+      expect(untouched.impact.filterTopicAfter, 'Other');
+    });
+
+    test('impact phạm vi ôn tập: bỏ nguồn / hết chủ đề ⇒ tất cả / thêm đích',
+        () {
+      final words = [_word('a', ['Food'])];
+      final dropped = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+        reviewTopicScope: ReviewTopicScope.of(['Food', 'Travel']),
+      );
+      expect(dropped.impact.scopeChanged, isTrue);
+      expect(dropped.impact.scopeAfter.topics, {'Travel'});
+      expect(dropped.impact.scopeBecomesAll, isFalse);
+
+      final only = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.delete,
+        source: 'Food',
+        reviewTopicScope: ReviewTopicScope.of(['Food']),
+      );
+      expect(only.impact.scopeAfter.isAll, isTrue);
+      expect(only.impact.scopeBecomesAll, isTrue);
+
+      final merged = planTopicChange(
+        words: words,
+        customTopics: {},
+        kind: TopicOperationKind.merge,
+        source: 'Food',
+        target: 'Ăn uống',
+        reviewTopicScope: ReviewTopicScope.of(['Food']),
+      );
+      expect(merged.impact.scopeAfter.topics, {'Ăn uống'});
+    });
+
+    test('sameTopicList: so nguyên văn theo thứ tự, null == rỗng', () {
+      expect(sameTopicList(['a', 'b'], ['a', 'b']), isTrue);
+      expect(sameTopicList(['a', 'b'], ['b', 'a']), isFalse);
+      expect(sameTopicList(null, <String>[]), isTrue);
+      expect(sameTopicList(['a'], ['a', 'a']), isFalse);
+    });
+  });
+
+  group('VOCAB-TOPIC-MANAGE-001: provider + Hive thật (journal bền vững)', () {
+    late Directory root;
+    late VocabularyProvider provider;
+
+    setUpAll(() async {
+      root = await Directory.systemTemp.createTemp('vocab-topic-manage-');
+      Hive.init(root.path);
+      await VocabularyProvider.ensureBoxOpen();
+      final settings = await Hive.openBox('settings');
+      await settings.put('ipa_save_source', 'off');
+    });
+
+    tearDownAll(() async {
+      await Hive.close();
+      try {
+        await root.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    Future<void> seed() async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
+      provider.addWord(_word('c', ['Travel'], text: 'train'));
+      await provider.flushPendingWordSaves();
+    }
+
+    Box<String> get wordBox => Hive.box<String>('vocabulary_v2');
+
+    List<String> topicsOf(String id) =>
+        WordEntry.fromJson(
+                jsonDecode(wordBox.get(id)!) as Map<String, dynamic>)
+            .topics
+            .toList();
+
+    String opStatus(String id) {
+      final raw = Hive.box<String>('vocab_topic_ops_v1').get(id);
+      expect(raw, isNotNull, reason: 'journal $id phải còn trong box');
+      return (jsonDecode(raw!) as Map)['status'] as String;
+    }
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      provider = VocabularyProvider();
+    });
+
+    tearDown(() async {
+      if (Hive.isBoxOpen('vocabulary_v2')) await wordBox.clear();
+      if (Hive.isBoxOpen('vocab_topic_ops_v1')) {
+        await Hive.box<String>('vocab_topic_ops_v1').clear();
+      }
+      provider.dispose();
+    });
+
+    test('xoá chủ đề: gỡ nhãn, giữ từ + nghĩa + lịch sử ôn, journal applied',
+        () async {
+      await seed();
+      final understandBefore = provider.allWords
+          .firstWhere((w) => w.id == 'a')
+          .understandData!
+          .nextReview;
+
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      expect(result.journal, isNotNull);
+      expect(opStatus(result.journal!.id),
+          TopicOperationJournal.statusApplied);
+      expect(provider.latestUndoableTopicOperation?.id, result.journal!.id);
+
+      // Bộ nhớ: nhãn gỡ đúng chỗ, thứ tự giữ nguyên, từ không mất.
+      expect(provider.allWords.map((w) => w.id), containsAll(['a', 'b', 'c']));
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics, isEmpty);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Travel']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'c').topics,
+          ['Travel']);
+      // Hive thật đã ghi.
+      expect(topicsOf('a'), isEmpty);
+      expect(topicsOf('b'), ['Travel']);
+      // Lịch sử SM-2 không đổi.
+      expect(
+          provider.allWords
+              .firstWhere((w) => w.id == 'a')
+              .understandData!
+              .nextReview,
+          understandBefore);
+    });
+
+    test('hoàn tác bền vững: phục hồi nhãn + thứ tự, đánh dấu rolledBack',
+        () async {
+      await seed();
+      final result = await provider.deleteTopic('Food');
+      final undone = await provider.undoTopicOperation(result.journal!.id);
+      expect(undone.ok, isTrue);
+      expect(opStatus(result.journal!.id),
+          TopicOperationJournal.statusRolledBack);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Food']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      expect(provider.latestUndoableTopicOperation, isNull);
+      // Undo lần hai trên cùng lượt: stale, không ghi thêm gì.
+      final again = await provider.undoTopicOperation(result.journal!.id);
+      expect(again.ok, isFalse);
+      expect(again.failure, TopicMutationFailure.stale);
+    });
+
+    test('gộp sang đích có sẵn qua provider: khử trùng + metadata', () async {
+      await seed();
+      await provider.addCustomTopic('Food', select: false);
+      final result = await provider.mergeTopic('Food', 'Travel');
+      expect(result.ok, isTrue);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Travel']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Travel']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'c').topics,
+          ['Travel']);
+      expect(provider.isCustomTopic('Food'), isFalse);
+      expect(topicsOf('a'), ['Travel']);
+    });
+
+    test('gộp sang đích mới: thêm customTopics, từ giữ vị trí nhãn', () async {
+      await seed();
+      final result = await provider.mergeTopic('Food', 'Ăn uống');
+      expect(result.ok, isTrue);
+      expect(result.journal!.plan.targetIsNew, isTrue);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Ăn uống']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Ăn uống', 'Travel']);
+      expect(provider.isCustomTopic('Ăn uống'), isTrue);
+      expect(provider.allTopics, contains('Ăn uống'));
+      expect(topicsOf('b'), ['Ăn uống', 'Travel']);
+    });
+
+    test('xoá chủ đề custom không có từ: chỉ bỏ tên khỏi metadata', () async {
+      await seed();
+      await provider.addCustomTopic('Đã học', select: false);
+      final result = await provider.deleteTopic('Đã học');
+      expect(result.ok, isTrue);
+      expect(provider.isCustomTopic('Đã học'), isFalse);
+      expect(provider.allWords, hasLength(3));
+      expect(result.journal!.plan.changes, isEmpty);
+    });
+
+    test('stale khi dữ liệu đã phân nhánh khỏi before (bộ nhớ + Hive raw)',
+        () async {
+      await seed();
+      // Kẻ khác sửa một từ sau lúc xem trước (chỉ bộ nhớ).
+      provider.allWords.firstWhere((e) => e.id == 'a').topics = [
+        'Food',
+        'Spice'
+      ];
+      var result = await provider.deleteTopic('Food');
+      expect(result.ok, isFalse);
+      expect(result.failure, TopicMutationFailure.stale);
+      // Hive raw không bị đụng.
+      expect(topicsOf('a'), ['Food']);
+
+      // Nạp lại từ Hive (giả lập app đọc lại) rồi làm Hive raw phân nhánh
+      // trong khi bộ nhớ nguyên vẹn.
+      await provider.loadData();
+      final raw =
+          Map<String, dynamic>.from(jsonDecode(wordBox.get('a')!) as Map);
+      raw['topics'] = ['Food', 'Spice'];
+      await wordBox.put('a', jsonEncode(raw));
+      result = await provider.deleteTopic('Food');
+      expect(result.ok, isFalse);
+      expect(result.failure, TopicMutationFailure.stale);
+      expect(topicsOf('a'), ['Food', 'Spice']);
+    });
+
+    test('tuần tự hoá: hai lượt xoá đồng thời chạy nối tiếp, cả hai thành công',
+        () async {
+      await seed();
+      final results = await Future.wait(
+          [provider.deleteTopic('Food'), provider.deleteTopic('Travel')]);
+      expect(results[0].ok, isTrue);
+      expect(results[1].ok, isTrue);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics, isEmpty);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics, isEmpty);
+      expect(provider.allWords.firstWhere((w) => w.id == 'c').topics, isEmpty);
+    });
+
+    test('xoá cùng chủ đề lần hai: từ chối, không crash', () async {
+      await seed();
+      final first = await provider.deleteTopic('Food');
+      expect(first.ok, isTrue);
+      final second = await provider.deleteTopic('Food');
+      expect(second.ok, isFalse);
+      expect(second.planFailure, TopicPlanFailure.sourceMissing);
+    });
+
+    test('restart gặp pending giữa lô: rollback fail-closed phần đã ghi',
+        () async {
+      await seed();
+      // Giả lập kill giữa lô: journal pending đã ghi, một entry đã kịp ghi
+      // nhãn after xuống Hive raw, entry kia chưa.
+      final plan = provider.previewTopicChange(
+          kind: TopicOperationKind.delete, source: 'Food');
+      expect(plan.affectedWordCount, 2);
+      final op = TopicOperationJournal(
+        id: 'op-killed',
+        plan: plan,
+        status: TopicOperationJournal.statusPending,
+        createdAt: DateTime.now(),
+      );
+      await Hive.box<String>('vocab_topic_ops_v1')
+          .put(op.id, jsonEncode(op.toJson()));
+      final raw =
+          Map<String, dynamic>.from(jsonDecode(wordBox.get('b')!) as Map);
+      raw['topics'] = ['Travel'];
+      await wordBox.put('b', jsonEncode(raw));
+      expect(topicsOf('a'), ['Food']);
+      expect(topicsOf('b'), ['Travel']);
+
+      final fresh = VocabularyProvider();
+      addTearDown(fresh.dispose);
+      await fresh.loadData();
+      // Fail-closed: cả hai entry trở về before, journal rolledBack.
+      expect(fresh.allWords.firstWhere((w) => w.id == 'a').topics, ['Food']);
+      expect(fresh.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      expect(opStatus('op-killed'), TopicOperationJournal.statusRolledBack);
+      // Rollback không phải lượt ứng dụng nên không còn gì để undo.
+      expect(fresh.latestUndoableTopicOperation, isNull);
+    });
+
+    test('journal failed (rollback cũng lỗi) được thử lại khi restart',
+        () async {
+      await seed();
+      final plan = provider.previewTopicChange(
+          kind: TopicOperationKind.delete, source: 'Food');
+      final op = TopicOperationJournal(
+        id: 'op-failed',
+        plan: plan,
+        status: TopicOperationJournal.statusFailed,
+        createdAt: DateTime.now(),
+      );
+      await Hive.box<String>('vocab_topic_ops_v1')
+          .put(op.id, jsonEncode(op.toJson()));
+      // Giả lỗi nặng hơn: cả hai entry đã kịp ghi after nhưng rollback chết.
+      for (final (id, after) in [('a', <String>[]), ('b', ['Travel'])]) {
+        final raw = Map<String, dynamic>.from(jsonDecode(wordBox.get(id)!)
+            as Map);
+        raw['topics'] = after;
+        await wordBox.put(id, jsonEncode(raw));
+      }
+
+      final fresh = VocabularyProvider();
+      addTearDown(fresh.dispose);
+      await fresh.loadData();
+      expect(fresh.allWords.firstWhere((w) => w.id == 'a').topics, ['Food']);
+      expect(fresh.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(opStatus('op-failed'), TopicOperationJournal.statusRolledBack);
+    });
+
+    test('bộ lọc WordList đi theo lượt xoá và hoàn tác đúng', () async {
+      await seed();
+      provider.setFilterTopic('Food');
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      expect(provider.filterTopic, isNull);
+      await provider.undoTopicOperation(result.journal!.id);
+      expect(provider.filterTopic, 'Food');
+    });
+
+    test('bộ lọc WordList đi theo lượt gộp sang đích', () async {
+      await seed();
+      provider.setFilterTopic('Food');
+      final result = await provider.mergeTopic('Food', 'Ăn uống');
+      expect(result.ok, isTrue);
+      expect(provider.filterTopic, 'Ăn uống');
+    });
+
+    test('phạm vi ôn tập: xoá nguồn trong phạm vi nhiều chủ đề', () async {
+      await seed();
+      provider.setReviewTopicScope(ReviewTopicScope.of(['Food', 'Travel']));
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      expect(provider.reviewTopicScope.topics, {'Travel'});
+    });
+
+    test('phạm vi ôn tập: xoá chủ đề duy nhất ⇒ trở về tất cả', () async {
+      await seed();
+      provider.setReviewTopicScope(ReviewTopicScope.of(['Food']));
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      expect(provider.reviewTopicScope.isAll, isTrue);
+    });
+
+    test('phạm vi ôn tập: gộp đưa đích vào phạm vi', () async {
+      await seed();
+      provider.setReviewTopicScope(ReviewTopicScope.of(['Food']));
+      final result = await provider.mergeTopic('Food', 'Ăn uống');
+      expect(result.ok, isTrue);
+      expect(provider.reviewTopicScope.topics, {'Ăn uống'});
+    });
+
+    test('previewTopicChange từ provider khớp dữ liệu phiên', () async {
+      await seed();
+      final plan = provider.previewTopicChange(
+          kind: TopicOperationKind.delete, source: 'Food');
+      expect(plan.affectedWordCount, 2);
+      expect(
+          () => provider.previewTopicChange(
+              kind: TopicOperationKind.merge,
+              source: 'Food',
+              target: 'Food'),
+          throwsA(isA<TopicPlanException>()));
+    });
+  });
+
+  group('VOCAB-TOPIC-MANAGE-001: bảng quản lý chủ đề (widget)', () {
+    late Directory root;
+    late VocabularyProvider provider;
+
+    setUpAll(() async {
+      root = await Directory.systemTemp.createTemp('vocab-topic-manage-ui-');
+      Hive.init(root.path);
+      await VocabularyProvider.ensureBoxOpen();
+      final settings = await Hive.openBox('settings');
+      await settings.put('ipa_save_source', 'off');
+    });
+
+    tearDownAll(() async {
+      await Hive.close();
+      try {
+        await root.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      provider = VocabularyProvider();
+    });
+
+    tearDown(() async {
+      if (Hive.isBoxOpen('vocabulary_v2')) {
+        await Hive.box<String>('vocabulary_v2').clear();
+      }
+      if (Hive.isBoxOpen('vocab_topic_ops_v1')) {
+        await Hive.box<String>('vocab_topic_ops_v1').clear();
+      }
+      provider.dispose();
+    });
+
+    Future<void> pumpSheet(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<VocabularyProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            theme: ThemeData.dark(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () =>
+                      showTopicManageSheet(context, provider: provider),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> settleToPreview(WidgetTester tester, String topic) async {
+      await pumpSheet(tester);
+      await tester.tap(find.byKey(ValueKey('topic-manage-delete:$topic')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('topic-manage-preview')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('liệt kê chủ đề + số từ; đóng không ghi gì', (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
+      await pumpSheet(tester);
+      expect(find.byKey(const Key('topic-manage-close')), findsOneWidget);
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Travel'), findsOneWidget);
+      expect(find.text('2 words'), findsOneWidget);
+      expect(find.text('1 words'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('topic-manage-close')));
+      await tester.pumpAndSettle();
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Food']);
+    });
+
+    testWidgets('xoá: xem trước báo số từ chịu tác động, xác nhận ghi Hive',
+        (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
+      await settleToPreview(tester, 'Food');
+      expect(find.textContaining('words affected'), findsOneWidget);
+      expect(find.textContaining('Food'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('topic-manage-confirm')));
+      await tester.pumpAndSettle();
+      // Bảng đóng sau khi ghi thành công.
+      expect(find.byKey(const Key('topic-manage-close')), findsNothing);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics, isEmpty);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Travel']);
+      expect(provider.latestUndoableTopicOperation, isNotNull);
+    });
+
+    testWidgets('Hủy ở bước xem trước không ghi gì', (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      await settleToPreview(tester, 'Food');
+      await tester.tap(find.byKey(const Key('topic-manage-cancel')));
+      await tester.pumpAndSettle();
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Food']);
+      expect(provider.latestUndoableTopicOperation, isNull);
+    });
+
+    testWidgets('gộp: chọn đích mới, xem trước rồi xác nhận', (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      await pumpSheet(tester);
+      await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('topic-merge-new')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('topic-merge-target-input')), 'Ăn uống');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('topic-manage-preview')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('words affected'), findsOneWidget);
+      expect(find.textContaining('Ăn uống'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('topic-manage-confirm')));
+      await tester.pumpAndSettle();
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Ăn uống']);
+      expect(provider.isCustomTopic('Ăn uống'), isTrue);
+    });
+
+    testWidgets('gộp cùng tên nguồn ⇒ chặn ở bước cấu hình', (tester) async {
+      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      await pumpSheet(tester);
+      await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('topic-merge-new')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('topic-merge-target-input')), 'Food');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('topic-manage-preview')));
+      await tester.pumpAndSettle();
+      // Chưa sang được bước xem trước: vẫn còn nút preview.
+      expect(find.byKey(const Key('topic-manage-preview')), findsOneWidget);
+      expect(find.textContaining('differ from the source'), findsOneWidget);
+    });
+  });
+}

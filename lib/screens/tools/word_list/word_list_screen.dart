@@ -23,6 +23,7 @@ import '../../../features/tipitaka/widgets/tipitaka_source_link.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/vocab_classifier.dart';
+import '../../../services/vocabulary/vocab_topic_manager.dart';
 import '../../../widgets/review_topic_picker.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../../../widgets/vocabulary_review_screen.dart';
@@ -35,6 +36,7 @@ import '../../../features/vocab_image/vocab_media_slots_editor.dart';
 import 'knowledge_graph_screen.dart';
 import 'concept_screens.dart';
 import 'single_word_review_screen.dart';
+import 'topic_manage_sheet.dart';
 import 'word_import_sheet.dart';
 import 'word_list_models.dart' hide WordEntry;
 import 'word_list_widgets.dart';
@@ -330,6 +332,8 @@ class _WordListScreenState extends State<WordListScreen> {
                 showShortDefinition: !any, showFullDefinition: false));
           case 'settings':
             _showSettingsSheet();
+          case 'manage_topics':
+            _manageTopics(p);
           case 'review_topics':
             _reviewByTopic(p);
           case 'review_forms':
@@ -348,11 +352,40 @@ class _WordListScreenState extends State<WordListScreen> {
                 : Icons.visibility_outlined,
             _settings.showShortDefinition ? 'Ẩn nghĩa' : 'Hiện nghĩa'),
         const PopupMenuDivider(height: 1),
+        _menuItem('manage_topics', Icons.folder_outlined, 'Quản lý chủ đề'),
         _menuItem('review_topics', Icons.school_outlined, 'Ôn theo chủ đề'),
         _menuItem('review_forms', Icons.fact_check_outlined, 'Rà soát từ vựng cục bộ'),
         _menuItem('settings', Icons.tune, 'Tùy chọn'),
       ],
     );
+  }
+
+  /// VOCAB-TOPIC-MANAGE-001 (THƯ-54) — xem trước, xác nhận rồi mới ghi qua
+  /// journal bền vững; sau khi ghi thành công cho phép Hoàn tác.
+  Future<void> _manageTopics(
+    VocabularyProvider p, {
+    String? initialSource,
+    TopicOperationKind initialKind = TopicOperationKind.delete,
+  }) async {
+    final result = await showTopicManageSheet(
+      context,
+      provider: p,
+      initialSource: initialSource,
+      initialKind: initialKind,
+    );
+    if (result == null || !mounted || !result.ok) return;
+    final journal = result.journal;
+    final merged = (journal?.plan.kind ?? initialKind) ==
+        TopicOperationKind.merge;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(merged ? 'Đã gộp chủ đề.' : 'Đã xóa nhãn chủ đề.'),
+      action: journal == null
+          ? null
+          : SnackBarAction(
+              label: context.uiText('Hoàn tác'),
+              onPressed: () => p.undoTopicOperation(journal.id),
+            ),
+    ));
   }
 
   /// VOCAB-TOPIC-REVIEW-001 — chọn chủ đề rồi mở hàng ôn SM-2. Đang lọc danh
@@ -731,12 +764,31 @@ class _WordListScreenState extends State<WordListScreen> {
               onTap: () {
                 p.setFilterTopic(topic);
               },
+              // VOCAB-TOPIC-MANAGE-001: nút × đi qua xem trước + journal,
+              // không còn chỉ xoá metadata để lại nhãn trên từ.
               onDelete: p.isCustomTopic(topic)
-                  ? () => p.removeCustomTopic(topic)
+                  ? () => _manageTopics(p, initialSource: topic)
                   : null,
             ),
           ),
         AddChip(onTap: () => _promptAddTopic(p)),
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Semantics(
+            button: true,
+            label: context.uiText('Quản lý chủ đề'),
+            child: IconButton(
+              key: const Key('topic-manage-button'),
+              constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget),
+              icon: Icon(Icons.folder_outlined,
+                  size: 18, color: Colors.grey[400]),
+              tooltip: context.uiText('Quản lý chủ đề'),
+              onPressed: () => _manageTopics(p),
+            ),
+          ),
+        ),
       ]),
     );
   }

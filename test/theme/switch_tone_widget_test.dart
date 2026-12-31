@@ -304,6 +304,17 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
+        // `takeException()` chỉ trả về ĐỐI TƯỢNG lỗi; chỗ gây lỗi (widget +
+        // file:dòng) nằm trong `FlutterErrorDetails` và sẽ biến mất cùng nó.
+        // Sandbox không tải được log runner (blob storage chặn egress), nên
+        // không in ra đây thì CI đỏ mà không ai biết phải sửa chỗ nào.
+        final cu = FlutterError.onError;
+        FlutterError.onError = (d) {
+          FlutterError.dumpErrorToConsole(d, forceReport: true);
+          cu?.call(d);
+        };
+        addTearDown(() => FlutterError.onError = cu);
+
         await tester.pumpWidget(_host(
           const TtsSettingsSection(),
           width: 320,

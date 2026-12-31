@@ -1,8 +1,21 @@
 {
   "version": 1,
-  "updated": "2026-11-09",
-  "note": "Danh mục bộ từ điển tải trong app In4Up (DICT-PACK-001). Sửa file này rồi push lên main là mọi máy nhận danh mục mới. Trường bắt buộc: id + downloadUrl. downloadUrl có thể là ZIP (mdx+mdd+css) hoặc file .mdx trực tiếp. sha256 là tuỳ chọn (khuyến nghị cho file lớn).",
+  "updated": "2026-12-31",
+  "note": "Danh mục bộ từ điển tải trong app In4Up (DICT-PACK-001). Sửa file này rồi push lên main là mọi máy nhận danh mục mới. Trường bắt buộc: id + downloadUrl. downloadUrl có thể là ZIP (mdx+mdd+css), file .mdx trực tiếp, hoặc file .db SQLite (DICT-SKYPEDIA-001). sha256 là tuỳ chọn (khuyến nghị cho file lớn).",
   "packs": [
+    {
+      "id": "en-vi-skypedia",
+      "name": "Anh → Việt (Skypedia)",
+      "description": "Từ điển Anh–Việt mã nguồn mở của Skypedia. ~106.555 mục từ, ~177.683 nghĩa tiếng Việt, câu ví dụ và phiên âm IPA. Dữ liệu tự công bố CC BY-SA 4.0, kế thừa MinhQND Dictionary, Wiktionary và OVDP. Xác minh giấy phép và nghĩa vụ phân phối cùng HUB trước khi phát hành chính thức.",
+      "sourceLang": "en",
+      "targetLang": "vi",
+      "sizeMb": 48.6,
+      "entryCount": 106555,
+      "version": "2026.11",
+      "downloadUrl": "https://github.com/skypediacode/english-vietnamese-dictionary/raw/52c2c5491382eed62338990c6366e8cbf25b8e7b/dictionary_en_vi.db",
+      "license": "CC BY-SA 4.0 (tự công bố bởi Skypedia); dữ liệu kế thừa từ MinhQND Dictionary, Wiktionary và OVDP. Xem ATTRIBUTION.md tại nguồn. Nghĩa vụ phân phối cần xác minh cùng HUB trước khi phát hành.",
+      "homepage": "https://github.com/skypediacode/english-vietnamese-dictionary"
+    },
     {
       "id": "en-vi-ovdp",
       "name": "Anh → Việt (Open Vietnamese Dictionary)",

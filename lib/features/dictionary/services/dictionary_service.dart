@@ -15,6 +15,7 @@ import 'dict_db_service.dart';
 import 'dict_redirect_resolver.dart';
 import 'dict_list_order.dart';
 import 'dict_sqlite_importer.dart';
+import 'dict_skypedia_importer.dart';
 import 'dict_title_cleaner.dart';
 import 'dict_device_channel.dart';
 import 'mdx_parser.dart';
@@ -629,15 +630,38 @@ class DictionaryService {
               .substring(0, 12);
           final dbPath = '$dictDir/$dictId.dict.sqlite';
 
-          final result = await importSqliteDictionary(
+          // DICT-SKYPEDIA-001: thử adapter Skypedia trước (đa bảng);
+          // nếu không phải schema Skypedia thì lùi về bộ đoán tổng quát.
+          final skypediaResult = await importSkypediaDictionary(
             sourcePath: sourcePath,
             targetDbPath: dbPath,
             dictId: dictId,
             onProgress: (p, message) =>
                 onProgress?.call(progressBase + 0.09 * p, message),
           );
-          if (!result.isSuccess) {
-            problems.add('${file.name}: ${_sqliteWarningText(result.warning)}');
+
+          int entryCount;
+          if (skypediaResult.isSuccess) {
+            entryCount = skypediaResult.entryCount;
+          } else if (skypediaResult.warning == 'not_skypedia') {
+            // Không phải schema Skypedia — xoá db tạm, thử bộ đoán tổng quát.
+            try {
+              await DictDbService.deleteDb(dbPath);
+            } catch (_) {}
+            final result = await importSqliteDictionary(
+              sourcePath: sourcePath,
+              targetDbPath: dbPath,
+              dictId: dictId,
+              onProgress: (p, message) =>
+                  onProgress?.call(progressBase + 0.09 * p, message),
+            );
+            if (!result.isSuccess) {
+              problems.add('${file.name}: ${_sqliteWarningText(result.warning)}');
+              continue;
+            }
+            entryCount = result.entryCount;
+          } else {
+            problems.add('${file.name}: ${_sqliteWarningText(skypediaResult.warning)}');
             continue;
           }
 
@@ -647,7 +671,7 @@ class DictionaryService {
             name: _sqliteDisplayName(file.name),
             sourceLang: langs.source,
             targetLang: langs.target,
-            entryCount: result.entryCount,
+            entryCount: entryCount,
             dbPath: dbPath,
             enabled: true,
             importedAt: DateTime.now(),

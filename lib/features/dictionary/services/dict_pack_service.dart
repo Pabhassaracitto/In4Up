@@ -1,14 +1,17 @@
 // lib/features/dictionary/services/dict_pack_service.dart
 //
 // DICT-PACK-001 — tải & cài "bộ từ điển" đóng gói sẵn (ZIP: .mdx + .mdd +
-// .css) hoặc file .mdx/.mdd lẻ, rồi đưa vào `DictionaryService` như một lần
-// import bình thường (cùng mã index/ghép bundle ⇒ không có nhánh xử lý thứ 2).
+// .css), file .mdx/.mdd lẻ, hoặc file .db SQLite (DICT-SKYPEDIA-001), rồi đưa
+// vào `DictionaryService` như một lần import bình thường (cùng mã index/ghép
+// bundle ⇒ không có nhánh xử lý thứ 2).
 //
 // Nguyên tắc:
 // - CHỈ tải khi người dùng bấm (không auto-download lúc mở app).
 // - Ghi ra file .part rồi đổi tên khi xong (mạng đứt không để lại file hỏng).
 // - Giải nén có kiểm tra đường dẫn: entry `../evil.mdx` bị bỏ (zip-slip).
 // - `sha256` trong danh mục (nếu có) được kiểm tra trước khi cài.
+// - File .db SQLite đi qua luồng import riêng (không giải nén); schema Skypedia
+//   (đa bảng) được adapter chuyên biệt xử lý trước khi lùi về bộ đoán tổng quát.
 // - Danh mục tải qua mạng; mất mạng ⇒ rơi về danh mục đóng gói trong app
 //   (`assets/dictionary/packs.json`) để màn hình không trắng.
 
@@ -198,6 +201,18 @@ class DictPackService {
         }
       }
 
+      // DICT-SKYPEDIA-001: nếu file tải về là SQLite (.db/.sqlite), đi đường
+      // riêng — không giải nén, không quét MDX. Thử adapter Skypedia trước
+      // (đa bảng: words → word_definitions → definitions + pronunciations);
+      // nếu không phải schema Skypedia, lùi về bộ đoán bảng tổng quát.
+      if (_isSqliteFileName(archivePath)) {
+        return await _installSqliteFile(
+          archivePath: archivePath,
+          pack: pack,
+          onProgress: onProgress,
+        );
+      }
+
       onProgress?.call(0.7, 'Đang giải nén…');
       final root = await _extract(archivePath, staging);
       if (root == null) {
@@ -261,6 +276,53 @@ class DictPackService {
   }
 
   // ── Tải xuống ───────────────────────────────────────────────────────────
+
+  /// DICT-SKYPEDIA-001: phát hiện file .db/.sqlite/.sqlite3 theo đuôi.
+  static bool _isSqliteFileName(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.db') ||
+        lower.endsWith('.sqlite') ||
+        lower.endsWith('.sqlite3');
+  }
+
+  /// DICT-SKYPEDIA-001 — cài file SQLite tải về (không qua ZIP/MDX).
+  ///
+  /// Đi qua `importDictionaryBundle` đã hỗ trợ SQLite — bộ này tự dò bảng,
+  /// chép sang index nội bộ và đăng ký. Nếu file có schema Skypedia (đa bảng)
+  /// thì adapter chuyên biệt sẽ được thử trước khi lùi về bộ đoán tổng quát.
+  /// Giữ bản cũ tra được nếu cập nhật thất bại.
+  Future<DictPackInstallResult> _installSqliteFile({
+    required String archivePath,
+    required DictPack pack,
+    void Function(double progress, String message)? onProgress,
+  }) async {
+    onProgress?.call(0.72, 'Đang đọc cơ sở dữ liệu…');
+
+    // Dùng importDictionaryBundle — luồng đã có sẵn cho .db/.sqlite.
+    // File .db được phát hiện bởi DictBundleScanner.isSqliteName và đi qua
+    // _importSqliteSources (bộ đoán bảng tổng quát).
+    final outcome = await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [archivePath],
+      rootPath: '',
+      mode: DictStorageMode.imported,
+      onProgress: (p, m) => onProgress?.call(0.75 + p * 0.2, m),
+    );
+
+    if (outcome.isSuccess) {
+      await DictionaryService.instance.tagPackId(
+        outcome.imported.map((d) => d.id),
+        pack.id,
+      );
+    }
+
+    onProgress?.call(1.0, outcome.isSuccess ? 'Đã cài xong' : 'Cài thất bại');
+    return DictPackInstallResult(
+      imported: outcome.imported,
+      error: outcome.error,
+      missingParts: outcome.missingParts,
+    );
+  }
+
 
   Future<int> _download(
     Uri uri,

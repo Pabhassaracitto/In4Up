@@ -15,6 +15,38 @@
 > Trạng thái thư do **CỔNG ghi** (có thể trễ) — **chứng nhận thật sự của việc
 > đã nhận là dòng `AGENT-SYNC.md` + commit đầu mang tiền tố mã việc**.
 
+## Thí điểm vòng agent–HUB: THƯ-47 / PR #405
+
+Thí điểm dùng chính thư, PR và CI hiện có; **không lập bảng trạng thái mới**,
+không giao trùng và không tự mở thêm session. Nếu mục cũ bên dưới mâu thuẫn,
+quy tắc thí điểm này ưu tiên cho THƯ-47:
+
+1. Agent đã nhận việc đọc tiêu chí trong THƯ-47 và phản hồi HUB trên PR #405.
+   Tự chạy test phù hợp, đọc lỗi và sửa trong ngân sách tối đa **hai vòng sửa
+   sau lần test đầu** cho mỗi lượt phản hồi; dừng sớm nếu vướng an toàn hoặc
+   không có công cụ. Không reset/force-push, không bỏ cổng để làm xanh.
+2. Ngay trên PR báo SHA cuối, lệnh/test và run/step CI thực chạy, kết quả,
+   việc chưa kiểm, rủi ro và blocker; ghi rõ test không chạy/queued/skipped.
+   Nếu CI đỏ hoặc HUB yêu cầu sửa, được tiếp tục push sửa trên PR hiện có;
+   không coi câu “CI xanh thì dừng push” bên dưới là cấm sửa phản hồi HUB.
+3. HUB kiểm độc lập code, test, CI đúng SHA và cây hợp; tự xử các file cổng
+   thuộc HUB, phản hồi cụ thể hoặc nghiệm thu. Agent tự báo pass không thay
+   thế review. Không cần Owner QA riêng nhánh; các ca máy thật được ghi lại để
+   QA một lượt trên beta tổng hợp. Lỗi beta phải sửa và xác minh trước stable.
+4. Chỉ trình Owner khi cần quyết định sản phẩm, có rủi ro dữ liệu/quyền riêng
+   tư, cần thiết bị không sẵn có, hoặc đã thử mà vẫn mắc blocker. Việc kiểm
+   máy được gom beta thay vì yêu cầu Owner thử rời rạc từng agent.
+5. Chống trùng vẫn theo ba lớp bên dưới; nếu PR đang tồn tại thì tiếp tục PR
+   đó. Các bước thủ công không phải khóa nguyên tử khi nhiều session đồng thời:
+   nếu nghi tranh chấp, dừng nhận việc và báo HUB xử lý, không chạy song song.
+
+**Giới hạn:** đây là quy trình thí điểm thủ công, không phải bộ điều phối chạy
+nền. File, hook hay watcher không tự đảm bảo Arena mở/kích hoạt agent; chưa
+kiểm có API/sự kiện Arena phù hợp. Chưa bật watcher, chưa cấp ngân sách tự
+động, chưa có cơ chế khóa nguyên tử hay tự vượt cổng. Đánh giá sau khi PR #405
+hoàn tất một vòng agent báo → HUB rà/phản hồi → agent xử lý → HUB kiểm lại,
+rồi mới quyết định có mở rộng hoặc khảo sát bộ điều phối hay không.
+
 ## Quy trình 7 bước — NHẬN LIÊN TỤC (một session làm nhiều việc)
 
 1. **ĐỌC HÒM THƯ:** chọn thư 📬 CHỜ NHẬN **cổ nhất** còn trống (hoặc thư
@@ -69,6 +101,12 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-52 | `TIPI-TAP-WORDLIST-001` | [Tipiṭaka: chạm tra từ và thêm vào Wordlist](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md) | 📬 CHỜ NHẬN · sau lỗi |
+| THU-51 | `TIPI-DB-DELETE-AUDIT-001` | [Tipiṭaka: xóa cơ sở dữ liệu không phản ứng](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
+| THU-50 | `DICT-BUBBLE-AUDIT-001` | [Nâng cấp bong bóng tra từ Android](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) | 📬 CHỜ NHẬN · Owner đã thấy, nâng cấp UX |
+| THU-49 | `WEB-TRANSLATION-TARGET-001` | [Web Reader chọn ngôn ngữ dịch riêng](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
+| THU-48 | `CABIN-SESSION-RESET-001` | [Cabin bắt đầu phiên mới không lẫn chữ phiên cũ](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
+| THU-47 | `I4U-VIDEO-FLOW-001` | [Video tạo lời không khóa trải nghiệm](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
 | THU-45 | `VIENEU-VOICE-INFO-001` | [Thông tin giới tính, miền và phong cách để chọn giọng đọc](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
@@ -77,8 +115,8 @@
 | THU-41 | `PDF-STUDY-EXPORT-001` | [Xuất PDF phục vụ đọc và học](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) | 🔨 ĐÃ NHẬN #394 · khảo sát, chưa có code xuất |
 | THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 🔨 ĐÃ NHẬP #393 · chờ QA Android trước release |
 | THU-39 | `LISTEN-AB-CONTEXT-001` | [Lặp A–B: tự chọn câu hoặc khoảng](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) | 🔨 ĐÃ NHẬP #392 · chờ QA Android |
-| THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
-| THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 🔨 ĐÃ NHẬP #386 · QA gộp beta · song ngữ chờ quyết |
+| THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 🔨 ĐÃ NHẬN #387 · sửa race nhập đồng thời |
 | THU-36 | `VOCAB-CONTEXT-LINK-001` | [Lưu từ và cụm câu kèm ngữ cảnh](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-35 | `VOCAB-LEARN-FIRST-001` | [Học thẻ trước khi kiểm tra](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-34 | `VOCAB-TOPIC-REVIEW-001` | [Ôn wordlist theo chủ đề](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) | 🔨 ĐÃ NHẬP #385 · chờ QA Android |

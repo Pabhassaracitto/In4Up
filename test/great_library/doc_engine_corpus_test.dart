@@ -121,6 +121,9 @@ void main() {
 
   Future<_R> pdfrxWordRect(PdfDocument doc, int page, String word) async {
     final text = await doc.pages[page].loadText();
+    if (text == null) {
+      throw StateError('pdfrx loadText null ở trang $page');
+    }
     final start = text.fullText.indexOf(word);
     if (start < 0) {
       throw StateError(
@@ -190,7 +193,8 @@ void main() {
 
     // T2: marker trong text cả hai.
     final pText = await pdoc.pages[rectPage].loadText();
-    expect(pText.fullText, contains(_marker), reason: 'T2 pdfrx $name');
+    expect(pText, isNotNull, reason: 'T2 pdfrx $name: loadText null');
+    expect(pText!.fullText, contains(_marker), reason: 'T2 pdfrx $name');
     expect(
       session.pagePlainText(info.id, rectPage),
       contains(_marker),
@@ -272,7 +276,8 @@ void main() {
           passwordProvider: () => _encPassword,
         );
         final pText = await pdoc.pages.first.loadText();
-        expect(pText.fullText, contains(_marker), reason: 'T5 pdfrx');
+        expect(pText, isNotNull, reason: 'T5 pdfrx: loadText null');
+        expect(pText!.fullText, contains(_marker), reason: 'T5 pdfrx');
 
         expect(
           () => session.open(path),

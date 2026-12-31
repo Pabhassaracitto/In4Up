@@ -500,7 +500,17 @@ class _AppleInsetCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderSubtle),
       ),
-      child: child,
+      // I4U-SWITCH-TONE-001 (vòng 3): thẻ này TÔ NỀN, mà `ListTile`/
+      // `SwitchListTile`/`ExpansionTile` vẽ gợn sóng chạm lên `Material` gần
+      // nhất — nằm NGOÀI nền này ⇒ gợn sóng bị nền che, người dùng chạm mà
+      // không thấy phản hồi. Flutter khẳng định đúng chuyện đó
+      // («ListTile background color or ink splashes may be invisible»).
+      // Widget test mới bắt được; cách sửa theo đúng khuyến nghị của
+      // Flutter: cho nội dung một `Material` trong suốt của riêng nó.
+      child: Material(
+        type: MaterialType.transparency,
+        child: child,
+      ),
     );
   }
 }
@@ -822,7 +832,14 @@ class _AppleDisclosureCard extends StatelessWidget {
             const Divider(color: AppColors.borderSubtle, height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: child,
+              // Cùng lý do như `_AppleInsetCard`: thẻ mở ra TÔ NỀN, nên nội
+              // dung bên trong cần `Material` riêng thì gợn sóng chạm mới
+              // hiện. Ca thật bắt được: danh sách giọng Edge dùng
+              // `ExpansionTile`, chạm vào không có phản hồi nào.
+              child: Material(
+                type: MaterialType.transparency,
+                child: child,
+              ),
             ),
           ],
         ],

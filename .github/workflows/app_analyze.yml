@@ -491,7 +491,11 @@ jobs:
 
       # AI-MODEL-KIND-001 — widget test nhóm ô chọn model (HUB đòi bằng chứng
       # RIÊNG: test nút gạt không chứng minh gì về model).
+      # `!cancelled()`: bước trên đỏ thì bước này VẪN chạy. Một vòng CI ở đây
+      # mất ~30–50 phút xếp hàng, mà bỏ qua test thứ hai chỉ vì test thứ nhất
+      # đỏ là tự bịt mắt mình trong đúng vòng cần nhìn nhất.
       - name: "AI-MODEL-KIND-001 — nhóm ô chọn model theo năng lực"
+        if: ${{ !cancelled() }}
         run: |
           set +e
           flutter test -r expanded \

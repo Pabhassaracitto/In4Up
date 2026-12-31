@@ -26,6 +26,28 @@ class WebReaderJS {
   // READ-630-03: marker "từ đã lưu" chỉ hiện khi Flutter gửi true
   const SHOW_RECALL = !!CONFIG.showRecallMarkers;
 
+  // WEB-THUA-TU-PHAP-001: từ có dấu (Pāḷi/Việt/...) phải là MỘT token tra từ.
+  // Lớp ký tự từ kiểu cũ chỉ gồm chữ-số-gạch dưới ASCII nên từ như
+  // "dhammadānaṃ" vỡ thành nhiều mảnh và tra sai từ điển. Unicode property
+  // escapes dưới đây khớp normalizeVocabKey ở Dart (chữ + dấu tổ hợp + số);
+  // WebView cũ không hỗ trợ thì RegExp constructor ném lỗi và lùi về lớp cũ.
+  const NON_WORD_RE = (() => {
+    try { return new RegExp("[^\\\\p{L}\\\\p{M}\\\\p{N}']+", "gu"); }
+    catch (e) { return /[^\\w']/g; }
+  })();
+  const WORD_TOKEN_RE = (() => {
+    try {
+      return new RegExp(
+        "[\\\\p{L}\\\\p{M}\\\\p{N}_']+|[^\\\\p{L}\\\\p{M}\\\\p{N}_\\\\s']+|\\\\s+",
+        "gu",
+      );
+    } catch (e) { return /[\\w']+|[^\\w\\s]+|\\s+/g; }
+  })();
+  const WORD_ONLY_RE = (() => {
+    try { return new RegExp("^[\\\\p{L}\\\\p{M}\\\\p{N}_']+$", "u"); }
+    catch (e) { return /^[\\w']+$/; }
+  })();
+
   // ── Cleanup script (xóa highlight cũ) ─────────────────
   function removeHighlights() {
     const spans = document.querySelectorAll('.in4up-word');
@@ -39,7 +61,7 @@ class WebReaderJS {
 
   // ── Word Classification ────────────────────────────────
   function classifyWord(word) {
-    const w = word.toLowerCase().replace(/[^\\w']/g, '');
+    const w = word.toLowerCase().replace(NON_WORD_RE, '');
     if (!w || w.length <= 1) return null;
 
     if (MODE === 'cefrLevel') {
@@ -135,7 +157,7 @@ class WebReaderJS {
   }
 
   function getRecallMeta(word) {
-    const w = word.toLowerCase().replace(/[^\\w']/g, '');
+    const w = word.toLowerCase().replace(NON_WORD_RE, '');
     return RECALL_DICT[w] || null;
   }
 
@@ -203,16 +225,14 @@ class WebReaderJS {
     if (parent.classList && parent.classList.contains('in4up-word')) return;
 
     // Tokenize: chia thành words + non-words
-    const tokenRegex = /[\\w']+|[^\\w\\s]+|\\s+/g;
-    const tokens = text.match(tokenRegex);
+    const tokens = text.match(WORD_TOKEN_RE);
     if (!tokens || tokens.length <= 1) return;
 
     const fragment = document.createDocumentFragment();
     let hasHighlight = false;
 
     tokens.forEach(token => {
-      const wordMatch = token.match(/^[\\w']+\$/);
-      if (!wordMatch || token.length <= 1) {
+      if (!WORD_ONLY_RE.test(token) || token.length <= 1) {
         fragment.appendChild(document.createTextNode(token));
         return;
       }
@@ -653,8 +673,15 @@ window.getSelection()?.toString() || '';
 
   clearOldCue();
 
+  // WEB-THUA-TU-PHAP-001: cùng lỗi vỡ-token như script highlight — chuẩn hoá
+  // theo Unicode để khớp span từ có dấu (xem NON_WORD_RE ở buildHighlightScript).
+  const NON_WORD_RE = (() => {
+    try { return new RegExp("[^\\\\p{L}\\\\p{M}\\\\p{N}']+", "gu"); }
+    catch (e) { return /[^\\w']/g; }
+  })();
+
   function normalizeWord(value) {
-    return (value || '').toLowerCase().replace(/[^\\w']/g, '');
+    return (value || '').toLowerCase().replace(NON_WORD_RE, '');
   }
 
   function normalizeText(value) {

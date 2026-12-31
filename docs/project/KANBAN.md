@@ -340,7 +340,7 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| PDF-DOCENGINE-QA-001 | QA đóng băng Document Engine, Mindmap và XFDF | 📋 proposed — THƯ-59 · chờ bộ thử đúng 27ee322 và tester | [THU-59](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) |
+| PDF-DOCENGINE-QA-001 | QA đóng băng Document Engine, Mindmap và XFDF | 📋 proposed — THƯ-59 · mã nhập beta chung; chờ CI cây hợp và QA beta | [THU-59](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) |
 | WEB-THUA-TU-PHAP-001 | Tích hợp Thừa Tự Pháp vào Web Reader | 📋 proposed — chờ nhận THU-58, sau lỗi | [THU-58](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) |
 | DICT-SKYPEDIA-001 | Tải từ điển Anh–Việt Skypedia để tra offline | 📋 proposed — chờ nhận THU-57, sau lỗi | [THU-57](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) |
 | STREAM-002-PLAYLIST | Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX | 📋 proposed — THƯ-55 · nhánh arena/7de0348c-in4up | [THƯ-55 STREAM](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) · PLAN-065 §7 · ADR-0103 (nhánh `a424b0d`) · commit `a424b0d` |

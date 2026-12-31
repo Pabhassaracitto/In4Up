@@ -23,6 +23,7 @@ import 'pdf_file_identity.dart';
 import 'pdf_snapshot_burn.dart';
 import 'pdf_snapshot_pdf_writer.dart';
 import 'pdf_xfdf_export.dart';
+import 'pdf_xfdf_import.dart';
 
 /// Ba kiểu xuất, đúng 3 nút trong UI.
 enum PdfExportKind { sidecarJson, xfdf, snapshotPdf }
@@ -363,4 +364,72 @@ Future<PdfSidecarPickResult> pickAndReadSidecar({
       pageCount: pageCount,
     ),
   );
+}
+
+/// Kết quả chọn + đọc một tệp XFDF (PLAN-065 Phase A) — khuôn như
+/// [PdfSidecarPickResult]: UI là nơi quyết định nhập hay không.
+final class PdfXfdfPickResult {
+  const PdfXfdfPickResult({
+    this.parsed,
+    this.problemKey,
+    this.pickedName,
+  });
+
+  static const PdfXfdfPickResult cancelled = PdfXfdfPickResult();
+
+  final PdfXfdfParseResult? parsed;
+  final String? problemKey;
+  final String? pickedName;
+
+  bool get canImport => parsed != null && parsed!.isSuccess;
+  bool get isCancelled => parsed == null && problemKey == null;
+}
+
+/// Chọn tệp `.xfdf` (hoặc `.xml` chứa XFDF) và phân tích sẵn bằng
+/// `parsePdfXfdf` (thuần, không ném). [dialogTitle] do UI đưa vào vì đó là
+/// chuỗi hiển thị đã dịch ở tầng widget.
+Future<PdfXfdfPickResult> pickAndReadXfdf({String? dialogTitle}) async {
+  FilePickerResult? picked;
+  try {
+    picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['xfdf', 'xml'],
+      dialogTitle: dialogTitle,
+    );
+  } catch (_) {
+    return const PdfXfdfPickResult(
+      problemKey: 'Không mở được trình chọn tệp',
+    );
+  }
+  final file = picked?.files.isNotEmpty ?? false ? picked!.files.first : null;
+  if (file == null) return PdfXfdfPickResult.cancelled;
+
+  String? raw;
+  try {
+    final Uint8List? data = file.bytes;
+    if (data != null) {
+      raw = utf8.decode(data, allowMalformed: true);
+    } else if (file.path != null) {
+      raw = await File(file.path!).readAsString();
+    }
+  } catch (_) {
+    return PdfXfdfPickResult(
+      problemKey: 'Không đọc được tệp này',
+      pickedName: file.name,
+    );
+  }
+  if (raw == null) {
+    return PdfXfdfPickResult(
+      problemKey: 'Không đọc được tệp này',
+      pickedName: file.name,
+    );
+  }
+  final parsed = parsePdfXfdf(raw);
+  if (!parsed.isSuccess) {
+    return PdfXfdfPickResult(
+      problemKey: parsed.problemKey,
+      pickedName: file.name,
+    );
+  }
+  return PdfXfdfPickResult(parsed: parsed, pickedName: file.name);
 }

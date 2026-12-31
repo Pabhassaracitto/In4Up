@@ -121,6 +121,17 @@ class VocabularyProvider extends ChangeNotifier {
 
   Box<String> get _topicOpsBox => Hive.box<String>(_topicOpsBoxName);
 
+  /// Các trạng thái journal nghĩa là CÒN lượt ghi chưa phục hồi. Khi có bất
+  /// kỳ lượt nào ở các trạng thái này (hoặc journal có bản hỏng), PHIÊN
+  /// hiện tại bị khóa mọi thao tác chủ đề cho tới khi recovery hoàn tất
+  /// (loadData / mở lại app) — không cho phép lượt mới đè lên dữ liệu nửa
+  /// before/nửa after (phản hồi HUB 2026-12-31).
+  static const Set<String> _unrecoveredTopicStatuses = {
+    TopicOperationJournal.statusPending,
+    TopicOperationJournal.statusFailed,
+    TopicOperationJournal.statusUndoing,
+  };
+
   /// Tuần tự hoá mọi thao tác xoá/gộp/hoàn tác chủ đề trong cùng một phiên,
   /// chặn hai lượt cùng đọc một before-snapshot rồi ghi đè nhau.
   Future<void> _topicOpTail = Future.value();
@@ -162,6 +173,17 @@ class VocabularyProvider extends ChangeNotifier {
   /// Số bản ghi journal chủ đề không đọc được. >0 ⇒ thao tác chủ đề bị
   /// từ chối (xem [_loadTopicOperations]).
   int get unreadableTopicOps => _loadTopicOperations().unreadable;
+
+  /// Đúng khi còn lượt chủ đề CHƯA phục hồi (`pending`/`failed`/`undoing`)
+  /// hoặc journal có bản hỏng. Khi đúng, MỌI thao tác chủ đề — kể cả
+  /// thêm/xoá tên chủ đề custom — bị từ chối cho tới khi recovery hoàn tất
+  /// (loadData / khởi động lại); UI phải báo rõ.
+  bool get topicOpsLocked {
+    final snapshot = _loadTopicOperations();
+    if (snapshot.unreadable > 0) return true;
+    return snapshot.ops
+        .any((o) => _unrecoveredTopicStatuses.contains(o.status));
+  }
 
   /// The latest operation which still has safely undoable deltas. Loaded from
   /// the journal during [loadData], so a process restart does not lose undo.
@@ -1229,21 +1251,29 @@ class VocabularyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addCustomTopic(String topic, {bool select = true}) async {
-    final normalized = topic.trim();
-    if (normalized.isEmpty) return;
-    _customTopics.add(normalized);
-    if (select) _filterTopic = normalized;
-    await _saveMetaSet(_customTopicsKey, _customTopics);
-    notifyListeners();
-  }
+  /// Phản hồi HUB 2026-12-31: thêm/xoá tên chủ đề custom NỐI CHUNG hàng
+  /// đợi với xoá/gộp/hoàn tác (`_runTopicOperation`) — tên trùng tập delta
+  /// không còn bị xen giữa lượt và bị gỡ/khôi phục lại trái ý người dùng.
+  /// Phiên còn lượt chưa phục hồi (`topicOpsLocked`) ⇒ fail-closed không đụng.
+  Future<void> addCustomTopic(String topic, {bool select = true}) =>
+      _runTopicOperation(() async {
+        if (topicOpsLocked) return;
+        final normalized = topic.trim();
+        if (normalized.isEmpty) return;
+        _customTopics.add(normalized);
+        if (select) _filterTopic = normalized;
+        await _saveMetaSet(_customTopicsKey, _customTopics);
+        notifyListeners();
+      });
 
-  Future<void> removeCustomTopic(String topic) async {
-    _customTopics.remove(topic);
-    if (_filterTopic == topic) _filterTopic = null;
-    await _saveMetaSet(_customTopicsKey, _customTopics);
-    notifyListeners();
-  }
+  Future<void> removeCustomTopic(String topic) =>
+      _runTopicOperation(() async {
+        if (topicOpsLocked) return;
+        _customTopics.remove(topic);
+        if (_filterTopic == topic) _filterTopic = null;
+        await _saveMetaSet(_customTopicsKey, _customTopics);
+        notifyListeners();
+      });
 
   // ═══════════════════════════════════════════════════════
   // VOCAB-TOPIC-MANAGE-001 (THƯ-54) — XOÁ / GỘP CHỦ ĐỀ AN TOÀN
@@ -1292,9 +1322,9 @@ class VocabularyProvider extends ChangeNotifier {
   }) =>
       _runTopicOperation(() async {
         await ensureBoxOpen();
-        // Journal hỏng ⇒ không biết có lượt ghi dở đang treo hay không:
-        // từ chối thao tác mới thay vì giả vờ fail-closed (phản hồi HUB).
-        if (_loadTopicOperations().unreadable > 0) {
+        // Còn lượt chưa phục hồi hoặc journal hỏng ⇒ khóa phiên: không cho
+        // lượt mới đè lên dữ liệu nửa before/nửa after (phản hồi HUB).
+        if (topicOpsLocked) {
           return const TopicMutationResult.stale();
         }
         TopicChangePlan plan;
@@ -1360,11 +1390,12 @@ class VocabularyProvider extends ChangeNotifier {
   Future<TopicMutationResult> undoTopicOperation(String opId) =>
       _runTopicOperation(() async {
         await ensureBoxOpen();
-        final snapshot = _loadTopicOperations();
-        // Journal hỏng ⇒ không xác định được trạng thái dữ liệu: từ chối.
-        if (snapshot.unreadable > 0) {
+        // Khóa phiên khi còn lượt chưa phục hồi (của thao tác KHÁC) hoặc
+        // journal hỏng — không hoàn tác đè lên dữ liệu nửa vời.
+        if (topicOpsLocked) {
           return const TopicMutationResult.stale();
         }
+        final snapshot = _loadTopicOperations();
         final op = snapshot.ops
             .where((o) =>
                 o.id == opId &&
@@ -1512,7 +1543,11 @@ class VocabularyProvider extends ChangeNotifier {
   bool _topicScopeEquals(ReviewTopicScope a, ReviewTopicScope b) =>
       a.topics.length == b.topics.length && a.topics.containsAll(b.topics);
 
-  Future<void> _recoverTopicOperations() async {
+  Future<void> _recoverTopicOperations() =>
+      // Nối chung hàng đợi với mọi thao tác chủ đề: recovery không va chạm
+      // lượt đang ghi (sync reloadData giữa lượt sẽ đợi lượt hoàn tất rồi
+      // mới phục hồi; lượt đã `applied`/`rolledBack` sẽ bị bỏ qua).
+      _runTopicOperation(() async {
     final snapshot = _loadTopicOperations();
     if (snapshot.unreadable > 0) {
       // Không dọn được trạng thái không đọc được: không tự chế hành vi,
@@ -1528,12 +1563,7 @@ class VocabularyProvider extends ChangeNotifier {
     final ops = snapshot.ops
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final op in ops) {
-      const recoverable = {
-        TopicOperationJournal.statusPending,
-        TopicOperationJournal.statusFailed,
-        TopicOperationJournal.statusUndoing,
-      };
-      if (!recoverable.contains(op.status)) {
+      if (!_unrecoveredTopicStatuses.contains(op.status)) {
         continue;
       }
       try {
@@ -1549,7 +1579,7 @@ class VocabularyProvider extends ChangeNotifier {
         debugPrint('⚠️ VocabularyProvider._recoverTopicOperations failed: $e');
       }
     }
-  }
+  });
 
   // ═══════════════════════════════════════════════════════
   // CRUD ACTIONS

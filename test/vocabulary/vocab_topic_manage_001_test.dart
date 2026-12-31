@@ -690,6 +690,113 @@ void main() {
       expect(provider.reviewTopicScope.topics, {'Ăn uống'});
     });
 
+    test(
+        'HUB: undo lỗi giữa lô (phân nhánh thật) ⇒ giữ undoing + KHÓA PHIÊN; '
+        'mọi thao tác chủ đề bị chặn tới khi recovery mở khóa', () async {
+      await seed();
+      await provider.addCustomTopic('Food', select: false);
+      final result = await provider.deleteTopic('Food');
+      expect(result.ok, isTrue);
+      await provider.addCustomTopic('Món mới', select: false);
+      final op = result.journal!;
+
+      // Phân nhánh THẬT ở bộ nhớ trong lúc undo (sync/đổi khác xen vào) —
+      // không gắn journal giả: undo ghi ngược được 'b' rồi ném tại 'a'.
+      provider.allWords.firstWhere((e) => e.id == 'a').topics = ['Food', 'X'];
+      final undo = await provider.undoTopicOperation(op.id);
+      expect(undo.ok, isFalse);
+      expect(undo.failure, TopicMutationFailure.write);
+      // 'b' đã hoàn tác xong trước khi 'a' ném lỗi; raw 'a' còn after.
+      expect(topicsOf('b'), ['Food', 'Travel']);
+      expect(topicsOf('a'), isEmpty);
+      expect(opStatus(op.id), TopicOperationJournal.statusUndoing);
+
+      // PHIÊN BỊ KHÓA: xoá/gộp/undo/thêm/xoá tên đều bị từ chối.
+      expect(provider.topicOpsLocked, isTrue);
+      final nextDelete = await provider.deleteTopic('Travel');
+      expect(nextDelete.ok, isFalse);
+      expect(nextDelete.failure, TopicMutationFailure.stale);
+      final nextUndo = await provider.undoTopicOperation(op.id);
+      expect(nextUndo.ok, isFalse);
+      expect(nextUndo.failure, TopicMutationFailure.stale);
+      await provider.addCustomTopic('Khác');
+      expect(provider.isCustomTopic('Khác'), isFalse);
+      await provider.removeCustomTopic('Món mới');
+      expect(provider.isCustomTopic('Món mới'), isTrue);
+
+      // Khởi động lại (loadData): recovery hoàn tất undo dở idempotent và
+      // MỞ KHÓA phiên; chủ đề ngoài được bảo toàn.
+      await provider.loadData();
+      expect(provider.topicOpsLocked, isFalse);
+      expect(opStatus(op.id), TopicOperationJournal.statusRolledBack);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics,
+          ['Food']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Food', 'Travel']);
+      expect(topicsOf('a'), ['Food']);
+      expect(provider.isCustomTopic('Food'), isTrue);
+      expect(provider.isCustomTopic('Món mới'), isTrue);
+      expect(provider.isCustomTopic('Khác'), isFalse);
+
+      // Mở khóa xong: thao tác mới chạy lại bình thường.
+      final merge = await provider.mergeTopic('Travel', 'Đi lại');
+      expect(merge.ok, isTrue);
+    });
+
+    test(
+        'HUB: addCustomTopic/removeCustomTopic xen kẽ lượt xoá — nối chung '
+        'hàng đợi, kết quả tất định, không mất tên trái ý', () async {
+      await seed();
+      // Bắt lượt xoá rồi gọi addCustomTopic CÙNG TÊN khi lượt đang bay:
+      // add nối sau lượt xoá ⇒ Food bị gỡ khỏi metadata rồi được thêm lại.
+      final deleteFuture = provider.deleteTopic('Food');
+      final addFuture = provider.addCustomTopic('Food');
+      final result = await deleteFuture;
+      await addFuture;
+      expect(result.ok, isTrue);
+      expect(provider.isCustomTopic('Food'), isTrue);
+      expect(topicsOf('a'), isEmpty);
+      expect(provider.topicOpsLocked, isFalse);
+
+      // Thứ tự ngược: thêm trước, xoá sau ⇒ tên bị gỡ khỏi metadata.
+      await provider.addCustomTopic('Food');
+      final second = await provider.deleteTopic('Food');
+      expect(second.ok, isTrue);
+      expect(provider.isCustomTopic('Food'), isFalse);
+
+      // removeCustomTopic xen kẽ mergeTopic: nối hàng đợi, không va chạm.
+      await provider.addCustomTopic('Travel', select: false);
+      final mergeFuture = provider.mergeTopic('Travel', 'Đi lại');
+      final removeFuture = provider.removeCustomTopic('Travel');
+      final merged = await mergeFuture;
+      await removeFuture;
+      expect(merged.ok, isTrue);
+      expect(provider.isCustomTopic('Travel'), isFalse);
+      expect(provider.isCustomTopic('Đi lại'), isTrue);
+      expect(topicsOf('b'), ['Đi lại']);
+      expect(provider.topicOpsLocked, isFalse);
+    });
+
+    test(
+        'HUB: loadData/sync reload giữa lượt đang ghi — recovery nối hàng '
+        'đợi, không va chạm lượt applied, dữ liệu kết thúc nhất quán', () async {
+      await seed();
+      final deleteFuture = provider.deleteTopic('Food');
+      final reloadFuture = provider.loadData();
+      final result = await deleteFuture;
+      await reloadFuture;
+      expect(result.ok, isTrue);
+      // Recovery chạy SAU lượt: lượt đã applied ⇒ bỏ qua, không rollback oan.
+      expect(opStatus(result.journal!.id),
+          TopicOperationJournal.statusApplied);
+      expect(topicsOf('a'), isEmpty);
+      expect(topicsOf('b'), ['Travel']);
+      expect(provider.allWords.firstWhere((w) => w.id == 'a').topics, isEmpty);
+      expect(provider.allWords.firstWhere((w) => w.id == 'b').topics,
+          ['Travel']);
+      expect(provider.topicOpsLocked, isFalse);
+    });
+
     test('previewTopicChange từ provider khớp dữ liệu phiên', () async {
       await seed();
       final plan = provider.previewTopicChange(

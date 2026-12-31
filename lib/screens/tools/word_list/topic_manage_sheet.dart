@@ -92,7 +92,14 @@ class _TopicManageSheetState extends State<_TopicManageSheet> {
     return null;
   }
 
+  String get _lockedMessage =>
+      context.uiText('Có thao tác chủ đề chưa phục hồi — hãy khởi động lại ứng dụng.');
+
   void _goPreview() {
+    if (widget.provider.topicOpsLocked) {
+      setState(() => _error = _lockedMessage);
+      return;
+    }
     final validation = _validateTarget();
     if (validation != null) {
       setState(() => _error = validation);
@@ -208,11 +215,26 @@ class _TopicManageSheetState extends State<_TopicManageSheet> {
         ),
       );
     }
+    // Phản hồi HUB: phiên còn lượt chủ đề chưa phục hồi ⇒ khóa thao tác và
+    // báo rõ ngay trong bảng, không để người dùng ghi đè dữ liệu nửa vời.
+    final locked = widget.provider.topicOpsLocked;
     return ListView.builder(
       shrinkWrap: true,
-      itemCount: topics.length,
+      itemCount: topics.length + (locked ? 1 : 0),
       itemBuilder: (context, index) {
-        final topic = topics[index];
+        if (locked && index == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, 0),
+            child: Text(
+              _lockedMessage,
+              style: const TextStyle(
+                  fontSize: AppTypography.footnoteSize,
+                  color: AppColors.danger),
+            ),
+          );
+        }
+        final topic = topics[locked ? index - 1 : index];
         return Semantics(
           container: true,
           child: Padding(
@@ -247,7 +269,9 @@ class _TopicManageSheetState extends State<_TopicManageSheet> {
                   icon: const Icon(Icons.delete_outline,
                       color: AppColors.danger),
                   tooltip: context.uiText('Xóa'),
-                  onPressed: () => _choose(TopicOperationKind.delete, topic),
+                  onPressed: locked
+                      ? null
+                      : () => _choose(TopicOperationKind.delete, topic),
                 ),
                 IconButton(
                   key: ValueKey('topic-manage-merge:$topic'),
@@ -257,7 +281,9 @@ class _TopicManageSheetState extends State<_TopicManageSheet> {
                   icon: const Icon(Icons.merge_type,
                       color: AppColors.textSecondary),
                   tooltip: context.uiText('Gộp'),
-                  onPressed: () => _choose(TopicOperationKind.merge, topic),
+                  onPressed: locked
+                      ? null
+                      : () => _choose(TopicOperationKind.merge, topic),
                 ),
               ],
             ),

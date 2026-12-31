@@ -483,6 +483,102 @@ void main() {
       );
     });
 
+    test(
+      'nhập đồng thời hai cuốn khác nội dung cùng tên: giữ cả hai, không '
+      'trộn byte, không sót tệp tạm',
+      () async {
+        final firstSource =
+            writeEpub(dir, 'dong-thoi-a.epub', sampleBookItems());
+        final secondSource = writeEpub(
+          dir,
+          'dong-thoi-b.epub',
+          singleChapterItems('<p>cuốn thứ hai, nội dung hoàn toàn khác</p>'),
+        );
+        final firstBytes = firstSource.readAsBytesSync();
+        final secondBytes = secondSource.readAsBytesSync();
+
+        final results = await Future.wait(<Future<String>>[
+          add(firstSource, 'Đồng thời.epub'),
+          add(secondSource, 'Đồng thời.epub'),
+        ]);
+
+        expect(
+          results.map(p.basename).toSet(),
+          <String>{'Đồng thời.epub', 'Đồng thời (2).epub'},
+        );
+        expect(File(results[0]).readAsBytesSync(), firstBytes);
+        expect(File(results[1]).readAsBytesSync(), secondBytes);
+        // Mở lại bằng bộ nạp thật: vân tay phải khớp đúng cuốn nguồn.
+        expect(
+          (await loader.open(results[0])).fingerprint,
+          (await loader.open(firstSource.path)).fingerprint,
+        );
+        expect(
+          (await loader.open(results[1])).fingerprint,
+          (await loader.open(secondSource.path)).fingerprint,
+        );
+        final names = Directory(p.dirname(results[0]))
+            .listSync()
+            .map((e) => p.basename(e.path))
+            .toList();
+        expect(names, hasLength(2), reason: 'Chỉ hai cuốn sách: $names');
+        expect(
+          names.where((name) => name.contains('.part-') || name.endsWith('.tmp')),
+          isEmpty,
+          reason: 'Không sót tệp tạm sau nhập đồng thời: $names',
+        );
+      },
+    );
+
+    test(
+      'nhập đồng thời cùng một cuốn cùng tên: dùng chung một bản, không nhân đôi',
+      () async {
+        final source =
+            writeEpub(dir, 'trung-dong-thoi.epub', sampleBookItems());
+        final results = await Future.wait(<Future<String>>[
+          add(source, 'Trùng đồng thời.epub'),
+          add(source, 'Trùng đồng thời.epub'),
+        ]);
+        expect(results[1], results[0]);
+        final files = Directory(p.dirname(results[0])).listSync();
+        expect(files, hasLength(1));
+        expect(p.basename(files.single.path), 'Trùng đồng thời.epub');
+      },
+    );
+
+    test(
+      'nguồn mất sau khi đã mở sách: báo storageFailed, không sót đích hay tệp tạm',
+      () async {
+        final source = writeEpub(dir, 'mat-nguon.epub', sampleBookItems());
+        final book = await loader.open(source.path);
+        await source.delete();
+        await expectLater(
+          copyEpubIntoLibrary(
+            book: book,
+            documentsDir: Directory('${dir.path}/docs'),
+            loader: loader,
+            preferredName: 'Mất nguồn.epub',
+          ),
+          throwsA(
+            isA<EpubException>().having(
+              (e) => e.issue,
+              'issue',
+              EpubIssue.storageFailed,
+            ),
+          ),
+        );
+        final folder = Directory('${dir.path}/docs/$kEpubStorageFolder');
+        final leftovers = folder.existsSync()
+            ? folder.listSync().map((e) => p.basename(e.path)).toList()
+            : <String>[];
+        expect(
+          leftovers,
+          isEmpty,
+          reason: 'Không sót tệp tạm hay đích dở dang: $leftovers',
+        );
+      },
+    );
+
     test('tên tệp luôn an toàn và có đuôi .epub', () {
       expect(epubLibraryFileName('tai-ve'), 'tai-ve.epub');
       final escaped = epubLibraryFileName('../../a/b.EPUB');

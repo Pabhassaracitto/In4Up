@@ -117,7 +117,7 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
 | THU-59 | `PDF-DOCENGINE-QA-001` | [QA đóng băng Document Engine, Mindmap và XFDF](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) | 📬 BETA · mã nhập cổng, chờ CI cây hợp và QA beta chung |
-| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 CHỜ NHẬN · sau lỗi |
+| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 BETA · PR #421 nhập cổng; chờ CI cây hợp và QA chung |
 | THU-57 | `DICT-SKYPEDIA-001` | [Tải từ điển Anh–Việt Skypedia dùng offline](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) | 📬 CHỜ NHẬN · sau lỗi, rà giấy phép |
 | THU-56 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-56-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi · đổi số từ THU-55 để tránh trùng |
 | THU-55 | `STREAM-002-PLAYLIST` | [Bộ phân giải playlist đài phát thanh](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) | 📬 CHỜ NHẬN · chỉ nhánh `arena/7de0348c-in4up` |

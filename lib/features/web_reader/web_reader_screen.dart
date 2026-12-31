@@ -257,6 +257,15 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
         onWebResourceError: (err) {
           if (err.isForMainFrame == true) {
             debugPrint('WebReader error: ${err.description}');
+            // WEB-THUA-TU-PHAP-001 (THƯ-58 mục 3): trang chính tải lỗi
+            // (mất mạng…) ⇒ hiện overlay "Không thể tải trang / Thử lại"
+            // sẵn có thay vì để spinner tắt bằng watchdog rồi đứng ở trang
+            // trống như thể đã tải. Chỉ khi đang loading (lỗi phụ tới muộn
+            // không che trang đã đọc xong), và không áp trong bundle offline.
+            if (!_bundleMode &&
+                _controller.state == WebReaderState.loading) {
+              _controller.onError(err.description);
+            }
           }
         },
         onNavigationRequest: (req) =>

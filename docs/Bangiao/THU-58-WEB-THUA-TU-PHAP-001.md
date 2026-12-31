@@ -1,7 +1,11 @@
 # THƯ 58 — HUB In4Up → agent In4Up: Thừa Tự Pháp trong Web Reader
 
 > CẤP VIỆC: `WEB-THUA-TU-PHAP-001`
-> TRẠNG THÁI: 📋 proposed — chờ nhận, ưu tiên sau lỗi
+> TRẠNG THÁI: 🔨 nhập mã PR #421 `aff94926` vào beta; chờ CI cây hợp và QA chung
+
+## Nhập beta và QA chung
+
+Nhập nhánh PR #421 tại `aff94926928d771c4d411b2d41a113cefa4103bd` để thử trong một APK beta tổng hợp; không đợi QA lẻ, không coi là nghiệm thu main. App Analyze run [53038198869](https://github.com/Pabhassaracitto/In4Up/actions/runs/53038198869) xanh trên head nguồn; CI cây hợp cần xem riêng. Trong lượt QA chung: mở trang chủ và các phân miền, Back, thử tra từ Pāḷi/Việt, chọn/dịch/TTS, ngoại tuyến và mở ngoài; kiểm đăng nhập chỉ bằng tài khoản thử. Chưa kiểm WebView thiết bị, popup/target blank và toàn bộ phân miền; Windows chưa nối overlay lỗi tải. Ghi kết quả theo SHA beta, thiết bị và ảnh, sửa lỗi trước stable.
 
 ## Bối cảnh và chống trùng
 

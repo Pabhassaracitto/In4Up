@@ -21,6 +21,7 @@ on:
       - 'third_party/artefact'
       - '.gitmodules'
       - '.github/workflows/in4up_docs_build.yml'
+      - 'tool/pack_builder/build_engine_pack.py'
   pull_request:
     paths:
       - 'packages/in4up_docs/rust/**'
@@ -28,6 +29,7 @@ on:
       - 'third_party/artefact'
       - '.gitmodules'
       - '.github/workflows/in4up_docs_build.yml'
+      - 'tool/pack_builder/build_engine_pack.py'
 
 permissions:
   contents: read
@@ -194,4 +196,35 @@ jobs:
         with:
           name: libin4up-doc-ffi-arm64
           path: libin4up_doc_ffi-stripped.so
+          if-no-files-found: error
+
+      # PLAN-065 Tier 2 (THƯ-59): dựng sẵn gói .i4upack native-engine từ
+      # chính bản .so đã strip ở bước trên để phát cho QA nghiệm thu máy
+      # thật — kèm SHA256SUMS.txt trong artifact và trong job summary để
+      # đối chiếu nguồn trước khi cài lên thiết bị.
+      - name: Dựng gói .i4upack native-engine + sha256 (artifact cho QA)
+        run: |
+          set -euo pipefail
+          API_VER=$(grep -oP 'IN4UP_DOC_API_VERSION: u32 = \K[0-9]+' packages/in4up_docs/rust/src/lib.rs)
+          ENGINE_VER=$(python3 -c "import tomllib; print(tomllib.load(open('third_party/artefact/engine/Cargo.toml','rb'))['workspace']['package']['version'])")
+          echo "api-version=$API_VER engine-version=$ENGINE_VER"
+          mkdir -p dist-engine-pack
+          python3 tool/pack_builder/build_engine_pack.py \
+            --so libin4up_doc_ffi-stripped.so \
+            --out dist-engine-pack \
+            --platform android --abi arm64-v8a \
+            --engine-version "$ENGINE_VER" --api-version "$API_VER"
+          {
+            echo "## Gói Document Engine (.i4upack) cho QA — PLAN-065 Tier 2"
+            echo ""
+            echo "- engineVersion (Artefact): \`$ENGINE_VER\` · apiVersion (shim C-ABI): \`$API_VER\`"
+            echo "- Xác minh file đã tải bằng sha256 trong \`SHA256SUMS.txt\` đính kèm."
+            cat dist-engine-pack/SHA256SUMS.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Đính kèm gói engine làm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: in4up-doc-engine-pack
+          path: dist-engine-pack/
           if-no-files-found: error

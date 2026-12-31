@@ -1059,24 +1059,42 @@ class _EngineOrderSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // I4U-SWITCH-TONE-001 (vòng 3): hàng tiêu đề này tràn ngang trên màn
+        // 320 px — 35 px ở cỡ chữ thường, 127 px ở 1.3× và 343 px ở 2×. Tiêu
+        // đề có `Expanded` nên co được, nhưng câu gợi ý bên phải thì cứng,
+        // và `Expanded` co tới 0 vẫn không đủ chỗ cho nó.
+        //
+        // Dùng `Wrap` chứ không cắt bằng dấu ba chấm: ở cỡ chữ lớn, câu này
+        // là CHỖ DUY NHẤT nói cho người dùng biết có thể kéo đổi thứ tự —
+        // cắt mất là mất luôn tính năng. Đủ chỗ thì vẫn nằm cùng hàng như
+        // cũ, hẹp thì tự xuống dòng.
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            Expanded(
-              child: Text(
-                context.uiText('Thứ tự nguồn phát'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
+            Text(
+              context.uiText('Thứ tự nguồn phát'),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            Icon(Icons.drag_indicator_rounded,
-                size: 14, color: Colors.grey[500]),
-            const SizedBox(width: 3),
-            Text(
-              context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.drag_indicator_rounded,
+                    size: 14, color: Colors.grey[500]),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: Text(
+                    context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textMuted),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

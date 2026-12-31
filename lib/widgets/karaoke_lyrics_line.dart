@@ -11,8 +11,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/models/lyrics_effect_mode.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
+import 'package:in4up/services/lyrics_effect_timing.dart';
+import 'package:in4up/widgets/lyrics_effects/lyrics_effect_overlay.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
 
 class KaraokeLyricsLine extends StatelessWidget {
@@ -33,6 +36,19 @@ class KaraokeLyricsLine extends StatelessWidget {
   /// như `_TranslationText` của tab Đọc.
   final VoidCallback? onTranslationTap;
 
+  /// THƯ-53 — hiệu ứng lời cho DÒNG ĐANG PHÁT (mặc định plain = chữ thường).
+  final LyricsEffectMode effectMode;
+
+  /// Cửa sổ thời gian của dòng (mốc dòng → mốc dòng kế). `null` = thiếu mốc
+  /// hoặc mốc không hợp lệ ⇒ chữ thường, không tạo timestamp giả.
+  final LyricsEffectWindow? effectWindow;
+
+  /// Vị trí phát thật — nguồn thời gian duy nhất của hiệu ứng.
+  final Duration Function()? positionOf;
+
+  /// Ngân sách hạt (trần số hạt/ bước lấy mẫu). `null` = mức chuẩn.
+  final LyricsEffectBudget? effectBudget;
+
   const KaraokeLyricsLine({
     super.key,
     required this.line,
@@ -44,6 +60,10 @@ class KaraokeLyricsLine extends StatelessWidget {
     this.sourceRevealed = false,
     this.translationRevealed = false,
     this.onTranslationTap,
+    this.effectMode = LyricsEffectMode.plain,
+    this.effectWindow,
+    this.positionOf,
+    this.effectBudget,
   });
 
   @override
@@ -178,6 +198,26 @@ class KaraokeLyricsLine extends StatelessWidget {
           ),
         );
       }
+    }
+
+    // THƯ-53 — hiệu ứng lời: chỉ cho DÒNG ĐANG PHÁT, chỉ khi lớp Gốc đang rõ
+    // (ẩn/mờ thì đã có affordance riêng, thêm hạt chỉ làm rối), và chỉ khi có
+    // đủ mốc thời gian. Widget chữ vẫn là con của lớp phủ ⇒ văn bản, shaping,
+    // ngắt dòng và semantics không đổi; hỏng/thiếu điều kiện thì lớp phủ trả
+    // lại đúng widget chữ (chữ thường đầy đủ).
+    if (isActive &&
+        effectMode.isAnimated &&
+        effectWindow != null &&
+        positionOf != null &&
+        !sourceHidden &&
+        !sourceBlurred) {
+      mainLine = LyricsEffectOverlay(
+        mode: effectMode,
+        window: effectWindow,
+        positionOf: positionOf,
+        budget: effectBudget ?? LyricsEffectBudget.standard,
+        child: mainLine,
+      );
     }
 
     if (!showTrans) return mainLine;

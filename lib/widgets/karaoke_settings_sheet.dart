@@ -7,6 +7,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/models/lyrics_effect_mode.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
@@ -188,6 +189,35 @@ class _KaraokeSettingsSheetState extends State<KaraokeSettingsSheet> {
                   )),
                 ),
               ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // THƯ-53 — hiệu ứng lời động. Mặc định «Thường» (chữ thường, an
+            // toàn); người dùng TỰ chọn, app không tự bật. Nhãn đi qua
+            // `uiText` và đã có đủ 8 locale trong priority pack.
+            _label(context.uiText('Hiệu ứng lời')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final effect in LyricsEffectMode.values)
+                  ChoiceChip(
+                    label: Text(context.uiText(effect.labelSource)),
+                    selected: _draft.lyricsEffect == effect,
+                    onSelected: (_) => setState(
+                      () => _draft = _draft.copyWith(lyricsEffect: effect),
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                context
+                    .uiText('Hiệu ứng tự tắt khi máy bật giảm chuyển động.'),
+                style: TextStyle(color: Colors.grey[600], fontSize: 11),
+              ),
             ),
 
             const SizedBox(height: 12),

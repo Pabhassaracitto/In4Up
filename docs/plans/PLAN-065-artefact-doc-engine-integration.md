@@ -10,7 +10,9 @@
 > `in4up_docs`, kèm đường **nhập gói engine từ file cục bộ** ngang hàng với
 > tải từ mạng (§13.7 điểm 4) — **đợt hai đã xanh trên CI** (shim host test +
 > build Android arm64 ra `.so` 41MB, App Analyze wide oracle, lane hồi quy;
-> chi tiết §10.1). Còn lại: corpus S4, audit toạ độ S6, quyết iOS.
+> chi tiết §10.1). **Đợt ba (S4+S6) cũng đã xanh** (§10.2): corpus PDF đối
+> chiếu pdfrx đạt ngưỡng T1–T6, toạ độ cần lớp chuyển đổi (đã có trong
+> package). Còn lại: quyết iOS (§13.7 điểm 3 — S6 đã cho đầu vào), Phase 1.
 > ADR chính thức (đề xuất ADR-0103) viết sau khi spike Phase 0 qua cổng.
 > Nguồn: owner — *«hãy xem dự án github artefact và suy xét xem chúng ta có
 > thể tận dụng gì để tích hợp vô in4up và nó sẽ trở nên ra sao»*.
@@ -486,8 +488,41 @@ Office (.docx bảng + Cyrillic/Hindi, .xlsx công thức, .pptx) của S4 dời
 sang cửa Phase 2 — không có pdfrx để đối chiếu, tiêu chí là engine mở
 được + trích được text; ghi tại đây để không thất lạc.
 
-Kết quả đo: (điền sau khi lane corpus chạy — xem run mới nhất của
-`plan065_corpus.yml`).
+Kết quả đo (lane `plan065_corpus` run `53022344655`, xanh toàn bộ 7 test;
+trước đó run `53020009798` đo được 5/7 và chỉ ra hai lệch thật của engine
+đã sửa ở lớp chuyển đổi/test):
+- **T1/T2/T4 đạt**: số trang, marker và khổ trang hiển thị khớp pdfrx trên
+  cả năm fixture PDF (thường, xoay 90/270, CropBox, 3 trang nhiều khổ).
+- **T3 đạt**: IoU của word-rect sau quy đổi so với pdfrx đều >= ngưỡng
+  0.50 đã chốt (kể cả trang xoay 180 sau khi sửa nhánh 180 theo thực
+  nghiệm — xem kết luận S6).
+- **T5 đạt**: file RC4 R=4 — thiếu mật khẩu cả hai engine cùng từ chối;
+  engine báo kind `needsPassword` đọc được qua `DocEngineException`;
+  đúng mật khẩu cùng mở và đọc được marker. Phát hiện kèm theo:
+  `MobileSession.open()` từ chối đường dẫn TƯƠNG ĐỐI ("the path must be
+  absolute") — tầng Dart/gate luôn truyền path tuyệt đối nên không ảnh
+  hưởng người dùng, nhưng là ràng buộc API phải nhớ ở Phase 1.
+- **T6 đạt**: render host đúng khổ theo scale và có mực với font Type1
+  Helvetica không nhúng — đường font ngoài Android (host) sống được.
+
+**Kết luận S6: cần lớp chuyển đổi, không chặn nền tảng.** (1) Engine trả
+rect ở không gian hiển thị (gốc trên-trái, y xuống, đã áp /Rotate);
+In4Up lưu y-up — lớp chuyển đổi `doc_coordinates.dart` nối hai bên,
+quy ước đã lưu không đổi (đạt cổng (e)). (2) Lệch thực nghiệm quan
+trọng: với trang `/Rotate 180`, text-space của engine **chỉ lật trục x,
+y giữ nguyên** (đo: rect thô dy≈696..718 cho chữ uy≈700..716, trong khi
+hiển thị đúng phải dy≈76..92) — khác hình học quay thông thường, đã
+khóa trong converter + test thuần + corpus; Phase 1 phải giữ nguyên
+nhánh 180 này chừng nào chưa có bằng chứng engine sửa. (3) Font: host
+đã kiểm chứng (T6); **iOS ghi nhận là chưa làm** (đúng chữ của S6) —
+rào cản iOS còn lại là dlopen/codesign đã biết, không phải hình học hay
+font, nên đầu vào cho §13.7 điểm 3 không đổi khuyến nghị hoãn.
+
+Đối chiếu cổng quyết định sau spike (§10): (a) dung lượng ✓ 41MB pack;
+(b) corpus ✓ phần PDF (Office dời Phase 2 như trên); (c) CI thêm vào —
+lane corpus riêng theo path, chạy lạnh ~15 phút, có cache dùng chung
+với lane shim; (d) notices ✓; (e) toạ độ không đổi quy ước đã lưu ✓.
+Phần PDF qua cổng; Phase 1 chờ quyết iOS ở §13.7 điểm 3.
 
 ---
 
@@ -650,6 +685,11 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
 2. ✅ **Đồng ý** nguồn pack là GitHub Release kèm SHA256SUMS như hiện nay.
 3. ⏳ iOS: quyết sau spike S6 (Phase 1 vắng Document Engine trên iOS theo
    §13.2, hay đóng gói tĩnh subset) — điểm duy nhất còn mở trong ba điểm.
+   Cập nhật 2026-12-30: S6 đã xong (§10.2) — hình học tương thích qua lớp
+   chuyển đổi, font host đã kiểm chứng; rào cản còn lại là dlopen/
+   codesign như đã biết, iOS vẫn ghi nhận là chưa làm. Khuyến nghị giữ
+   nguyên: Phase 1 không có Document Engine trên iOS; đóng gói tĩnh
+   subset chỉ khởi động khi có nhu cầu iOS cụ thể.
 4. ✅ **Bổ sung 2026-12-30**: nhập gói từ **file cục bộ** là đường chính thức
    ngang hàng tải từ mạng — người dùng tải `.i4upack` về máy bằng bất kỳ
    kênh nào rồi nhập trong app (verify sha256 + khoá nền tảng trước khi

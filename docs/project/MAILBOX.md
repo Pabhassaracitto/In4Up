@@ -115,8 +115,8 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 | THU-41 | `PDF-STUDY-EXPORT-001` | [Xuất PDF phục vụ đọc và học](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) | 🔨 ĐÃ NHẬN #394 · khảo sát, chưa có code xuất |
 | THU-40 | `OCR-SCAN-MULTIPAGE-001` | [Quét OCR hơn 10 trang an toàn](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md) | 🔨 ĐÃ NHẬP #393 · chờ QA Android trước release |
 | THU-39 | `LISTEN-AB-CONTEXT-001` | [Lặp A–B: tự chọn câu hoặc khoảng](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md) | 🔨 ĐÃ NHẬP #392 · chờ QA Android |
-| THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
-| THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
+| THU-38 | `LISTEN-MULTI-FILE-001` | [Tab Nghe: chọn nhiều tệp và khảo sát song ngữ](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) | 🔨 ĐÃ NHẬP #386 · QA gộp beta · song ngữ chờ quyết |
+| THU-37 | `READER-EPUB-001` | [Đọc sách EPUB cơ bản](../Bangiao/THU-37-READER-EPUB-001.md) | 🔨 ĐÃ NHẬN #387 · sửa race nhập đồng thời |
 | THU-36 | `VOCAB-CONTEXT-LINK-001` | [Lưu từ và cụm câu kèm ngữ cảnh](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-35 | `VOCAB-LEARN-FIRST-001` | [Học thẻ trước khi kiểm tra](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) | 📬 CHỜ NHẬN · nhóm 1 sau lỗi |
 | THU-34 | `VOCAB-TOPIC-REVIEW-001` | [Ôn wordlist theo chủ đề](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) | 🔨 ĐÃ NHẬP #385 · chờ QA Android |

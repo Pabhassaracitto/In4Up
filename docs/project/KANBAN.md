@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**348 card** — 🔨 **122** đang làm · 📋 **65** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**348 card** — 🔨 **124** đang làm · 📋 **63** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -119,10 +119,12 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (122)
+### 🔨 Đang làm (124)
 
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
+- **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
+- **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
 - **VOCAB-TOPIC-REVIEW-001** — Ôn wordlist theo chủ đề — nhóm 1 Owner
 - **READ-EDGE-AUDIT-001** — Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
@@ -244,7 +246,7 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (65)
+### 📋 Đề xuất (chưa nhận) (63)
 
 - **TIPI-DB-DELETE-AUDIT-001** — Tipiṭaka: xóa cơ sở dữ liệu không phản ứng
 - **TIPI-TAP-WORDLIST-001** — Tipiṭaka: chạm tra từ và thêm vào Wordlist
@@ -258,8 +260,6 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **TTS-MP3-EXPORT-001** — Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp
 - **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
 - **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
-- **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
-- **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
 - **VOCAB-CONTEXT-LINK-001** — Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner
 - **VOCAB-LEARN-FIRST-001** — Học thẻ trước khi kiểm tra — nhóm 1 Owner
 - **BACKUP-LOCAL-SAFE-001** — Sao lưu và khôi phục cục bộ an toàn — nhóm 1 Owner
@@ -348,8 +348,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
 | OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 🔨 doing — đã nhập #393; chờ QA Android trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md), `71bbeb7` |
 | LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 🔨 doing — đã nhập PR #392; chờ QA Android | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md), `997501c` |
-| LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 📋 proposed — chờ nhận THU-38 | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
-| READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 📋 proposed — chờ nhận THU-37 | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
+| LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 🔨 doing — code #386 nhập HUB, QA gộp beta; song ngữ chờ quyết | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
+| READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 🔨 doing — PR #387 sửa race nhập EPUB đồng thời | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
 | VOCAB-CONTEXT-LINK-001 | Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner | 📋 proposed — chờ nhận THU-36 | [THU-36](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) |
 | VOCAB-LEARN-FIRST-001 | Học thẻ trước khi kiểm tra — nhóm 1 Owner | 📋 proposed — chờ nhận THU-35 | [THU-35](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) |
 | VOCAB-TOPIC-REVIEW-001 | Ôn wordlist theo chủ đề — nhóm 1 Owner | 🔨 doing — đã nhập #385, chờ QA Android | [THU-34](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) |
@@ -12415,15 +12415,15 @@ rename class công khai vì private identifier là library-scoped:
 
 ### READER-EPUB-001 — Đọc sách EPUB cơ bản
 
-- **Trạng thái:** 📋 proposed — chưa nhận.
-- **Yêu cầu và nghiệm thu:** [THU-37](../Bangiao/THU-37-READER-EPUB-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
-- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+- **Trạng thái:** 🔨 doing — PR #387 đã có code/test, chưa nhập; cần sửa race nhập đồng thời.
+- **Yêu cầu và nghiệm thu:** [THU-37](../Bangiao/THU-37-READER-EPUB-001.md); QA thiết bị gom beta.
+- **Lịch sử:** PR #387 head `777dc22f`; test Agent F success `52165304767`. HUB yêu cầu bảo vệ dữ liệu khi nhập cùng tên đồng thời; chưa nghiệm thu cây hợp.
 
 ### LISTEN-MULTI-FILE-001 — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ
 
-- **Trạng thái:** 📋 proposed — chưa nhận.
-- **Yêu cầu và nghiệm thu:** [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
-- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+- **Trạng thái:** 🔨 doing — phần chọn nhiều tệp đã nghiệm thu code; QA gộp beta, song ngữ chờ quyết định.
+- **Yêu cầu và nghiệm thu:** [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md); phần độc lập không chờ quyết định song ngữ.
+- **Lịch sử:** PR #386 head `f32912f5` nhập chọn lọc HUB `8ea80573`; Listen queue `52842693616`, Analyze `52842693632`, Docs stats `52842703307` success trên cây hợp; QA Android/iOS chưa kiểm. Khảo sát song ngữ có trong PR, chưa áp UX hay cách phát mới.
 
 ### LISTEN-AB-CONTEXT-001 — Lặp A–B tự chọn câu hoặc khoảng
 

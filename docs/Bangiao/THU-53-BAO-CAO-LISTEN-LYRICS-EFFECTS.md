@@ -122,7 +122,17 @@ KaraokeSettingsSheet                           ← 3 chip + ghi chú giảm chuy
 | `python3 tool/generate_priority_native_pack.py` + `--check` | `4960 entry × 8 locale` khớp file sinh |
 | `python3 scripts/check_commit_ready.py` | xem log ở PR (lint kính + số liệu README + pack i18n) |
 
-**CI GitHub Actions — kết quả THẬT trên head `5a55c59`** (sandbox không có SDK nên CI là oracle biên dịch):
+**CI GitHub Actions — kết quả THẬT trên head `59a3ebb`** (sandbox không có SDK nên CI là oracle biên dịch):
+
+| Workflow / job | Run | Kết quả |
+|---|---|---|
+| App Analyze — `Analyze full app (chỉ ERROR là fatal)` | **53022104180** | ✅ success (0 lỗi — gồm cả 3 tệp test mới) |
+| App Analyze — `Rule 5 test — chrome UI không tiếng Việt` | 53022104180 | ✅ success |
+| PR danh tính (mã việc + nhánh) | 53022104183 | ✅ success (thân PR khai `CON NHẬN … — nhánh …`) |
+| Nam châm (chỉ cổng được ghi) | 53022104138 | ✅ success (không đụng README/KANBAN/workflow/pubspec) |
+| Docs stats guard | 53022104172 | ❌ **đỏ có chủ ý** — số liệu README còn cũ vì README là nam châm; `Design guard` đã xanh vì đo trên bản tạm |
+
+Chi tiết các run ở head trước (`5a55c59`) — cùng kết luận, để đối chiếu:
 
 | Workflow | Run | Job/bước then chốt | Kết quả |
 |---|---|---|---|

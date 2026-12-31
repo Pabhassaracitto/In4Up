@@ -47,6 +47,21 @@ kiểm có API/sự kiện Arena phù hợp. Chưa bật watcher, chưa cấp ng
 hoàn tất một vòng agent báo → HUB rà/phản hồi → agent xử lý → HUB kiểm lại,
 rồi mới quyết định có mở rộng hoặc khảo sát bộ điều phối hay không.
 
+## HUB nghiệm thu gọn theo một lượt
+
+Trước khi phản hồi thợ, rà cùng lúc phạm vi thư, luồng production, bảo vệ dữ liệu,
+tương tác/đồng thời, test thực thi, i18n, xung đột và CI đúng SHA/cây hợp. Gom
+mọi điểm đã xác minh thành **một phản hồi ưu tiên theo mức rủi ro**, kèm đường
+file, tình huống tái hiện, tiêu chí kiểm và phần chưa kiểm; phân biệt blocker với
+đề xuất. Không đòi thêm thủ tục nếu bằng chứng tương đương đã đủ. Nếu SHA nền
+hoặc card không khớp, HUB nêu chính xác commit và kiểm validator trước khi chuyển
+cho thợ; không bảo thợ nhận từ bản cũ hoặc reset dữ liệu cục bộ chưa rõ.
+
+Không thể hứa tìm hết mọi lỗi trong một lượt: khi có code mới, kiểm lại phần
+thay đổi và ảnh hưởng liên quan, nêu phát hiện mới có bằng chứng thay vì giấu để
+tránh thêm vòng. HUB xử file cổng; test máy gom beta chung, lỗi beta được sửa
+và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
+
 ## Quy trình 7 bước — NHẬN LIÊN TỤC (một session làm nhiều việc)
 
 1. **ĐỌC HÒM THƯ:** chọn thư 📬 CHỜ NHẬN **cổ nhất** còn trống (hoặc thư
@@ -101,6 +116,8 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-55 (STREAM) | `STREAM-002-PLAYLIST` | [Bộ phân giải playlist đài phát thanh](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) | 📬 CHỜ NHẬN · chỉ nhánh `arena/7de0348c-in4up` · phân biệt THU-55 podcast |
+| THU-55 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-55-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi |
 | THU-54 | `VOCAB-TOPIC-MANAGE-001` | [Xóa và gộp chủ đề Wordlist an toàn](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) | 📬 CHỜ NHẬN · sau lỗi, khảo sát bảo toàn dữ liệu |
 | THU-53 | `LISTEN-LYRICS-EFFECTS-001` | [Khảo sát và làm hiệu ứng lời bài hát động](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md) | 📬 CHỜ NHẬN · ý tưởng, sau lỗi |
 | THU-52 | `TIPI-TAP-WORDLIST-001` | [Tipiṭaka: chạm tra từ và thêm vào Wordlist](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md) | 📬 CHỜ NHẬN · sau lỗi |

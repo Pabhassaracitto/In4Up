@@ -47,6 +47,21 @@ kiểm có API/sự kiện Arena phù hợp. Chưa bật watcher, chưa cấp ng
 hoàn tất một vòng agent báo → HUB rà/phản hồi → agent xử lý → HUB kiểm lại,
 rồi mới quyết định có mở rộng hoặc khảo sát bộ điều phối hay không.
 
+## HUB nghiệm thu gọn theo một lượt
+
+Trước khi phản hồi thợ, rà cùng lúc phạm vi thư, luồng production, bảo vệ dữ liệu,
+tương tác/đồng thời, test thực thi, i18n, xung đột và CI đúng SHA/cây hợp. Gom
+mọi điểm đã xác minh thành **một phản hồi ưu tiên theo mức rủi ro**, kèm đường
+file, tình huống tái hiện, tiêu chí kiểm và phần chưa kiểm; phân biệt blocker với
+đề xuất. Không đòi thêm thủ tục nếu bằng chứng tương đương đã đủ. Nếu SHA nền
+hoặc card không khớp, HUB nêu chính xác commit và kiểm validator trước khi chuyển
+cho thợ; không bảo thợ nhận từ bản cũ hoặc reset dữ liệu cục bộ chưa rõ.
+
+Không thể hứa tìm hết mọi lỗi trong một lượt: khi có code mới, kiểm lại phần
+thay đổi và ảnh hưởng liên quan, nêu phát hiện mới có bằng chứng thay vì giấu để
+tránh thêm vòng. HUB xử file cổng; test máy gom beta chung, lỗi beta được sửa
+và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
+
 ## Quy trình 7 bước — NHẬN LIÊN TỤC (một session làm nhiều việc)
 
 1. **ĐỌC HÒM THƯ:** chọn thư 📬 CHỜ NHẬN **cổ nhất** còn trống (hoặc thư

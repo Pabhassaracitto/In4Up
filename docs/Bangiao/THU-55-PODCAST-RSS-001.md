@@ -5,7 +5,7 @@
 
 ## Nền và chống trùng
 
-- Repo `Pabhassaracitto/In4Up`, nhánh cổng `arena/01a0251e-in4up`; base khi cấp `3b26520b2cbd5af869a8efca94859088c3d39a56`. Trước nhận, fetch cổng mới nhất; làm trên nhánh session In4Up hiện có, ghi chính xác nhánh/base/SHA trong PR; không đổi hoặc force-push nhánh cổng.
+- Repo `Pabhassaracitto/In4Up`, nhánh cổng `arena/01a0251e-in4up`; base khảo sát trước khi cấp `3b26520b2cbd5af869a8efca94859088c3d39a56`; card và thư đã có trên cổng từ commit `63bae3452491f4a3e5d612b25c97690e335e6c8d` (dùng commit này hoặc hậu duệ làm nền nhận việc). Trước nhận, fetch cổng mới nhất; làm trên nhánh session In4Up hiện có, ghi chính xác nhánh/base/SHA trong PR; không đổi hoặc force-push nhánh cổng.
 - Kiểm cả ba lớp: `python3 tool/hop_thu.py --trang-thai` (mã còn proposed), PR mở tìm mã/ý tưởng liên quan, và `git log --all --grep='PODCAST-RSS-001'`; đối chiếu thêm mã/tên liên quan, nếu đã có agent/PR thì dừng nhận mới và phối hợp HUB, không tạo hai triển khai. Ba lớp thủ công không phải khóa nguyên tử; nghi tranh chấp thì dừng báo HUB.
 - Owner đã chọn hướng từ khảo sát AntennaPod: lõi podcast/RSS tích hợp sẵn thuần Dart, stream mặc định, audio chỉ tải khi người dùng bấm Tải. Lưu ý: file được dẫn `docs/reports/ANTENNAPOD-SURVEY-2026-12-31.md` **không có tại base nêu trên**; không khẳng định đã đọc nội dung. Phạm vi và quyết định dùng chính thư này; nếu tìm được báo cáo thì đối chiếu và báo khác biệt, không chờ owner cho bước thông thường.
 - AntennaPod GPL-3.0, In4Up source-available non-commercial: chỉ học ý tưởng, thiết kế/viết clean-room; không sao chép, dịch hay link mã AntennaPod, không đưa mã/tài sản GPL vào dự án. Ghi nguồn phụ thuộc và license mới nếu thực sự cần; đề xuất HUB duyệt trước khi HUB sửa `pubspec.yaml`.

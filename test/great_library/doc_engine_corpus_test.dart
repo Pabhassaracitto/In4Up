@@ -20,8 +20,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_docs/in4up_docs.dart';
+import 'package:pdfium_flutter/pdfium_flutter.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 const _marker = 'IN4UPMARKER';
@@ -109,15 +111,10 @@ String _writeTemp(String name, Uint8List bytes) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late DocumentEngine engine;
   late DocumentSession session;
-
-  setUpAll(() {
-    engine = DocumentEngine.load(_ffiLib!);
-    session = engine.createSession();
-  });
-
-  tearDownAll(() => session.dispose());
 
   Future<_R> pdfrxWordRect(PdfDocument doc, int page, String word) async {
     final text = await doc.pages[page].loadText();
@@ -216,6 +213,29 @@ void main() {
     'S4 corpus đối chiếu',
     skip: _ffiLib == null ? 'cần IN4UP_DOC_FFI (lane plan065_corpus)' : false,
     () {
+      // Khởi tạo ngay trong group: khi group bị skip (lane khác thiếu env),
+      // setUpAll không chạy — tránh nổ ở lane không có thư viện native.
+      setUpAll(() async {
+        engine = DocumentEngine.load(_ffiLib!);
+        session = engine.createSession();
+        // pdfrx trên host: nạp PDFium từ env + mock path_provider +
+        // initialize — đúng khuôn pdf_real_viewer_test (lane panel).
+        final nativeLibrary = Platform.environment['PDFIUM_TEST_LIBRARY'];
+        expect(nativeLibrary, isNotNull, reason: 'CI must provide PDFium');
+        loadPdfium(modulePath: nativeLibrary!);
+        final dir = Directory.systemTemp.createTempSync('in4up_corpus_');
+        const pathChannel =
+            MethodChannel('plugins.flutter.io/path_provider');
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          pathChannel,
+          (call) async => dir.path,
+        );
+        await pdfrxFlutterInitialize(dismissPdfiumWasmWarnings: true);
+      });
+
+      tearDownAll(() => session.dispose());
+
       test('trang thường 612x792', () async {
         await runCase('simple', [
           _Page(mediaBox: [0, 0, 612, 792], content: _markerLine(70, 700)),

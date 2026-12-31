@@ -338,7 +338,7 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
 | STREAM-002-PLAYLIST | Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX | 📋 proposed — THƯ-55 · nhánh arena/7de0348c-in4up | [THƯ-55 STREAM](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) · PLAN-065 §7 · ADR-0103 (nhánh `a424b0d`) · commit `a424b0d` |
-| PODCAST-RSS-001 | Podcast/RSS P1 clean-room: feed, OPML và stream | 📋 proposed — chờ nhận THU-55, sau lỗi | [THU-55](../Bangiao/THU-55-PODCAST-RSS-001.md) |
+| PODCAST-RSS-001 | Podcast/RSS P1 clean-room: feed, OPML và stream | 📋 proposed — chờ nhận THU-56, sau lỗi | [THU-56](../Bangiao/THU-56-PODCAST-RSS-001.md) |
 | VOCAB-TOPIC-MANAGE-001 | Xóa và gộp chủ đề Wordlist an toàn | 📋 proposed — chờ nhận THU-54, sau lỗi | [THU-54](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) |
 | LISTEN-LYRICS-EFFECTS-001 | Khảo sát và làm hiệu ứng lời bài hát động | 📋 proposed — chờ nhận THU-53, ý tưởng sau lỗi | [THU-53](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md), #409 riêng |
 | TIPI-DB-DELETE-AUDIT-001 | Tipiṭaka: xóa cơ sở dữ liệu không phản ứng | 📋 proposed — chờ nhận THU-51; ưu tiên lỗi | [THU-51](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md), #412 |

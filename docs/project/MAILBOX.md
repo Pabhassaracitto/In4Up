@@ -101,6 +101,7 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-55 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-55-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi |
 | THU-54 | `VOCAB-TOPIC-MANAGE-001` | [Xóa và gộp chủ đề Wordlist an toàn](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) | 📬 CHỜ NHẬN · sau lỗi, khảo sát bảo toàn dữ liệu |
 | THU-53 | `LISTEN-LYRICS-EFFECTS-001` | [Khảo sát và làm hiệu ứng lời bài hát động](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md) | 📬 CHỜ NHẬN · ý tưởng, sau lỗi |
 | THU-52 | `TIPI-TAP-WORDLIST-001` | [Tipiṭaka: chạm tra từ và thêm vào Wordlist](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md) | 📬 CHỜ NHẬN · sau lỗi |

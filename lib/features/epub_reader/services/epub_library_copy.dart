@@ -6,10 +6,10 @@
 // nhập lại đúng cuốn cũ thì dùng lại bản đã có thay vì nhân đôi dung lượng.
 // Hai lượt nhập chạy đồng thời cũng không ghi đè lẫn nhau: tệp tạm là riêng
 // cho từng lượt và đích được chốt nguyên tử (`_claimTarget`). Giới hạn còn
-// lại: nếu một tiến trình chết đúng giữa create(exclusive) và rename, đích
-// trống 0 byte sót lại chỉ "giữ chỗ" cái tên đó — lượt nhập sau chờ quá hạn
-// rồi đi tiếp tên kế tiếp, tối đa trùng một bản, không mất hay trộn dữ liệu
-// (xem `_waitForClaimToSettle`).
+// lại: nếu tiến trình giữ chỗ chết, hoặc bị treo quá 5 giây, đúng giữa
+// create(exclusive) và rename, lượt nhập sau chờ quá hạn rồi đi tiếp tên kế
+// tiếp — tối đa trùng một bản trong cửa sổ đó, không mất hay trộn dữ liệu,
+// và đích trống không bao giờ bị xóa nhầm (xem `_waitForClaimToSettle`).
 
 import 'dart:convert';
 import 'dart:io';
@@ -32,6 +32,7 @@ Future<String> copyEpubIntoLibrary({
   // thật); caller production không truyền, hành vi mặc định không đổi.
   Future<void> Function(File source, File part)? partCopierForTest,
   Future<void> Function(File target)? onClaimCreatedForTest,
+  Future<void> Function(File target)? onFreeCandidateForTest,
 }) async {
   File? part;
   try {
@@ -51,40 +52,52 @@ Future<String> copyEpubIntoLibrary({
       final target = File(
         p.join(folder.path, n == 1 ? name : '$stem ($n).epub'),
       );
-      if (await target.exists()) {
-        // Phân biệt đích đã có nội dung với đích trống đang được lượt khác
-        // chốt (placeholder 0 byte giữa create và rename): chờ cho lượt giữ
-        // chỗ hoàn tất rồi mới kết luận trùng/khác cuốn.
-        if (await _quietLength(target) == 0) {
+      // Mỗi ứng viên thử tối đa vài lượt: đích có thể biến mất trong lúc chờ
+      // (lượt giữ chỗ lỗi và dọn đích trống của mình) thì thử chốt lại cùng
+      // tên; hết lượt thử vẫn tiến sang ứng viên kế để đảm bảo vòng lặp chạy.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (await target.exists()) {
+          // Phân biệt đích đã có nội dung với đích trống đang được lượt khác
+          // chốt (placeholder 0 byte giữa create và rename): chờ cho lượt giữ
+          // chỗ hoàn tất rồi mới kết luận trùng/khác cuốn.
+          if (await _quietLength(target) == 0) {
+            await _waitForClaimToSettle(target);
+          }
+          if (await target.exists()) {
+            if (await _isSameBook(target, book, loader)) return target.path;
+            break; // Khác cuốn: sang ứng viên kế tiếp.
+          }
+          continue; // Biến mất trong lúc chờ: thử lại cùng tên.
+        }
+        await onFreeCandidateForTest?.call(target);
+        // Chỉ chép vào tệp tạm khi thật sự cần một đích mới. Tệp tạm là riêng
+        // cho lượt nhập này (xem _writeUniquePartCopy): hai lượt đồng thời
+        // không bao giờ dùng chung một file tạm.
+        part ??= await _writeUniquePartCopy(
+          source,
+          folder,
+          stem,
+          copier: partCopierForTest ?? _copyWholeFile,
+        );
+        if (await _claimTarget(
+          part,
+          target,
+          beforeRename: onClaimCreatedForTest,
+        )) {
+          return target.path;
+        }
+        // Thua O_EXCL: đích vừa xuất hiện có thể là placeholder 0 byte của
+        // lượt thắng chưa rename xong (đi qua nhánh exists==false cùng lúc).
+        // Áp đúng quy tắc chờ/so sánh như đầu vòng lặp, không so vân tay ngay
+        // với đích trống rồi vội sang tên kế.
+        if (await target.exists() && await _quietLength(target) == 0) {
           await _waitForClaimToSettle(target);
         }
         if (await target.exists()) {
           if (await _isSameBook(target, book, loader)) return target.path;
-          continue;
+          break; // Khác cuốn: sang ứng viên kế tiếp.
         }
-        // Đích biến mất trong lúc chờ (lượt giữ chỗ lỗi và dọn đích trống):
-        // rơi xuống chốt đích ở dưới ngay trong vòng lặp này.
-      }
-      // Chỉ chép vào tệp tạm khi thật sự cần một đích mới. Tệp tạm là riêng
-      // cho lượt nhập này (xem _writeUniquePartCopy): hai lượt đồng thời
-      // không bao giờ dùng chung một file tạm.
-      part ??= await _writeUniquePartCopy(
-        source,
-        folder,
-        stem,
-        copier: partCopierForTest ?? _copyWholeFile,
-      );
-      if (await _claimTarget(
-        part,
-        target,
-        beforeRename: onClaimCreatedForTest,
-      )) {
-        return target.path;
-      }
-      // Đích bị lượt nhập khác chiếm đúng lúc ta kiểm tra: đó có thể là cùng
-      // cuốn sách (nhập đồng thời) thì dùng lại, không nhân đôi.
-      if (await target.exists() && await _isSameBook(target, book, loader)) {
-        return target.path;
+        // Biến mất trong lúc chờ: thử lại cùng tên ở lượt kế.
       }
     }
   } on FileSystemException {
@@ -122,10 +135,11 @@ Future<int> _quietLength(File file) async {
 /// Chờ một đích 0 byte đang được lượt khác chốt: đích thật chỉ trống trong
 /// khoảng giữa `create(exclusive: true)` và `rename`, rất ngắn với một tiến
 /// trình còn sống. Quá hạn (5 giây) mà vẫn 0 byte thì coi như giữ chỗ bị bỏ
-/// lại do tiến trình chết: caller đi tiếp ứng viên kế tiếp, KHÔNG xóa đích
-/// đó — không phân biệt chắc chắn được với tiến trình sống bị treo, và xóa
-/// nhầm sẽ phá lượt đang chốt dở. Trong trường hợp chết đúng cửa sổ claim,
-/// kết quả tối đa là một bản trùng ở tên kế tiếp.
+/// lại: caller đi tiếp ứng viên kế tiếp, KHÔNG xóa đích đó — không phân biệt
+/// chắc chắn được giữa tiến trình đã chết và tiến trình còn sống nhưng bị
+/// treo quá cửa sổ chờ, và xóa nhầm sẽ phá lượt đang chốt dở. Trong cả hai
+/// trường hợp đó kết quả tối đa là một bản trùng ở tên kế tiếp, không mất dữ
+/// liệu; cửa sổ này tuy rất hẹp nhưng không tuyên bố loại trừ tuyệt đối.
 Future<void> _waitForClaimToSettle(File target) async {
   final deadline = DateTime.now().add(const Duration(seconds: 5));
   while (DateTime.now().isBefore(deadline)) {

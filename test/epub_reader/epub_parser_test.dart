@@ -686,6 +686,135 @@ void main() {
       },
     );
 
+    test(
+      'thua O_EXCL vì lượt khác giữ đích: cùng cuốn — chờ settle rồi dùng chung bản',
+      () async {
+        final source = writeEpub(dir, 'thua-claim.epub', sampleBookItems());
+        final bookA = await loader.open(source.path);
+        final bookB = await loader.open(source.path);
+        final docsDir = Directory('${dir.path}/docs');
+        final bCheckedFree = Completer<void>();
+        final releaseB = Completer<void>();
+        final aHolding = Completer<void>();
+        final releaseA = Completer<void>();
+
+        // B đi trước: qua kiểm tra exists==false rồi dừng, chưa claim.
+        var bDone = false;
+        final futureB = copyEpubIntoLibrary(
+          book: bookB,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Thua claim.epub',
+          onFreeCandidateForTest: (_) async {
+            if (!bCheckedFree.isCompleted) {
+              bCheckedFree.complete();
+              await releaseB.future;
+            }
+          },
+        ).then((path) {
+          bDone = true;
+          return path;
+        });
+        await bCheckedFree.future;
+
+        // A đi sau: thấy tên còn trống, claim thành công rồi dừng trước rename.
+        final futureA = copyEpubIntoLibrary(
+          book: bookA,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Thua claim.epub',
+          onClaimCreatedForTest: (_) async {
+            if (!aHolding.isCompleted) {
+              aHolding.complete();
+              await releaseA.future;
+            }
+          },
+        );
+        await aHolding.future;
+
+        // Thả B: B ghi tệp tạm rồi thua O_EXCL — phải chờ settle, không sang (2).
+        releaseB.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(bDone, isFalse, reason: 'B thua claim phải chờ đích đang chốt');
+        releaseA.complete();
+
+        final results = await Future.wait(<Future<String>>[futureA, futureB]);
+        expect(results[1], results[0]);
+        expect(File(results[0]).readAsBytesSync(), source.readAsBytesSync());
+        final folder = Directory('${dir.path}/docs/$kEpubStorageFolder');
+        expect(
+          folder.listSync().map((e) => p.basename(e.path)),
+          <String>['Thua claim.epub'],
+        );
+      },
+    );
+
+    test(
+      'thua O_EXCL vì lượt khác giữ đích: khác cuốn — chờ settle rồi lấy tên (2)',
+      () async {
+        final sourceA = writeEpub(dir, 'thua-claim-a.epub', sampleBookItems());
+        final sourceB = writeEpub(
+          dir,
+          'thua-claim-b.epub',
+          singleChapterItems('<p>cuốn khác hẳn để tranh tên</p>'),
+        );
+        final bookA = await loader.open(sourceA.path);
+        final bookB = await loader.open(sourceB.path);
+        final docsDir = Directory('${dir.path}/docs');
+        final bCheckedFree = Completer<void>();
+        final releaseB = Completer<void>();
+        final aHolding = Completer<void>();
+        final releaseA = Completer<void>();
+
+        var bDone = false;
+        final futureB = copyEpubIntoLibrary(
+          book: bookB,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Tranh tên.epub',
+          onFreeCandidateForTest: (_) async {
+            if (!bCheckedFree.isCompleted) {
+              bCheckedFree.complete();
+              await releaseB.future;
+            }
+          },
+        ).then((path) {
+          bDone = true;
+          return path;
+        });
+        await bCheckedFree.future;
+
+        final futureA = copyEpubIntoLibrary(
+          book: bookA,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Tranh tên.epub',
+          onClaimCreatedForTest: (_) async {
+            if (!aHolding.isCompleted) {
+              aHolding.complete();
+              await releaseA.future;
+            }
+          },
+        );
+        await aHolding.future;
+
+        releaseB.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(bDone, isFalse, reason: 'B thua claim phải chờ đích đang chốt');
+        releaseA.complete();
+
+        final results = await Future.wait(<Future<String>>[futureA, futureB]);
+        expect(
+          results.map(p.basename).toSet(),
+          <String>{'Tranh tên.epub', 'Tranh tên (2).epub'},
+        );
+        expect(File(results[0]).readAsBytesSync(), sourceA.readAsBytesSync());
+        expect(File(results[1]).readAsBytesSync(), sourceB.readAsBytesSync());
+        final folder = Directory('${dir.path}/docs/$kEpubStorageFolder');
+        expect(folder.listSync(), hasLength(2), reason: 'Không sót tệp tạm');
+      },
+    );
+
     test('tên tệp luôn an toàn và có đuôi .epub', () {
       expect(epubLibraryFileName('tai-ve'), 'tai-ve.epub');
       final escaped = epubLibraryFileName('../../a/b.EPUB');

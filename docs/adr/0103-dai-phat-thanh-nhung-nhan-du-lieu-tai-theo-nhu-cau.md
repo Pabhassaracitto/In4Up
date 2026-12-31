@@ -106,3 +106,5 @@ khai báo lại `audio_service` (hiện `pubspec.lock` ghi *direct main* nhưng
 - **Port nguyên `PlaybackService` Media3:** trùng lặp `AudioPlayerService`, kéo
   `media3-session` + notification service + hàng trăm dòng native — vi phạm vùng bảo
   vệ âm thanh realtime và không thêm năng lực nào.
+
+> 2026-12-31 (bổ sung, không sửa dòng cũ): script khảo sát đã chuyển sang `scripts/omnibeat_survey.py` — `tool/*.py` là file nam châm, không được thêm/sửa ngoài cổng. Câu "số đo sinh bằng `tool/omnibeat_survey.py`" phía trên giữ nguyên theo bản gốc.

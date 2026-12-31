@@ -1,7 +1,7 @@
 # THƯ 55 — HUB In4Up → agent In4Up: Bộ phân giải playlist của đài phát thanh
 
 > CẤP VIỆC: `STREAM-002-PLAYLIST` → `arena/7de0348c-in4up`
-> TRẠNG THÁI: 📋 proposed — chờ nhận (thẻ KANBAN phải có trước, xem mục cuối)
+> TRẠNG THÁI: 🔨 doing — `arena/7de0348c-in4up` (nhận ngày 2026-12-31; thẻ 📋 có trên cổng `251e`, đã merge về nhánh)
 
 ## Bối cảnh
 

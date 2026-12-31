@@ -2,7 +2,8 @@
 //
 // Một cây (mind_node) hiện hai cách: Sơ đồ (mind_layout + CustomPainter
 // dưới đây) và Dàn ý chữ thụt lề sửa/đọc nhanh. Chạm một nút có con để
-// gập/mở nhánh ở cả hai chế độ. Mở từ menu tuỳ chọn của một tài liệu
+// gập/mở nhánh ở cả hai chế độ; giữ lâu một nút ở Sơ đồ (hoặc nút ⋮ ở
+// Dàn ý) để sửa nhãn, thêm nút con, xoá nút. Mở từ menu tuỳ chọn của một tài liệu
 // văn bản trong thư viện Đọc (library_screen) — cây dựng từ dàn ý của
 // tài liệu đó. Ảnh/âm thanh gắn vào nút và ôn tập ngay trên sơ đồ là
 // bước sau (Phase 4b, trường imageRef/audioRef đã có trong model).
@@ -11,6 +12,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
+import 'mind_edit.dart';
 import 'mind_layout.dart';
 import 'mind_node.dart';
 import 'mind_outline.dart';
@@ -43,6 +45,128 @@ class _MindMapScreenState extends State<MindMapScreen> {
   void _toggleCollapsed(MindNode node) {
     if (!node.hasChildren) return;
     setState(() => node.collapsed = !node.collapsed);
+  }
+
+  // ——— Sửa cây (THƯ-59): đổi nhãn / thêm nút con / xoá nút ở cả hai
+  // chế độ. Thay đổi chỉ nằm trong phiên như trạng thái gập/mở: màn
+  // này dựng cây từ dàn ý của tài liệu và chưa ghi ngược lại tài liệu
+  // (lớp lưu riêng, PLAN-043 Pha E).
+  Future<void> _runNodeAction(MindNode node, String action) async {
+    switch (action) {
+      case 'edit':
+        await _editNodeLabel(node);
+      case 'add':
+        await _addChildNode(node);
+      case 'delete':
+        await _confirmDeleteNode(node);
+    }
+  }
+
+  Future<void> _editNodeLabel(MindNode node) async {
+    final controller = TextEditingController(text: node.text);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Sửa nhãn')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: dialogContext.uiText('Nhãn của nút'),
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text),
+            child: Text(dialogContext.uiText('Lưu')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved == null || !mounted) return;
+    if (mindRenameNode(_root, node.id, saved)) setState(() {});
+  }
+
+  Future<void> _addChildNode(MindNode parent) async {
+    final created = mindAddChildNode(_root, parent.id);
+    if (created == null) return;
+    setState(() {});
+    await _editNodeLabel(created);
+  }
+
+  Future<void> _confirmDeleteNode(MindNode node) async {
+    if (node.id == _root.id) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Xoá nút')),
+        content: Text(
+          dialogContext.uiText('Xoá nút này và toàn bộ nhánh con?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            child: Text(dialogContext.uiText('Xoá')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mindRemoveNode(_root, node.id)) {
+      setState(() {});
+    }
+  }
+
+  /// Sheet hành động cho một nút ở chế độ Sơ đồ (giữ lâu nút).
+  Future<void> _showNodeActions(MindNode node) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(sheetContext.uiText('Sửa nhãn')),
+              onTap: () => Navigator.of(sheetContext).pop('edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_circle_outline),
+              title: Text(sheetContext.uiText('Thêm nút con')),
+              onTap: () => Navigator.of(sheetContext).pop('add'),
+            ),
+            if (node.id != _root.id)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(sheetContext.uiText('Xoá nút')),
+                onTap: () => Navigator.of(sheetContext).pop('delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    await _runNodeAction(node, action);
+  }
+
+  MindNode? _nodeAt(MindLayoutResult layout, Offset local) {
+    for (final entry in layout.rects.entries) {
+      if (entry.value.contains(local)) return _root.find(entry.key);
+    }
+    return null;
   }
 
   @override
@@ -100,10 +224,24 @@ class _MindMapScreenState extends State<MindMapScreen> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(
-          context.uiText('Tài liệu này chưa có dàn ý để vẽ sơ đồ'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              context.uiText('Tài liệu này chưa có dàn ý để vẽ sơ đồ'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () => _addChildNode(_root),
+              icon: const Icon(Icons.add),
+              label: Text(context.uiText('Thêm nút con')),
+            ),
+          ],
         ),
       ),
     );
@@ -125,14 +263,16 @@ class _MindMapScreenState extends State<MindMapScreen> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) {
-            final local = details.localPosition - const Offset(padding, padding);
-            for (final entry in layout.rects.entries) {
-              if (entry.value.contains(local)) {
-                final node = _root.find(entry.key);
-                if (node != null) _toggleCollapsed(node);
-                break;
-              }
-            }
+            final local =
+                details.localPosition - const Offset(padding, padding);
+            final node = _nodeAt(layout, local);
+            if (node != null) _toggleCollapsed(node);
+          },
+          onLongPressStart: (details) {
+            final local =
+                details.localPosition - const Offset(padding, padding);
+            final node = _nodeAt(layout, local);
+            if (node != null) _showNodeActions(node);
           },
           child: CustomPaint(
             painter: _MindMapPainter(
@@ -197,6 +337,26 @@ class _MindMapScreenState extends State<MindMapScreen> {
                       fontFamily: 'monospace',
                     ),
                   ),
+                PopupMenuButton<String>(
+                  tooltip: context.uiText('Thao tác với nút'),
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  onSelected: (action) => _runNodeAction(node, action),
+                  itemBuilder: (menuContext) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(menuContext.uiText('Sửa nhãn')),
+                    ),
+                    PopupMenuItem(
+                      value: 'add',
+                      child: Text(menuContext.uiText('Thêm nút con')),
+                    ),
+                    if (!isRoot)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(menuContext.uiText('Xoá nút')),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

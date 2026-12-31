@@ -86,6 +86,8 @@ jobs:
             test/pdf_reader/pdf_xfdf_export_test.dart \
             test/mindmap/mind_outline_test.dart \
             test/mindmap/mind_layout_test.dart \
+            test/mindmap/mind_edit_test.dart \
+            test/mindmap/mind_map_screen_test.dart \
             test/great_library/native_engine_pack_test.dart \
             test/great_library/document_engine_gate_test.dart \
             test/great_library/doc_engine_tool_runner_test.dart \

@@ -29,7 +29,10 @@ class MindNode {
   }) : children = children ?? <MindNode>[];
 
   final String id;
-  final String text;
+
+  /// Nhãn nút — sửa được tại chỗ khi người dùng đổi tên nút trên màn
+  /// Mindmap (mind_edit.dart); parser/JSON cấp giá trị lúc dựng cây.
+  String text;
   final List<MindNode> children;
 
   /// Đang gập nhánh: layout và outline đều ẩn phần dưới nút này.

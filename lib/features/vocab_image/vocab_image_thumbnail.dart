@@ -139,6 +139,11 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
           : isNetworkMediaUrl(widget.imageUrl)
               ? Image.network(
                   widget.imageUrl!.trim(),
+                  // PERF-001-A: ảnh mạng cho ô `widget.size` px ⇒ decode đúng
+                  // cỡ hiển thị (×dpr), không giải nén ảnh gốc 1280 px.
+                  cacheWidth: (widget.size *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Icon(
                     Icons.broken_image,

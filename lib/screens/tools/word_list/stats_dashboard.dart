@@ -4,6 +4,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
+import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../core/theme/tab_palette.dart';
 class StatsDashboard extends StatelessWidget {
@@ -342,18 +343,31 @@ class _MostForgotten extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Words with lowest accuracy and at least 2 reviews
-    final forgotten = provider.allWords
-        .where((w) => w.totalReviews >= 2)
-        .toList()
-      ..sort((a, b) => a.accuracy.compareTo(b.accuracy));
+    // Words with lowest accuracy and at least 2 reviews.
+    //
+    // PERF-001 (audit lag): chỉ hiện 5 từ ⇒ một lượt duyệt + giữ 5 phần tử,
+    // KHÔNG copy + sort toàn bộ từ vựng ở mỗi lần rebuild. Cùng kết quả bản
+    // sort (tăng dần theo `accuracy`, hoà thì giữ thứ tự xuất hiện).
+    final forgotten = <WordEntry>[];
+    for (final w in provider.allWords) {
+      if (w.totalReviews < 2) continue;
+      final a = w.accuracy;
+      var at = forgotten.length;
+      while (at > 0 && forgotten[at - 1].accuracy > a) {
+        at--;
+      }
+      if (at < 5) {
+        forgotten.insert(at, w);
+        if (forgotten.length > 5) forgotten.removeLast();
+      }
+    }
 
     if (forgotten.isEmpty) return const SizedBox.shrink();
 
     return _Card(
       title: 'Từ hay quên nhất',
       child: Column(
-        children: forgotten.take(5).toList().asMap().entries.map((e) {
+        children: forgotten.asMap().entries.map((e) {
           final i = e.key;
           final w = e.value;
           final wrong = w.totalReviews - w.correctReviews;

@@ -483,10 +483,11 @@ void main() {
       await provider.addCustomTopic('Món mới', select: false);
       final undone = await provider.undoTopicOperation(result.journal!.id);
       expect(undone.ok, isTrue);
-      // Chủ đề mới KHÔNG bị xoá; chủ đề nguồn được trả về metadata.
+      // Chủ đề mới KHÔNG bị xoá; 'Food' trở lại là chủ đề (qua nhãn từ đã
+      // hoàn tác — nó không từng nằm trong metadata nên undo không thêm lại).
       expect(provider.isCustomTopic('Món mới'), isTrue);
       expect(provider.isCustomTopic('Đã học'), isTrue);
-      expect(provider.isCustomTopic('Food'), isTrue);
+      expect(provider.allTopics, contains('Food'));
       expect(topicsOf('b'), ['Food', 'Travel']);
       expect(opStatus(result.journal!.id),
           TopicOperationJournal.statusRolledBack);

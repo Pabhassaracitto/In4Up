@@ -1270,7 +1270,8 @@ class VocabularyProvider extends ChangeNotifier {
       );
 
   TopicOperationJournal? get latestUndoableTopicOperation {
-    final applied = _readTopicOperations()
+    final applied = _loadTopicOperations()
+        .ops
         .where((op) => op.status == TopicOperationJournal.statusApplied)
         .toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));

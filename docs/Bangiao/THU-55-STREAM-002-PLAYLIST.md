@@ -124,3 +124,12 @@ Cổng `tool/hop_thu.py` từ chối mọi mã **không có thẻ trong bảng T
 4. Khi nhập nhánh: `python3 scripts/check_commit_ready.py --fix` để cập nhật số liệu
    README (1176 file Dart · 490.382 dòng · 639 test · 128 ADR · 33 module · 701 file
    trong features) — nhánh con không được tự sửa README.
+
+## Bằng chứng sau khi nhận (agent ghi, 2026-12-31)
+
+- Nhận: `python3 tool/hop_thu.py --nhan STREAM-002-PLAYLIST --nhanh arena/7de0348c-in4up` → OK; `--kiem-thu` → OK.
+- Đồng bộ cổng `arena/01a0251e-in4up` (commit `3359f1db` cấp thẻ) về nhánh, không sửa `KANBAN.md` tay.
+- Mã: `lib/features/radio/services/stream_playlist_resolver.dart` (477 dòng, chỉ `dart:core`) + `test/radio/stream_playlist_resolver_test.dart` (24 ca offline).
+- Cổng nam châm (chế độ PR, base = cổng): 7 tệp đổi · **0 lỗi ĐỎ**.
+- CI nhánh: run **53027990843** (head `7f8e6c9`) — 8/8 job xanh, gồm «Analyze full app», «KHỚP LỆNH», «Tự kiểm hộp thư 24 ca».
+- Còn lại: 24 ca chưa chạy được máy (sandbox không có Dart/Flutter SDK; `app_analyze.yml` không liệt kê file test mới) ⇒ cần Hub/máy thật chốt.

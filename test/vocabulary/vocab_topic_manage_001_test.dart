@@ -659,41 +659,22 @@ void main() {
     });
   });
 
-/// Provider GIẢ cho tầng UI: không ghi Hive trong vùng testWidgets.
-/// Đúng dữ liệu dữ liệu thật chỉ được kiểm ở group provider phía trên
-/// (test() thường, không FakeAsync); bảng chỉ cần chứng minh luồng
-/// xem-trước → xác-nhận → gọi đúng thao tác của provider.
+/// Provider GIẢ cho tầng UI: không đụng Hive/plugin trong vùng testWidgets.
+/// Đường dữ liệu thật đã được kiểm ở group provider phía trên (test() thường,
+/// không FakeAsync); bảng chỉ cần chứng minh luồng xem-trước → xác-nhận →
+/// gọi đúng thao tác của provider.
   group('VOCAB-TOPIC-MANAGE-001: bảng quản lý chủ đề (widget, provider giả)', () {
-    late Directory root;
+    // KHÔNG Hive, KHÔNG plugin, KHÔNG timer thật trong isolate widget:
+    // dữ liệu nạp thẳng vào bộ nhớ qua `allWords` (addWord sẽ đụng Hive).
+    // Mọi thao tác ghi thật đã được chứng minh ở group provider (test thường).
     late _SheetFakeProvider provider;
-
-    setUpAll(() async {
-      root = await Directory.systemTemp.createTemp('vocab-topic-manage-ui-');
-      Hive.init(root.path);
-      await VocabularyProvider.ensureBoxOpen();
-      final settings = await Hive.openBox('settings');
-      await settings.put('ipa_save_source', 'off');
-    });
-
-    tearDownAll(() async {
-      await Hive.close();
-      try {
-        await root.delete(recursive: true);
-      } catch (_) {}
-    });
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       provider = _SheetFakeProvider();
     });
 
-    tearDown(() async {
-      if (Hive.isBoxOpen('vocabulary_v2')) {
-        await Hive.box<String>('vocabulary_v2').clear();
-      }
-      if (Hive.isBoxOpen('vocab_topic_ops_v1')) {
-        await Hive.box<String>('vocab_topic_ops_v1').clear();
-      }
+    tearDown(() {
       provider.dispose();
     });
 
@@ -739,8 +720,8 @@ void main() {
     }
 
     testWidgets('liệt kê chủ đề + số từ; đóng không ghi gì', (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
-      provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('b', ['Food', 'Travel'], text: 'sushi'));
       await pumpSheet(tester);
       expect(find.byKey(const Key('topic-manage-close')), findsOneWidget);
       expect(find.text('Food'), findsOneWidget);
@@ -757,8 +738,8 @@ void main() {
 
     testWidgets('xoá: xem trước báo số từ chịu tác động, xác nhận gọi provider',
         (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
-      provider.addWord(_word('b', ['Food', 'Travel'], text: 'sushi'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('b', ['Food', 'Travel'], text: 'sushi'));
       await settleToPreview(tester, 'Food');
       expect(find.textContaining('words affected'), findsOneWidget);
       expect(find.textContaining('Food'), findsWidgets);
@@ -774,7 +755,7 @@ void main() {
     });
 
     testWidgets('Hủy ở bước xem trước không gọi provider', (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
       await settleToPreview(tester, 'Food');
       await tester.tap(find.byKey(const Key('topic-manage-cancel')));
       await pumpFor(tester);
@@ -785,7 +766,7 @@ void main() {
     });
 
     testWidgets('gộp: chọn đích mới, xem trước rồi xác nhận', (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
       await pumpSheet(tester);
       await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
       await pumpFor(tester);
@@ -807,7 +788,7 @@ void main() {
     });
 
     testWidgets('gộp cùng tên nguồn ⇒ chặn ở bước cấu hình', (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
       await pumpSheet(tester);
       await tester.tap(find.byKey(const Key('topic-manage-merge:Food')));
       await pumpFor(tester);
@@ -826,7 +807,7 @@ void main() {
 
     testWidgets('ghi lỗi (stale): bảng KHÔNG đóng, hiện thông báo sửa lại',
         (tester) async {
-      provider.addWord(_word('a', ['Food'], text: 'rice'));
+      provider.allWords.add(_word('a', ['Food'], text: 'rice'));
       await settleToPreview(tester, 'Food');
       provider.nextFailure = TopicMutationFailure.stale;
       await tester.tap(find.byKey(const Key('topic-manage-confirm')));

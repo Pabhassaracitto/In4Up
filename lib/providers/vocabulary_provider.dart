@@ -1402,12 +1402,11 @@ class VocabularyProvider extends ChangeNotifier {
                 o.status == TopicOperationJournal.statusApplied)
             .firstOrNull;
         if (op == null) return const TopicMutationResult.stale();
-        for (final change in op.plan.changes) {
-          final w = _words.where((e) => e.id == change.wordId).firstOrNull;
-          if (w == null || !sameTopicList(w.topics, change.after)) {
-            return const TopicMutationResult.stale();
-          }
-        }
+        // KHÔNG pre-check cứng «mọi từ phải còn ở after»: mỗi change trong
+        // `_writeTopicJournal(forward: false)` tự kiểm tại chỗ — còn after
+        // thì hoàn tác, đã before thì bỏ qua (idempotent như recovery),
+        // lệch cả hai (sync/đổi khác xen giữa lô) ⇒ TopicWriteException
+        // GIỮA LÔ, journal giữ `undoing`, phiên bị khóa cho tới recovery.
         try {
           // GHI Ý ĐỊNH hoàn tác BỀN VỮNG trước khi đụng dữ liệu (phản hồi
           // HUB): kill giữa undo để lại `undoing` — mở lại app sẽ TIẾP TỤC

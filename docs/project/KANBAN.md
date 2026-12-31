@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**348 card** — 🔨 **124** đang làm · 📋 **62** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**350 card** — 🔨 **124** đang làm · 📋 **64** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -246,8 +246,10 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (62)
+### 📋 Đề xuất (chưa nhận) (64)
 
+- **VOCAB-TOPIC-MANAGE-001** — Xóa và gộp chủ đề Wordlist an toàn
+- **LISTEN-LYRICS-EFFECTS-001** — Khảo sát và làm hiệu ứng lời bài hát động
 - **TIPI-DB-DELETE-AUDIT-001** — Tipiṭaka: xóa cơ sở dữ liệu không phản ứng
 - **TIPI-TAP-WORDLIST-001** — Tipiṭaka: chạm tra từ và thêm vào Wordlist
 - **DICT-BUBBLE-AUDIT-001** — Nâng cấp bong bóng tra từ Android
@@ -333,6 +335,8 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| VOCAB-TOPIC-MANAGE-001 | Xóa và gộp chủ đề Wordlist an toàn | 📋 proposed — chờ nhận THU-54, sau lỗi | [THU-54](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) |
+| LISTEN-LYRICS-EFFECTS-001 | Khảo sát và làm hiệu ứng lời bài hát động | 📋 proposed — chờ nhận THU-53, ý tưởng sau lỗi | [THU-53](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md), #409 riêng |
 | TIPI-DB-DELETE-AUDIT-001 | Tipiṭaka: xóa cơ sở dữ liệu không phản ứng | 📋 proposed — chờ nhận THU-51; ưu tiên lỗi | [THU-51](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md), #412 |
 | TIPI-TAP-WORDLIST-001 | Tipiṭaka: chạm tra từ và thêm vào Wordlist | 📋 proposed — chờ nhận THU-52; sau lỗi | [THU-52](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md), #413 |
 | DICT-BUBBLE-AUDIT-001 | Nâng cấp bong bóng tra từ Android | 📋 proposed — chờ nhận THU-50 | [THU-50](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) |

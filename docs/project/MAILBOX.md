@@ -101,6 +101,8 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-54 | `VOCAB-TOPIC-MANAGE-001` | [Xóa và gộp chủ đề Wordlist an toàn](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) | 📬 CHỜ NHẬN · sau lỗi, khảo sát bảo toàn dữ liệu |
+| THU-53 | `LISTEN-LYRICS-EFFECTS-001` | [Khảo sát và làm hiệu ứng lời bài hát động](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md) | 📬 CHỜ NHẬN · ý tưởng, sau lỗi |
 | THU-52 | `TIPI-TAP-WORDLIST-001` | [Tipiṭaka: chạm tra từ và thêm vào Wordlist](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md) | 📬 CHỜ NHẬN · sau lỗi |
 | THU-51 | `TIPI-DB-DELETE-AUDIT-001` | [Tipiṭaka: xóa cơ sở dữ liệu không phản ứng](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-50 | `DICT-BUBBLE-AUDIT-001` | [Nâng cấp bong bóng tra từ Android](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) | 📬 CHỜ NHẬN · Owner đã thấy, nâng cấp UX |

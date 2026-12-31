@@ -136,7 +136,7 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 | THU-20 | `VOCAB-CUTOUT-FIX-002` | [Hoàn tất crop/tách nền, chuyển giao THƯ-15](../Bangiao/THU-20-VOCAB-CUTOUT-FIX-002.md) | 📬 CHỜ NHẬN |
 | THU-19 | `SAFE-EDGE-001` | [Giữ tràn màn hình, tránh vùng hệ thống che nội dung — P1](../Bangiao/THU-19-SAFE-EDGE-001.md) | 📬 CHỜ NHẬN |
 | THU-18 | `LISTEN-REPEAT-001` | [Lặp một bài/toàn danh sách ngay tab Nghe — P1](../Bangiao/THU-18-LISTEN-REPEAT-001.md) | 📬 CHỜ NHẬN |
-| THU-17 | `SARA-DEVICE-AUDIT-001` | [Khảo sát linh vật toàn thiết bị — P2](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) | 📬 CHỜ NHẬN |
+| THU-17 | `SARA-DEVICE-AUDIT-001` | [Khảo sát linh vật toàn thiết bị — P2](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) | ✅ ĐÃ NHẬN báo cáo tĩnh #360 · theo dõi riêng #417 |
 | THU-16 | `LHB-QUICK-FLOW-001` | [Khảo sát rút thao tác tạo lời và OCR — P1](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) | ✅ KHẢO SÁT ĐÃ NHẬP — code tiếp THU-21 |
 | THU-15 | `VOCAB-CUTOUT-001` | [Around Me chọn vật và tách nền — P1](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) | 🔄 CHUYỂN GIAO — nhận THU-20, không nhận trùng |
 | THU-14 | `READ-MIX-FIX-001` | [Khôi phục hiển thị trộn ngôn ngữ — P0](../Bangiao/THU-14-READ-MIX-FIX-001.md) | 📬 CHỜ NHẬN |

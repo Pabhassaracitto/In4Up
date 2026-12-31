@@ -5,7 +5,11 @@
 // Tệp gốc chỉ được đọc. Bản sao không bao giờ ghi đè một cuốn khác trùng tên, và
 // nhập lại đúng cuốn cũ thì dùng lại bản đã có thay vì nhân đôi dung lượng.
 // Hai lượt nhập chạy đồng thời cũng không ghi đè lẫn nhau: tệp tạm là riêng
-// cho từng lượt và đích được chốt nguyên tử (`_claimTarget`).
+// cho từng lượt và đích được chốt nguyên tử (`_claimTarget`). Giới hạn còn
+// lại: nếu một tiến trình chết đúng giữa create(exclusive) và rename, đích
+// trống 0 byte sót lại chỉ "giữ chỗ" cái tên đó — lượt nhập sau chờ quá hạn
+// rồi đi tiếp tên kế tiếp, tối đa trùng một bản, không mất hay trộn dữ liệu
+// (xem `_waitForClaimToSettle`).
 
 import 'dart:convert';
 import 'dart:io';
@@ -24,6 +28,10 @@ Future<String> copyEpubIntoLibrary({
   required Directory documentsDir,
   required EpubLoader loader,
   String? preferredName,
+  // Hai seam dưới đây chỉ dành cho test (ép dừng giữa chừng để tái hiện race
+  // thật); caller production không truyền, hành vi mặc định không đổi.
+  Future<void> Function(File source, File part)? partCopierForTest,
+  Future<void> Function(File target)? onClaimCreatedForTest,
 }) async {
   File? part;
   try {
@@ -44,17 +52,40 @@ Future<String> copyEpubIntoLibrary({
         p.join(folder.path, n == 1 ? name : '$stem ($n).epub'),
       );
       if (await target.exists()) {
-        if (await _isSameBook(target, book, loader)) return target.path;
-        continue;
+        // Phân biệt đích đã có nội dung với đích trống đang được lượt khác
+        // chốt (placeholder 0 byte giữa create và rename): chờ cho lượt giữ
+        // chỗ hoàn tất rồi mới kết luận trùng/khác cuốn.
+        if (await _quietLength(target) == 0) {
+          await _waitForClaimToSettle(target);
+        }
+        if (await target.exists()) {
+          if (await _isSameBook(target, book, loader)) return target.path;
+          continue;
+        }
+        // Đích biến mất trong lúc chờ (lượt giữ chỗ lỗi và dọn đích trống):
+        // rơi xuống chốt đích ở dưới ngay trong vòng lặp này.
       }
       // Chỉ chép vào tệp tạm khi thật sự cần một đích mới. Tệp tạm là riêng
       // cho lượt nhập này (xem _writeUniquePartCopy): hai lượt đồng thời
       // không bao giờ dùng chung một file tạm.
-      part ??= await _writeUniquePartCopy(source, folder, stem);
-      if (await _claimTarget(part, target)) return target.path;
+      part ??= await _writeUniquePartCopy(
+        source,
+        folder,
+        stem,
+        copier: partCopierForTest ?? _copyWholeFile,
+      );
+      if (await _claimTarget(
+        part,
+        target,
+        beforeRename: onClaimCreatedForTest,
+      )) {
+        return target.path;
+      }
       // Đích bị lượt nhập khác chiếm đúng lúc ta kiểm tra: đó có thể là cùng
       // cuốn sách (nhập đồng thời) thì dùng lại, không nhân đôi.
-      if (await _isSameBook(target, book, loader)) return target.path;
+      if (await target.exists() && await _isSameBook(target, book, loader)) {
+        return target.path;
+      }
     }
   } on FileSystemException {
     throw const EpubException(EpubIssue.storageFailed);
@@ -80,8 +111,32 @@ String epubLibraryFileName(String raw) {
   return '${stem.isEmpty ? 'book' : stem}.epub';
 }
 
+Future<int> _quietLength(File file) async {
+  try {
+    return await file.length();
+  } on FileSystemException {
+    return -1;
+  }
+}
+
+/// Chờ một đích 0 byte đang được lượt khác chốt: đích thật chỉ trống trong
+/// khoảng giữa `create(exclusive: true)` và `rename`, rất ngắn với một tiến
+/// trình còn sống. Quá hạn (5 giây) mà vẫn 0 byte thì coi như giữ chỗ bị bỏ
+/// lại do tiến trình chết: caller đi tiếp ứng viên kế tiếp, KHÔNG xóa đích
+/// đó — không phân biệt chắc chắn được với tiến trình sống bị treo, và xóa
+/// nhầm sẽ phá lượt đang chốt dở. Trong trường hợp chết đúng cửa sổ claim,
+/// kết quả tối đa là một bản trùng ở tên kế tiếp.
+Future<void> _waitForClaimToSettle(File target) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    if (!await target.exists()) return;
+    if (await _quietLength(target) > 0) return;
+  }
+}
+
 Future<bool> _isSameBook(File file, EpubBook book, EpubLoader loader) async {
-  if (await file.length() != book.fileLength) return false;
+  if (await _quietLength(file) != book.fileLength) return false;
   try {
     return (await loader.open(file.path)).fingerprint == book.fingerprint;
   } on EpubException {
@@ -100,8 +155,9 @@ Future<bool> _isSameBook(File file, EpubBook book, EpubLoader loader) async {
 Future<File> _writeUniquePartCopy(
   File source,
   Directory folder,
-  String stem,
-) async {
+  String stem, {
+  required Future<void> Function(File source, File part) copier,
+}) async {
   for (var attempt = 0; attempt < 20; attempt++) {
     final part = File(
       p.join(
@@ -112,12 +168,24 @@ Future<File> _writeUniquePartCopy(
       ),
     );
     if (await part.exists()) continue;
-    await source.copy(part.path);
+    try {
+      await copier(source, part);
+    } on FileSystemException {
+      // Dọn NGAY tệp tạm của lượt này: caller chưa kịp gán `part` nếu chép
+      // lỗi giữa chừng, nên finally ngoài không thấy file để dọn. Chỉ xóa
+      // file do lượt này sở hữu — không đụng tệp tạm/đích của lượt khác.
+      await _deleteQuietly(part);
+      rethrow;
+    }
     return part;
   }
   throw FileSystemException(
     'Không tạo được tệp tạm duy nhất trong ${folder.path}',
   );
+}
+
+Future<void> _copyWholeFile(File source, File part) async {
+  await source.copy(part.path);
 }
 
 int _partSeq = 0;
@@ -134,18 +202,24 @@ int _nextPartSeq() => ++_partSeq;
 /// trống của chính mình rồi `rename` tệp tạm hoàn chỉnh đè lên nó; lượt thua
 /// `PathExistsException`. Không dùng `Link.create`: trên POSIX đó là
 /// symbolic link, và sau khi dọn tệp tạm đích sẽ thành liên kết treo.
-Future<bool> _claimTarget(File part, File target) async {
+Future<bool> _claimTarget(
+  File part,
+  File target, {
+  Future<void> Function(File target)? beforeRename,
+}) async {
   try {
     await target.create(exclusive: true);
   } on PathExistsException {
     return false;
   }
   try {
+    await beforeRename?.call(target);
     await part.rename(target.path);
     return true;
   } catch (_) {
-    // Rename lỗi giữa chừng: đích trống là của lượt này — dọn đi để tên này
-    // không bị một file 0 byte giữ chỗ vĩnh viễn, rồi báo lỗi gốc lên trên.
+    // Rename (hoặc seam test) lỗi giữa chừng: đích trống là của lượt này —
+    // dọn đi để tên này không bị một file 0 byte giữ chỗ vĩnh viễn, rồi báo
+    // lỗi gốc lên trên.
     await _deleteQuietly(target);
     rethrow;
   }

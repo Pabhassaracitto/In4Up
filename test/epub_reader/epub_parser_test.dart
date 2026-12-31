@@ -3,6 +3,7 @@
 // READER-EPUB-001 — Mở gói, đọc chương, chặn gói xấu, nhớ vị trí, chép tệp và
 // nhận tệp từ ngoài. Mọi sách trong bộ test đều do `epub_fixture.dart` dựng ra.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -575,6 +576,112 @@ void main() {
           leftovers,
           isEmpty,
           reason: 'Không sót tệp tạm hay đích dở dang: $leftovers',
+        );
+      },
+    );
+
+    test(
+      'đích đang được chốt bởi lượt khác: lượt sau chờ rồi dùng chung bản',
+      () async {
+        final source =
+            writeEpub(dir, 'cho-dich.epub', sampleBookItems());
+        final bookA = await loader.open(source.path);
+        final bookB = await loader.open(source.path);
+        final docsDir = Directory('${dir.path}/docs');
+        final holding = Completer<void>();
+        final release = Completer<void>();
+        final futureA = copyEpubIntoLibrary(
+          book: bookA,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Chờ chốt.epub',
+          onClaimCreatedForTest: (_) async {
+            if (!holding.isCompleted) {
+              holding.complete();
+              await release.future;
+            }
+          },
+        );
+        // Ép A dừng đúng giữa create(exclusive) và rename: đích 0 byte.
+        await holding.future;
+        final folder = Directory('${dir.path}/docs/$kEpubStorageFolder');
+        expect(
+          await File('${folder.path}/Chờ chốt.epub').length(),
+          0,
+          reason: 'A đang giữ đích trống, chưa rename',
+        );
+
+        var bDone = false;
+        final futureB = copyEpubIntoLibrary(
+          book: bookB,
+          documentsDir: docsDir,
+          loader: loader,
+          preferredName: 'Chờ chốt.epub',
+        ).then((path) {
+          bDone = true;
+          return path;
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(
+          bDone,
+          isFalse,
+          reason: 'B phải chờ đích đang chốt thay vì vội tạo bản (2)',
+        );
+        release.complete();
+        final results = await Future.wait(<Future<String>>[futureA, futureB]);
+        expect(results[1], results[0]);
+        expect(File(results[0]).readAsBytesSync(), source.readAsBytesSync());
+        expect(
+          folder.listSync().map((e) => p.basename(e.path)),
+          <String>['Chờ chốt.epub'],
+        );
+      },
+    );
+
+    test(
+      'lỗi khi chép dở tệp tạm: dọn file tạm của lượt này, nguồn và sách cũ nguyên vẹn',
+      () async {
+        final existing = await add(
+          writeEpub(
+            dir,
+            'cu-cu.epub',
+            singleChapterItems('<p>cuốn cũ</p>'),
+          ),
+          'Sách cũ.epub',
+        );
+        final existingBytes = File(existing).readAsBytesSync();
+        final source = writeEpub(dir, 'dang-copy.epub', sampleBookItems());
+        final sourceBytes = source.readAsBytesSync();
+        final book = await loader.open(source.path);
+
+        await expectLater(
+          copyEpubIntoLibrary(
+            book: book,
+            documentsDir: Directory('${dir.path}/docs'),
+            loader: loader,
+            preferredName: 'Đang chép.epub',
+            partCopierForTest: (src, dest) async {
+              final bytes = await src.readAsBytes();
+              await dest.writeAsBytes(bytes.sublist(0, bytes.length ~/ 2));
+              throw FileSystemException('Mô phỏng đầy ổ', dest.path);
+            },
+          ),
+          throwsA(
+            isA<EpubException>().having(
+              (e) => e.issue,
+              'issue',
+              EpubIssue.storageFailed,
+            ),
+          ),
+        );
+
+        expect(source.readAsBytesSync(), sourceBytes);
+        expect(File(existing).readAsBytesSync(), existingBytes);
+        final folder = Directory('${dir.path}/docs/$kEpubStorageFolder');
+        expect(
+          folder.listSync().map((e) => p.basename(e.path)),
+          <String>['Sách cũ.epub'],
+          reason: 'Không sót tệp tạm dở dang hay đích mới',
         );
       },
     );

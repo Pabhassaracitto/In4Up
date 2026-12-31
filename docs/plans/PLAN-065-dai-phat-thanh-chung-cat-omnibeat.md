@@ -326,3 +326,59 @@ python3 scripts/check_commit_ready.py --fix   # chỉ sửa đúng số liệu R
 ```
 
 Không có lỗi nào khác; không có thay đổi `pubspec.yaml` / `KANBAN.md` / `PLAN.md`.
+
+---
+
+## 11. Khuyến nghị của agent: **có tích hợp, nhưng cắm rễ trước — mọc cành sau**
+
+Owner hỏi «theo bạn nên tích hợp vô dự án hiện tại không». Trả lời: **có**, với phạm
+vi hẹp hơn bảng 9 card ở §7, và chia theo **cái gì cần máy thật / cái gì không**.
+
+### 11.1 Vì sao nên (3 lý do, không phải cảm tính)
+
+1. **Đúng chỗ trống lớn nhất của vòng học.** Bốn nguồn nghe hiện tại — file tự
+   mang vào, YouTube, PDF, Tipiṭaka — đều do người dùng **mang đến**. Radio là nguồn
+   *vô hạn, miễn phí, giọng bản ngữ thật, nhiều accent/ngôn ngữ*, đúng thứ người
+   học CEFR thấp–trung thiếu nhất: nghe «tiếng Anh thật» thay vì tự đi xoay audio.
+2. **Giá rẻ nhất trong backlog tính theo byte.** 91 KB mã nguồn, **0 dependency
+   mới**, Δ APK kỳ vọng 0,3–0,6 MB trên nền 195,8 MB. Không có hạng mục nào khác
+   trong danh sách chờ có tỉ lệ giá-trị/dung-lượng tốt như vậy.
+3. **Nhân có giá trị độc lập với radio.** Đã kiểm: `lib/` **không có** chỗ nào đọc
+   `.m3u`/`.pls`/`.xspf` ⇒ người dùng có playlist `.m3u` trong máy/Drive hiện phải
+   thêm từng file một. `OMNI-002` sửa luôn lỗ hổng đó cho thư viện audio cục bộ —
+   lợi ích có thật **kể cả khi không bao giờ làm UI radio**.
+
+### 11.2 Vì sao chưa nên làm cả gói ngay
+
+- **Nút thắt của dự án là nghiệm thu thiết bị, không phải viết thêm.** Nhánh này
+  đang **124 thẻ đang làm**, khoảng **100 thẻ chờ nghiệm thu máy**. Ba card radio
+  (`OMNI-004` âm thanh, `OMNI-007` UI, `OMNI-008` seed) đều **cần máy thật** ⇒
+  chúng làm nặng đúng chỗ đang nghẽn. Bốn card còn lại thì **không cần máy**.
+- **Radio là nguồn live đầu tiên, đi ngược câu chuyện offline-first.** Không phải
+  lý do để bỏ, nhưng là lý do để nó **không** được làm mặc định: phải có nhãn
+  «Trực tiếp (cần mạng)», không tự phát, không tải nội dung, ghi công rõ.
+- **Không thừa kế được gì:** OmniBeat có **0 file test**, nên mọi hành vi vẫn phải
+  chứng minh lại từ đầu — không được coi là «đã chạy rồi».
+
+### 11.3 Nên làm gì, theo thứ tự
+
+| Đợt | Card | Vì sao đợt này | Cần máy thật? |
+|---|---|---|---|
+| **Ngay** | `OMNI-002` resolver (+ dùng cho `.m3u`/`.pls` cục bộ) | Thuần Dart, test được, 15 KB, có lợi cả khi không làm UI | ❌ |
+| **Ngay** | `OMNI-001` model + kho đài (Hive) | 20 KB, test máy được, là nền của mọi thứ sau | ❌ |
+| **Ngay** | `OMNI-005` nhập JSON/TXT OmniBeat | 15 KB, mở cửa di trú người dùng OmniBeat | ❌ |
+| **Sau beta 1.29.0** (khi nợ nghiệm thu máy giảm) | `OMNI-003` client danh mục → `OMNI-004` stream + notification → `OMNI-007` UI → `OMNI-008` seed | Chuỗi này mới cần máy thật để nghiệm thu | ✅ |
+| **Không làm** | `OMNI-009` mirror offline toàn danh mục; time-stretch radio; ghi âm/tải nội dung đài | Dữ liệu chết theo tháng; time-stretch luồng sống = trôi buffer; bản quyền | — |
+
+### 11.4 Điều kiện đổi ý (stop rules)
+
+- Nếu mục tiêu quý tới là **giảm nợ nghiệm thu máy** ⇒ hoãn cả 3 card «ngay», không
+  riêng radio. Radio không phải ngoại lệ.
+- Nếu mục tiêu là **một tính năng mới để kể trong bản kế** ⇒ radio là ứng viên rẻ
+  nhất và đúng bản sắc «Nghe» nhất; làm đợt 1 + đợt 2 liền nhau.
+- Nếu Radio Browser đổi API/ngừng dịch vụ trước khi `OMNI-003` xong ⇒ dừng ở đợt 1
+  (resolver + kho + nhập tay vẫn dùng được, chỉ mất phần «tìm đài»).
+
+**Kết luận một câu:** nên tích hợp — nhưng lấy **~50 KB phần không cần máy thật**
+ngay (và nó sửa luôn lỗ hổng nhập playlist cục bộ), còn phần cần máy thật thì xếp
+sau đợt trả nợ nghiệm thu, và không bao giờ nhúng bản sao danh mục đài.

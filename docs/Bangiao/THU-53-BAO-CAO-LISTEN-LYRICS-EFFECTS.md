@@ -153,7 +153,25 @@ Muốn có kết quả thật thì HUB thêm 3 dòng vào matrix (xem §8.1). Ch
 3. **QA máy thật** (Android tầm trung + iOS) cho Bụi vàng/Lá bay: jank, RAM, pin, cảm giác đọc; nhóm vào **beta chung**, không yêu cầu Owner tải bản riêng.
 4. **Đom đóm tĩnh lặng**: nếu Owner vẫn muốn, cấp thêm ngân sách test (nó là biến thể của bụi nhưng cần đường kiểm riêng).
 
-## 9. File thay đổi
+## 9. Đối chiếu từng dòng nghiệm thu của thư 53
+
+| Yêu cầu nghiệm thu (thư 53) | Máy kiểm ở đâu | Trạng thái |
+|---|---|---|
+| Chuyển Thường ↔ hai preset | `listen_lyrics_effect_overlay_test.dart` (plain ⇒ không lớp phủ; goldDust/leafLetters ⇒ có painter) | có máy kiểm, **chưa thi hành trên CI** |
+| Chọn lại và khôi phục cài đặt | 〃 nhóm `KaraokeSettingsProvider` (mặc định plain, đọc lại, giá trị lạ, update ghi khoá) | có máy kiểm, chưa thi hành |
+| Tiếng Việt có dấu, Pāḷi/combining, CJK, emoji | `listen_lyrics_effect_sampler_test.dart` | có máy kiểm, chưa thi hành |
+| Dòng dài/rỗng | 〃 (rỗng ⇒ `null`, > `maxCharacters` ⇒ `null`) + overlay test (dòng dài ⇒ chữ thường) | có máy kiểm, chưa thi hành |
+| Fallback + semantics | overlay test (giảm chuyển động, `TickerMode` tắt, `enabled=false`, thiếu mốc, cửa sổ ngắn) — chữ vẫn `find.text` được | có máy kiểm, chưa thi hành |
+| Đổi font/locale/khung/text scale | **một phần**: text scale có test (1.6× vẫn lấy mẫu); **khoá cache** đổi theo nội dung + kích thước + hướng chữ + tham số ⇒ đổi font/scale/khung là lấy mẫu lại. Đổi **font family** và **locale** chưa có cây kiểm riêng | thiếu máy kiểm cho font/locale |
+| Pause/resume/seek lùi–tiến, đổi tốc độ/bài | `listen_lyrics_effect_timing_test.dart` (cùng vị trí ⇒ cùng khung hình; ngoài cửa sổ ⇒ `null`; đơn điệu theo thời gian) | có máy kiểm, chưa thi hành |
+| Mốc thiếu/trùng, callback đến trễ | 〃 (`fromLine`: trùng/lùi ⇒ `null`; dòng cuối dự phòng; kẹp trần) | có máy kiểm, chưa thi hành |
+| Scroll/ẩn/mở panel, nền, dispose không leak | **một phần**: `TickerMode` tắt có test; dispose được test gián tiếp (`pumpWidget(SizedBox)` sau mỗi ca có hiệu ứng). **Chưa** có ca riêng cho `AppLifecycleState.paused` | thiếu máy kiểm cho nền/dispose-explicit |
+| Không lấy mẫu mỗi frame | overlay test: 10 khung hình nguồn phát tiến ⇒ `onSampled` vẫn **1** | có máy kiểm, chưa thi hành |
+| Pool/cache có trần | sampler test (`cacheSize ≤ cacheLimit`), particle test (`count ≤ maxParticles`) | có máy kiểm, chưa thi hành |
+| Số lần rebuild/độ nhớt | **chưa đo** — cần DevTools trên máy thật (sandbox không có SDK) | chưa kiểm |
+| 60 fps máy tầm trung | **chưa đo** — mục tiêu, không phải kết quả | chưa kiểm |
+
+## 10. File thay đổi
 
 **Mới:** `lib/models/lyrics_effect_mode.dart` · `lib/services/lyrics_effect_timing.dart` · `lib/widgets/lyrics_effects/{paragraph_point_sampler,lyrics_effect_particle_field,lyrics_effect_painter,lyrics_effect_overlay}.dart` · `test/listen_lyrics_effect_{timing,sampler,overlay}_test.dart` · tài liệu này.
 

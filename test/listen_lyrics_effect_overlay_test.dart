@@ -182,6 +182,72 @@ void main() {
       expect(hasEffectPainter(tester), isFalse);
     });
 
+    testWidgets('text scale lớn vẫn lấy được mẫu (không đoán theo fontSize)',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.6)),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 260,
+                    child: LyricsEffectOverlay(
+                      mode: LyricsEffectMode.goldDust,
+                      window: _window,
+                      positionOf: () => const Duration(milliseconds: 300),
+                      child: const Text(
+                        'Chữ lớn vẫn đọc được',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 17, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(hasEffectPainter(tester), isTrue);
+      expect(find.text('Chữ lớn vẫn đọc được'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('TickerMode tắt (panel ẩn/route khác) ⇒ chữ thường', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        TickerMode(
+          enabled: false,
+          child: host(
+            mode: LyricsEffectMode.goldDust,
+            positionOf: () => const Duration(milliseconds: 400),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(hasEffectPainter(tester), isFalse);
+    });
+
+    testWidgets('enabled=false (tắt tạm) ⇒ chữ thường', (tester) async {
+      await tester.pumpWidget(
+        host(
+          mode: LyricsEffectMode.goldDust,
+          enabled: false,
+          positionOf: () => const Duration(milliseconds: 400),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(hasEffectPainter(tester), isFalse);
+    });
+
     testWidgets('dòng quá dài ⇒ chữ thường (sampler từ chối)', (tester) async {
       // > 320 ký tự (trần lấy mẫu của mức chuẩn) ⇒ sampler từ chối.
       final long = 'một dòng rất dài ' * 25;

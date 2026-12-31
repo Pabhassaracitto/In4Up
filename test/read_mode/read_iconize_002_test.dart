@@ -234,9 +234,17 @@ Offset _wordCenter(WidgetTester tester, String word) {
 
 /// Giữa hai cú chạm đơn: đóng pop (không che dòng) + chờ QUA cửa sổ chạm
 /// đúp — không chờ thì cú thứ hai thành double-tap (đọc nguyên dòng).
+///
+/// PHẢI chờ bằng THỜI GIAN THẬT (`runAsync` + `Future.delayed`):
+/// `LineTapClassifier.registerTap` nhận `DateTime.now()` của đồng hồ THẬT,
+/// còn `tester.pump(duration)` chỉ tiến đồng hồ ảo của fake async — pump
+/// 300ms ảo thì hai cú chạm vẫn chỉ cách nhau vài chục ms thật ⇒ bị coi là
+/// chạm đúp (CI đã bắt được đúng ca này ở lần chạy đầu).
 Future<void> _cooldown(WidgetTester tester) async {
   WordMiniPop.dismiss();
-  await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 60));
+  await tester.runAsync(() =>
+      Future<void>.delayed(kDoubleTapTimeout + const Duration(milliseconds: 80)));
+  await tester.pump();
 }
 
 void main() {

@@ -15,6 +15,7 @@ import '../models/cabin_caption.dart';
 import '../models/cabin_control_state.dart';
 import '../models/cabin_session.dart';
 import '../services/cabin_asr_plan.dart';
+import '../services/cabin_new_session_flow.dart';
 import '../services/stts_cabin_service.dart';
 import '../../translation/engines/hymt_engine.dart';
 import '../../translation/translation_toolbar.dart';
@@ -31,16 +32,6 @@ enum _CabinOverflowAction {
   savedSessions,
   copyTranscript,
   clearVisibleTranscript,
-}
-
-/// CABIN-SESSION-RESET-001 (THƯ-48) — lựa chọn khi bấm "Phiên mới" mà màn hình
-/// còn chữ của phiên trước. Không có nhánh nào xóa dữ liệu: `startNow` giữ yên
-/// phiên đang chờ lưu (vẫn ở Thư viện kèm bản ghi âm), `saveFirst` chạy đúng
-/// luồng lưu hiện hữu trước khi sang phiên mới.
-enum _NewSessionChoice {
-  cancel,
-  startNow,
-  saveFirst,
 }
 
 class LiveCabinScreen extends StatefulWidget {
@@ -71,11 +62,17 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
 
   // CABIN-SAVE-001
   Timer? _recTicker;
-  bool _handlingPending = false;
 
-  /// CABIN-SESSION-RESET-001 (THƯ-48): chặn bấm "Phiên mới" hai lần liền khi
-  /// đang dừng/mở phiên (async, có dialog chờ).
-  bool _startingNewSession = false;
+  /// CABIN-SESSION-RESET-001 (THƯ-48, HUB mục 1): nhiều lời gọi **đồng thời**
+  /// (listener sau mỗi lần notify + nút «Phiên mới») phải dùng CHUNG một luồng
+  /// lưu và nhận cùng bằng chứng, không chạy hai sheet song song.
+  final CabinSharedTask<CabinSaveOutcome> _pendingRun =
+      CabinSharedTask<CabinSaveOutcome>();
+
+  /// Chặn bấm «Phiên mới» hai lần liền — lần bấm sau nhập chung lần đang chạy.
+  final CabinSharedTask<bool> _newSessionRun = CabinSharedTask<bool>();
+
+  bool get _startingNewSession => _newSessionRun.isRunning;
 
   /// Danh sách ngôn ngữ của dropdown (nguồn dịch + đích dịch).
   ///
@@ -119,10 +116,12 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       await _checkPendingSession();
       // CABIN-SESSION-RESET-001 (THƯ-48) — đường "ra/vào màn": service là
       // singleton nên chữ của phiên ĐÃ đóng vẫn treo khi quay lại. Không có gì
-      // đang ghi và không còn phiên nào chờ lưu ⇒ màn phải sạch như một phiên
-      // mới. (Dữ liệu không mất: phiên đã nằm trong Thư viện.)
+      // đang ghi, không còn phiên chờ lưu VÀ service xác nhận các caption đó đã
+      // nằm trong journal của một phiên (`visibleContentBacked`) ⇒ dọn màn hình
+      // không phá bản duy nhất. Thiếu bằng chứng thì GIỮ chữ (HUB mục 2).
       if (mounted && !hadPending && !_service.isListening &&
-          !_service.isPaused && !_service.isStarting && _hasVisibleTranscript) {
+          !_service.isPaused && !_service.isStarting && _hasVisibleTranscript &&
+          _service.visibleContentBacked) {
         _service.clearHistory();
       }
       // CABIN-BG-EXIT-001 — phiên trước bị dừng khi thoát app → giải thích.
@@ -142,17 +141,22 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   }
 
   /// CABIN-SAVE-001: phiên vừa dừng → hỏi lưu (hoặc tự lưu theo cài đặt).
-  Future<void> _checkPendingSession() async {
-    if (!mounted || _handlingPending) return;
-    final session = _service.takePendingSession();
-    if (session == null) return;
-    _handlingPending = true;
-    try {
-      await handleFinishedCabinSession(context, session);
-    } finally {
-      _handlingPending = false;
-    }
-  }
+  ///
+  /// CABIN-SESSION-RESET-001 (HUB mục 1): chạy qua [CabinSharedTask] nên listener
+  /// và nút «Phiên mới» gọi cùng lúc chỉ mở MỘT sheet, và trả về **kết quả thật**
+  /// của luồng lưu (`none` = không có phiên nào chờ lưu ở lượt này).
+  Future<CabinSaveOutcome> _checkPendingSession() =>
+      _pendingRun.runOnce(() async {
+        var outcome = CabinSaveOutcome.none;
+        // Vòng lặp: trong lúc sheet mở, service có thể nhận thêm phiên (bong
+        // bóng nổi) ⇒ không được bỏ sót phiên nào chờ lưu.
+        while (mounted) {
+          final session = _service.takePendingSession();
+          if (session == null) break;
+          outcome = await handleFinishedCabinSession(context, session);
+        }
+        return outcome;
+      });
 
   Widget _buildRecIndicator() {
     final rec = _service.sessionRecorder;
@@ -447,77 +451,121 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   ///
   /// Hiện trạng chủ: dừng phiên xong chữ cũ vẫn treo, HUB chỉ có "Xóa khỏi màn
   /// hình" trong menu ba chấm ⇒ người dùng không tìm ra và không tin là đã sửa.
-  /// Ở đây có nút riêng trên thanh công cụ, luôn giải thích trước khi dọn và
-  /// KHÔNG âm thầm xóa:
-  ///   • còn nội dung ⇒ hỏi: Hủy / Bắt đầu ngay / Lưu trước;
-  ///   • đang ghi ⇒ dừng qua service (flush câu đang nhận + drain hàng đợi dịch
-  ///     theo CABIN-FLUSH-001 ⇒ không mất câu cuối);
-  ///   • dọn vùng hiển thị (service cũng tự làm khi bắt đầu phiên mới);
-  ///   • bật nghe lại ngay.
-  /// Bản ghi âm và phiên đã lưu không bị đụng tới — "Bắt đầu ngay" vẫn để yên
-  /// phiên đang chờ lưu trong Thư viện.
-  Future<void> _confirmStartNewSession() async {
-    if (_startingNewSession) return;
-    _startingNewSession = true;
-    try {
-      final live =
-          _service.isListening || _service.isPaused || _service.isStarting;
-      final hasContent = _hasVisibleTranscript || _service.pendingSession != null;
-      _NewSessionChoice choice = _NewSessionChoice.startNow;
-      if (live || hasContent) {
-        choice = await _askNewSessionChoice() ?? _NewSessionChoice.cancel;
-        if (choice == _NewSessionChoice.cancel) return;
-      }
-      if (live) {
-        await _service.stopCabin();
-        if (!mounted) return;
-      }
-      if (choice == _NewSessionChoice.saveFirst) {
-        // Chờ xong luồng lưu hiện hữu (tự lưu hoặc sheet hỏi lưu) rồi mới dọn.
-        await _checkPendingSession();
-        if (!mounted) return;
-      }
-      if (!await _ensureOverlayPermission()) return;
-      if (!mounted) return;
-      HapticFeedback.lightImpact();
-      // Service dọn `_history`/caption tạm cho phiên mới; gọi thêm một lần để
-      // màn hình chắc chắn trống kể cả khi start thất bại vì thiếu quyền.
-      _service.clearHistory();
-      final started = await _service.startCabin();
-      if (!mounted || !started) return;
+  /// Ở đây có nút riêng, luôn giải thích trước khi dọn và KHÔNG âm thầm xóa.
+  ///
+  /// HUB mục 1+2 (rà `30ea283`): không tin lời hứa của dialog. Sau khi dừng,
+  /// luồng hỏi **bằng chứng thật trên đĩa** (`CabinSessionStore.list`) cho
+  /// đúng phiên vừa đóng, rồi mới quyết định qua [CabinNewSessionFlow]:
+  ///   • Hủy ⇒ không đụng gì;
+  ///   • chưa có bản lưu (lỗi disk, chưa từng mở phiên, sheet chưa xong) ⇒
+  ///     `keepContent`: GIỮ nguyên chữ, KHÔNG start, vẫn lưu lại được lần sau;
+  ///   • đã lưu / còn `unsaved` trong Thư viện / user vừa Bỏ phiên ⇒ dọn + start.
+  /// Dừng luôn đi qua `stopCabin()` (flush câu đang nhận + drain hàng đợi dịch
+  /// theo CABIN-FLUSH-001 ⇒ không mất câu cuối).
+  Future<bool> _confirmStartNewSession() => _newSessionRun.runOnce(() async {
+    final live =
+        _service.isListening || _service.isPaused || _service.isStarting;
+    final hasContent =
+        _hasVisibleTranscript || _service.pendingSession != null;
+    // Chụp ĐỊNH DANH phiên đang ghi TRƯỚC khi dừng: đây là thứ sẽ được đối
+    // chiếu trên đĩa, không phụ thuộc ai lấy mất `_pendingSession` (listener có
+    // thể đã mở sheet trước khi tới đây).
+    final closing = _service.sessionRecorder?.session;
+    var choice = CabinNewSessionChoice.startNow;
+    if (live || hasContent) {
+      choice = await _askNewSessionChoice() ?? CabinNewSessionChoice.cancel;
+    }
+    if (live) {
+      await _service.stopCabin();
+      if (!mounted) return false;
+    }
+    if (choice == CabinNewSessionChoice.saveFirst) {
+      // Chạy đúng luồng lưu hiện hữu (tự lưu hoặc sheet hỏi lưu).
+      await _checkPendingSession();
+      if (!mounted) return false;
+    }
+    final decision = CabinNewSessionFlow.decide(
+      choice: choice,
+      hasVisibleContent: hasContent,
+      outcome: await _saveEvidenceFor(closing),
+      captionsBackedOnDisk: _service.visibleContentBacked,
+    );
+    if (decision == CabinNewSessionAction.abort) return false;
+    if (decision == CabinNewSessionAction.keepContent) {
+      // Chưa có bằng chứng lưu ⇒ giữ màn hình, giữ khả năng lưu lại.
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.uiText('Đã bắt đầu phiên mới')),
-          duration: const Duration(seconds: 2),
+          content: Text(
+              context.uiText('Chưa lưu được — giữ nguyên nội dung trên màn hình.')),
+          duration: const Duration(seconds: 3),
         ),
       );
-    } finally {
-      _startingNewSession = false;
+      return false;
     }
+    if (!await _ensureOverlayPermission()) return false;
+    if (!mounted) return false;
+    HapticFeedback.lightImpact();
+    // Service dọn vùng hiển thị NGAY khi phiên mới chắc chắn mở được (xem
+    // `_startCabin`): thiếu quyền / lỗi engine ⇒ chữ cũ vẫn còn nguyên.
+    final started = await _service.startCabin();
+    if (!mounted || !started) return false; // `lastError` đã giải thích bằng banner
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Đã bắt đầu phiên mới')),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    return true;
+  });
+
+  /// Bằng chứng **đọc từ đĩa**, không đoán (HUB mục 2: có chế độ chỉ text, lưu
+  /// có thể bị hủy hoặc thất bại ⇒ dialog không được khẳng định tuyệt đối.
+  Future<CabinSaveOutcome> _saveEvidenceFor(CabinSession? closing) async {
+    if (closing == null) {
+      return _service.visibleContentBacked
+          ? CabinSaveOutcome.keptUnsaved
+          : CabinSaveOutcome.none;
+    }
+    List<CabinSession> onDisk;
+    try {
+      onDisk = await CabinSessionStore.instance.list();
+    } catch (_) {
+      return CabinSaveOutcome.none; // không đọc được ⇒ coi như chưa có bản lưu
+    }
+    for (final session in onDisk) {
+      if (session.id != closing.id) continue;
+      return switch (session.status) {
+        CabinSessionStatus.saved => CabinSaveOutcome.saved,
+        CabinSessionStatus.unsaved => CabinSaveOutcome.keptUnsaved,
+        // Chưa đóng thật ⇒ chưa có bản ổn định trên đĩa.
+        CabinSessionStatus.recording => CabinSaveOutcome.none,
+      };
+    }
+    return CabinSaveOutcome.discarded; // user vừa Bỏ phiên: mất là ý của họ
   }
 
-  Future<_NewSessionChoice?> _askNewSessionChoice() {
-    return showDialog<_NewSessionChoice>(
+  Future<CabinNewSessionChoice?> _askNewSessionChoice() {
+    return showDialog<CabinNewSessionChoice>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.uiText('Bắt đầu phiên mới?')),
         content: Text(dialogContext.uiText(
-          'Chữ của phiên trước sẽ được dọn khỏi màn hình. Phiên chưa lưu vẫn còn trong "Phiên đã lưu" cùng bản ghi âm — không có gì bị xóa.',
+          'Chữ trên màn hình sẽ được dọn. Nội dung đã lưu và bản ghi âm không bị xóa; nếu phiên chưa lưu, hãy chọn "Lưu trước".',
         )),
         actions: [
           TextButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, _NewSessionChoice.cancel),
+                Navigator.pop(dialogContext, CabinNewSessionChoice.cancel),
             child: Text(dialogContext.uiText('Hủy')),
           ),
           TextButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, _NewSessionChoice.startNow),
+                Navigator.pop(dialogContext, CabinNewSessionChoice.startNow),
             child: Text(dialogContext.uiText('Bắt đầu ngay')),
           ),
           FilledButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, _NewSessionChoice.saveFirst),
+                Navigator.pop(dialogContext, CabinNewSessionChoice.saveFirst),
             child: Text(dialogContext.uiText('Lưu trước')),
           ),
         ],

@@ -9,6 +9,7 @@ import '../../../core/files/export_destination.dart';
 import '../../../core/files/export_destination_service.dart';
 import '../../../core/files/widgets/export_destination_tile.dart';
 import '../models/cabin_session.dart';
+import '../services/cabin_new_session_flow.dart';
 import '../services/cabin_read_bridge.dart';
 import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_settings.dart';
@@ -41,33 +42,45 @@ Future<void> shareCabinSession(CabinSession s) async {
 
 /// CABIN-SAVE-001 — xử lý phiên vừa dừng: tự lưu (nếu bật trong cài đặt)
 /// hoặc hiện sheet hỏi lưu.
-Future<void> handleFinishedCabinSession(
+///
+/// CABIN-SESSION-RESET-001 (THƯ-48, HUB mục 1): trả về **kết quả thật** của
+/// luồng lưu thay vì `void`. Caller (nút «Phiên mới») dựa vào đó để quyết định
+/// có được phép dọn màn hình hay không — hủy/đóng sheet hoặc lưu thất bại thì
+/// KHÔNG xóa nội dung, không bắt đầu phiên mới, và vẫn lưu lại được.
+Future<CabinSaveOutcome> handleFinishedCabinSession(
   BuildContext context,
   CabinSession session,
 ) async {
   final settings = CabinSessionSettings.instance;
   await settings.ensureLoaded();
-  if (!context.mounted) return;
+  if (!context.mounted) return CabinSaveOutcome.keptUnsaved;
   if (settings.autoSave) {
-    final saved = await CabinSessionStore.instance.save(
-      session,
-      title: session.title,
-      textMode: settings.textMode,
-    );
-    final syncOk = await syncSavedCabinForListen(saved, enabled: true);
-    if (saved != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(context.uiText(syncOk ? 'Đã lưu phiên Cabin' : 'Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại')),
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: context.uiText('Mở trong Tab Đọc'),
-          onPressed: () => CabinReadBridge.openInRead(context, saved),
-        ),
-      ));
+    CabinSaveOutcome outcome;
+    try {
+      final saved = await CabinSessionStore.instance.save(
+        session,
+        title: session.title,
+        textMode: settings.textMode,
+      );
+      outcome = saved == null ? CabinSaveOutcome.failed : CabinSaveOutcome.saved;
+      final syncOk = await syncSavedCabinForListen(saved, enabled: true);
+      if (saved != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText(syncOk ? 'Đã lưu phiên Cabin' : 'Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại')),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: context.uiText('Mở trong Tab Đọc'),
+            onPressed: () => CabinReadBridge.openInRead(context, saved),
+          ),
+        ));
+      }
+    } catch (error) {
+      debugPrint('Cabin auto-save: $error');
+      outcome = CabinSaveOutcome.failed;
     }
-    return;
+    return outcome;
   }
-  await showAppGlassModalSheet<void>(
+  final outcome = await showAppGlassModalSheet<CabinSaveOutcome>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppSurfaceTone.modal,
     context: context,
@@ -78,6 +91,9 @@ Future<void> handleFinishedCabinSession(
       top: false,
       child: CabinSaveSheet(session: session, hostContext: context),
     ));
+  // Sheet bị đóng bằng đường khác (nút back hệ thống…) ⇒ phiên vẫn còn trên
+  // đĩa ở trạng thái `unsaved`, KHÔNG phải đã lưu.
+  return outcome ?? CabinSaveOutcome.keptUnsaved;
 }
 
 class CabinSaveSheet extends StatefulWidget {
@@ -270,7 +286,10 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                   : () => _run(() async {
                         final saved = await _save();
                         if (!mounted) return;
-                        Navigator.of(context).pop();
+                        // CABIN-SESSION-RESET-001 (HUB #1): trả BẰNG CHỨNG lưu thật cho caller.
+                        Navigator.of(context).pop(saved != null
+                            ? CabinSaveOutcome.saved
+                            : CabinSaveOutcome.failed);
                         if (!_syncOk) _snack('Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại');
                         final host = widget.hostContext;
                         if (saved == null || !host.mounted) return;
@@ -293,7 +312,10 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                         : () => _run(() async {
                               final saved = await _save();
                               if (!mounted) return;
-                              Navigator.of(context).pop();
+                              // CABIN-SESSION-RESET-001 (HUB #1): trả BẰNG CHỨNG lưu thật cho caller.
+                              Navigator.of(context).pop(saved != null
+                                  ? CabinSaveOutcome.saved
+                                  : CabinSaveOutcome.failed);
                               if (saved != null) {
                                 _snack(_syncOk ? 'Đã lưu phiên Cabin' : 'Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại');
                               }
@@ -310,7 +332,10 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                         : () => _run(() async {
                               final saved = await _save();
                               if (!mounted) return;
-                              Navigator.of(context).pop();
+                              // CABIN-SESSION-RESET-001 (HUB #1): trả BẰNG CHỨNG lưu thật cho caller.
+                              Navigator.of(context).pop(saved != null
+                                  ? CabinSaveOutcome.saved
+                                  : CabinSaveOutcome.failed);
                               if (!_syncOk) _snack('Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại');
                               if (saved != null) await shareCabinSession(saved);
                             }),
@@ -327,7 +352,10 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                   : () => _run(() async {
                         final saved = await _save();
                         if (!mounted) return;
-                        Navigator.of(context).pop();
+                        // CABIN-SESSION-RESET-001 (HUB #1): trả BẰNG CHỨNG lưu thật cho caller.
+                        Navigator.of(context).pop(saved != null
+                            ? CabinSaveOutcome.saved
+                            : CabinSaveOutcome.failed);
                         if (!_syncOk) _snack('Đã lưu phiên Cabin, nhưng đồng bộ Nghe thất bại');
                         final host = widget.hostContext;
                         if (saved != null && host.mounted) {
@@ -343,7 +371,10 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                   ? null
                   : () => _run(() async {
                         await CabinSessionStore.instance.delete(s);
-                        if (mounted) Navigator.of(context).pop();
+                        if (mounted) {
+                          // CABIN-SESSION-RESET-001: user tự Bỏ phiên ⇒ mất là ý của họ.
+                          Navigator.of(context).pop(CabinSaveOutcome.discarded);
+                        }
                       }),
             ),
           ],

@@ -332,6 +332,15 @@ class SttsCabinService extends ChangeNotifier {
 
   CabinCaption? get activeCaption => _activeCaption;
   List<CabinCaption> get history => List.unmodifiable(_history);
+
+  /// CABIN-SESSION-RESET-001 (THƯ-48, HUB mục 2) — bằng chứng nội dung đang hiển
+  /// thị ĐÃ có bản trên đĩa: mỗi caption đều được ghi vào journal của một phiên
+  /// và storage không báo lỗi. UI dùng cờ này để quyết định có được phép dọn màn
+  /// hình hay không — KHÔNG đoán, không hứa hộ người dùng.
+  bool get visibleContentBacked =>
+      !_storageFailed &&
+      _history.isNotEmpty &&
+      _history.every((caption) => _captionRecorders.containsKey(caption.id));
   Stream<CabinCaption> get captionStream => _captionStreamController.stream;
 
   bool get shouldShowBubble => isListening || isPaused;
@@ -526,10 +535,12 @@ class SttsCabinService extends ChangeNotifier {
     //
     // Không đụng vào dữ liệu đã lưu: chỉ xóa danh sách đang hiển thị; phiên cũ
     // đã nằm ở `_pendingSession` / thư viện, bản ghi âm vẫn còn nguyên.
-    final bool resumingSession = _recorder != null;
-    if (_sessions.beginSession(resuming: resumingSession)) {
-      _resetVisibleCaptions();
-    }
+    // Ở đây CHỈ bật số phiên mới (vô hiệu callback của phiên cũ) — CHƯA xóa gì
+    // cả. Start có thể fail vì thiếu quyền micro / engine chết / storage lỗi ⇒
+    // xóa sớm là mất bản duy nhất trên màn hình (HUB mục 2). Vùng hiển thị được
+    // dọn ở điểm chắc chắn mở được phiên (bên dưới, sau `_ensureSession`).
+    final bool freshSession =
+        _sessions.beginSession(resuming: _recorder != null);
 
     _lastError = null;
     _lastFinalizedText = '';
@@ -583,6 +594,14 @@ class SttsCabinService extends ChangeNotifier {
     // CABIN-SAVE-001: mở phiên ghi (giữ nguyên qua pause/đổi ngôn ngữ).
     await _ensureSession();
     if (!current()) { await _endSession(); return false; }
+    // CABIN-SESSION-RESET-001 (THƯ-48, HUB mục 2): tới đây phiên mới THỰC SỰ mở
+    // được (có nơi ghi journal) ⇒ mới dọn chữ phiên cũ. Mọi đường fail (thiếu
+    // quyền, storage lỗi, engine lỗi) đều return TRƯỚC dòng này nên nội dung
+    // chưa lưu vẫn còn nguyên trên màn hình và vẫn lưu lại được.
+    //
+    // Chạy TRƯỚC khi gắn listener engine ⇒ caption đầu tiên của phiên mới không
+    // thể chen vào trước lúc dọn.
+    if (freshSession) _resetVisibleCaptions();
 
     // 2. Chạy theo engine được chọn
     if (_sttEngineType == CabinSttEngineType.sherpaOffline) {

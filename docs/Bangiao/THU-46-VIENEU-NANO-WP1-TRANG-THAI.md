@@ -179,3 +179,17 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Hệ quả: **mục 17–18 về "tải ORT riêng" cần xem lại.** Trước khi tải thêm runtime, phải xác định: (a) ORT trong APK từ đâu và phiên bản nào; (b) lõi Nano dùng API Java `ai.onnxruntime` (1.20.0) có tương thích với `libonnxruntime.so` của sherpa không (API C và JNI khác nhau); (c) có xung đột khi nạp hai bản ORT không.
 - Đề xuất tạm thời: **không tải hay ghim `.so` mới** cho đến khi (a)–(c) được kiểm trên CI. Nếu phải thêm runtime, vẫn cần owner xác nhận lại đường phát hành.
 - Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.
+
+## 20. Nguồn ORT trong APK beta — kết quả đối chiếu (ghi nhận từ nhánh nền 251e) — 2026-01-01
+
+- Tài liệu `docs/Bangiao/THU-46-ORT-REFERENCE-001.md` trên `251e` (commit `854fe987`) ghi: `pubspec.lock` khóa `sherpa_onnx_android_arm64` **1.13.8**; archive pub.dev có SHA-256 `29db5572…` khớp lockfile; sau `llvm-strip --strip-unneeded` (NDK 28.2.13676358), `libonnxruntime.so` trùng byte với APK beta.
+- CMake upstream `v1.13.8` tham chiếu ORT **1.28.2**; binary chứa chuỗi phiên bản đó. **Chưa gọi API kiểm phiên bản trên Android.**
+- Run CI được dẫn (`53181483862`) có trạng thái success, nhưng `headSha` của run là `b016fc6b`, không khớp head `251e` hiện tại. Cần HUB đối chiếu lại nếu dùng làm bằng chứng.
+- Nhánh này **chưa** kiểm lại các số trên bằng tay (sandbox không tải được gói pub.dev hay APK).
+
+**Kết luận cho Nano:**
+- Lõi Nano hiện dùng API Java `ai.onnxruntime` của ORT 1.20.0 (`tool/vieneu_nano/android_runtime`). Runtime trong APK là ORT 1.28.2 qua Sherpa, và Sherpa không mang theo lớp Java `ai.onnxruntime` (chưa kiểm). Hai bản không tương thích cho đến khi có bằng chứng ngược lại.
+- Tên `libonnxruntime.so` trùng nhau: thêm AAR 1.20.0 vào APK sẽ tạo xung đột file hoặc ghi đè runtime của Sherpa.
+- Ba hướng: (a) viết lại lõi Nano bằng ORT C API dùng chung runtime Sherpa, (b) nâng AAR Java lên đúng phiên bản 1.28.x và kiểm xung đột, (c) tách Nano ra module riêng có runtime riêng. Chưa chọn; cần thử nghiệm trên CI.
+- Không tải hay ghim `.so` mới cho đến khi chọn được hướng.
+- Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.

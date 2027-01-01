@@ -455,7 +455,8 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 | S4 corpus, S6 audit toạ độ | ✅ đạt (2026-12-30) | Phần PDF qua cổng (§10.2, run `53022344655`); nhóm Office của S4 dời sang cửa Phase 2 theo ghi chú ở §10.2 |
 | Phase 1 — Document Tools headless | ✅ đóng (2026-12-29) | 12 lát từ runner headless tới comment hai chiều, burn-in B1–B20 trên engine thật qua lane `plan065_corpus`; hồi quy `plan065_tests` xanh tại HEAD `58c97ee` (run `53185641248`); App Analyze chỉ còn cabin date-bomb có từ trước. Sheet công cụ chưa vào checklist QA máy thật THƯ-59 — phát QA cần bổ sung |
 | iOS (§13.7 điểm 3) | ✅ chốt (a) 2026-12-29 | Phase 1–2 không Document Engine trên iOS (tính năng tự ẩn); subset tĩnh (b) chỉ khi đủ ba điều kiện kiểm chứng/gate/không đổi Android — owner không lo dung lượng IPA, lo lỗi nặng |
-| Phase 2 — Office nguyên bản | 📋 prompt uỷ quyền xong (2026-12-29) | Bộ prompt S1–S5 tại `docs/plans/PLAN-065-phase2-delegation-prompts.md`; thứ tự S1 (nền `kind`/locator) tuần tự trước, S2–S4 song song sau S1, S5 cuối. Phase 3 chưa viết prompt — chờ owner xác nhận phạm vi (§11 câu 3) |
+| Phase 2 — Office nguyên bản | 📋 prompt uỷ quyền xong (2026-12-29) | Bộ prompt S1–S5 tại `docs/plans/PLAN-065-phase2-delegation-prompts.md` (đã giao, đang thi công); thứ tự S1 (nền `kind`/locator) tuần tự trước, S2–S4 song song sau S1, S5 cuối |
+| Phase 3 — sửa/ký/tiện ích sâu | 📋 prompt uỷ quyền xong (2026-12-29) | Owner duyệt phạm vi đầy đủ (§11 câu 3); bộ prompt S1–S5 tại `docs/plans/PLAN-065-phase3-delegation-prompts.md` — sửa chữ, điền form (song song phần service, tuần tự phần UI sheet), redact + ký số tuần tự với cổng TIN CẬY riêng, kiểm tra/so sánh chỉ-đọc song song bất kỳ lúc nào; burn-in B24–B28 |
 | i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này. Đợt S1/S3 đăng ký thêm 33 chuỗi cùng cơ chế chèn tay (khớp nguyên văn literal từ nguồn; overrides 4715 khóa, catalog 4633 mục) |
 
 ### 10.2 Đợt ba (2026-12-30): S4 corpus đối chiếu + S6 audit toạ độ/font
@@ -543,6 +544,9 @@ cùng ngày — xem hai dòng cuối bảng §10.1.)
 3. **Mức sửa tài liệu:** Phase 3 sửa chữ trong PDF có nằm trong tham
    vọng thật, hay dừng ở "công cụ trang + ký + form điền"? (Quyết định
    này đổi khối lượng UI gấp nhiều lần.)
+   → **Owner duyệt phạm vi đầy đủ Phase 3 ngày 2026-12-29** (sửa chữ +
+   điền form + ký + redact + kiểm tra/so sánh); bộ prompt uỷ quyền tại
+   `docs/plans/PLAN-065-phase3-delegation-prompts.md`.
 4. **Tên gọi trong app:** "Công cụ tài liệu" / "Document Engine" — cần
    một tên Dart-side thống nhất khi tạo package (đề xuất trong khám phá
    này: `in4up_docs`, PDF đã có `lib/features/pdf_reader` nên tránh

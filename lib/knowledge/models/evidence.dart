@@ -19,6 +19,30 @@ import 'package:uuid/uuid.dart';
 /// Nguồn nơi gặp unit.
 enum EvidenceSourceType { pdf, web, audio, youtube, text, clipboard }
 
+/// Loại tài liệu gốc (PLAN-065 Phase 2 · S1). Tên wire khớp đúng
+/// `DocumentKind` phía engine (`doc_info.kind` trong shim Rust: "pdf",
+/// "word", "slides", "sheets"). Định nghĩa ở đây — KHÔNG import
+/// `package:in4up_docs` — vì barrel của package kéo theo FFI, không được
+/// đi vào tầng model dùng chung (web cũng biên dịch tầng này).
+enum DocumentKind {
+  pdf,
+  word,
+  slides,
+  sheets;
+
+  /// Tên wire (chính là `name`), dùng trong JSON locator.
+  String get wire => name;
+
+  /// Parse tên wire; giá trị lạ ⇒ FormatException (fail-closed, không
+  /// đoán kiểu).
+  static DocumentKind parse(String raw) {
+    for (final k in DocumentKind.values) {
+      if (k.wire == raw) return k;
+    }
+    throw FormatException('DocumentKind không hợp lệ: $raw');
+  }
+}
+
 /// Hình chữ nhật tọa độ chuẩn hóa [0..1] trên trang PDF
 /// (để reopen highlight đúng vị trí độc lập kích thước render).
 class LocatorRect {
@@ -65,6 +89,10 @@ class LocatorRect {
 ///  * PDF: `page`, `rect`, `offset`
 ///  * Web: `url`, `scrollPercent`
 ///  * Audio: `timestampStart`, `timestampEnd` (giây)
+///
+/// `kind` (PLAN-065 S1) là loại tài liệu gốc, OPTIONAL, mặc định `pdf`.
+/// Để giữ nguyên hành vi locator PDF cũ, `toJson` CHỈ ghi `kind` khi nó
+/// KHÁC `pdf`; JSON cũ không có `kind` đọc ra `pdf`.
 class EvidenceLocator {
   /// PDF — số trang hiển thị cho người dùng (1-based).
   final int? page;
@@ -87,6 +115,9 @@ class EvidenceLocator {
   /// Audio — kết thúc khoảng gặp (giây).
   final double? timestampEnd;
 
+  /// Loại tài liệu gốc; mặc định `pdf` (locator cũ không có trường này).
+  final DocumentKind kind;
+
   const EvidenceLocator({
     this.page,
     this.rect,
@@ -95,11 +126,14 @@ class EvidenceLocator {
     this.scrollPercent,
     this.timestampStart,
     this.timestampEnd,
+    this.kind = DocumentKind.pdf,
   });
 
   /// Chỉ xuất các key khác null — JSON gọn, dễ diff giữa các loại nguồn.
+  /// `kind` chỉ xuất khi khác mặc định `pdf` (JSON PDF không đổi).
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
+    if (kind != DocumentKind.pdf) map['kind'] = kind.wire;
     if (page != null) map['page'] = page;
     if (rect != null) map['rect'] = rect!.toJson();
     if (offset != null) map['offset'] = offset;
@@ -112,7 +146,11 @@ class EvidenceLocator {
 
   factory EvidenceLocator.fromJson(Map<String, dynamic> json) {
     final rectJson = json['rect'];
+    final kindRaw = json['kind'];
     return EvidenceLocator(
+      kind: kindRaw == null
+          ? DocumentKind.pdf
+          : DocumentKind.parse(kindRaw as String),
       page: json['page'] as int?,
       rect: rectJson == null
           ? null
@@ -128,6 +166,7 @@ class EvidenceLocator {
   @override
   bool operator ==(Object other) {
     return other is EvidenceLocator &&
+        other.kind == kind &&
         other.page == page &&
         other.rect == rect &&
         other.offset == offset &&
@@ -139,6 +178,7 @@ class EvidenceLocator {
 
   @override
   int get hashCode => Object.hash(
+        kind,
         page,
         rect,
         offset,

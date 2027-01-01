@@ -27,6 +27,8 @@ on:
       - 'lib/screens/home/home_screen.dart'
       - 'test/great_library/native_engine_pack_test.dart'
       - 'test/great_library/document_engine_gate_test.dart'
+      - 'lib/knowledge/models/evidence.dart'
+      - 'test/knowledge/evidence_test.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/plan065_tests.yml'
@@ -52,6 +54,8 @@ on:
       - 'lib/screens/home/home_screen.dart'
       - 'test/great_library/native_engine_pack_test.dart'
       - 'test/great_library/document_engine_gate_test.dart'
+      - 'lib/knowledge/models/evidence.dart'
+      - 'test/knowledge/evidence_test.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/plan065_tests.yml'
@@ -94,6 +98,7 @@ jobs:
             test/great_library/doc_engine_info_service_test.dart \
             test/great_library/doc_tools_sheet_test.dart \
             test/great_library/doc_engine_write_service_test.dart \
+            test/knowledge/evidence_test.dart \
             --concurrency=1 -r expanded > plan065_test.log 2>&1
           code=$?
           cat plan065_test.log

@@ -86,3 +86,10 @@ Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license
 2. Nguồn catalog giọng và graph để tải on-demand: graph chính chủ (revision `58743fbd…`, LFS SHA-256 trong `MODEL-REFERENCE.md`) chưa tải được từ sandbox; checksum đó chưa đối chiếu với tệp thật.
 
 **Chưa làm trong lượt này**: không nối Flutter/routing (không có Flutter SDK để build), không tải graph (mạng chặn), không đo Android. Không đổi Turbo mặc định.
+
+## 8. Quyết định owner — 2026-12-31
+
+- **Giọng mặc định Nano: Adam** (owner chọn sau khi được hỏi lại; "Thiền Minh Đức" không có trong catalog Nano 11 giọng, gần nhất "Thiền Tâm Đức" chỉ có ở Turbo). Khi tích hợp thật, mặc định Nano phải là `nano/Adam`, **không** lấy `default_voice` của file upstream (Minh Quân). Parser hiện tại đọc `default_voice` từ file; cần ghi đè khi nối app.
+- **Nguồn graph**: owner chọn mở mạng tới HF/objects. Kiểm lại 2026-12-31: **vẫn không kết nối được** (exit 35) từ sandbox. Chưa tải được graph, chưa đối chiếu checksum. Chờ owner mở đường mạng hoặc cung cấp tệp.
+- **Chưa làm trong lượt này**: G2P, installer, chọn giọng trong app, định tuyến phát, đóng gói ORT, lifecycle/cache. Lý do: không có Java/Gradle/Dart/Flutter trong sandbox; Maven Central và Google không kết nối được; không có tệp graph. Các phần này cần môi trường có mạng và SDK, hoặc CI.
+- Turbo vẫn là mặc định. Nano chưa có trong beta.

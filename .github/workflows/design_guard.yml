@@ -213,6 +213,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: android-actions/setup-android@v4
+      - name: Install the same NDK as the beta app build
+        run: sdkmanager --install 'ndk;28.2.13676358'
       - name: Check exact APK and pub.dev archive, compare libraries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -226,7 +229,7 @@ jobs:
             'https://pub.dev/api/archives/sherpa_onnx_android_arm64-1.13.8.tar.gz' -o package.tar.gz
           echo '29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4  package.tar.gz' | sha256sum -c -
           python3 - <<'PY'
-          import glob,hashlib,io,os,re,subprocess,tarfile,tempfile,zipfile
+          import glob,hashlib,io,os,re,struct,subprocess,tarfile,tempfile,zipfile
           from pathlib import Path
           h=lambda b:hashlib.sha256(b).hexdigest()
           def buildid(b):
@@ -260,6 +263,21 @@ jobs:
               lines.append(f'Package {name}: bytes={len(b)} sha256={h(b)} build-id={buildid(b)} exact-apk-match={b==apk}')
               first_diff=next((i for i,(x,y) in enumerate(zip(b,apk)) if x!=y),None)
               lines.append(f'Byte comparison: first-difference={first_diff}, APK-equals-package-prefix={b[:len(apk)]==apk}, lengths={len(b)}/{len(apk)}')
+              def load_segments(data):
+                  e=struct.unpack_from('<16sHHIQQQIHHHHHH',data,0)
+                  phoff,phentsize,phnum=e[5],e[9],e[10]
+                  result=[]
+                  for i in range(phnum):
+                      typ,flags,offset,vaddr,_,filesz,memsz,align=struct.unpack_from('<IIQQQQQQ',data,phoff+i*phentsize)
+                      if typ != 1: continue
+                      start=max(offset,64) if offset==0 else offset
+                      content=data[start:offset+filesz]
+                      result.append((flags,offset,vaddr,filesz,memsz,align,h(content)))
+                  return result
+              pa,pb=load_segments(apk),load_segments(b)
+              lines.append(f'ELF PT_LOAD segment metadata and bytes excluding ELF header match={pa==pb}; segments={len(pa)}/{len(pb)}')
+              version_marker=b'1.28.2'+bytes([0])
+              lines.append(f'ORT 1.28.2 marker in package={version_marker in b}; APK={version_marker in apk} (string only, not version proof)')
               strip=os.path.join(os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk'),'ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip')
               if os.path.exists(strip):
                   with tempfile.NamedTemporaryFile() as t:

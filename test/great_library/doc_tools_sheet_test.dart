@@ -150,6 +150,8 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_reduce':
+        return '{"written":true,"bytes_before":100,"bytes_after":50}';
       case 'doc_flatten':
         _pushUndo();
         dirty = true;
@@ -559,5 +561,36 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Đốt ghi chú'));
     await tester.pumpAndSettle();
     expect(find.text('Đã đốt ghi chú (áp dụng khi lưu)'), findsOneWidget);
+  });
+
+  testWidgets('tạo bản nén: hộp xác nhận → báo đã tạo', (tester) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Tạo bản nén…'), 100);
+    await tester.ensureVisible(find.text('Tạo bản nén…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tạo bản nén…'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Bản nén được tạo cùng thư mục với file gốc. Tài liệu đang mở không thay đổi.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Tạo bản nén'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tạo bản nén'), findsOneWidget);
   });
 }

@@ -153,6 +153,7 @@ void main() {
           'doc_protect',
           'doc_watermark',
           'doc_flatten',
+          'doc_reduce',
         ]),
       );
       expect(
@@ -171,6 +172,7 @@ void main() {
         'doc_protect',
         'doc_watermark',
         'doc_flatten',
+        'doc_reduce',
       ]) {
         expect(
           docToolMayRunWrite(

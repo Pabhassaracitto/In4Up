@@ -115,6 +115,8 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_reduce':
+        return '{"written":true,"bytes_before":100,"bytes_after":50}';
       case 'doc_flatten':
         _pushUndo();
         dirty = true;
@@ -322,6 +324,18 @@ void main() {
       expect(fake.calls, contains('write:doc_flatten:5'));
       expect(handle.refreshInfo().dirty, isTrue);
       handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
+    });
+
+    test('tạo bản nén đi đúng tool, không làm bẩn phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      final result = handle.reduceTo('/tmp/x-nen.pdf') as Map;
+      expect(result['written'], isTrue);
+      expect(fake.calls, contains('write:doc_reduce:5'));
       expect(handle.refreshInfo().dirty, isFalse);
       handle.close();
     });

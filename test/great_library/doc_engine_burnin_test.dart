@@ -19,6 +19,7 @@
 //   B15 thêm watermark chữ: bẩn phiên, undo/redo, lưu ⇒ chữ nằm trong file đích.
 //   B16 xuất ảnh trang: đường render trực tiếp của shim → PNG đúng khổ.
 //   B17 đốt ghi chú (doc_flatten) trên fixture có annotation thật.
+//   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -147,6 +148,43 @@ Uint8List _buildAnnotatedPdf() {
     '<< /Length ${content.length} >>\nstream\n$content\nendstream',
     '<< /Type /Annot /Subtype /Text /Rect [100 600 120 620] '
         '/Contents (Ghi chu mau) /Open false >>',
+  ];
+  var pdf = '%PDF-1.4\n';
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(latin1.encode(pdf).length);
+    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
+  }
+  final xref = latin1.encode(pdf).length;
+  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
+  for (final offset in offsets) {
+    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n';
+  return latin1.encode(pdf);
+}
+
+/// PDF hai trang nhưng phình to: thêm một stream rác ~60KB không ai
+/// tham chiếu và một bản sao y hệt của font — fixture cho B18 (nén
+/// phải thu nhỏ được mới ghi file).
+Uint8List _buildBloatedPdf() {
+  final contents = [_markerLine(70, 700), _markerLine(120, 600)];
+  final garbage = 'A' * 60000;
+  final objects = <String>[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+        '/Resources << /F1 3 0 R >> /Contents 5 0 R >>',
+    '<< /Length ${contents[0].length} >>\nstream\n${contents[0]}\nendstream',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate 90 '
+        '/Resources << /F1 3 0 R >> /Contents 7 0 R >>',
+    '<< /Length ${contents[1].length} >>\nstream\n${contents[1]}\nendstream',
+    // Font trùng hệt object 3 nhưng không ai dùng tới.
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    // Stream rác không tham chiếu.
+    '<< /Length ${garbage.length} >>\nstream\n$garbage\nendstream',
   ];
   var pdf = '%PDF-1.4\n';
   final offsets = <int>[];
@@ -690,6 +728,48 @@ void main() {
           await annotationsOf(copyPath),
           hasLength(1),
           reason: 'B17 file gốc nguyên vẹn',
+        );
+      });
+
+      test('B18 tạo bản nén: fixture phình ⇒ written, đích nhỏ hơn', () async {
+        final bloatedPath =
+            '${Directory.systemTemp.path}/in4up_burnin_bloated.pdf';
+        File(bloatedPath).writeAsBytesSync(_buildBloatedPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_reduce_copy.pdf';
+        File(bloatedPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_reduce_out.pdf';
+        if (File(outPath).existsSync()) File(outPath).deleteSync();
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        final result = handle.reduceTo(outPath) as Map;
+        expect(
+          result['written'],
+          isTrue,
+          reason: 'B18 fixture phình phải nén được',
+        );
+        expect(
+          (result['bytes_after'] as num).toInt(),
+          lessThan((result['bytes_before'] as num).toInt()),
+          reason: 'B18 bản nén nhỏ hơn bản gốc',
+        );
+        expect(
+          handle.refreshInfo().dirty,
+          isFalse,
+          reason: 'B18 nén không làm bẩn tài liệu đang mở',
+        );
+        handle.close();
+
+        expect(
+          (await pagesOf(outPath)).length,
+          2,
+          reason: 'B18 bản nén mở được đủ 2 trang',
+        );
+        expect(
+          File(outPath).lengthSync(),
+          lessThan(File(copyPath).lengthSync()),
+          reason: 'B18 file đích thật nhỏ hơn file gốc phình',
         );
       });
     },

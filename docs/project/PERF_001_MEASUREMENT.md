@@ -331,3 +331,24 @@ adb shell dumpsys meminfo com.in4up | head -20
 **Số nào được coi là "bằng chứng"?** Chỉ số đọc từ §9.3/§9.4 trên máy thật của
 owner. Không có số nào trong tài liệu này là số đo — mọi con số trong §6 đều ghi rõ
 là **kỳ vọng**.
+
+---
+
+## 10. Trạng thái WATCHDOG sau rà PR #422 — **mặc định TẮT (opt-in)**
+
+Lý do (HUB nêu đúng, đã ghi trong mã `ModelIdleWatchdog.defaultEnabled`):
+`checkIdle()` đánh dấu `unloaded` rồi `await entry.unload()`, trong khi phía
+**engine** chưa có khoá vòng đời chung (VieNeu: `await _core.dispose()` vs
+`synthesize()`/`init()`). Lượt dùng đến đúng lúc dispose đang chạy có thể xen
+vào nhau.
+
+Đã làm trong lát này:
+* `defaultEnabled = false` (công tắc Settings **vẫn có**, bật được);
+* tuần tự hoá **phía watchdog**: mọi `unload()` đi qua một chuỗi `Future`,
+  thêm `drainUnloads()` để test/nơi gọi chờ được;
+* test tất định bằng `Completer`: unload chậm không bị gọi chồng, `touch()`
+  trong lúc unload ⇒ phải đủ timeout mới nhả lại, unload ném lỗi không chặn
+  engine khác.
+
+⇒ **Đo M4/M5 chỉ có nghĩa khi đã bật công tắc** "Nhả model khi rảnh" trong
+Cài đặt. Chưa bật ⇒ M4 sẽ không tụt, và điều đó **không** phải lỗi.

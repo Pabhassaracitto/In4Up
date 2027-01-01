@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 
+import '../services/text_load_gate.dart';
 import '../features/grammar/models/grammar_category.dart';
 import '../features/grammar/models/grammar_highlight_preset.dart';
 import '../features/grammar/models/grammar_highlight_settings.dart';
@@ -676,6 +677,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// được / .doc binary cũ (caller tự hiện thông báo từ [lastLoadError]).
   Future<bool> loadTextFile(String path, {String? title}) async {
     final revision = translationDocumentRevision;
+    // PERF-001-D + rà PR #422: mỗi lượt nạp là một THẾ HỆ. Lượt cũ hoàn tất
+    // sau lượt mới (do parse isolate chậm) phải bỏ, không được ghi đè tài liệu.
+    final loadToken = _loadGate.begin();
     _lastLoadError = null;
     try {
       _writingSourceRequest = null;
@@ -747,11 +751,15 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         // PERF-001-D: LRC dài (video >= 60 phút) đọc mốc thời gian NGOÀI luồng
         // UI khi vượt ngưỡng 64 KB; dưới ngưỡng đi đường đồng bộ y như trước
         // (cùng hàm, cùng kết quả — xem test/perf/).
-        _preParsedLrc = await parseLrcContentOffThread(rawLrc);
+        final parsedOffThread = await parseLrcContentOffThread(rawLrc);
+        if (!_loadGate.isCurrent(loadToken)) return false; // lượt đã bị vượt
+        _preParsedLrc = parsedOffThread;
+        _preParsedLrcGen = loadToken;
         try {
           _parseLrc(rawLrc, title: docTitle);
         } finally {
           _preParsedLrc = null;
+          _preParsedLrcGen = -1;
         }
       } else if (lower.endsWith('.srt') || lowerTitle.endsWith('.srt')) {
         _parseSrt(
@@ -787,10 +795,16 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         }
         // PERF-001-D: file văn bản lớn (> 64 KB) chia dòng trong isolate — UI
         // không khựng lúc mở. File nhỏ trả `null` ⇒ chia tại chỗ như cũ.
-        final preSplit = await splitTextOffThreadIfLarge(
+        final autoSplitAtStart = _useAutoSplit;
+        final splitOffThread = await splitTextOffThreadIfLarge(
           plain,
-          autoSplit: _useAutoSplit,
+          autoSplit: autoSplitAtStart,
         );
+        if (!_loadGate.isCurrent(loadToken)) return false; // lượt đã bị vượt
+        // Người dùng đổi cấu hình "tự tách dòng" trong lúc isolate đang chạy ⇒
+        // bỏ kết quả cũ, để `_parsePlainText` chia tại chỗ theo cấu hình mới.
+        final preSplit =
+            autoSplitAtStart == _useAutoSplit ? splitOffThread : null;
         _parsePlainText(plain, title: docTitle, preSplitLines: preSplit);
       }
 
@@ -1175,6 +1189,16 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// dòng phải bỏ trạng thái «đổi vai») — đổi chữ ký là làm đỏ guard đó.
   List<LrcLine>? _preParsedLrc;
 
+  /// Thế hệ của lượt đã tạo ra `_preParsedLrc` (PERF-001-D + rà PR #422).
+  ///
+  /// Chỉ dùng `_preParsedLrc` khi thế hệ này còn là lượt hiện hành — tránh
+  /// trường hợp kết quả parse của file CŨ bị file MỚI tiêu thụ (hoặc ngược lại).
+  int _preParsedLrcGen = -1;
+
+  /// Cổng thế hệ cho các lượt `loadTextFile()` chạy đua nhau: lượt cũ hoàn
+  /// tất sau lượt mới thì KHÔNG được commit nội dung của nó.
+  final TextLoadGate _loadGate = TextLoadGate();
+
   void _parseLrc(String content, {String? title}) {
     _dropRoleSwapForNewLines();
     _fullText = content;
@@ -1187,8 +1211,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // 1–3 số, dấu `.` hoặc `,`, và cả dạng `hh:mm:ss.xx`.
     // PERF-001-D: dùng kết quả isolate nếu có — cùng hàm `parseLrcContent`,
     // cùng kết quả; null ⇒ parse tại chỗ như trước.
-    final preParsed = _preParsedLrc;
+    // Rà PR #422: chỉ dùng kết quả isolate nếu nó thuộc LƯỢT HIỆN HÀNH.
+    final preParsedGen = _preParsedLrcGen;
+    final preParsed = preParsedGen == _loadGate.current ? _preParsedLrc : null;
     _preParsedLrc = null;
+    _preParsedLrcGen = -1;
     for (final line in preParsed ?? parseLrcContent(content)) {
       _lines.add(
         TextItem(

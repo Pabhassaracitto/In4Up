@@ -112,8 +112,14 @@ Rồi chèn khối YAML như 2.1 ngay sau bước `Verify APKs are signed` của
 
 ```bash
 bash tool/apk_abi_guard.sh <apk> --capture-baseline tool/apk_abi_baseline.txt
-git add tool/apk_abi_baseline.txt && git commit -m "test(ABI-001): baseline thư viện arm64 bắt buộc"
+git add tool/apk_abi_baseline.txt && git commit -m "test(CI-BUILD-ABI-001): baseline thư viện arm64 bắt buộc"
 ```
+
+Cổng **chỉ ghi baseline khi mọi kiểm bắt buộc đã ĐẠT** (atomic; không ghi đè
+baseline cũ trừ `--force-capture`; APK lẫn ABI ⇒ exit 1 và không tạo tệp).
+Chỉ ghi baseline từ bản build **đã** qua cổng chữ ký + checksum.
+`--baseline <tệp>` thiếu/không đọc được/rỗng ⇒ **fail-closed (exit 2)**, không
+bỏ qua âm thầm.
 
 Từ đó cổng kiểm cả **thiếu thư viện** (không chỉ ABI). **Không tự sinh baseline
 khi chưa có APK** — script in cảnh báo đúng như vậy (không bịa danh sách lib).
@@ -121,10 +127,13 @@ khi chưa có APK** — script in cảnh báo đúng như vậy (không bịa da
 ## 3. Chạy tay trên điện thoại / máy bất kỳ
 
 ```bash
-bash tool/apk_abi_guard.sh --selftest        # 5 ca giả, ~2 giây
-bash tool/apk_abi_guard.sh app.apk           # kiểm APK thật
+bash tool/apk_abi_guard.sh --selftest        # 11 ca giả, ~2 giây
+bash tool/apk_abi_guard.sh app.apk           # kiểm APK thật (có kiểm CRC payload .so)
 bash tool/apk_size_report.sh app.apk         # nặng ở đâu + ABI đọc từ APK
 ```
+
+Kiểm CRC đọc hết payload `lib/**` (APK ~200 MB ⇒ vài giây trên điện thoại);
+`--skip-crc` chỉ dùng khi cần nhanh và biết mình đang bỏ qua kiểm gì.
 
 Cổng **không** sửa APK: không đổi tên, không nén lại, không ký lại. Các cổng
 sẵn có (`android_verify_apk_signed.sh`, kiểm checksum/versionCode) giữ nguyên.

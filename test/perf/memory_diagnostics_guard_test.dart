@@ -127,12 +127,16 @@ void main() {
           _read('lib/screens/settings/stt_model_settings_screen.dart');
       expect(settings.contains('ModelIdleWatchdog.prefEnabledKey'), isTrue);
       expect(settings.contains('prefs.setBool'), isTrue);
-      // Mặc định BẬT theo yêu cầu PERF-001-B.
-      expect(
-        _read('lib/services/model_idle_watchdog.dart')
-            .contains('static const bool defaultEnabled = true;'),
-        isTrue,
-      );
+      // Mặc định TẮT (opt-in) sau rà PR #422: phía ENGINE chưa có khoá vòng đời
+      // chung nên chưa an toàn để bật mặc định. Chốt lại để không ai lặng lẽ
+      // bật lại mà không kèm test Completer + QA máy thật.
+      final watchdogSrc = _read('lib/services/model_idle_watchdog.dart');
+      expect(watchdogSrc.contains('static const bool defaultEnabled = false;'),
+          isTrue);
+      expect(watchdogSrc.contains('static const bool defaultEnabled = true;'),
+          isFalse);
+      // Công tắc + khoá lưu vẫn phải còn (owner/tester bật để đo M4/M5).
+      expect(watchdogSrc.contains('prefEnabledKey'), isTrue);
     });
   });
 }

@@ -5,6 +5,7 @@
 // 100% THUẦN: đồng hồ bơm từ ngoài (`now`), `autoStart: false` ⇒ không Timer,
 // không `sleep`, không plugin, không thiết bị ⇒ không flaky.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -196,13 +197,106 @@ void main() {
       expect(await watchdog.checkIdle(), isFalse);
     });
 
-    test('mặc định: BẬT, timeout 5 phút (đúng yêu cầu PERF-001-B)', () {
-      expect(ModelIdleWatchdog.defaultEnabled, isTrue);
+    test('mặc định: TẮT (opt-in), timeout vẫn 5 phút — chốt sau rà PR #422', () {
+      // Đổi từ true → false: HUB rà PR #422 chỉ ra `checkIdle()` đánh dấu
+      // `unloaded` rồi `await unload()` trong khi phía ENGINE chưa có khoá vòng
+      // đời (VieNeu `await _core.dispose()` vs `synthesize()`/`init()`). Bản
+      // này chỉ tuần tự hoá phía watchdog (`drainUnloads()`), chưa đủ an toàn
+      // để bật mặc định cho mọi người.
+      // Bật lại thành true khi: (1) mỗi engine có unload/ensureLoaded đi qua
+      // CÙNG một khoá; (2) có test Completer cho request-đến-khi-đang-dispose,
+      // huỷ, lỗi, nạp lại; (3) QA máy thật qua mốc 5 phút.
+      expect(ModelIdleWatchdog.defaultEnabled, isFalse,
+          reason: 'mặc định phải TẮT cho tới khi engine có khoá vòng đời');
       expect(ModelIdleWatchdog.defaultIdleTimeout, const Duration(minutes: 5));
+
       final defaults = ModelIdleWatchdog(autoStart: false);
-      expect(defaults.enabled, isTrue);
+      expect(defaults.enabled, isFalse);
+      expect(defaults.isRunning, isFalse, reason: 'tắt thì không chạy Timer');
       expect(defaults.idleTimeout, const Duration(minutes: 5));
+
+      // Công tắc Settings vẫn bật được (owner/tester đo M4/M5).
+      defaults.setEnabled(true);
+      expect(defaults.enabled, isTrue);
+      defaults.setEnabled(false);
+      expect(defaults.enabled, isFalse);
       defaults.dispose();
+    });
+
+    test('unload CHẬM (Completer): không nhả chồng, drainUnloads() chờ đúng',
+        () async {
+      final gate = Completer<void>();
+      var unloads = 0;
+      watchdog.register('slow', () async {
+        unloads++;
+        await gate.future; // engine dispose đang chờ
+      });
+
+      clock.advance(const Duration(minutes: 6));
+      final first = watchdog.checkIdle(); // bắt đầu unload, chưa xong
+
+      // Nhịp thứ hai trong lúc unload đang chờ: KHÔNG được gọi unload lần nữa.
+      clock.advance(const Duration(minutes: 6));
+      await watchdog.checkIdle();
+      expect(unloads, 1, reason: 'không được có 2 lần unload chồng nhau');
+
+      // drainUnloads() chỉ xong khi engine nhả xong.
+      var drained = false;
+      final drain = watchdog.drainUnloads().then((_) => drained = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(drained, isFalse, reason: 'unload còn đang chờ ⇒ drain chưa xong');
+
+      gate.complete();
+      await drain;
+      expect(drained, isTrue);
+      expect(await first, isTrue);
+      expect(unloads, 1);
+    });
+
+    test('touch() trong lúc unload đang chạy ⇒ sau khi nhả vẫn phải đủ timeout mới nhả lại',
+        () async {
+      final gate = Completer<void>();
+      var unloads = 0;
+      watchdog.register('m1', () async {
+        unloads++;
+        await gate.future;
+      });
+
+      clock.advance(const Duration(minutes: 6));
+      final pending = watchdog.checkIdle();
+
+      // Người dùng bấm dùng lại ĐÚNG lúc dispose đang chạy.
+      watchdog.touch('m1');
+      expect(watchdog.isUnloaded('m1'), isFalse,
+          reason: 'touch() phải hạ cờ "đã nhả" ngay');
+
+      gate.complete();
+      await pending;
+      await watchdog.drainUnloads();
+      expect(unloads, 1);
+
+      // Vừa dùng ⇒ chưa được nhả lại (đồng hồ tính từ lúc touch).
+      clock.advance(const Duration(minutes: 1));
+      expect(await watchdog.checkIdle(), isFalse);
+      expect(unloads, 1);
+
+      // Quá timeout kể từ lúc touch ⇒ nhả được.
+      clock.advance(const Duration(minutes: 5));
+      expect(await watchdog.checkIdle(), isTrue);
+      await watchdog.drainUnloads();
+      expect(unloads, 2);
+    });
+
+    test('unload NÉM LỖI ⇒ chuỗi không kẹt, engine khác vẫn được xử lý', () async {
+      var good = 0;
+      watchdog.register('bad', () async => throw StateError('engine chết'));
+      watchdog.register('good', () async => good++);
+
+      clock.advance(const Duration(minutes: 6));
+      await watchdog.checkIdle();
+      await watchdog.drainUnloads();
+      expect(good, 1, reason: 'một engine lỗi không được chặn engine khác');
+      expect(logs.any((l) => l.contains('lỗi (đã bỏ qua)')), isTrue);
     });
   });
 

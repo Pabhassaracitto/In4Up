@@ -91,8 +91,27 @@ class ModelIdleWatchdog {
   /// Nhịp kiểm tra — rẻ (chỉ so sánh mốc thời gian), không đụng native.
   static const Duration defaultTick = Duration(seconds: 30);
 
-  /// Mặc định BẬT (owner: "tiết kiệm RAM" là mặc định tốt cho máy yếu).
-  static const bool defaultEnabled = true;
+  /// Mặc định **TẮT** (opt-in) — quyết định sau khi HUB rà PR #422.
+  ///
+  /// Vì sao không bật mặc định: `checkIdle()` đánh dấu `unloaded` rồi
+  /// `await entry.unload()`, nhưng bản thân engine (VieNeu: `await
+  /// _core.dispose()`) và lượt dùng kế tiếp (`synthesize()` → `init()`) chưa
+  /// có khoá vòng đời chung. Nếu người dùng bấm đọc ngay trong lúc dispose
+  /// đang chạy, hai bên có thể xen vào nhau. Bản này chỉ tuần tự hoá **phía
+  /// watchdog** (xem `drainUnloads()`), chưa tuần tự hoá phía engine ⇒ chưa
+  /// đủ an toàn để bật cho mọi người.
+  ///
+  /// Điều kiện để đổi lại thành `true`:
+  ///   1. mỗi engine có `unload()` và `ensureLoaded()` đi qua CÙNG một khoá
+  ///      (`Future` chain/`Mutex`) — request đến khi dispose đang chờ phải
+  ///      xếp sau, không chèn vào giữa;
+  ///   2. có test deterministic bằng `Completer` cho: request đến khi dispose
+  ///      đang chờ, huỷ giữa chừng, lỗi khi unload, nạp lại sau unload, nhiều
+  ///      instance;
+  ///   3. QA máy thật: bật công tắc, dịch/đọc/TTS liên tục qua mốc 5 phút.
+  ///
+  /// Công tắc trong Settings vẫn có ⇒ owner/tester bật được để đo M4/M5.
+  static const bool defaultEnabled = false;
 
   /// Khoá SharedPreferences cho công tắc ở Settings (đọc/ghi ở màn Settings,
   /// watchdog giữ THUẦN — không I/O).
@@ -109,6 +128,10 @@ class ModelIdleWatchdog {
   bool _enabled;
   Timer? _timer;
   bool _disposed = false;
+
+  /// Chuỗi tuần tự cho các lần `unload()`: lần sau chỉ chạy khi lần trước
+  /// xong. Không cho 2 engine (hoặc 2 nhịp) dispose chồng nhau.
+  Future<void> _unloadChain = Future<void>.value();
 
   final Map<String, _IdleEntry> _entries = <String, _IdleEntry>{};
 
@@ -195,6 +218,12 @@ class ModelIdleWatchdog {
 
   bool isRetained(String id) => (_entries[id]?.retained ?? 0) > 0;
 
+  /// Chờ mọi lần `unload()` đang/đã xếp hàng chạy xong.
+  ///
+  /// Dùng cho test (đếm chính xác) và cho nơi cần biết "watchdog đã thôi đụng
+  /// vào engine chưa" trước khi làm việc nặng. KHÔNG tự nhả thêm gì.
+  Future<void> drainUnloads() => _unloadChain;
+
   /// Bỏ theo dõi [id] (KHÔNG nhả model — engine/app tự quyết định).
   void unregister(String id) {
     _entries.remove(id);
@@ -234,11 +263,18 @@ class ModelIdleWatchdog {
       entry.unloadCount++;
       unloadedAny = true;
       _log('[in4up-perf] unload ${entry.id} sau ${idle.inSeconds}s rảnh');
+      // Tuần tự hoá: nối vào chuỗi để không có 2 lần unload chồng nhau.
+      final previous = _unloadChain;
+      final done = Completer<void>();
+      _unloadChain = done.future;
       try {
+        await previous;
         await entry.unload();
       } catch (e) {
         // Không bao giờ để một engine hỏng làm sập app / chặn engine khác.
         _log('[in4up-perf] unload ${entry.id} lỗi (đã bỏ qua): $e');
+      } finally {
+        if (!done.isCompleted) done.complete();
       }
     }
     return unloadedAny;

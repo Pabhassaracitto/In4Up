@@ -234,7 +234,13 @@ Hai ABI ngoài arm64 = **116.323.930 B nén**. Đây là **dư địa thô**; tr
    `pdfium_flutter`. `ndk.abiFilters` chỉ ràng buộc phần NDK/lõi Flutter, còn
    `.so` trong AAR cần `packagingOptions.jniLibs.excludes` mới bị loại.
 
-### Đã sửa (lát này)
+### Hướng sửa đã làm — ⚠️ **là GIẢ THUYẾT, chưa phải bằng chứng đã sửa xong**
+HUB rà PR #422 nói đúng: phần `.so` trong AAR ràng buộc được bằng
+`packaging.jniLibs.excludes` là **giả thuyết có căn cứ** (đọc được từ cấu hình +
+danh sách gói), **không** phải bằng chứng `abiFilters`/`--target-platform` chỉ
+tác động NDK của app. Muốn biết đúng/sai thì phải **build lại rồi kiểm artifact**;
+cả `--split-per-abi` và các flavor cũng phải thử trên sản phẩm thật. Cho tới lúc
+đó: coi đây là **hướng thử**, không phải "đã sửa". 
 `android/app/build.gradle.kts` → `packagingOptions.jniLibs` thêm
 `excludes += setOf("lib/armeabi/**", "lib/armeabi-v7a/**", "lib/x86/**",
 "lib/x86_64/**", "lib/mips/**", "lib/mips64/**")`, **bọc trong
@@ -242,17 +248,25 @@ Hai ABI ngoài arm64 = **116.323.930 B nén**. Đây là **dư địa thô**; tr
 nguyên hành vi. Không đổi tên tệp, không sửa ZIP sau khi ký, không đụng
 `useLegacyPackaging` (giữ alignment/chữ ký như cũ).
 
-### Cổng kiểm ARTIFACT — `tool/apk_abi_guard.sh`
+### Cổng kiểm ARTIFACT — `tool/apk_abi_guard.sh` (vá theo rà PR #422)
 * Đọc ZIP của APK, **kết luận ABI từ dữ liệu** (không từ tên tệp/cấu hình).
-* Chặn: (a) có ABI ngoài `arm64-v8a`; (b) thiếu thư viện arm64 bắt buộc
-  (`--require` hoặc `tool/apk_abi_baseline.txt`); (c) APK hỏng/không phải ZIP
-  (exit 2); (d) `.so` STORED mà không căn 16 KB (chỉ khi `--strict-align`).
-* Báo (không chặn): có/không có APK Signing Block (v2/v3) — cổng chữ ký hiện có
-  (`scripts/ci/android_verify_apk_signed.sh`) vẫn là nơi quyết định.
-* `--capture-baseline`: sau một build xanh thì ghim danh sách lib arm64; **chưa
-  có APK ⇒ chưa có baseline**, script in cảnh báo đúng như vậy (không bịa).
-* `--selftest`: 5 ca giả (hợp lệ / lẫn ABI / thiếu lib / ZIP hỏng / thiếu tệp) —
-  đã chạy trong sandbox: **ĐẠT**.
+* Chặn: (a) có ABI ngoài `arm64-v8a`; (b) thiếu thư viện arm64 bắt buộc;
+  (c) **payload `.so` hỏng CRC / bị cắt cụt** — central directory hợp lệ vẫn bị
+  bắt, vì đã đọc hết payload từng entry `lib/**` và so CRC + độ dài (exit 2);
+  (d) `--baseline` trỏ tệp **không tồn tại / không đọc được / rỗng** ⇒
+  **FAIL-CLOSED** (exit 2), không bỏ qua âm thầm như bản trước.
+* `--capture-baseline`: **chỉ ghi sau khi mọi kiểm bắt buộc ĐẠT**; ghi atomic
+  (`tmp` + `rename`); **không** ghi đè baseline đã có (cần `--force-capture`);
+  APK lẫn ABI ⇒ exit 1 và **không tạo tệp**.
+* Căn 16 KiB: đọc **local header thật** (không dùng `ZipInfo.extra` của central
+  directory) để tính data offset; `.so` bị **nén** thì script **không** kết luận
+  "đạt" — yêu cầu căn 16 KiB là của **ELF PT_LOAD** bên trong `.so` + `zipalign`,
+  thuộc cổng native hiện có (script này không thay cổng đó).
+* Chữ ký: chỉ báo "có/không thấy APK Signing Block" như **thông tin**; cổng thật
+  vẫn là `apksigner verify` / `scripts/ci/android_verify_apk_signed.sh`.
+* `--selftest`: **11 ca** giả (hợp lệ · lẫn ABI · `--quiet` · thiếu lib · CRC
+  hỏng · baseline thiếu · baseline rỗng · capture bị từ chối · capture hợp lệ ·
+  ghi đè · ZIP hỏng/thiếu tệp) — đã chạy trong sandbox: **ĐẠT**.
 
 ### Còn CHẶN (đúng sự thật)
 Sandbox **không build được APK** (không Flutter/NDK, `third_party/*` là submodule

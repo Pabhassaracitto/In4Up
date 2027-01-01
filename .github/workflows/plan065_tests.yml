@@ -91,6 +91,8 @@ jobs:
             test/great_library/native_engine_pack_test.dart \
             test/great_library/document_engine_gate_test.dart \
             test/great_library/doc_engine_tool_runner_test.dart \
+            test/great_library/doc_engine_info_service_test.dart \
+            test/great_library/doc_tools_sheet_test.dart \
             --concurrency=1 -r expanded > plan065_test.log 2>&1
           code=$?
           cat plan065_test.log

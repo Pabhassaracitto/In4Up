@@ -51,3 +51,44 @@ jobs:
         run: python3 tools/verify_nano_manifest.py --dir "$NANO_DIR"
       # Không upload model. Log SHA-256 config tính được là số đo của tệp đã
       # qua kiểm Git blob ID, không khẳng định là SHA-256 do nguồn công bố.
+
+  verify-ort-reference:
+    name: Kiểm AAR ONNX Runtime Android tham khảo (không tích hợp app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Tải AAR chính chủ phiên bản ứng viên và đối chiếu pin
+        run: |
+          set -euo pipefail
+          aar="$RUNNER_TEMP/onnxruntime-android-1.20.0.aar"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 300 --max-filesize 40000000 \
+            'https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar' \
+            --output "$aar"
+          echo '07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027  '"$aar" | sha256sum -c -
+          AAR="$aar" python3 - <<'PY'
+          import hashlib, io, os, zipfile
+          from pathlib import Path
+          aar=Path(os.environ['AAR'])
+          assert aar.stat().st_size == 27867924, 'Unexpected AAR size'
+          pins={
+              'jni/arm64-v8a/libonnxruntime.so': (17571160, '52329b7c8e5fcd5c1aa88b01093215faaef362e3f3d0e374cb8b10d1e4704677'),
+              'jni/arm64-v8a/libonnxruntime4j_jni.so': (915968, 'ac94a0df9d6f2e4eb2a18723807e4cb2e38b5a78bceb9c367bcbf84633171649'),
+          }
+          with zipfile.ZipFile(aar) as z:
+              assert z.testzip() is None, 'Corrupt AAR entry'
+              for name,(size,digest) in pins.items():
+                  data=z.read(name)
+                  assert len(data)==size and hashlib.sha256(data).hexdigest()==digest, name
+                  assert data[:4]==b'\x7fELF' and data[4]==2 and data[5]==1 and int.from_bytes(data[18:20],'little')==183, name
+                  print(f'{name}: {size} bytes; ELF64 AArch64 and SHA-256 OK')
+              with zipfile.ZipFile(io.BytesIO(z.read('classes.jar'))) as classes:
+                  assert classes.testzip() is None
+                  for name in ('ai/onnxruntime/OrtEnvironment.class', 'ai/onnxruntime/OrtSession.class'):
+                      assert name in classes.namelist(), name
+                      print(f'{name}: present')
+          print('Reference only: this does not verify app integration or model inference.')
+          PY
+      # Hashes pinned from CI measurement against the Maven Central HTTPS URL;
+      # they are not claimed as independent upstream signatures. No upload.

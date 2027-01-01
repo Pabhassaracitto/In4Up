@@ -212,6 +212,38 @@ class DocEngineWriteHandle {
   /// được tới khi lưu.
   Object? unprotect() => _write('doc_unprotect', {'doc': _docId});
 
+  /// Thêm ghi chú dính (note) vào trang [page] (1-based) với nội dung
+  /// [contents] tại điểm [at] theo toạ độ HIỂN THỊ của engine (gốc
+  /// trên-trái, y xuống — quy ước của mọi tool comment). Mặc định
+  /// góc trên-trái trang (24, 24)pt cho tới khi viewer cho chọn điểm
+  /// chạm. Hoàn tác được tới khi lưu.
+  Object? addNote({
+    required int page,
+    required String contents,
+    List<num> at = const <num>[24, 24],
+  }) => _write('comment_add', {
+    'doc': _docId,
+    'page': page,
+    'type': 'note',
+    'at': at,
+    'contents': contents,
+    'author': 'In4Up',
+  });
+
+  /// Trả lời ghi chú tại ([page], [index]) 1-based như `comment_list`
+  /// báo. Hoàn tác được tới khi lưu.
+  Object? replyToComment({
+    required int page,
+    required int index,
+    required String text,
+  }) => _write('comment_reply', {
+    'doc': _docId,
+    'page': page,
+    'index': index,
+    'text': text,
+    'author': 'In4Up',
+  });
+
   /// Tạo bản nén của tài liệu đang mở tại [outPath] TUYỆT ĐỐI bằng
   /// `doc_reduce` (kiểu Acrobat Reduce File Size: hạ ảnh thừa ppi,
   /// gộp đối tượng trùng, bỏ đối tượng không dùng, object streams).

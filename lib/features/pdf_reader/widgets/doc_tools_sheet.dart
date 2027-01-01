@@ -19,8 +19,11 @@
 // có xác nhận, hoàn tác được tới khi lưu). Lát 10 thêm tạo bản nén
 // (doc_reduce: ghi bản nhỏ hơn ra file cạnh gốc, tài liệu đang mở
 // không đổi). Lát 11 thêm bỏ mật khẩu (doc_unprotect, đối xứng với
-// đặt mật khẩu ở lát 6). Còn lại comment hai chiều — lát sau, vẫn
-// một đường riêng tường minh.
+// đặt mật khẩu ở lát 6). Lát 12 thêm ghi chú hai chiều tối thiểu:
+// xem ghi chú trong file (comment_list), thêm ghi chú dính vào trang
+// hiện tại và trả lời ghi chú (comment_add/reply) qua phiên ghi.
+// Vị trí icon ghi chú mới mặc định góc trên-trái trang — chọn điểm
+// chạm trên viewer là lát sau. Phase 1 theo plan tới đây đủ mục.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -39,6 +42,58 @@ import '../../../screens/settings/engine_pack_screen.dart';
 import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
 import '../../great_library/services/doc_engine_write_service.dart';
+
+/// Hộp thoại nhập một dòng văn bản cho ghi chú/trả lời ghi chú
+/// (lát 12) — dùng chung cho cả hai luồng bằng khoá i18n truyền vào.
+/// Controller thuộc vòng đời dialog như các hộp thoại khác ở file này.
+class _CommentTextDialog extends StatefulWidget {
+  const _CommentTextDialog({
+    required this.titleKey,
+    required this.labelKey,
+    required this.confirmKey,
+  });
+
+  final String titleKey;
+  final String labelKey;
+  final String confirmKey;
+
+  @override
+  State<_CommentTextDialog> createState() => _CommentTextDialogState();
+}
+
+class _CommentTextDialogState extends State<_CommentTextDialog> {
+  final _textController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText(widget.titleKey)),
+      content: TextField(
+        controller: _textController,
+        decoration: InputDecoration(
+          labelText: context.uiText(widget.labelKey),
+        ),
+        onSubmitted: (_) => Navigator.of(context).pop(_textController.text),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_textController.text),
+          child: Text(context.uiText(widget.confirmKey)),
+        ),
+      ],
+    );
+  }
+}
 
 /// Hộp thoại nhập nội dung watermark. Controller thuộc vòng đời
 /// dialog như [_ProtectDialog]. Trả nội dung qua pop; chuỗi rỗng
@@ -279,6 +334,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
   DocEngineInfo? _info;
   String? _password;
   bool _extracting = false;
+
+  /// Danh sách ghi chú trong file (comment_list, lát 12) — null =
+  /// chưa nạp (ẩn mục); nạp xong cả khi rỗng để hiện nút thêm.
+  List<DocComment>? _comments;
   final TextEditingController _passwordController = TextEditingController();
 
   // ——— Phase 1 lát 3: phiên ghi + trang hiện tại (đổi khi xoá trang
@@ -820,6 +879,137 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Nạp danh sách ghi chú trong file sau khi sheet sẵn sàng (và
+  /// sau mỗi thao tác thêm/trả lời). Lỗi nạp chỉ ẩn mục ghi chú —
+  /// không phá luồng chính của sheet.
+  Future<void> _loadComments() async {
+    try {
+      final comments = await widget.service.fetchComments(
+        widget.absolutePath,
+        password: _password,
+      );
+      if (!mounted) return;
+      setState(() => _comments = comments);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _comments = const <DocComment>[]);
+    }
+  }
+
+  /// Thêm ghi chú dính vào trang hiện tại qua hộp thoại nhập nội
+  /// dung (icon mặc định góc trên-trái trang hiển thị).
+  Future<void> _addNoteToCurrentPage() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => const _CommentTextDialog(
+        titleKey: 'Thêm ghi chú',
+        labelKey: 'Nội dung ghi chú',
+        confirmKey: 'Thêm ghi chú',
+      ),
+    );
+    if (!mounted) return;
+    if (text == null) return;
+    if (text.trim().isEmpty) {
+      _showWriteError();
+      return;
+    }
+    await _runWriteOp(
+      (handle) => handle.addNote(page: page, contents: text.trim()),
+      doneMessageKey: 'Đã thêm ghi chú',
+      afterRefresh: _loadComments,
+    );
+  }
+
+  /// Trả lời một ghi chú qua hộp thoại nhập nội dung.
+  Future<void> _replyToComment(DocComment comment) async {
+    if (_writeBusy) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => const _CommentTextDialog(
+        titleKey: 'Trả lời ghi chú',
+        labelKey: 'Nội dung trả lời',
+        confirmKey: 'Trả lời',
+      ),
+    );
+    if (!mounted) return;
+    if (text == null) return;
+    if (text.trim().isEmpty) {
+      _showWriteError();
+      return;
+    }
+    await _runWriteOp(
+      (handle) => handle.replyToComment(
+        page: comment.page,
+        index: comment.index,
+        text: text.trim(),
+      ),
+      doneMessageKey: 'Đã gửi trả lời',
+      afterRefresh: _loadComments,
+    );
+  }
+
+  /// Hàng một ghi chú trong mục "Ghi chú trong file": trang + tác giả
+  /// làm tiêu đề, nội dung bên dưới, trả lời thụt vào, nút trả lời
+  /// ở cuối hàng.
+  Widget _commentTile(BuildContext context, DocComment comment) {
+    final author = comment.author;
+    final title = author == null || author.isEmpty
+        ? '${context.uiText('Trang')} ${comment.page}'
+        : '${context.uiText('Trang')} ${comment.page} · $author';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white70,
+                  ),
+                ),
+                if (comment.contents.isNotEmpty)
+                  Text(
+                    comment.contents,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                for (final reply in comment.replies)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, top: 2),
+                    child: Text(
+                      reply.author == null || reply.author!.isEmpty
+                          ? reply.contents
+                          : '${reply.author}: ${reply.contents}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white54,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.reply_outlined, size: 18),
+            tooltip: context.uiText('Trả lời ghi chú'),
+            onPressed: _writeBusy ? null : () => _replyToComment(comment),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -878,6 +1068,7 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           _stage = _DocToolsStage.ready;
         }
       });
+      if (info != null) _loadComments();
     } on DocEngineException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1198,6 +1389,29 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             ),
           ],
         ),
+        if (_comments != null) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              context.uiText('Ghi chú trong file'),
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          for (final comment in _comments!) _commentTile(context, comment),
+          const SizedBox(height: 4),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.note_add_outlined, size: 18),
+            label: Text(context.uiText('Thêm ghi chú…')),
+            onPressed: _writeBusy || _currentPage == null
+                ? null
+                : _addNoteToCurrentPage,
+          ),
+        ],
         if (_currentPage != null) ...[
           const SizedBox(height: 20),
           Padding(

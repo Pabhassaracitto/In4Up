@@ -63,6 +63,68 @@ class DocEngineInfo {
   final List<DocEnginePageInfo> pages;
 }
 
+/// Một trả lời trong chuỗi ghi chú theo `comment_list`: tác giả và
+/// nội dung (trang/index của chính trả lời ít khi cần cho UI hiển thị).
+class DocCommentReply {
+  const DocCommentReply({this.author, required this.contents});
+
+  final String? author;
+  final String contents;
+}
+
+/// Một ghi chú trong file theo `comment_list` (đã gồm các trả lời
+/// lồng trực tiếp). [page]/[index] 1-based khớp với `comment_reply`.
+class DocComment {
+  const DocComment({
+    required this.page,
+    required this.index,
+    this.id,
+    this.type,
+    this.author,
+    required this.contents,
+    this.replies = const <DocCommentReply>[],
+  });
+
+  final int page;
+  final int index;
+  final String? id;
+  final String? type;
+  final String? author;
+  final String contents;
+  final List<DocCommentReply> replies;
+}
+
+/// Bóc JSON `comment_list`: `{count, comments:[{page,index,id,type,
+/// author,contents,replies:[{author,contents}]}]}`. Thiếu trường dùng
+/// dự phòng; không ném với JSON lạ.
+List<DocComment> parseDocEngineComments(Object? json) {
+  final raw = _asMap(json)['comments'];
+  if (raw is! List) return const <DocComment>[];
+  return [
+    for (var i = 0; i < raw.length; i++)
+      () {
+        final c = _asMap(raw[i]);
+        final rawReplies = c['replies'];
+        return DocComment(
+          page: _asInt(c['page'], 1),
+          index: _asInt(c['index'], i + 1),
+          id: _asString(c['id']),
+          type: _asString(c['type']),
+          author: _asString(c['author']),
+          contents: c['contents']?.toString() ?? '',
+          replies: [
+            if (rawReplies is List)
+              for (final r in rawReplies)
+                DocCommentReply(
+                  author: _asString(_asMap(r)['author']),
+                  contents: _asMap(r)['contents']?.toString() ?? '',
+                ),
+          ],
+        );
+      }(),
+  ];
+}
+
 /// Văn bản trích của một trang (`text_extract`).
 typedef DocEngineExtractedPage = ({int page, String text});
 
@@ -165,6 +227,21 @@ class DocEngineToolsService {
       },
     );
     return result == null ? null : parseDocEngineExtract(result);
+  }
+
+  /// Danh sách ghi chú trong file (`comment_list`, gồm trả lời);
+  /// null khi engine vắng mặt, danh sách rỗng khi file không có ghi chú.
+  Future<List<DocComment>?> fetchComments(
+    String path, {
+    String? password,
+  }) async {
+    final result = await _runner.runReadOnlyTool(
+      path: path,
+      password: password,
+      tool: 'comment_list',
+      argsFor: (doc) => {'doc': doc},
+    );
+    return result == null ? null : parseDocEngineComments(result);
   }
 
   /// Ghép văn bản các trang thành một khối đọc/chép được, kèm đầu mục

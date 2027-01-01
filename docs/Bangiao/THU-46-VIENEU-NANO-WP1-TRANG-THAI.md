@@ -193,3 +193,16 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Ba hướng: (a) viết lại lõi Nano bằng ORT C API dùng chung runtime Sherpa, (b) nâng AAR Java lên đúng phiên bản 1.28.x và kiểm xung đột, (c) tách Nano ra module riêng có runtime riêng. Chưa chọn; cần thử nghiệm trên CI.
 - Không tải hay ghim `.so` mới cho đến khi chọn được hướng.
 - Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.
+
+## 21. Quyết định kiến trúc ORT: hướng (a) — dùng chung runtime Sherpa — 2026-01-01
+
+- **Người dùng đồng ý** khuyến nghị: viết lại lõi Nano bằng ORT C API, dùng chung `libonnxruntime.so` đã có trong APK beta (Sherpa `1.13.8`, ORT `1.28.2` theo tài liệu). Không thêm AAR 1.20.0 vào APK. Ghi nhận từ tin nhắn của người dùng; chưa có xác nhận của owner/HUB.
+- **Lý do**: tránh hai runtime ORT cùng tên `libonnxruntime.so`, không tăng kích thước APK, không cần tải thêm `.so`.
+- **Việc còn lại (chưa bắt đầu)**, theo thứ tự có thể kiểm:
+  1. Probe trên CI (cần HUB thêm bước, vì `.github/workflows/*` là file cổng): xác nhận `libonnxruntime.so` arm64 trong gói Sherpa 1.13.8 xuất `OrtGetApiBase` và chuỗi phiên bản 1.28.x (`nm -D`, `strings`). Nếu không có symbol này, hướng (a) không khả thi.
+  2. Cầu nối C++ (NDK) gọi `OrtGetApiBase` qua `dlsym` trên thư viện đã nạp; không nạp lại. Cần header ORT C API đúng phiên bản; chưa có nguồn header đã ghim.
+  3. Lõi Nano (16/8 bước, graph `text_encoder`, `duration_predictor`, `vector_estimator`, `codec_decoder`) chạy qua cầu nối. Test bằng graph thật trên CI, không dùng graph giả làm bằng chứng tổng hợp.
+  4. Nối vào Flutter qua platform channel, consent, import, chọn giọng: chưa làm.
+- **Rủi ro mở**: Sherpa có thể build ORT với tùy chọn ẩn hoặc không export C API đầy đủ; phải kiểm ở bước 1 trước khi viết mã.
+- Không tải hay ghim `.so` mới. Không đổi Turbo mặc định.
+- Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.

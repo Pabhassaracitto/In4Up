@@ -8,11 +8,14 @@ on:
     branches: ['arena/**', 'main']
     paths:
       - 'lib/features/pdf_reader/**'
+      - 'lib/features/sheets/**'
       - 'lib/features/mindmap/**'
       - 'lib/screens/read_mode/widgets/library_screen.dart'
       - 'lib/core/language/**'
       - 'test/pdf_reader/pdf_xfdf_import_test.dart'
       - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/sheets/**'
+      - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
       - 'packages/in4up_docs/lib/**'
       - 'packages/in4up_docs/test/**'
@@ -33,11 +36,14 @@ on:
   pull_request:
     paths:
       - 'lib/features/pdf_reader/**'
+      - 'lib/features/sheets/**'
       - 'lib/features/mindmap/**'
       - 'lib/screens/read_mode/widgets/library_screen.dart'
       - 'lib/core/language/**'
       - 'test/pdf_reader/pdf_xfdf_import_test.dart'
       - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/sheets/**'
+      - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
       - 'packages/in4up_docs/lib/**'
       - 'packages/in4up_docs/test/**'
@@ -94,6 +100,9 @@ jobs:
             test/great_library/doc_engine_info_service_test.dart \
             test/great_library/doc_tools_sheet_test.dart \
             test/great_library/doc_engine_write_service_test.dart \
+            test/sheets/xlsx_document_test.dart \
+            test/sheets/sheets_grid_screen_test.dart \
+            test/i18n/sheets_grid_i18n_test.dart \
             --concurrency=1 -r expanded > plan065_test.log 2>&1
           code=$?
           cat plan065_test.log

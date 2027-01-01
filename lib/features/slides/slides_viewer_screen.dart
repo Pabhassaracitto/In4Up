@@ -19,6 +19,7 @@ import 'package:in4up_docs/in4up_docs.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/language/localized_material.dart';
+import '../../core/theme/app_colors.dart';
 import '../../knowledge/models/evidence.dart';
 import '../../screens/settings/engine_pack_screen.dart';
 import '../pdf_reader/services/pdf_tts_machine.dart';
@@ -348,7 +349,9 @@ class _SlidesViewerScreenState extends State<SlidesViewerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: _presenting ? Colors.black : null,
+        // Nền trình chiếu = token canvas tối của hệ thống (design_lint
+        // cấm Colors.black trần — ratchet baseline đã kín chỗ).
+        backgroundColor: _presenting ? AppColors.bgBase : null,
         appBar: _presenting
             ? null
             : AppBar(
@@ -473,7 +476,7 @@ class _SlidesViewerScreenState extends State<SlidesViewerScreen> {
     final foreground = _presenting ? Colors.white : null;
     return SafeArea(
       child: Container(
-        color: _presenting ? Colors.black : null,
+        color: _presenting ? AppColors.bgBase : null,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
           children: [

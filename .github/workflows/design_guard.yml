@@ -274,31 +274,10 @@ jobs:
           set -euo pipefail
           tag='1.41.1-beta.1'
           sha='dcdd448fc1a2703b0c07325f0feeb67a0e3aa184'
-          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq '.isDraft and .isPrerelease and (.targetCommitish == "dcdd448fc1a2703b0c07325f0feeb67a0e3aa184")' | grep -qx true
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish --jq '.isDraft and .isPrerelease and (.targetCommitish == "dcdd448fc1a2703b0c07325f0feeb67a0e3aa184")' | grep -qx true
           if current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
             [ "$current" = "$sha" ] || { echo '::error::Beta tag exists at a different commit'; exit 1; }
           else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" --jq .object.sha | grep -qx "$sha"
           fi
           echo 'Verified beta tag points to the audited build commit.'
-  beta-audit-diagnostic:
-    name: Diagnose beta asset audit
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Show last audit log lines
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --allow-escape-sequences repos/$GITHUB_REPOSITORY/actions/jobs/164397131045/logs > "$RUNNER_TEMP/audit.log"
-          python3 - <<'PY'
-          import os,re
-          lines=open(os.environ['RUNNER_TEMP']+'/audit.log',encoding='utf-8',errors='replace').read().splitlines()
-          hits=[i for i,x in enumerate(lines) if 'Process completed with exit code' in x]
-          text='\n'.join(lines[max(0,hits[-1]-25):hits[-1]+1]) if hits else '\n'.join(lines[-30:])
-          text=re.sub(r'https?://\S+', '[URL]',text)
-          text=text.replace('%','%25').replace('\r','%0D').replace('\n','%0A')
-          print('::notice title=Beta audit diagnostic::'+text[-9000:])
-          PY

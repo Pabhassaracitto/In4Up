@@ -124,3 +124,16 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Run `53139074316` trên `438055f1`: **success**, gồm: `VIENEU-NANO-001 — parser catalog regression` (chạy cả `vieneu_nano_catalog_test.dart` và `vieneu_nano_install_plan_test.dart`), bước agent-kit, và `vocabulary-form-regressions` (trước đó đỏ, nay xanh).
 - `Docs stats guard` (run `53139078075`) **đỏ** trên head mới; thuộc cổng README, chưa đụng tới. HUB xử.
 - Bằng chứng chỉ cho lát thuần (installer, parser). Chưa có APK, synth thật, G2P, chọn giọng UI, định tuyến phát, ORT theo ABI, lifecycle/cache.
+
+## 15. Phạm vi đã chốt: Nano tách rời, chỉ tiếng Việt — ghi nhận người dùng (chưa nghiệm thu)
+
+- **Tách rời**: Nano không nằm trong APK và không nằm trong bản beta mặc định. Người dùng tải hoặc import khi cần, sau khi đồng ý. Piper vẫn là đường cho quốc tế.
+- **Chỉ tiếng Việt** trong phạm vi hiện tại.
+- **Trạng thái spike: chưa đạt.** Chưa có bằng chứng chạy 16 bước trên ORT arm64 và chưa đo RTF/chất lượng trên Android (WP4). Không hứa thời gian thực.
+- **Cách kiểm model hiện tại**: người dùng tự tải 7 tệp của release `hieuka001/sachnoi-offline/releases/tag/vieneu-nano-v1` vào một thư mục trên máy, rồi chạy `python3 tool/vieneu_nano_verify.py <thư_mục>`. Script đối chiếu kích thước và SHA-256 với manifest lấy từ GitHub API. Script không có mạng và không ghi tệp.
+  - Kết quả đó là **báo cáo của người chạy**, chưa phải xác minh của sandbox: digest chỉ là thông tin từ API, chưa đối chiếu với byte tải từ nguồn.
+  - Nguồn ưu tiên (HF `pnnbao-ump/VieNeu-TTS-v3-Nano`) vẫn chưa kiểm được: cần ghi commit hash cụ thể và license ở revision đó.
+- **ORT**: theo phạm vi này, ORT là engine, không phải model. Đề xuất (chưa được owner xác nhận): ORT đi như một thành phần riêng, chỉ tải khi người dùng bật Nano, không nằm trong APK chính. Các lựa chọn khác (APK chính, đo trước) vẫn còn mở; quyết định cuối thuộc owner.
+- **Chưa làm trong lượt này**: ORT theo ABI, G2P, installer trong app, chọn giọng UI, định tuyến phát, lifecycle/cache. Sandbox không có Flutter/Gradle/Android; mọi test Dart chỉ chạy được qua CI.
+- **Kiểm đã chạy**: `tool/test_vieneu_nano_verify.py` (5 ca, tệp tổng hợp, không phải model thật) — **chạy trong sandbox, PASS**. Chạy script trên thư mục rỗng — cho kết quả KHÔNG ĐẠT như mong đợi.
+- Không thay đổi Turbo mặc định, không thay đổi cổng gate (README, AGENT-SYNC, KANBAN, pubspec, l10n).

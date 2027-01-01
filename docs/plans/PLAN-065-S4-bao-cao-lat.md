@@ -76,9 +76,13 @@ ghi bất kỳ thứ gì xuống file nguồn.
 5. **Điểm mở file**: màn chưa được nối vào router/nút mở `.xlsx` — đó là S5
    (kèm hệ quả đã chốt: `.xlsx` mở **không cần** engine pack, nên sheet
    "cần Document Engine" của S5 chỉ đúng cho `.docx`/`.pptx`).
-6. **Frozen panes / kiểu dáng**: lưới chưa giữ hàng-cột đóng băng, chưa tô
+6. **Ngày/giờ + ô gộp**: reader bỏ qua number format ⇒ ô ngày hiện số serial
+   (45000…) thay vì `dd/MM/yyyy`; ô gộp (mergeCells) chỉ có giá trị ở ô góc
+   trên-trái, lưới không vẽ span. Cần đọc `xl/styles.xml` numFmt (và
+   `mergeCells`) khi nào lưới phải "như Excel" — thuộc R1/lát tô màu.
+7. **Frozen panes / kiểu dáng**: lưới chưa giữ hàng-cột đóng băng, chưa tô
    màu theo style (reader bỏ qua style có chủ đích).
-7. **Merge**: lát này và S3 (`arena/c1d879ef-in4up`) cùng sửa
+8. **Merge**: lát này và S3 (`arena/c1d879ef-in4up`) cùng sửa
    `.github/workflows/plan065_tests.yml` (danh sách test + paths),
    `test/great_library/doc_engine_burnin_test.dart` (import + cuối group) và
    hai catalog i18n (đều chèn ở đầu) ⇒ conflict textual dễ, giữ cả hai phía.

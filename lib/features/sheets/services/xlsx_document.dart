@@ -21,6 +21,9 @@
 //  * Văn bản trích bảng có ĐỊNH DẠNG CỐ ĐỊNH: mỗi hàng một dòng, ô nối bằng
 //    TAB, đúng số cột của vùng dùng — để đi vào đường đọc/chép sẵn có.
 //  * Không FFI, không dart:io ⇒ test thuần chạy không cần pack engine.
+//  * Bỏ qua có chủ đích (ghi nợ trong báo cáo lát): number format ⇒ ô ngày
+//    hiện số serial; style/màu/data bar; ô gộp chỉ lấy ô góc trên-trái.
+//    Lưới lát này là lưới dữ liệu, không phải bản in.
 
 import 'dart:convert';
 import 'dart:typed_data';

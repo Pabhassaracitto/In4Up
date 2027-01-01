@@ -226,14 +226,14 @@ DocEngineCompareReport parseDocCompare(
       final ch = _asMap(raw);
       // Với thêm/xoá thuần, phía trống mang trang láng giềng; chỉ lấy
       // trang của phía có chữ để không báo nhiễu trang không đổi.
-      final old = _asMap(ch['old']);
-      final new = _asMap(ch['new']);
-      if (_asString(old['text']).trim().isNotEmpty) {
-        final p = _asNullableInt(old['page']);
+      final oldSide = _asMap(ch['old']);
+      final newSide = _asMap(ch['new']);
+      if (_asString(oldSide['text']).trim().isNotEmpty) {
+        final p = _asNullableInt(oldSide['page']);
         if (p != null && p > 0) pages.add(p);
       }
-      if (_asString(new['text']).trim().isNotEmpty) {
-        final p = _asNullableInt(new['page']);
+      if (_asString(newSide['text']).trim().isNotEmpty) {
+        final p = _asNullableInt(newSide['page']);
         if (p != null && p > 0) pages.add(p);
       }
     }

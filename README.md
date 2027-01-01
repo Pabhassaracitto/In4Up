@@ -698,9 +698,9 @@ as the code it describes.
 
 ## License & credits
 
-Released under the **Source-Available License (Non-Commercial)** — see [`LICENSE`](LICENSE).
-You may use, copy and modify the source for personal, educational and non-commercial research.
-Commercial use requires prior written permission from the author.
+Original project material, including project-owned audio-system contributions, is available for **non-commercial use** under [`LICENSE`](LICENSE), to the extent the relevant rights holders have authorized those terms. Commercial use requires their prior written permission. This is source-available, not an OSI open-source license.
+
+Third-party code, models, assets and submodules retain their own licenses and attribution requirements; the project license does not override them. Previously granted rights remain governed by their applicable terms.
 
 Standing on the shoulders of: [whisper.cpp](https://github.com/ggerganov/whisper.cpp) ·
 [sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx) · [Piper voices](https://github.com/rhasspy/piper-voices) ·

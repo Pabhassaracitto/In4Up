@@ -673,9 +673,9 @@ bàn trước, giữ commit nhỏ, và cập nhật thẻ Kanban ngay trong cùn
 
 ## Giấy phép & ghi công
 
-Phát hành theo **Source-Available License (Non-Commercial)** — xem [`LICENSE`](LICENSE).
-Bạn được dùng, sao chép và sửa mã nguồn cho mục đích cá nhân, giáo dục và nghiên cứu phi thương mại.
-Dùng vào mục đích thương mại cần văn bản đồng ý trước của tác giả.
+Phần nguyên gốc của dự án, gồm các đóng góp thuộc dự án trong hệ thống âm thanh, được cấp phép **phi thương mại** theo [`LICENSE`](LICENSE), trong phạm vi chủ sở hữu quyền có thẩm quyền áp dụng các điều khoản này. Mục đích thương mại cần được chủ sở hữu quyền liên quan cho phép trước bằng văn bản. Đây là giấy phép source-available, không phải giấy phép nguồn mở được OSI công nhận.
+
+Mã, model, tài nguyên và submodule của bên thứ ba vẫn theo giấy phép và yêu cầu ghi công riêng; giấy phép dự án không thay thế các quyền đó. Quyền đã cấp trước đây vẫn được điều chỉnh theo các điều khoản áp dụng.
 
 Đứng trên vai những người khổng lồ: [whisper.cpp](https://github.com/ggerganov/whisper.cpp) ·
 [sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx) · [Piper voices](https://github.com/rhasspy/piper-voices) ·

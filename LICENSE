@@ -1,12 +1,33 @@
-# VipSound Source-Available License (Non-Commercial)
+# In4Up / VipSound Source-Available License (Non-Commercial)
 
 Copyright © 2024 the VipSound authors.
+
+## Scope and third-party materials
+
+This License applies to original In4Up and VipSound project material only to
+the extent its copyright holders have authorized its licensing under these
+terms. This includes project-owned audio-system code, including original
+UltraTimeStretch contributions, where the relevant rights holders have the
+right to apply this License. References to the "Software" below mean that
+covered material, not every component distributed with the project.
+
+Third-party components, assets, datasets, models, submodules, and portions of
+code under their own licenses remain subject to their respective terms and
+attribution requirements. This License does not replace those licenses or
+restrict rights that their holders have granted. For example, see the licenses
+and notices alongside `third_party/`, `assets/tts/vieneu/`, and
+`tool/vieneu_nano/android_runtime/`. A component's inclusion here does not
+establish that the project owns it or can change its license.
+
+Previously distributed versions and permissions remain governed by their
+applicable terms and law; this notice does not purport to withdraw rights
+already granted under those terms.
 
 ## 1. Grant of Rights
 
 Subject to the terms of this License, you are hereby granted a worldwide,
 royalty-free, non-exclusive, revocable license to use, copy, modify, and
-distribute the source code and compiled binaries of VipSound (the "Software")
+distribute the source code and compiled binaries of the Software
 for the following purposes only:
 
 - Personal use;
@@ -15,12 +36,18 @@ for the following purposes only:
 
 ## 2. Restrictions
 
-You may **not**, without prior written permission from the author:
+You may **not**, without prior written permission from the relevant rights holder:
 
 - Use the Software, in whole or in part, for any commercial purpose;
 - Sell, sublicense, or otherwise monetize the Software or derivatives of it;
 - Use the Software to provide a hosted or managed service to third parties
   for commercial gain.
+
+Commercial purposes include, for example, incorporating the Software into a
+paid product or commercial offering, providing it as a paid or monetized
+service, and use in revenue-generating or other commercial business operations.
+Personal, educational, and research uses are permitted under this License only
+when they are non-commercial.
 
 ## 3. Conditions
 
@@ -36,7 +63,7 @@ You may **not**, without prior written permission from the author:
 ## 4. Commercial Use
 
 Commercial use of VipSound, in whole or in part, requires prior written
-permission from the author. To request a commercial license, contact the
-project maintainer.
+permission from the relevant rights holder. To request a commercial license,
+contact the project maintainer.
 
 By using the Software, you agree to the terms of this License.

@@ -34,6 +34,16 @@ const Map<String, String> _interpolated = <String, String>{
       'The grid shows at most 20000 rows × 256 columns',
 };
 
+/// Đổi chuỗi đã điền số về khóa template đã đăng ký: mỗi dãy số thành
+/// `{value0}`, `{value1}`, … đúng thứ tự (khuôn của `AppUITranslations`).
+String _templateKey(String filled) {
+  var index = 0;
+  return filled.replaceAllMapped(
+    RegExp(r'(?<=\D)\d+(?=\D|$)'),
+    (_) => '{value${index++}}',
+  );
+}
+
 Map<String, dynamic> _overridesJson() =>
     jsonDecode(File('tool/legacy_ui_english_overrides.json').readAsStringSync())
         as Map<String, dynamic>;
@@ -91,8 +101,7 @@ void main() {
       expect(needed.length, greaterThan(8));
       final mismatched = <String>[];
       for (final key in needed) {
-        final templateKey = key
-            .replaceAll(RegExp(r'(?<=\D)\d+(?=\D|$)'), '{value0}');
+        final templateKey = _templateKey(key);
         final jsonValue = json[key] ?? json[templateKey];
         final dartValue = generatedLegacyUiEnglishFallbacks[key] ??
             generatedLegacyUiEnglishFallbacks[templateKey];

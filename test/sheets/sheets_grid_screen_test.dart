@@ -207,7 +207,10 @@ void main() {
 
     expect(find.text('Kết quả 1 / 2'), findsOneWidget);
     expect(find.text('Numbers!A1'), findsOneWidget);
-    expect(_offsetOf(tester, _verticalGrid()), 0);
+    // Ô đầu nằm ở góc A1 ⇒ lưới gần như chưa cuộn (nhảy chừa nửa ô ngữ cảnh).
+    expect(_offsetOf(tester, _verticalGrid()), lessThan(kSheetGridRowExtent * 2));
+    expect(
+        _offsetOf(tester, _horizontalGrid()), lessThan(kSheetGridColumnExtent * 2));
 
     await tester.tap(_tip('Kết quả tiếp theo'));
     await tester.pumpAndSettle();
@@ -260,6 +263,7 @@ void main() {
 
     await tester.tap(_tip('Trích bảng thành văn bản'));
     await tester.pumpAndSettle();
+    await tester.pump(); // cho method channel của Clipboard kịp trả về
 
     const expected = 'A\tB\n1\t2\nx\ty';
     expect(captured, <String>[expected], reason: 'callback nhận đúng khuôn');
@@ -291,6 +295,7 @@ void main() {
 
     await tester.tap(_tip('Chép ô đang chọn'));
     await tester.pumpAndSettle();
+    await tester.pump();
     expect(clipboard, <String>['40']);
     expect(find.text('Đã chép nội dung ô.'), findsOneWidget);
     await _dismissSnackBar(tester);

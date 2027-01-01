@@ -1,0 +1,187 @@
+// lib/features/great_library/services/doc_engine_write_service.dart
+//
+// PLAN-065 Phase 1 — đường GHI tường minh của Document Engine cho tầng
+// app, song song với đường chỉ-đọc của DocEngineToolRunner:
+//
+//   DocEngineWriteService.openHandle  →  DocEngineWriteHandle (phiên
+//   stateful giữ tài liệu mở để thao tác nối tiếp dùng chung ngăn xếp
+//   undo của engine: xoay/xoá trang → hoàn tác/làm lại → lưu).
+//
+// Tường lửa nằm ở facade của package in4up_docs (`executeWrite` chỉ
+// nhận các tên trong `kDocEngineWriteTools`); tầng này không tự nới
+// danh sách. Xác nhận với người dùng trước thao tác phá huỷ là trách
+// nhiệm của UI (sheet công cụ) — service chỉ thực thi và ném lỗi.
+//
+// Kỷ luật vắng mặt như đường đọc: opener null (chưa cài pack / nền
+// tảng không hỗ trợ) ⇒ openHandle trả null. Lỗi engine (gồm
+// needsPassword) ném nguyên DocEngineException sau khi đã huỷ phiên
+// vừa mở dở.
+//
+// Lưu ý vòng đời handle: close() ĐỒNG BỘ (FFI của shim vốn đồng bộ) để
+// widget đóng handle được ngay trong dispose(). Mọi thao tác sau
+// close() ném StateError (lỗi lập trình của tầng gọi).
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:in4up_docs/in4up_docs.dart';
+
+import 'doc_engine_info_service.dart';
+import 'document_engine_gate.dart';
+import 'engine_pack_wiring.dart';
+
+/// Mặt tối thiểu của một phiên engine cho đường ghi — tách interface
+/// để test thuần giả lập được (cùng khuôn DocToolSession ở runner).
+abstract interface class DocWriteSession {
+  int open(String path, {String? password});
+
+  String executeReadOnly(String name, Map<String, Object?> args);
+
+  String executeWrite(String name, Map<String, Object?> args);
+
+  void close(int doc);
+
+  void dispose();
+}
+
+class _LiveDocWriteSession implements DocWriteSession {
+  _LiveDocWriteSession(this._session);
+
+  final DocumentSession _session;
+
+  @override
+  int open(String path, {String? password}) =>
+      _session.open(path, password: password).id;
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) =>
+      _session.executeReadOnly(name, args);
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) =>
+      _session.executeWrite(name, args);
+
+  @override
+  void close(int doc) => _session.close(doc);
+
+  @override
+  void dispose() => _session.dispose();
+}
+
+/// Nhà cung cấp phiên ghi: null = engine vắng mặt (chưa cài/không hỗ trợ).
+typedef DocWriteSessionOpener = Future<DocWriteSession?> Function();
+
+/// Tay cầm một tài liệu đang mở ở chế độ ghi trong một phiên engine.
+/// Mọi phương thức ném [DocEngineException] nguyên vẹn từ engine.
+class DocEngineWriteHandle {
+  DocEngineWriteHandle._(this._session, this._docId);
+
+  final DocWriteSession _session;
+  final int _docId;
+  bool _closed = false;
+
+  bool get isClosed => _closed;
+
+  void _requireOpen() {
+    if (_closed) {
+      throw StateError('DocEngineWriteHandle đã đóng');
+    }
+  }
+
+  Object? _write(String tool, Map<String, Object?> args) {
+    _requireOpen();
+    return jsonDecode(_session.executeWrite(tool, args));
+  }
+
+  /// Xoay các trang [pages] (1-based) thêm [degrees] độ theo chiều kim
+  /// đồng hồ; [degrees] phải là bội của 90 (engine kiểm tra).
+  Object? rotatePages(List<int> pages, int degrees) => _write(
+    'page_rotate',
+    {'doc': _docId, 'pages': pages, 'degrees': degrees},
+  );
+
+  /// Xoá các trang [pages] (1-based). Hoàn tác được tới khi lưu.
+  Object? deletePages(List<int> pages) =>
+      _write('page_delete', {'doc': _docId, 'pages': pages});
+
+  /// Hoàn tác bước ghi cuối cùng trong phiên này.
+  Object? undo() => _write('edit_undo', {'doc': _docId});
+
+  /// Làm lại bước vừa hoàn tác.
+  Object? redo() => _write('edit_redo', {'doc': _docId});
+
+  /// Lưu tài liệu: vào chính file gốc khi [path] null (cập nhật tăng
+  /// dần), hoặc ghi ra [path] tuyệt đối khi có.
+  Object? save({String? path}) => _write('doc_save', {
+    'doc': _docId,
+    if (path != null) 'path': path,
+  });
+
+  /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
+  /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).
+  DocEngineInfo refreshInfo() {
+    _requireOpen();
+    final raw = _session.executeReadOnly('doc_info', {'doc': _docId});
+    return parseDocEngineInfo(jsonDecode(raw));
+  }
+
+  /// Đóng tài liệu (huỷ mọi thay đổi chưa lưu) và huỷ phiên. Gọi nhiều
+  /// lần chỉ đóng một lần.
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    try {
+      _session.close(_docId);
+    } finally {
+      _session.dispose();
+    }
+  }
+}
+
+/// Mở phiên ghi Document Engine trên một file. Opener tiêm được để
+/// test; mặc định đi qua cổng Tier 2 (DocumentEngineGate) như runner.
+class DocEngineWriteService {
+  DocEngineWriteService({DocWriteSessionOpener? opener})
+    : _opener = opener ?? _gateOpener;
+
+  final DocWriteSessionOpener _opener;
+
+  static Future<DocWriteSession?> _gateOpener() async {
+    final installer = await createEnginePackInstaller();
+    final gate = DocumentEngineGate(
+      installer: installer,
+      operatingSystem: _operatingSystemName(),
+    );
+    final engine = await gate.tryLoad();
+    if (engine == null) return null;
+    return _LiveDocWriteSession(engine.createSession());
+  }
+
+  /// Tên hệ điều hành suy từ [defaultTargetPlatform] (web-safe; gate
+  /// luôn đóng trên web/iOS như ở runner).
+  static String _operatingSystemName() => switch (defaultTargetPlatform) {
+    TargetPlatform.android => 'android',
+    TargetPlatform.iOS => 'ios',
+    TargetPlatform.linux => 'linux',
+    TargetPlatform.windows => 'windows',
+    TargetPlatform.macOS => 'macos',
+    _ => 'unknown',
+  };
+
+  /// Mở [absolutePath] ở chế độ ghi; null khi engine vắng mặt. Lỗi mở
+  /// (gồm needsPassword) ném nguyên vẹn sau khi huỷ phiên dở.
+  Future<DocEngineWriteHandle?> openHandle(
+    String absolutePath, {
+    String? password,
+  }) async {
+    final session = await _opener();
+    if (session == null) return null;
+    try {
+      final docId = session.open(absolutePath, password: password);
+      return DocEngineWriteHandle._(session, docId);
+    } on Object {
+      session.dispose();
+      rethrow;
+    }
+  }
+}

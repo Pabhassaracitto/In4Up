@@ -1,9 +1,9 @@
 // Phiên làm việc với engine: một `MobileSession` phía Rust, nhiều tài liệu.
-// Mọi lệnh ghi đều KHÔNG đi qua đường này trong giai đoạn spike/Phase 1 sớm:
-// [executeReadOnly] là cổng duy nhất tới bảng 155 công cụ, chặn bằng
-// whitelist hai lớp (tên trong danh sách đã duyệt + engine tự khai readOnly
-// khi tra cứu runtime). Các thao tác file (export/save) là hàm riêng tường
-// minh, không phải một "execute" mở.
+// Bảng 155 công cụ headless chỉ tới được qua hai cổng whitelist tường minh:
+// [executeReadOnly] cho tool chỉ-đọc đã duyệt (Dart duyệt + engine tự khai
+// readOnly khi tra cứu runtime) và [executeWrite] cho tập tool ghi Phase 1
+// đã duyệt tường minh từng tên (xem [kDocEngineWriteTools]) — không có
+// "execute" mở. Các thao tác file (export/saveOffice) là hàm riêng.
 import 'dart:convert';
 import 'dart:ffi';
 
@@ -76,6 +76,32 @@ bool docToolMayRunReadOnly({
   required Set<String> runtimeReadOnly,
 }) =>
     kDocEngineReadOnlyTools.contains(name) && runtimeReadOnly.contains(name);
+
+/// Các công cụ GHI đã duyệt ở phía Dart (PLAN-065 Phase 1 lát cắt đầu:
+/// thao tác trang cơ bản + undo/redo + lưu). Mỗi tên ở đây là một quyết
+/// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
+/// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
+/// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
+/// readOnly (fail-closed cả hai chiều) — xem [docToolMayRunWrite].
+const Set<String> kDocEngineWriteTools = <String>{
+  'page_rotate',
+  'page_delete',
+  'edit_undo',
+  'edit_redo',
+  'doc_save',
+};
+
+/// Điều kiện chạy một tool ghi: có trong danh sách duyệt của Dart,
+/// tồn tại ở runtime, và runtime KHÔNG khai readOnly. (Thuần Dart để
+/// test mà không cần thư viện native.)
+bool docToolMayRunWrite({
+  required String name,
+  required Set<String> runtimeKnown,
+  required Set<String> runtimeReadOnly,
+}) =>
+    kDocEngineWriteTools.contains(name) &&
+    runtimeKnown.contains(name) &&
+    !runtimeReadOnly.contains(name);
 
 /// Tạo session mới trên engine đã nạp. Thường gọi qua
 /// `DocumentEngine.createSession()`.
@@ -301,6 +327,35 @@ class DocumentSession {
       throw const DocEngineException(
           kind: DocEngineErrorKind.notWhitelisted);
     }
+    return _runToolViaFfi(name, args);
+  }
+
+  /// Chạy một công cụ GHI trong [kDocEngineWriteTools] đã được duyệt
+  /// tường minh (PLAN-065 Phase 1). Mọi tên khác — kể cả tool ghi thật
+  /// của engine chưa qua lát cắt UI/burn-in — ném
+  /// [DocEngineErrorKind.notWhitelisted] tại đây, không gọi engine.
+  /// Xác nhận với người dùng và undo là trách nhiệm của tầng gọi.
+  String executeWrite(String name, Map<String, Object?> args) {
+    _requireAlive();
+    final known = <String>{};
+    final readOnly = <String>{};
+    for (final tool in tools()) {
+      known.add(tool.name);
+      if (tool.readOnly) readOnly.add(tool.name);
+    }
+    if (!docToolMayRunWrite(
+      name: name,
+      runtimeKnown: known,
+      runtimeReadOnly: readOnly,
+    )) {
+      throw const DocEngineException(
+          kind: DocEngineErrorKind.notWhitelisted);
+    }
+    return _runToolViaFfi(name, args);
+  }
+
+  /// Đường FFI dùng chung cho hai cổng whitelist ở trên.
+  String _runToolViaFfi(String name, Map<String, Object?> args) {
     final namePtr = allocString(name);
     final argsPtr = allocString(jsonEncode(args));
     try {

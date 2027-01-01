@@ -8,9 +8,12 @@
 // Kỷ luật vắng mặt: engine chưa cài ⇒ sheet giải thích và dẫn tới màn
 // quản lý gói (EnginePackScreen) thay vì lỗi khó hiểu. File mã hoá ⇒
 // sheet xin mật khẩu và thử lại bằng mật khẩu đó cho cả trích văn bản.
-// Các thao tác GHI (gộp/tách/trang/mật khẩu/watermark/đốt ghi chú)
-// chưa nằm ở sheet này — mỗi thao tác sẽ có đường riêng có xác nhận
-// và undo ở các lát cắt sau, không đi qua sheet chỉ-đọc này.
+//
+// Ghi (PLAN-065 Phase 1 lát 3): xoay/xoá trang hiện tại qua phiên ghi
+// stateful dùng chung ngăn xếp undo của engine — xoá có hộp xác nhận,
+// mọi thay đổi chỉ ghi xuống file khi bấm "Lưu thay đổi". Các thao tác
+// ghi khác (gộp/tách/mật khẩu/watermark/đốt ghi chú) là lát cắt sau,
+// mỗi thao tác một đường riêng tường minh.
 
 import 'package:flutter/services.dart';
 import 'package:in4up_docs/in4up_docs.dart';
@@ -24,6 +27,7 @@ import '../../../core/theme/tab_palette.dart';
 import '../../../screens/settings/engine_pack_screen.dart';
 import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
+import '../../great_library/services/doc_engine_write_service.dart';
 
 /// Mở sheet công cụ tài liệu cho [filePath] (đường dẫn từ reader; sẽ
 /// được tuyệt đối hoá vì engine đòi path tuyệt đối). [currentPage] là
@@ -33,6 +37,7 @@ Future<void> showDocToolsSheet(
   required String filePath,
   int? currentPage,
   DocEngineToolRunner? runner,
+  DocEngineWriteService? writeService,
 }) {
   final service = DocEngineToolsService(runner ?? DocEngineToolRunner());
   return showAppGlassModalSheet<void>(
@@ -45,6 +50,7 @@ Future<void> showDocToolsSheet(
     useSafeArea: true,
     builder: (_) => DocToolsSheet(
       service: service,
+      writeService: writeService ?? DocEngineWriteService(),
       absolutePath: p.absolute(filePath),
       currentPage: currentPage,
     ),
@@ -55,11 +61,15 @@ class DocToolsSheet extends StatefulWidget {
   const DocToolsSheet({
     super.key,
     required this.service,
+    required this.writeService,
     required this.absolutePath,
     this.currentPage,
   });
 
   final DocEngineToolsService service;
+
+  /// Đường ghi cho các thao tác trang (mở phiên lười ở lần đầu dùng).
+  final DocEngineWriteService writeService;
 
   /// Đường dẫn TUYỆT ĐỐI tới file (engine từ chối đường tương đối).
   final String absolutePath;
@@ -80,16 +90,205 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
   bool _extracting = false;
   final TextEditingController _passwordController = TextEditingController();
 
+  // ——— Phase 1 lát 3: phiên ghi + trang hiện tại (đổi khi xoá trang
+  // làm trang hiện tại vượt tổng số trang mới). Handle đóng trong
+  // dispose() (đóng đồng bộ theo thiết kế của handle).
+  DocEngineWriteHandle? _writeHandle;
+  bool _writeBusy = false;
+  int? _currentPage;
+
   @override
   void initState() {
     super.initState();
+    _currentPage = widget.currentPage;
     _load();
   }
 
   @override
   void dispose() {
+    _writeHandle?.close();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<DocEngineWriteHandle?> _ensureWriteHandle() async {
+    final existing = _writeHandle;
+    if (existing != null && !existing.isClosed) return existing;
+    try {
+      final handle = await widget.writeService.openHandle(
+        widget.absolutePath,
+        password: _password,
+      );
+      if (!mounted) {
+        handle?.close();
+        return null;
+      }
+      if (handle == null) {
+        setState(() => _stage = _DocToolsStage.absent);
+        return null;
+      }
+      _writeHandle = handle;
+      return handle;
+    } catch (e) {
+      if (!mounted) return null;
+      _handleOpError(e);
+      return null;
+    }
+  }
+
+  void _handleOpError(Object error) {
+    if (error is DocEngineException &&
+        error.kind == DocEngineErrorKind.needsPassword) {
+      setState(() => _stage = _DocToolsStage.needsPassword);
+    } else {
+      _showWriteError();
+    }
+  }
+
+  void _showWriteError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Không thực hiện được thay đổi.')),
+      ),
+    );
+  }
+
+  void _refreshFromHandle(DocEngineWriteHandle handle) {
+    final info = handle.refreshInfo();
+    setState(() {
+      _info = info;
+      final current = _currentPage;
+      if (current != null &&
+          info.pageCount >= 1 &&
+          current > info.pageCount) {
+        _currentPage = info.pageCount;
+      }
+    });
+  }
+
+  Future<void> _runWriteOp(
+    Object? Function(DocEngineWriteHandle handle) op, {
+    required String doneMessageKey,
+  }) async {
+    if (_writeBusy) return;
+    final handle = await _ensureWriteHandle();
+    if (handle == null || !mounted) return;
+    setState(() => _writeBusy = true);
+    try {
+      op(handle);
+      _refreshFromHandle(handle);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText(doneMessageKey)),
+        action: SnackBarAction(
+          label: context.uiText('Hoàn tác'),
+          onPressed: () => _undoRedo(redo: false),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undoRedo({required bool redo}) async {
+    if (_writeBusy) return;
+    final handle = _writeHandle;
+    if (handle == null || handle.isClosed) return;
+    setState(() => _writeBusy = true);
+    try {
+      if (redo) {
+        handle.redo();
+      } else {
+        handle.undo();
+      }
+      _refreshFromHandle(handle);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+  }
+
+  Future<void> _confirmDeleteCurrentPage() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Xoá trang')),
+        content: Text(
+          dialogContext.uiText(
+            'Xoá trang hiện tại? Có thể hoàn tác trước khi lưu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Xoá')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (handle) => handle.deletePages([page]),
+      doneMessageKey: 'Đã xoá trang',
+    );
+  }
+
+  Future<void> _saveChanges() async {
+    if (_writeBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Lưu thay đổi')),
+        content: Text(
+          dialogContext.uiText('Lưu thay đổi vào file gốc?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Lưu thay đổi')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final handle = await _ensureWriteHandle();
+    if (handle == null || !mounted) return;
+    setState(() => _writeBusy = true);
+    try {
+      handle.save();
+      _refreshFromHandle(handle);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã lưu thay đổi'))),
+    );
   }
 
   Future<void> _load({String? password}) async {
@@ -366,6 +565,7 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
+        if (info.dirty) _dirtyBanner(context),
         _infoRow(context, 'Tiêu đề', title ?? '—'),
         if (info.author != null) _infoRow(context, 'Tác giả', info.author!),
         _infoRow(context, 'Số trang', '${info.pageCount}'),
@@ -386,8 +586,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             dense: true,
             leading: Text(
               '#${page.page}',
-              style: const TextStyle(
-                color: Colors.white54,
+              style: TextStyle(
+                color: page.page == _currentPage
+                    ? TabPalette.read.color
+                    : Colors.white54,
                 fontFamily: 'monospace',
                 fontSize: 12,
               ),
@@ -411,9 +613,9 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           children: [
             Expanded(
               child: FilledButton(
-                onPressed: _extracting || widget.currentPage == null
+                onPressed: _extracting || _currentPage == null
                     ? null
-                    : () => _extract(pages: [widget.currentPage!]),
+                    : () => _extract(pages: [_currentPage!]),
                 child: Text(context.uiText('Xem văn bản trang hiện tại')),
               ),
             ),
@@ -426,7 +628,100 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             ),
           ],
         ),
+        if (_currentPage != null) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              context.uiText('Chỉnh sửa trang hiện tại'),
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.rotate_right, size: 18),
+                  label: Text(context.uiText('Xoay 90°')),
+                  onPressed: _writeBusy
+                      ? null
+                      : () => _runWriteOp(
+                          (handle) =>
+                              handle.rotatePages([_currentPage!], 90),
+                          doneMessageKey: 'Đã xoay trang',
+                        ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text(context.uiText('Xoá trang')),
+                  onPressed:
+                      _writeBusy || info.pageCount <= 1
+                      ? null
+                      : _confirmDeleteCurrentPage,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.uiText('Mọi thay đổi chỉ áp dụng sau khi bấm Lưu.'),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+        ],
       ],
+    );
+  }
+
+  /// Hàng trạng thái thay đổi chưa lưu: hoàn tác/làm lại theo ngăn xếp
+  /// của engine và lưu xuống file gốc (có xác nhận ở [_saveChanges]).
+  Widget _dirtyBanner(BuildContext context) {
+    final info = _info!;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.edit_outlined,
+            color: AppColors.warning,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.uiText('Thay đổi chưa lưu'),
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ),
+          TextButton(
+            onPressed: _writeBusy || !info.canUndo
+                ? null
+                : () => _undoRedo(redo: false),
+            child: Text(context.uiText('Hoàn tác')),
+          ),
+          TextButton(
+            onPressed: _writeBusy || !info.canRedo
+                ? null
+                : () => _undoRedo(redo: true),
+            child: Text(context.uiText('Làm lại')),
+          ),
+          FilledButton(
+            onPressed: _writeBusy ? null : _saveChanges,
+            child: Text(context.uiText('Lưu thay đổi')),
+          ),
+        ],
+      ),
     );
   }
 

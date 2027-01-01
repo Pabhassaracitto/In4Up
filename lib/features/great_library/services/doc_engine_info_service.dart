@@ -38,11 +38,24 @@ class DocEngineInfo {
     this.author,
     this.name,
     this.pages = const <DocEnginePageInfo>[],
+    this.dirty = false,
+    this.canUndo = false,
+    this.canRedo = false,
   });
 
   final int pageCount;
   final String? title;
   final String? author;
+
+  /// Tài liệu trong phiên engine có thay đổi chưa lưu (từ
+  /// `document.dirty` của engine) — sheet công cụ dùng để hiện/hiện
+  /// nút lưu và hoàn tác.
+  final bool dirty;
+
+  /// Còn bước hoàn tác/làm lại trong ngăn xếp của engine
+  /// (`document.undo`/`redo`).
+  final bool canUndo;
+  final bool canRedo;
 
   /// Tên file/tài liệu engine báo qua `document.name` (dự phòng khi
   /// tài liệu không có Title trong metadata).
@@ -99,6 +112,9 @@ DocEngineInfo parseDocEngineInfo(Object? json) {
     author: _asString(root['author']),
     name: _asString(document['name']),
     pages: pages,
+    dirty: document['dirty'] == true,
+    canUndo: document['undo'] == true,
+    canRedo: document['redo'] == true,
   );
 }
 

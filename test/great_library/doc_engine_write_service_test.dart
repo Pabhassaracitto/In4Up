@@ -15,6 +15,9 @@ class _FakeWriteSession implements DocWriteSession {
   bool requirePassword = false;
   var disposeCount = 0;
 
+  Map<String, Object?>? lastRedactMarkArgs;
+  var redactApplyCount = 0;
+
   // Trạng thái tài liệu giả: xoay từng trang + cờ bẩn + ngăn xếp undo.
   var rotations = <int>[0, 0];
   var dirty = false;

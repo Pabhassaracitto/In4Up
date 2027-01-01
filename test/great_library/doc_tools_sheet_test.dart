@@ -330,6 +330,10 @@ void main() {
       currentPage: 2,
     );
 
+    // Mục chỉnh sửa nằm dưới fold của ListView ⇒ cuộn xuống trước.
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    await tester.pumpAndSettle();
+
     // Đang ở trang cuối ⇒ "Chuyển xuống" bị vô hiệu, "Chuyển lên" bấm được.
     final downButton = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'Chuyển xuống'),

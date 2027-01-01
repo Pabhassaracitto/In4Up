@@ -29,6 +29,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
@@ -96,6 +98,69 @@ String _box(List<num> b) => '[${b.join(' ')}]';
 
 String _markerLine(int x, int y) =>
     'BT /F1 22 Tf $x $y Td ($_marker alpha beta) Tj ET';
+
+/// Minimal DOCX package built in code for the Phase 2 S2 go/no-go spike.
+/// The body deliberately keeps the content on one page and gives the two
+/// table rows enough vertical separation to measure reading-block boundaries.
+Uint8List _buildDocxSpikeFixture() {
+  const contentTypes = '''<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>''';
+  const rootRels = '''<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>''';
+  const documentRels = '''<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>''';
+  const document = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <w:body>
+    <w:p><w:r><w:t>IN4UPMARKER Latin marker</w:t></w:r></w:p>
+    <w:p><w:r><w:t>CYRILLIC_MARKER Привет мир</w:t></w:r></w:p>
+    <w:p><w:r><w:t>HINDI_MARKER नमस्कार दुनिया</w:t></w:r></w:p>
+    <w:tbl>
+      <w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr>
+      <w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>
+      <w:tr>
+        <w:trPr><w:trHeight w:val="1440" w:hRule="atLeast"/></w:trPr>
+        <w:tc>
+          <w:tcPr><w:tcW w:w="9000" w:type="dxa"/></w:tcPr>
+          <w:p><w:pPr><w:spacing w:after="240"/></w:pPr><w:r><w:t>TABLE_ROW_ONE alpha</w:t></w:r></w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr><w:trHeight w:val="1440" w:hRule="atLeast"/></w:trPr>
+        <w:tc>
+          <w:tcPr><w:tcW w:w="9000" w:type="dxa"/></w:tcPr>
+          <w:p><w:pPr><w:spacing w:after="240"/></w:pPr><w:r><w:t>TABLE_ROW_TWO beta</w:t></w:r></w:p>
+        </w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>''';
+
+  final archive = Archive();
+  for (final entry in <String, String>{
+    '[Content_Types].xml': contentTypes,
+    '_rels/.rels': rootRels,
+    'word/document.xml': document,
+    'word/_rels/document.xml.rels': documentRels,
+  }.entries) {
+    final bytes = utf8.encode(entry.value);
+    archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
+  }
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null) throw StateError('Could not encode DOCX spike fixture');
+  return Uint8List.fromList(encoded);
+}
 
 Uint8List _buildTwoPagePdf() {
   const pages = <({List<num> mediaBox, int rotate, String content})>[
@@ -894,6 +959,76 @@ void main() {
           await commentsOf(copyPath),
           hasLength(1),
           reason: 'B20 file gốc nguyên vẹn (chưa lưu đè)',
+        );
+      });
+
+      test('B21 spike DOCX: mở, render có mực, trích 3 ngôn ngữ và tách hàng bảng', () {
+        final file = File('${Directory.systemTemp.path}/in4up_burnin_s2.docx')
+          ..writeAsBytesSync(_buildDocxSpikeFixture());
+        final path = file.absolute.path;
+        final session = engine.createSession();
+        addTearDown(session.dispose);
+        final info = session.open(path);
+        addTearDown(() => session.close(info.id));
+
+        expect(info.kind, DocKind.word, reason: 'B21 engine phải nhận dạng Word');
+        expect(info.pageCount, 1, reason: 'B21 fixture chỉ có một trang');
+        expect(info.pages, hasLength(1), reason: 'B21 danh sách trang khớp fixture');
+
+        final plain = session.pagePlainText(info.id, 0);
+        final blocks = session.readingBlocks(info.id, 0);
+        final blockText = blocks.map((block) => block.text).join('\n');
+        final image = session.renderPage(info.id, 0, scale: 0.5);
+        var ink = 0;
+        for (var i = 0; i + 3 < image.rgba.length; i += 4) {
+          if (image.rgba[i + 3] > 16 && image.rgba[i] < 200) ink++;
+        }
+        final rowBlocks = blocks
+            .where((block) =>
+                block.text.contains('TABLE_ROW_ONE') ||
+                block.text.contains('TABLE_ROW_TWO'))
+            .toList();
+
+        debugPrint(
+          'B21_SPIKE pages=${info.pageCount} plainChars=${plain.length} '
+          'blocks=${blocks.length} rowBlocks=${rowBlocks.length} '
+          'image=${image.width}x${image.height} ink=$ink',
+        );
+        debugPrint('B21_SPIKE blockTexts=${blocks.map((b) => b.text).toList()}');
+
+        expect(image.width, greaterThan(0), reason: 'B21 RGBA width');
+        expect(image.height, greaterThan(0), reason: 'B21 RGBA height');
+        expect(
+          image.rgba.length,
+          image.width * image.height * 4,
+          reason: 'B21 RGBA buffer size',
+        );
+        expect(ink, greaterThan(50), reason: 'B21 trang phải có mực');
+        for (final marker in [
+          _marker,
+          'CYRILLIC_MARKER',
+          'HINDI_MARKER',
+          'TABLE_ROW_ONE',
+          'TABLE_ROW_TWO',
+        ]) {
+          expect(plain, contains(marker), reason: 'B21 plain text thiếu $marker');
+          expect(
+            blockText,
+            contains(marker),
+            reason: 'B21 reading_blocks thiếu $marker',
+          );
+        }
+        expect(
+          rowBlocks.length,
+          greaterThanOrEqualTo(2),
+          reason: 'B21 hai hàng bảng phải nằm trong các khối đọc riêng',
+        );
+        expect(
+          blocks.where((block) =>
+              block.text.contains('TABLE_ROW_ONE') &&
+              block.text.contains('TABLE_ROW_TWO')),
+          isEmpty,
+          reason: 'B21 hai hàng bảng bị gộp vào một khối',
         );
       });
     },

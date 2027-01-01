@@ -8,14 +8,15 @@ mọi việc dưới đây phải làm được bằng điện thoại hoặc b�
 
 ## 0. TL;DR — thứ tự làm, rẻ trước
 
-| # | Việc | Cắt được | Rủi ro | Ai làm |
-|---|------|----------|--------|--------|
-| 1 | **Đo** bằng `tool/apk_size_report.sh <apk>` (§2) | — (chỉ để biết cắt chỗ nào) | 0 | owner, trên Termux, ~1 phút |
-| 2 | `--split-debug-info=symbols/` khi build APK | vài MB từ `libapp.so` | 0 | cổng build (workflow là nam châm ⇒ cần owner) |
-| 3 | Bật **R8** (`isMinifyEnabled`/`isShrinkResources`) | dex nhỏ hơn đáng kể | vừa — phải thử bản **beta** (đăng nhập Firebase/MLKit hay vỡ nếu thiếu keep-rule) | cần 1 bản beta + 1 lượt cài thử |
-| 4 | **Gói tải sau** cho 3 asset nặng: `tipitaka.sqlite`, `cmudict.dict`, font NotoSerif | xem §3 (11,0 MB raw) | vừa — cần chỗ host + lần đầu dùng phải có mạng | thiết kế ở §4, làm dần theo tính năng |
-| 5 | `GGML_CPU_ALL_VARIANTS=OFF` cho llama.cpp | thường là **miếng to nhất** trong `libllama.so` | vừa — máy mới có thể chậm hơn, phải đo lại M4/M5 | owner bật, đo lại bằng `tool/perf_001_measure.sh` |
-| 6 | Gỡ bớt gói MLKit không dùng | mỗi gói vài MB + model | **quyết định tính năng** (không phải kỹ thuật) | owner quyết |
+| # | Việc | Cắt được | Rủi ro | Trạng thái |
+|---|------|----------|--------|------------|
+| **0** | **ABI-001 — APK "arm64" thực tế chứa 3 ABI** (§5b) | 116.323.930 B nén (đo trên beta `.1`, là **dư địa thô**, không phải cam kết) | vừa — phải build + đo lại artifact | ✅ **đã sửa Gradle + có cổng**; **CHẶN**: chưa build được APK mới trong sandbox ⇒ chưa có số sau sửa |
+| 1 | **Đo** bằng `tool/apk_size_report.sh <apk>` (§2) | — (chỉ để biết cắt chỗ nào) | 0 | ✅ sẵn sàng; số ABI in ra **lấy từ APK**, không in câu cố định |
+| 2 | `--split-debug-info=symbols/` | chưa đo (không hứa trước) | 0 | 🕓 **đề xuất riêng** (§5c) — cần đo trước/sau + kế hoạch giữ symbols |
+| 3 | Bật **R8** (`isMinifyEnabled`/`isShrinkResources`) | chưa đo | vừa — Firebase/MLKit dễ vỡ nếu thiếu keep-rule | ⛔ **KHÔNG làm ở lát này** (lệnh HUB) |
+| 4 | **Gói tải sau**: `tipitaka.sqlite`, `cmudict.dict`, font NotoSerif | raw 11,1 MB (trong APK ít hơn) | vừa — cần chỗ host | ⛔ **KHÔNG làm ở lát này** (lệnh HUB) |
+| 5 | `GGML_CPU_ALL_VARIANTS=OFF` | chưa đo | vừa — máy mới có thể chậm hơn | ⛔ **KHÔNG làm ở lát này** (lệnh HUB) |
+| 6 | Gỡ bớt gói MLKit không dùng | chưa đo | **quyết định tính năng** | ⛔ **KHÔNG làm ở lát này** (lệnh HUB) |
 
 **Chuyển sang Rust: KHÔNG cần** — xem §6. Lý do ngắn: Rust không làm APK nhỏ đi,
 không sửa được nguyên nhân khựng (đã sửa bằng lazy-list/cache/isolate), và vi phạm
@@ -85,7 +86,7 @@ zip đã nén text/sqlite khá tốt) — tức **< 10 %**.
 
 | Điều | Bằng chứng |
 |---|---|
-| Chỉ 1 ABI: `arm64-v8a` | `android/app/build.gradle.kts:124-126` `abiFilters += "arm64-v8a"`; `.github/workflows/build_final_complete.yml:366` `--target-platform android-arm64` |
+| **Cấu hình** khai 1 ABI: `arm64-v8a` — ⚠️ **KHÔNG chứng minh artifact** | `android/app/build.gradle.kts` `abiFilters += "arm64-v8a"`; `build_final_complete.yml` `--target-platform android-arm64`. **Thực tế APK beta vẫn có 3 ABI** — xem §5b. |
 | Bản **universal 3 ABI ≈ 212 MB** là có thật trong lịch sử | comment `build.gradle.kts:117` ("universal 3-ABI (212 MB)") |
 | **R8 đang TẮT** | `build.gradle.kts` `isMinifyEnabled = false`, `isShrinkResources = false` |
 | Native build = **llama.cpp + audio.cpp** (static vào 1 lib) | `android/app/src/main/cpp/ai/CMakeLists.txt` (`add_subdirectory(llama.cpp)`, `target_link_libraries(in4up_ai_native PRIVATE llama)`) |
@@ -202,6 +203,73 @@ chỉ có ý nghĩa nếu owner đưa app lên Play.
 
 ---
 
+## 5b. ABI-001 — APK "arm64" thực tế chứa 3 ABI (đã sửa; CHẶN ở bước đo)
+
+### Bằng chứng đo (từ HUB, không phải suy đoán)
+APK `in4up-Android-arm64-v8a-1.41.1-beta.1-dcdd4.apk`, commit `dcdd448f`,
+**211.813.529 B**, build bởi `build_final_complete.yml` run `53085090925`,
+đo ở run `53171030519` (`docs/project/SIZE-BETA-1.41.1-MEASURED.md`):
+
+| ABI | Entry | Byte nén |
+|---|---:|---:|
+| arm64-v8a | 32 | 71.973.632 |
+| armeabi-v7a | 33 | 65.039.878 |
+| x86_64 | 25 | 51.284.052 |
+
+Hai ABI ngoài arm64 = **116.323.930 B nén**. Đây là **dư địa thô**; trừ số học ra
+~91 MiB **không phải** APK đã build/kiểm.
+
+### Vì sao vẫn có 3 ABI — kiểm trong cây mã, không đoán
+1. Lệnh build của run đó **đã** có `--target-platform android-arm64`
+   (`git show dcdd448f:.github/workflows/build_final_complete.yml`, dòng 366)
+   và `abiFilters += "arm64-v8a"` (`android/app/build.gradle.kts` của chính
+   commit đó, dòng 125) ⇒ **hai cấu hình này không đủ**.
+2. `android/app/build.gradle.kts` **không** có `packagingOptions.jniLibs.excludes`
+   — chỉ có `useLegacyPackaging = true`. Không có bước nào loại `.so` lạ ở khâu
+   đóng gói.
+3. `.so` ngoài arm64 đến từ **AAR của plugin**, không phải từ NDK của app:
+   `pubspec.lock` có 4 gói riêng `sherpa_onnx_android_arm64` /
+   `_armeabi` / `_x86` / `_x86_64`; thêm `ffmpeg_kit_flutter_new`
+   (khớp danh sách `libavcodec*.so` trong bản đo), `google_mlkit_*`,
+   `pdfium_flutter`. `ndk.abiFilters` chỉ ràng buộc phần NDK/lõi Flutter, còn
+   `.so` trong AAR cần `packagingOptions.jniLibs.excludes` mới bị loại.
+
+### Đã sửa (lát này)
+`android/app/build.gradle.kts` → `packagingOptions.jniLibs` thêm
+`excludes += setOf("lib/armeabi/**", "lib/armeabi-v7a/**", "lib/x86/**",
+"lib/x86_64/**", "lib/mips/**", "lib/mips64/**")`, **bọc trong
+`if (!project.hasProperty("split-per-abi"))`** để nhánh `--split-per-abi` giữ
+nguyên hành vi. Không đổi tên tệp, không sửa ZIP sau khi ký, không đụng
+`useLegacyPackaging` (giữ alignment/chữ ký như cũ).
+
+### Cổng kiểm ARTIFACT — `tool/apk_abi_guard.sh`
+* Đọc ZIP của APK, **kết luận ABI từ dữ liệu** (không từ tên tệp/cấu hình).
+* Chặn: (a) có ABI ngoài `arm64-v8a`; (b) thiếu thư viện arm64 bắt buộc
+  (`--require` hoặc `tool/apk_abi_baseline.txt`); (c) APK hỏng/không phải ZIP
+  (exit 2); (d) `.so` STORED mà không căn 16 KB (chỉ khi `--strict-align`).
+* Báo (không chặn): có/không có APK Signing Block (v2/v3) — cổng chữ ký hiện có
+  (`scripts/ci/android_verify_apk_signed.sh`) vẫn là nơi quyết định.
+* `--capture-baseline`: sau một build xanh thì ghim danh sách lib arm64; **chưa
+  có APK ⇒ chưa có baseline**, script in cảnh báo đúng như vậy (không bịa).
+* `--selftest`: 5 ca giả (hợp lệ / lẫn ABI / thiếu lib / ZIP hỏng / thiếu tệp) —
+  đã chạy trong sandbox: **ĐẠT**.
+
+### Còn CHẶN (đúng sự thật)
+Sandbox **không build được APK** (không Flutter/NDK, `third_party/*` là submodule
+chưa checkout) và **không tải được asset release** (mạng chỉ mở `github.com`,
+`release-assets.githubusercontent.com` bị chặn) ⇒ **chưa khẳng định** "APK mới
+chỉ còn arm64". Việc xác nhận phải làm trên bản build của cổng:
+`bash tool/apk_abi_guard.sh in4up-Android-arm64-v8a-<tag>-<sha>.apk`.
+
+## 5c. Đề xuất riêng (CHƯA làm): `--split-debug-info`
+
+Không gộp vào lát này. Khi làm, phải có:
+1. Đo TRƯỚC/SAU bằng `tool/apk_size_report.sh` trên **cùng một baseline 1 ABI**
+   (chỉ sau khi §5b được xác nhận bằng artifact) — không hứa trước "giảm bao nhiêu".
+2. Kế hoạch giữ symbols: upload artifact `symbols/` gắn đúng `versionName+versionCode`
+   + ghi đường dẫn vào release notes; thiếu bước này là mất khả năng đọc crash.
+3. Chỉ bật ở nhánh build phát hành sau khi đã thử 1 beta.
+
 ## 6. Có cần chuyển sang Rust không? — **KHÔNG**
 
 1. **Rust không làm APK nhỏ đi.** Vấn đề 200 MB là *dung lượng thư viện native
@@ -255,6 +323,10 @@ frame — lúc đó mới bàn. Hiện chưa có phép đo nào như vậy.
    bản arm64**. §2 phân biệt được ngay (nhiều thư mục `lib/<abi>`).
 3. Mọi mức giảm ở §5 ghi "đo bằng B1 trước/sau" thay vì con số — cố ý, để không
    bịa.
-4. Chưa rà `assets/` xem file nào **không còn được mã tham chiếu**. Đã kiểm nhanh
+4. **Chưa có APK build từ nhánh này** ⇒ chưa chứng minh được "chỉ còn arm64";
+   bằng chứng duy nhất hiện có là APK beta `.1` (3 ABI) + cấu hình/mã đã sửa.
+5. Chưa rà `assets/` xem file nào **không còn được mã tham chiếu**. Đã kiểm nhanh
    một ca: `assets/fonts/noto_serif/` có 4 file nhưng pubspec chỉ khai 3 font —
    file thứ 4 là `OFL.txt` (4.396 B, giấy phép) chứ không phải font lãng phí.
+6. Bản đo của HUB là **kích thước**, không phải tốc độ/janky/RAM — không dùng
+   nó để nói app nhanh hay chậm.

@@ -261,26 +261,45 @@ pkg update && pkg install -y python git gh unzip android-tools
 gh auth login            # chọn GitHub.com → HTTPS → login bằng trình duyệt (device code)
 ```
 
-### 9.2 Lấy APK từ CI về điện thoại (không cần build trên máy)
+### 9.2 Lấy APK về điện thoại (không cần build trên máy)
+
+**Bản beta đã phát hành (đường chắc chắn nhất — tên tệp phải tra, KHÔNG đoán):**
 
 ```bash
-gh run list  --branch arena/e563943a-in4up --limit 10        # tìm run "Build" / "Release"
-gh run download <RUN_ID> -n <tên-artifact>                    # tải artifact APK
-unzip -o *.zip -d apk/ 2>/dev/null || true
-ls -lh apk/
-termux-open apk/app-release.apk        # mở trình cài đặt Android
+gh release list --limit 5                       # xem tag đang có
+gh release view 1.41.1-beta.1 --json assets \
+  --jq '.assets[].name'                         # in TÊN THẬT của asset
+gh release download 1.41.1-beta.1 \
+  --pattern 'in4up-Android-*.apk' --dir ~/apk    # tải đúng tệp .apk (không phải zip)
+ls -lh ~/apk
+termux-open ~/apk/in4up-Android-*.apk            # trình cài đặt Android
+sha256sum ~/apk/*.apk                            # đối chiếu SHA256SUMS.txt của release
 ```
 
-Nếu artifact không có sẵn: `gh run watch <RUN_ID>` để theo dõi, hoặc nhờ cổng build
-chạy `build_final_complete.yml` (workflow là **nam châm** ⇒ agent không tự sửa).
-
-### 9.3 Đo dung lượng ngay trên điện thoại
+**Artifact của một run CI (chỉ có sau khi workflow có bước upload):**
 
 ```bash
-bash tool/apk_size_report.sh apk/app-release.apk
+gh run list --limit 10                           # tìm run có artifact APK
+gh run view <RUN_ID>                             # xem mục "Artifacts" — tên thật
+gh run download <RUN_ID> -n '<tên-artifact>' --dir ~/dl
+ls -lh ~/dl                                      # artifact có thể là .apk HOẶC .zip
 ```
 
-Không cần Flutter, không cần adb. Chi tiết cách đọc: `docs/project/SIZE_AUDIT.md`.
+⚠️ `gh run download` **không** phải lúc nào cũng tạo ZIP, và tệp bên trong **không**
+phải lúc nào cũng tên `app-release.apk`. Luôn `ls` sau khi tải rồi mới mở/kích
+hoạt. Không có artifact ⇒ nhờ cổng chạy `build_final_complete.yml` (workflow là
+**nam châm**: agent không tự sửa).
+
+### 9.3 Đo dung lượng + kiểm ABI ngay trên điện thoại
+
+```bash
+APK=$(ls -1 ~/apk/*.apk | head -1)     # đổi cho đúng tệp bạn vừa tải
+bash tool/apk_size_report.sh "$APK"    # nặng ở đâu (nhóm, top phần tử, ABI)
+bash tool/apk_abi_guard.sh  "$APK"     # CHẶN nếu còn ABI ngoài arm64-v8a
+```
+
+Không cần Flutter, không cần adb, không cần máy tính. Kết luận ABI do script đọc
+**từ chính APK**, không dựa vào tên tệp. Chi tiết: `docs/project/SIZE_AUDIT.md` §5b.
 
 ### 9.4 Đo janky % / RAM: 2 đường, chọn đường nào chạy được
 

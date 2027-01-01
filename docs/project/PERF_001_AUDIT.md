@@ -73,6 +73,23 @@ Chỉ đổi **cơ chế dựng**: từ "dựng tất cả" ⇒ "dựng ô trong
 Kiểm bằng mắt trên máy thật (owner): cuộn hết lưới ảnh và lưới animation, xác
 nhận không có ô trống/khoảng hở, nút "Tải thêm ảnh" vẫn bấm được.
 
+**Lát 2 (2026-11): tách khung dùng chung + test HÀNH VI.**
+Hai lưới giờ dùng chung `lib/features/vocab_image/lazy_grid_paging.dart`
+(`LazyGridPaging`) — một chỗ dựng sliver, nên test được hành vi thật:
+
+* `test/perf/lazy_grid_behavior_test.dart` (**widget test**): dựng 200 ô ⇒ đếm số
+  ô thực sự được dựng (phải **ít hơn 60**, không phải 200); cuộn ⇒ dựng thêm và
+  `ScrollController.offset > 0`; bấm "Tải thêm ảnh" ⇒ callback đúng 1 lần;
+  `loadingMore` ⇒ vòng xoay, không còn nút; đổi cột 2→3 + đổi bộ dữ liệu ⇒ dựng
+  lại đúng.
+* `test/perf/lazy_grid_guard_test.dart` (**source-scan**): giữ vai trò chặn quay
+  lại `shrinkWrap: true` / `GridView.builder` trong list cuộn. Source-scan một
+  mình **không** chứng minh tính lười — đó là lý do có test hành vi ở trên.
+
+⚠️ Cả 6 test `test/perf/*` vẫn **chưa chạy trên CI** (`.github/workflows/*` là
+nam châm). Đã bàn giao `tool/ci/perf_size_gates.yml` (cp 1 lệnh) — xem
+`tool/ci/README.md`.
+
 ### 4.2 Ngân sách kính (`BackdropFilter`/blur) khi cuộn
 App dùng kính cho thanh/tab/nút. `BackdropFilter` buộc `saveLayer` mỗi frame ⇒
 trên máy yếu, cuộn danh sách **dưới** một lớp kính thường tụt frame. Không sửa

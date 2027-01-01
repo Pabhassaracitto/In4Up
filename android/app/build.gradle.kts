@@ -205,6 +205,36 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging = true
+
+            // ── ABI-001 / SIZE-001 (2026-11) — CHẶN ABI LẠ Ở KHÂU ĐÓNG GÓI ──
+            // BẰNG CHỨNG (không suy đoán): APK beta 1.41.1-beta.1 build từ
+            // commit dcdd448f (workflow build_final_complete.yml, run
+            // 53085090925) bằng `flutter build apk --release --flavor stable
+            // --target-platform android-arm64` VÀ có `abiFilters +=
+            // "arm64-v8a"` trong defaultConfig — vẫn chứa thêm
+            // armeabi-v7a (65.039.878 B nén) + x86_64 (51.284.052 B nén);
+            // đo tại run 53171030519 (docs/project/SIZE-BETA-1.41.1-MEASURED.md).
+            //
+            // Vì sao 2 cách kia không đủ: `ndk.abiFilters` + `--target-platform`
+            // ràng buộc phần NDK của app và lõi Flutter; còn `.so` nằm trong
+            // AAR của plugin (sherpa_onnx_android_armeabi/x86/x86_64 — 4 gói
+            // riêng trong pubspec.lock, ffmpeg_kit_flutter_new,
+            // google_mlkit_*, pdfium_flutter) thì Gradle đóng gói nguyên ABI.
+            // AGP chỉ lọc được chúng bằng `packaging.jniLibs.excludes`.
+            //
+            // Giữ nguyên nhánh `--split-per-abi` (Flutter tự cắt từng ABI ⇒
+            // excludes sẽ xung đột với splits) — đúng điều kiện Flutter dùng.
+            // Cổng kiểm sau build: `bash tool/apk_abi_guard.sh <apk>`.
+            if (!project.hasProperty("split-per-abi")) {
+                excludes += setOf(
+                    "lib/armeabi/**",
+                    "lib/armeabi-v7a/**",
+                    "lib/x86/**",
+                    "lib/x86_64/**",
+                    "lib/mips/**",
+                    "lib/mips64/**",
+                )
+            }
         }
     }
 

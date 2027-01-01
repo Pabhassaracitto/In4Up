@@ -130,9 +130,37 @@ if libs:
         print("  %-40s %9.1fM giải nén / %8.1fM trong file" % (k[:40], mb(r), mb(c)))
     print()
     print("  → Thủ phạm thường gặp: libllama.so (llama.cpp + ggml CPU kernels),")
-    print("    libpdfium.so (PDF), thư viện MLKit/Firebase, libsherpa*/libwhisper*.")
-    print("    .so KHÔNG cắt được bằng R8/shrink; chỉ cắt bằng cách BỎ tính năng,")
-    print("    thu nhỏ bộ kernel ggml, hoặc chia ABI (đã làm: chỉ arm64-v8a).")
+    print("    libpdfium.so (PDF), libavcodec*.so (FFmpeg), ONNX Runtime, MLKit,")
+    print("    libsherpa*/libwhisper*. .so KHÔNG cắt được bằng R8/shrinkResources.")
+    print()
+    # ABI: KẾT LUẬN LẤY TỪ CHÍNH APK NÀY, không in câu cố định nào.
+    per_abi = collections.defaultdict(lambda: [0, 0, 0])
+    for nm, r, c in libs:
+        parts = nm.split("/")
+        abi = parts[1] if len(parts) >= 3 else "(không rõ)"
+        per_abi[abi][0] += r
+        per_abi[abi][1] += c
+        per_abi[abi][2] += 1
+    print("-" * 78)
+    print("§5 — ABI ĐỌC TỪ CHÍNH TỆP APK NÀY (tên tệp không chứng minh nội dung)")
+    print("-" * 78)
+    for abi in sorted(per_abi, key=lambda a: -per_abi[a][1]):
+        r, c, cnt = per_abi[abi]
+        print("  %-14s %3d entry · giải nén %9.1fM · trong file tải về %9.1fM"
+              % (abi, cnt, mb(r), mb(c)))
+    print()
+    extra = [a for a in per_abi if a != "arm64-v8a"]
+    if not extra:
+        print("  ⇒ APK này CHỈ có arm64-v8a. Đây là kết luận đọc từ dữ liệu, không")
+        print("    phải từ tên tệp hay từ cấu hình Gradle/Flutter.")
+    else:
+        b_extra = sum(per_abi[a][1] for a in extra)
+        print("  ⇒ APK này CÓ %d ABI ngoài arm64-v8a (%s) — chiếm %.1fM trong"
+              % (len(extra), ", ".join(sorted(extra)), mb(b_extra)))
+        print("    phần tải về, tức %.1f%% dung lượng tệp. Tên tệp/cấu hình không"
+              % (100.0 * b_extra / max(1, os.path.getsize(apk))))
+        print("    làm điều này sai đi: phải kiểm bằng ZIP của artifact.")
+        print("    Kiểm tự động + chặn:  bash tool/apk_abi_guard.sh <apk>")
     print()
 print("Xong. Dán nguyên output này vào báo cáo là có số THẬT của bản APK đó.")
 PY

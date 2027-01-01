@@ -1,0 +1,90 @@
+name: PERF-001 + ABI-001 gates
+
+# =============================================================================
+# Việc: đưa các cổng của PERF-001/SIZE-001 vào CI THẬT SỰ CHẠY.
+#
+# Vì sao là tệp "sẵn sàng" trong tool/ci/: `.github/workflows/*` là tệp
+# NAM CHÂM (tool/nam_cham.txt) — agent không được sửa, nên bàn giao cho HUB.
+#
+# Bật (1 lệnh, không sửa cổng nào đang có):
+#   cp tool/ci/perf_size_gates.yml .github/workflows/perf_size_gates.yml
+#   git add .github/workflows/perf_size_gates.yml
+#   git commit -m "ci: bật cổng PERF-001 (test/perf) + ABI-001 (apk_abi_guard)"
+#   git push
+#
+# Hai việc cổng này làm:
+#   1. perf-tests          : `flutter test test/perf/` — 6 test, gồm test HÀNH VI
+#                            của lưới ảnh lười (200 ô) và test source-scan.
+#                            Trước đây các test này nằm ngoài CI (agent không
+#                            được thêm step vào workflow) ⇒ không ai chạy.
+#   2. abi-guard-selftest  : tự kiểm cổng APK bằng 5 APK giả (hợp lệ / lẫn ABI /
+#                            thiếu lib / ZIP hỏng / thiếu tệp) — chạy trong ~2 s.
+#
+# Cổng ABI trên ARTIFACT THẬT (sau build APK) không đặt ở đây vì nó phải chạy
+# trong workflow phát hành — xem hướng dẫn chèn trong `tool/ci/README.md`.
+# =============================================================================
+
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'test/perf/**'
+      - 'lib/features/vocab_image/**'
+      - 'lib/services/image_cache_policy.dart'
+      - 'lib/services/model_idle_watchdog.dart'
+      - 'lib/services/lrc_time_parser.dart'
+      - 'tool/apk_abi_guard.sh'
+      - 'tool/apk_size_report.sh'
+      - 'tool/perf_001_measure.sh'
+      - 'docs/project/PERF_001_*.md'
+      - 'docs/project/SIZE_AUDIT.md'
+      - '.github/workflows/perf_size_gates.yml'
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'test/perf/**'
+      - 'lib/features/vocab_image/**'
+      - 'tool/apk_abi_guard.sh'
+      - '.github/workflows/perf_size_gates.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: perf-size-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf-tests:
+    name: PERF-001 test/perf (lưới lười + watchdog + parse isolate + cache)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Get dependencies
+        run: flutter pub get
+      - name: Run test/perf (fatal nếu đỏ)
+        run: flutter test test/perf/ --reporter expanded
+
+  abi-guard-selftest:
+    name: ABI-001 cổng APK — tự kiểm bằng APK giả
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n cho các script shell mới
+        run: |
+          set -euo pipefail
+          for f in tool/apk_abi_guard.sh tool/apk_size_report.sh tool/perf_001_measure.sh; do
+            [ -f "$f" ] || { echo "::error::thiếu $f"; exit 1; }
+            bash -n "$f"
+            echo "[ok] bash -n $f"
+          done
+      - name: "Tự kiểm cổng ABI (5 ca: hợp lệ / lẫn ABI / thiếu lib / ZIP hỏng / thiếu tệp)"
+        run: bash tool/apk_abi_guard.sh --selftest

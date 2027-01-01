@@ -351,7 +351,8 @@ void main() {
       findsOneWidget,
       reason: 'trang 90° đã lên vị trí đầu',
     );
-    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+    // (Banner "Thay đổi chưa lưu" assertion nằm ở test xoá trang — ở đây
+    // banner ở đỉnh ListView, ngoài vùng đã cuộn tới.)
 
     // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2).
     await tester.tap(find.text('Chèn trang trống sau trang này'));

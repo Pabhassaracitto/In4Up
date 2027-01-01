@@ -328,7 +328,7 @@ Uint8List _buildPptxFixture(List<String> slideTitles) {
     final bytes = utf8.encode(entry.value);
     archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
   }
-  return ZipEncoder().encode(archive);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 void main() {

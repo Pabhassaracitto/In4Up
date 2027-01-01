@@ -205,3 +205,42 @@ jobs:
             exit "$code"
           fi
           echo "✓ Cả ba bộ test hoà sắc xanh"
+
+  nano-gate-pr-proof:
+    name: Verify Nano gate against PR 402 installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact HUB Nano gate
+        run: |
+          python3 - <<'PY'
+          import os, textwrap
+          from pathlib import Path
+          s=Path('.github/workflows/app_analyze.yml').read_text()
+          marker='      - name: "VIENEU-NANO-001 — parser catalog regression"\n        run: |\n'
+          assert s.count(marker)==1
+          body=s.split(marker,1)[1].split('\n      - name:',1)[0]
+          Path(os.environ['RUNNER_TEMP']+'/nano-gate.sh').write_text(textwrap.dedent(body)+'\n')
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: 5b245166f84980a4d9563981d0f12f8e94c416b0
+          path: pr402
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+      - name: Run actual gate with PR installer and reject missing test
+        working-directory: pr402
+        run: |
+          set -euo pipefail
+          flutter pub get
+          bash "$RUNNER_TEMP/nano-gate.sh"
+          mv test/tts/vieneu_nano_install_plan_test.dart "$RUNNER_TEMP/installer-test.dart"
+          if bash "$RUNNER_TEMP/nano-gate.sh"; then
+            echo '::error::Nano gate did not reject an installer without its test.'
+            exit 1
+          fi
+          echo 'Verified missing installer test is rejected.'

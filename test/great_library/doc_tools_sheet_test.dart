@@ -148,6 +148,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_watermark':
+        _pushUndo();
+        dirty = true;
       case 'doc_protect':
         _pushUndo();
         dirty = true;
@@ -439,5 +442,34 @@ void main() {
       find.text('Đã đặt mật khẩu (áp dụng khi lưu)'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('thêm watermark: hộp thoại → báo đã thêm', (tester) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    // Nút watermark nằm trong mục chỉnh sửa trang (dưới fold).
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Thêm watermark…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Thêm watermark…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nội dung watermark'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'BẢN NHÁP');
+    await tester.tap(find.widgetWithText(FilledButton, 'Thêm watermark'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã thêm watermark'), findsOneWidget);
   });
 }

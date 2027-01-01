@@ -16,6 +16,7 @@
 //   B12 gộp hai file bằng doc_combine ở cấp phiên (lát 5).
 //   B13 tách tài liệu mỗi trang một file bằng doc_split.
 //   B14 đặt mật khẩu mở file: áp dụng ở lần lưu, file đích cần mật khẩu.
+//   B15 thêm watermark chữ: bẩn phiên, undo/redo, lưu ⇒ chữ nằm trong file đích.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -533,6 +534,55 @@ void main() {
           (await pagesOf(copyPath)).length,
           2,
           reason: 'B14 lưu ra path khác không đụng file gốc',
+        );
+      });
+
+      test('B15 thêm watermark: undo/redo, lưu thì chữ nằm trong file đích', () async {
+        final copyPath = copyOf('watermark');
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_watermark_out.pdf';
+        final handle = (await writeService.openHandle(copyPath))!;
+
+        handle.addWatermark(text: 'WATERMARKXYZ');
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B15 watermark làm bẩn phiên',
+        );
+        handle.undo();
+        expect(handle.refreshInfo().dirty, isFalse, reason: 'B15 undo');
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        Future<String> allText(String path) async {
+          final r = await runner.runReadOnlyTool(
+            path: path,
+            tool: 'text_extract',
+            argsFor: (doc) => {'doc': doc, 'pages': [1, 2]},
+          );
+          return [
+            for (final p in (r! as Map)['pages'] as List)
+              (p as Map)['text'] as String,
+          ].join('\n');
+        }
+
+        // Watermark materialise tuỳ engine (text trích được hoặc nằm
+        // trong content stream) — đo bằng hiện diện của chuỗi đích.
+        final inText = (await allText(outPath)).contains('WATERMARKXYZ');
+        final inBytes =
+            latin1.decode(File(outPath).readAsBytesSync()).contains(
+              'WATERMARKXYZ',
+            );
+        expect(
+          inText || inBytes,
+          isTrue,
+          reason: 'B15 watermark đã ghi xuống file đích',
+        );
+        expect(
+          await allText(copyPath),
+          isNot(contains('WATERMARKXYZ')),
+          reason: 'B15 file gốc không bị thêm watermark',
         );
       });
     },

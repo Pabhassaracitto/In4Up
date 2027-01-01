@@ -114,6 +114,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_watermark':
+        _pushUndo();
+        dirty = true;
       case 'doc_protect':
         _pushUndo();
         dirty = true;
@@ -259,6 +262,19 @@ void main() {
 
       handle.protect(openPassword: 's3cret');
       expect(fake.calls, contains('write:doc_protect:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+      handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
+    });
+
+    test('thêm watermark đi đúng tool và làm bẩn phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.addWatermark(text: 'WATERMARKXYZ');
+      expect(fake.calls, contains('write:doc_watermark:5'));
       expect(handle.refreshInfo().dirty, isTrue);
       handle.undo();
       expect(handle.refreshInfo().dirty, isFalse);

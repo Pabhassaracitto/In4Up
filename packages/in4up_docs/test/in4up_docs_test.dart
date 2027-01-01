@@ -151,6 +151,7 @@ void main() {
           'doc_combine',
           'doc_split',
           'doc_protect',
+          'doc_watermark',
         ]),
       );
       expect(
@@ -167,6 +168,7 @@ void main() {
         'doc_combine',
         'doc_split',
         'doc_protect',
+        'doc_watermark',
       ]) {
         expect(
           docToolMayRunWrite(

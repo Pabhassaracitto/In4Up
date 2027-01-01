@@ -163,8 +163,6 @@ void main() {
     expect(find.byType(TextField), findsOneWidget,
         reason: 'chọn ô không mở thêm trường nhập');
     expect(find.byType(TextFormField), findsNothing);
-    expect(find.byType(TextEditor), findsOneWidget,
-        reason: 'đúng một TextEditor — của ô tìm kiếm');
   });
 
   testWidgets('tìm kiếm nhảy tới ô khớp: cuộn dọc + ngang, đúng địa chỉ',

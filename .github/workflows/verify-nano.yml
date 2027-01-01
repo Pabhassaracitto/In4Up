@@ -1,0 +1,214 @@
+name: VieNeu Nano — kiểm model ghim
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'tools/nano_graphs.txt'
+      - 'native/tts_nano_ort/**'
+      - 'tool/vieneu_nano/android_runtime/**'
+      - 'tools/verify_nano_manifest.py'
+      - 'tools/test_verify_nano_manifest.py'
+      - '.github/workflows/verify-nano.yml'
+  pull_request:
+    paths:
+      - 'tools/nano_graphs.txt'
+      - 'native/tts_nano_ort/**'
+      - 'tool/vieneu_nano/android_runtime/**'
+      - 'tools/verify_nano_manifest.py'
+      - 'tools/test_verify_nano_manifest.py'
+      - '.github/workflows/verify-nano.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-model:
+    name: Tải bản chính chủ và đối chiếu checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test verifier và đối chiếu manifest với pin
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools -p 'test_verify_nano_manifest.py' -v
+          python3 tools/verify_nano_manifest.py
+      - name: Tải vào thư mục tạm, không commit model
+        env:
+          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
+        run: |
+          set -euo pipefail
+          mkdir -p "$NANO_DIR"
+          while read -r digest name url; do
+            [[ -z "${digest:-}" || "$digest" == \#* ]] && continue
+            echo "Tải $name từ revision đã ghim"
+            curl --fail --location --silent --show-error --retry 3 \
+              --connect-timeout 30 --max-time 600 --max-filesize 180000000 \
+              "$url" --output "$NANO_DIR/$name"
+          done < tools/nano_graphs.txt
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 30 --max-time 120 --max-filesize 1048576 \
+            'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9/config.json' \
+            --output "$NANO_DIR/config.json"
+      - name: Đối chiếu bytes, SHA-256 và Git blob ID
+        env:
+          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
+        run: python3 tools/verify_nano_manifest.py --dir "$NANO_DIR"
+      - name: Cầu nối ORT C API — host thử nghiệm (không phải Android)
+        run: |
+          set -euo pipefail
+          src=native/tts_nano_ort
+          if [[ ! -d "$src" ]]; then
+            echo '::notice title=Nano loader::Chưa có cầu nối trên cây này; không chạy loader test.'
+            exit 0
+          fi
+          for f in nano_ort_loader.cpp nano_ort_loader.h test/loader_test.cpp; do
+            test -f "$src/$f" || { echo "Thiếu $src/$f" >&2; exit 1; }
+          done
+          # Kiểm chính bản header được khai báo, không chứng nhận tương thích runtime Android.
+          while read -r hash file; do
+            test "$(git hash-object "$src/third_party/onnxruntime/$file")" = "$hash" || {
+              echo "Header/license hash sai: $file" >&2; exit 1;
+            }
+          done <<'PINS'
+          7a29ec34d5808db9921ac713c07896f3743e9050 onnxruntime_c_api.h
+          732fcd7a82eaa0208c7c97aa5f2fb2b0c694456f onnxruntime_error_code.h
+          f8329d4e8dc6170afdb28497c42871debaa38ef0 onnxruntime_ep_c_api.h
+          cc83b7bca50c57e36aa466a0b940619fd4ce9261 onnxruntime_ep_device_ep_metadata_keys.h
+          48bc6bb4996ac924359e8e28b9ae88970e5ed3fc LICENSE
+          PINS
+          g++ -std=c++17 -Wall -Wextra -Werror "$src/nano_ort_loader.cpp" \
+            "$src/test/loader_test.cpp" -ldl -o "$RUNNER_TEMP/nano_loader_test"
+          "$RUNNER_TEMP/nano_loader_test"
+          # Host runtime 1.28.0 chỉ dùng trong runner; KHÔNG đóng gói vào app.
+          wheel="$RUNNER_TEMP/ort-host.whl"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 300 --max-filesize 25000000 \
+            'https://files.pythonhosted.org/packages/f3/17/4e5ecd8764f87573c495d834ce79e61ecca47f7a01d1e444a606e570edcb/onnxruntime-1.28.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl' \
+            --output "$wheel"
+          echo 'a166b78ee04f3a37fa1ef82034b6a3ce96d9684e582d4d30b296de83e9998bb5  '"$wheel" | sha256sum -c -
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          name = 'onnxruntime/capi/libonnxruntime.so.1.28.0'
+          with zipfile.ZipFile(root / 'ort-host.whl') as z:
+              entries = [i for i in z.infolist() if i.filename == name]
+              assert len(entries) == 1 and entries[0].file_size < 100_000_000
+              data = z.read(entries[0])
+          assert data[:6] == b'\x7fELF\x02\x01' and int.from_bytes(data[18:20], 'little') == 62
+          (root / 'libonnxruntime.so.1.28.0').write_bytes(data)
+          PY
+          "$RUNNER_TEMP/nano_loader_test" "$RUNNER_TEMP/libonnxruntime.so.1.28.0"
+          echo 'Chỉ test loader Linux ORT 1.28.0; chưa chạy graph, Android hay synth.'
+      # Không upload model. Log SHA-256 config tính được là số đo của tệp đã
+      # qua kiểm Git blob ID, không khẳng định là SHA-256 do nguồn công bố.
+
+  verify-ort-reference:
+    name: Kiểm AAR ONNX Runtime Android tham khảo (không tích hợp app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Tải AAR chính chủ phiên bản ứng viên và đối chiếu pin
+        run: |
+          set -euo pipefail
+          aar="$RUNNER_TEMP/onnxruntime-android-1.20.0.aar"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 300 --max-filesize 40000000 \
+            'https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar' \
+            --output "$aar"
+          echo '07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027  '"$aar" | sha256sum -c -
+          AAR="$aar" python3 - <<'PY'
+          import hashlib, io, os, zipfile
+          from pathlib import Path
+          aar=Path(os.environ['AAR'])
+          assert aar.stat().st_size == 27867924, 'Unexpected AAR size'
+          pins={
+              'jni/arm64-v8a/libonnxruntime.so': (17571160, '52329b7c8e5fcd5c1aa88b01093215faaef362e3f3d0e374cb8b10d1e4704677'),
+              'jni/arm64-v8a/libonnxruntime4j_jni.so': (915968, 'ac94a0df9d6f2e4eb2a18723807e4cb2e38b5a78bceb9c367bcbf84633171649'),
+          }
+          with zipfile.ZipFile(aar) as z:
+              assert z.testzip() is None, 'Corrupt AAR entry'
+              for name,(size,digest) in pins.items():
+                  data=z.read(name)
+                  assert len(data)==size and hashlib.sha256(data).hexdigest()==digest, name
+                  assert data[:4]==b'\x7fELF' and data[4]==2 and data[5]==1 and int.from_bytes(data[18:20],'little')==183, name
+                  print(f'{name}: {size} bytes; ELF64 AArch64 and SHA-256 OK')
+              with zipfile.ZipFile(io.BytesIO(z.read('classes.jar'))) as classes:
+                  assert classes.testzip() is None
+                  for name in ('ai/onnxruntime/OrtEnvironment.class', 'ai/onnxruntime/OrtSession.class'):
+                      assert name in classes.namelist(), name
+                      print(f'{name}: present')
+          print('Reference only: this does not verify app integration or model inference.')
+          PY
+      # Hashes pinned from CI measurement against the Maven Central HTTPS URL;
+      # they are not claimed as independent upstream signatures. No upload.
+
+  probe-sherpa-ort-c-api:
+    name: Probe C API trong ORT Sherpa arm64 (chỉ tham khảo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm package đã khóa và trích ELF vào thư mục tạm
+        run: |
+          set -euo pipefail
+          # Pin ở đây gắn đúng APK beta 1.41.1-beta.1, không tự suy từ bản mới.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          lock = Path('pubspec.lock').read_text()
+          section = re.search(r'^  sherpa_onnx_android_arm64:\n(.*?)(?=^  [a-zA-Z0-9_]+:|\Z)', lock, re.M | re.S)
+          assert section, 'Không tìm thấy package trong pubspec.lock'
+          s = section.group(1)
+          assert re.search(r'^    version: "1\.13\.8"$', s, re.M), 'Version khác beta; cần rà lại probe'
+          assert '29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4' in s, 'SHA lock khác beta'
+          PY
+          archive="$RUNNER_TEMP/sherpa-arm64.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 300 --max-filesize 100000000 \
+            'https://pub.dev/api/archives/sherpa_onnx_android_arm64-1.13.8.tar.gz' \
+            --output "$archive"
+          echo '29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4  '"$archive" | sha256sum -c -
+          ARCHIVE="$archive" python3 - <<'PY'
+          import hashlib, os, tarfile
+          from pathlib import Path
+          member = 'android/src/main/jniLibs/arm64-v8a/libonnxruntime.so'
+          with tarfile.open(os.environ['ARCHIVE'], 'r:gz') as tar:
+              matches = [m for m in tar.getmembers() if m.name == member and m.isfile()]
+              assert len(matches) == 1 and matches[0].size == 22249560, 'Unexpected ELF member'
+              data = tar.extractfile(matches[0]).read()
+          assert hashlib.sha256(data).hexdigest() == '33847ad43bffe204699fd4a27f7f3603452a8cdaf2f9a44983a0bc31ffcf2da1'
+          assert data[:6] == b'\x7fELF\x02\x01' and int.from_bytes(data[18:20], 'little') == 183, 'Not ELF64 AArch64'
+          out = Path(os.environ['RUNNER_TEMP']) / 'sherpa-libonnxruntime.so'
+          out.write_bytes(data)
+          print(f'Package ELF: {len(data)} bytes; SHA256 {hashlib.sha256(data).hexdigest()}')
+          PY
+      - name: Kiểm dynamic symbol và chuỗi phiên bản
+        run: |
+          set -euo pipefail
+          so="$RUNNER_TEMP/sherpa-libonnxruntime.so"
+          nm -D --defined-only "$so" > "$RUNNER_TEMP/ort-dynsyms.txt"
+          strings -a "$so" > "$RUNNER_TEMP/ort-strings.txt"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          symbols = (root / 'ort-dynsyms.txt').read_text(errors='replace').splitlines()
+          matches = [s for s in symbols if re.search(r'\bOrtGetApiBase(?:@@?\S+)?$', s)]
+          print('OrtGetApiBase defined dynamic symbol:', 'CÓ' if matches else 'KHÔNG')
+          print('::notice title=Sherpa ORT probe::OrtGetApiBase defined dynamic symbol: ' + ('YES' if matches else 'NO'))
+          for line in matches:
+              print(line)
+          strings = (root / 'ort-strings.txt').read_text(errors='replace').splitlines()
+          versions = sorted(set(s for s in strings if re.fullmatch(r'1\.\d+\.\d+(?:[-+][A-Za-z0-9.]+)?', s)))
+          print('Chuỗi dạng phiên bản (không chứng minh provenance):', ', '.join(versions[:100]) or '(không thấy)')
+          print('Đây là probe ELF package, không phải test dlsym Android, C API compatibility hay inference.')
+          summary = root / 'ort-probe-summary.txt'
+          summary.write_text('OrtGetApiBase defined dynamic symbol: ' + ('CÓ' if matches else 'KHÔNG') + '\n' + '\n'.join(matches) + '\nVersion-like strings: ' + (', '.join(versions[:100]) or '(none)') + '\nKhông chứng minh dlsym Android, tương thích C API hay inference.\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write('### Sherpa 1.13.8 arm64 — probe C API\n\n```\n' + summary.read_text() + '```\n')
+          PY
+      # Không upload ELF, không thay đổi APK hay ghim thêm runtime cho app.

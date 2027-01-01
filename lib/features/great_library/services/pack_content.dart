@@ -123,6 +123,10 @@ class PackContent {
         return AudioPackPlan(manifest, _parseAudio(contents));
       case PackType.image:
         return ImagePackPlan(manifest, _parseImageItems(contents));
+      case PackType.nativeEngine:
+        // Gói engine đi đường cài riêng (EnginePackInstaller), không qua
+        // đường nhập nội dung này.
+        throw const FormatException('content-type-engine-pack');
       case null:
         throw const FormatException('content-type-unknown');
     }

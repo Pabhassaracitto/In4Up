@@ -9,11 +9,11 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **346** rows; **154** done, **122** in flight, **63** proposed, **5** blocked (**100** cards await on-device acceptance).
-- **1175** Dart files; **489,736** lines in `lib/`; **636** `*_test.dart` files.
+- Kanban: **355** rows; **155** done, **125** in flight, **68** proposed, **5** blocked (**100** cards await on-device acceptance).
+- **1192** Dart files; **493,725** lines in `lib/`; **653** `*_test.dart` files.
 - **127** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
-- **32** self-contained domain modules; **700 files** in features; **7,822** lines native; 30 workflows.
-- Roadmap: **122** cards in flight; CI/review/device gates remain per card.
+- **33** self-contained domain modules; **715 files** in features; **7,822** lines native; 36 workflows.
+- Roadmap: **125** cards in flight; CI/review/device gates remain per card.
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
@@ -26,7 +26,7 @@ ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — A
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.41.0%2B53-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.41.1%2B54-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -84,12 +84,12 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **346** rows — ✅ **154** done · 🔨 **122** in flight · 📋 **63** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
+| Work cards on the board | **355** rows — ✅ **155** done · 🔨 **125** in flight · 📋 **68** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| App version in `pubspec.yaml` | `1.41.0+53` (`versionCode 53` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
+| App version in `pubspec.yaml` | `1.41.1+54` (beta; `versionCode 54`, update compatibility must be verified) |
 | Architecture decisions | **127** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **1175** Dart files · **489,736** lines in `lib/` · **636** `*_test.dart` files |
+| Code size | **1192** Dart files · **493,725** lines in `lib/` · **653** `*_test.dart` files |
 | Hand-written native code | **7,822** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
 | CI oracles (20 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget), `pr_identity.yml` (per-PR work-code + branch identity), `nam_cham.yml` (magnet files: agents may not edit README/KANBAN/workflows/the gates themselves) |
@@ -444,7 +444,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **646 files** |
-| `lib/features/` | **32** self-contained domain modules — **700 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **33** self-contained domain modules — **715 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **646 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **646 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **646 files** |
@@ -456,7 +456,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
 | `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **127** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **636** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `test/`, `tool/`, `scripts/` | **653** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**122** cards in flight, **63** proposed, **105** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**125** cards in flight, **68** proposed, **105** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 
@@ -698,9 +698,9 @@ as the code it describes.
 
 ## License & credits
 
-Released under the **Source-Available License (Non-Commercial)** — see [`LICENSE`](LICENSE).
-You may use, copy and modify the source for personal, educational and non-commercial research.
-Commercial use requires prior written permission from the author.
+Original project material, including project-owned audio-system contributions, is available for **non-commercial use** under [`LICENSE`](LICENSE), to the extent the relevant rights holders have authorized those terms. Commercial use requires their prior written permission. This is source-available, not an OSI open-source license.
+
+Third-party code, models, assets and submodules retain their own licenses and attribution requirements; the project license does not override them. Previously granted rights remain governed by their applicable terms.
 
 Standing on the shoulders of: [whisper.cpp](https://github.com/ggerganov/whisper.cpp) ·
 [sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx) · [Piper voices](https://github.com/rhasspy/piper-voices) ·

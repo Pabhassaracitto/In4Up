@@ -509,8 +509,7 @@ void main() {
     const labels = [
       'Phiên mới',
       'Bắt đầu phiên mới?',
-      'Chữ trên màn hình sẽ được dọn. Nội dung đã lưu và bản ghi âm không bị xóa; '
-          'nếu phiên chưa lưu, hãy chọn "Lưu trước".',
+      'Chữ trên màn hình sẽ được dọn. Nội dung đã lưu và bản ghi âm không bị xóa; nếu phiên chưa lưu, hãy chọn "Lưu trước".',
       'Bắt đầu ngay',
       'Lưu trước',
       'Chưa lưu được — giữ nguyên nội dung trên màn hình.',
@@ -532,9 +531,24 @@ void main() {
       }
     });
 
+    test('giá trị English khớp giữa UI, hai catalog và pack sinh', () {
+      // Chuỗi English là khoá tra cứu runtime ⇒ phải giống hệt nhau ở mọi tầng,
+      // không chỉ "có mặt".
+      final generated =
+          File('lib/core/language/generated_priority_native_pack.dart')
+              .readAsStringSync();
+      for (final label in labels) {
+        final en = english[label];
+        expect(en, isA<String>(), reason: label);
+        expect((en as String).trim(), isNotEmpty, reason: label);
+        expect((pack[label] as Map<String, dynamic>)['en'], en, reason: label);
+        expect(generated, contains("'" + label + "': {\n    'en': '" + en + "'"),
+            reason: 'pack sinh thiếu: $label');
+      }
+    });
+
     test('catalog không còn key cũ đã bỏ dùng', () {
-      const stale = 'Chữ của phiên trước sẽ được dọn khỏi màn hình. Phiên chưa lưu '
-          'vẫn còn trong "Phiên đã lưu" cùng bản ghi âm — không có gì bị xóa.';
+      const stale = 'Chữ của phiên trước sẽ được dọn khỏi màn hình. Phiên chưa lưu vẫn còn trong "Phiên đã lưu" cùng bản ghi âm — không có gì bị xóa.';
       expect(pack.containsKey(stale), isFalse);
       expect(english.containsKey(stale), isFalse);
     });

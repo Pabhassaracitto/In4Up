@@ -1,6 +1,8 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../web_reader/services/thua_tu_phap_site.dart';
+
 const webReaderExternalMessage =
     'Linux chưa hỗ trợ trình đọc web trong ứng dụng. Trang sẽ mở trong trình duyệt hệ thống; các công cụ đọc và viết trong ứng dụng không khả dụng.';
 
@@ -52,6 +54,13 @@ class _LinuxExternalBrowserScreenState
   void dispose() {
     _input.dispose();
     super.dispose();
+  }
+
+  /// WEB-THUA-TU-PHAP-001 (THƯ-58): lối vào Thừa Tự Pháp — Linux không có
+  /// WebView nhúng nên đi qua đúng đường mở trình duyệt ngoài như URL nhập tay.
+  Future<void> _openThuaTuPhap() async {
+    _input.text = ThuaTuPhapSite.homeUrl;
+    await _open();
   }
 
   Future<void> _open() async {
@@ -108,6 +117,12 @@ class _LinuxExternalBrowserScreenState
                     onPressed: _opening ? null : _open,
                     icon: const Icon(Icons.open_in_browser),
                     label: const Text('Mở bằng trình duyệt ngoài'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _opening ? null : _openThuaTuPhap,
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: Text(context.uiText(ThuaTuPhapSite.displayName)),
                   ),
                   if (_failed) ...[
                     const SizedBox(height: 12),

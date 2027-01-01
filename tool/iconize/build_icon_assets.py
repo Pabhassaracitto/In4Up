@@ -202,6 +202,37 @@ def score(word: str, tts: str, kws: set[str]) -> int:
     return 0
 
 
+def apply_supplement(index, bundle, src, supplement: dict,
+                     twemoji_dir: Path):
+    """Merge bảng bổ trợ biên tập (icon_supplement.json) vào index/bundle.
+
+    Luật (xem _ghi_chu trong file data): match trực tiếp CLDR thắng; từ
+    bổ trợ phải qua ĐÚNG cổng engine (NOUN + raw >= RAW_NOUN_MIN) và stem
+    phải có file SVG — vi phạm là LỖI BUILD, không bỏ qua im lặng.
+    """
+    added = 0
+    for word in sorted(supplement):
+        stem = supplement[word]
+        key = f"{word}|NOUN"
+        if key in index:
+            continue  # match trực tiếp thắng — bổ trợ chỉ lấp chỗ trống
+        entry = src.get(word)
+        if entry is None:
+            sys.exit(f"icon_supplement: '{word}' không có trong Lancaster")
+        raw, pos, _f = entry
+        if pos != POS_NOUN or raw < RAW_NOUN_MIN:
+            sys.exit(
+                f"icon_supplement: '{word}' không qua cổng NOUN/raw>=3.6 "
+                f"(pos={pos}, raw={raw:.2f}) — bỏ khỏi bảng bổ trợ")
+        svg = twemoji_dir / f"{stem}.svg"
+        if not svg.is_file():
+            sys.exit(f"icon_supplement: '{word}' → '{stem}.svg' không tồn tại")
+        index[key] = stem
+        bundle.setdefault(stem, svg)
+        added += 1
+    return added
+
+
 def pick_icons(src, cldr, twemoji_dir: Path, max_icons: int):
     """→ (index: dict key->icon_name, bundle: dict icon_name->svg_path)."""
     # ứng viên: (−score, −freq, số codepoint, tên file) để sort tất định
@@ -352,6 +383,13 @@ def verify(out_dir: Path):
 
     p = _lookup_sorted(idx, b"cat|NOUN")
     assert p is not None, "icon_index: thiếu 'cat|NOUN'"
+    # bảng bổ trợ đã merge (song = entry bổ trợ tần suất cao nhất nhì).
+    assert _lookup_sorted(idx, b"song|NOUN") is not None, \
+        "icon_index: thiếu 'song|NOUN' (bảng bổ trợ chưa merge?)"
+    # 'street|NOUN' phải VẮNG: bộ vàng golden chốt street giữ chữ — cấm
+    # cả match trực tiếp lẫn bảng bổ trợ đưa vào.
+    assert _lookup_sorted(idx, b"street|NOUN") is None, \
+        "'street|NOUN' phải vắng (hợp đồng bộ vàng)"
     icon_id = struct.unpack_from("<H", idx, p)[0]
     assert icon_id < n_icons
     assert _lookup_sorted(idx, b"taste|NOUN") is not None, "thiếu 'taste|NOUN'"
@@ -400,7 +438,13 @@ def main() -> int:
           f"override: {len(pos_override)} POS + {len(conc_override)} conc")
 
     index, bundle = pick_icons(src, cldr, args.twemoji, args.max_icons)
-    print(f"Match được {len(index)} khóa lemma|POS → {len(bundle)} icon duy nhất")
+    n_direct = len(index)
+    supplement = json.loads(
+        (data_dir / "icon_supplement.json").read_text(encoding="utf-8"))
+    n_sup = apply_supplement(index, bundle, src, supplement["map"],
+                             args.twemoji)
+    print(f"Match được {n_direct} khóa trực tiếp + {n_sup} khóa bổ trợ "
+          f"= {len(index)} khóa lemma|POS → {len(bundle)} icon duy nhất")
 
     icon_ids = write_icons_bundle(args.out / "icons_bundle.bin", bundle)
     write_icon_index(args.out / "icon_index.bin", index, icon_ids)

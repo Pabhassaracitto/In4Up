@@ -1,0 +1,2 @@
+/target
+# Cargo.lock được sinh bởi CI lần đầu rồi commit lại khi ổn định (PLAN-065 S3).

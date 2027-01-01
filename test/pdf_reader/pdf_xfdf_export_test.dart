@@ -95,13 +95,19 @@ void main() {
 
   group('XML an toàn', () {
     test('escape 5 ký tự, bỏ điều khiển, không để raw < trong contents', () {
+      // _contentFor ưu tiên ghi chú hơn chữ đã chọn, nên hai đường escape
+      // phải kiểm trên hai chú thích riêng (trước đây gộp một chú thích nên
+      // kỳ vọng selectedText không bao giờ xuất hiện khi có note).
       final xml = build([
-        a(text: 'a & b < c > d "e" \'f\'', note: 'hộp\tđtab\nxuống dòng\x00\x07'),
+        a(id: 'sel', text: 'a & b < c > d "e" \'f\''),
+        a(id: 'note', note: 'hộp\tđtab\nxuống dòng\x00\x07'),
       ]);
       expect(xml, contains('a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos;'));
-      expect(xml, contains('hộp\tdtab'));
+      expect(xml, contains('hộp\tđtab'));
+      expect(xml, contains('xuống dòng'));
       expect(xml, isNot(contains('\x00')));
       expect(xml, isNot(contains('\x07')));
+      expect(xml, isNot(contains('< c >')));
     });
 
     test('mọi tag bật ra đều được đóng, mọi dòng thuộc tính có nháy chẵn', () {

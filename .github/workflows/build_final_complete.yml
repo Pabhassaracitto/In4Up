@@ -435,7 +435,19 @@ jobs:
           old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/old-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           new_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/new-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           [ -n "$old_sha" ] && [ "$old_sha" = "$new_sha" ] || { echo '::error::Android APK signer differs from the previously published beta.'; exit 1; }
-          echo 'Verified: same application ID and signer, increased versionCode.'
+          # So sánh cả stable mới nhất, không chỉ beta 1.40.7 (versionCode 52).
+          gh release download 1.41.0 --pattern 'in4up-Android-arm64-v8a-1.41.0-4d055.apk' --dir "$RUNNER_TEMP/previous-beta"
+          stable="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.41.0-4d055.apk"
+          echo '1ac3483f227772f4ba2fa613065568fbff837b88def214cb6a9c0c0e777002cf  '"$stable" | sha256sum -c -
+          stable_badge=$("$tools/aapt" dump badging "$stable" | head -1)
+          echo "Previous stable: $stable_badge"
+          [[ "$stable_badge" == *"name='com.in4up'"* ]] || { echo '::error::Stable application ID mismatch.'; exit 1; }
+          stable_code=$(printf '%s\n' "$stable_badge" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ -n "$stable_code" ] && [ "$new_code" -gt "$stable_code" ] || { echo '::error::Android versionCode does not increase over stable.'; exit 1; }
+          "$tools/apksigner" verify --print-certs "$stable" > "$RUNNER_TEMP/stable-cert.txt"
+          stable_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/stable-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [ -n "$stable_sha" ] && [ "$stable_sha" = "$new_sha" ] || { echo '::error::Android APK signer differs from last stable.'; exit 1; }
+          echo 'Verified: same application ID and signer, increased versionCode versus beta and stable.'
 
       # LƯỚI AN TOÀN PSRC-G2P-LOAD (beta 1.34.0): người dùng import đủ model +
       # sea_g2p.bin + giọng mà engine vẫn chết ở "could not load the sea-g2p

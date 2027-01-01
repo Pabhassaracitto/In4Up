@@ -1,0 +1,150 @@
+name: PLAN-065 regression tests (XFDF import + mindmap)
+
+# Chạy đúng các bộ test của đợt thi công đầu PLAN-065: nhập XFDF (Phase A)
+# và mindmap hai chế độ (mô hình/dàn ý/bố cục). Tách riêng như các lane
+# hồi quy khác để lỗi hiện rõ theo mảng; không build/phát hành gì.
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'lib/features/pdf_reader/**'
+      - 'lib/features/mindmap/**'
+      - 'lib/screens/read_mode/widgets/library_screen.dart'
+      - 'lib/core/language/**'
+      - 'test/pdf_reader/pdf_xfdf_import_test.dart'
+      - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/mindmap/**'
+      - 'packages/in4up_docs/lib/**'
+      - 'packages/in4up_docs/test/**'
+      - 'packages/in4up_docs/pubspec.yaml'
+      - 'lib/features/great_library/services/engine_pack_installer.dart'
+      - 'lib/features/great_library/services/engine_pack_installer_io.dart'
+      - 'lib/features/great_library/services/engine_pack_installer_stub.dart'
+      - 'lib/features/great_library/services/engine_pack_wiring.dart'
+      - 'lib/features/great_library/services/document_engine_gate.dart'
+      - 'lib/features/great_library/models/pack_manifest.dart'
+      - 'lib/screens/settings/engine_pack_screen.dart'
+      - 'lib/screens/home/home_screen.dart'
+      - 'test/great_library/native_engine_pack_test.dart'
+      - 'test/great_library/document_engine_gate_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/plan065_tests.yml'
+  pull_request:
+    paths:
+      - 'lib/features/pdf_reader/**'
+      - 'lib/features/mindmap/**'
+      - 'lib/screens/read_mode/widgets/library_screen.dart'
+      - 'lib/core/language/**'
+      - 'test/pdf_reader/pdf_xfdf_import_test.dart'
+      - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/mindmap/**'
+      - 'packages/in4up_docs/lib/**'
+      - 'packages/in4up_docs/test/**'
+      - 'packages/in4up_docs/pubspec.yaml'
+      - 'lib/features/great_library/services/engine_pack_installer.dart'
+      - 'lib/features/great_library/services/engine_pack_installer_io.dart'
+      - 'lib/features/great_library/services/engine_pack_installer_stub.dart'
+      - 'lib/features/great_library/services/engine_pack_wiring.dart'
+      - 'lib/features/great_library/services/document_engine_gate.dart'
+      - 'lib/features/great_library/models/pack_manifest.dart'
+      - 'lib/screens/settings/engine_pack_screen.dart'
+      - 'lib/screens/home/home_screen.dart'
+      - 'test/great_library/native_engine_pack_test.dart'
+      - 'test/great_library/document_engine_gate_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/plan065_tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan065-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan065-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: XFDF import/export + mindmap tests
+        id: plan065-tests
+        timeout-minutes: 6
+        run: |
+          set +e
+          flutter test test/pdf_reader/pdf_xfdf_import_test.dart \
+            test/pdf_reader/pdf_xfdf_export_test.dart \
+            test/mindmap/mind_outline_test.dart \
+            test/mindmap/mind_layout_test.dart \
+            test/mindmap/mind_edit_test.dart \
+            test/mindmap/mind_map_screen_test.dart \
+            test/great_library/native_engine_pack_test.dart \
+            test/great_library/document_engine_gate_test.dart \
+            test/great_library/doc_engine_tool_runner_test.dart \
+            --concurrency=1 -r expanded > plan065_test.log 2>&1
+          code=$?
+          cat plan065_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py plan065_test.log "PLAN-065 tests" 8
+          fi
+          exit $code
+
+      - name: Upload PLAN-065 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan065-test-log
+          path: plan065_test.log
+          if-no-files-found: ignore
+
+  docs-package:
+    name: in4up_docs package analyze + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies (package)
+        working-directory: packages/in4up_docs
+        run: flutter pub get
+      - name: Analyze + test thuần của in4up_docs
+        working-directory: packages/in4up_docs
+        run: |
+          set +e
+          flutter analyze 2>&1 | tee analyze.log
+          analyze_code=${PIPESTATUS[0]}
+          flutter test --concurrency=1 -r expanded 2>&1 | tee test.log
+          test_code=${PIPESTATUS[0]}
+          {
+            echo '## in4up_docs analyze'
+            echo '```'
+            cat analyze.log
+            echo '```'
+            echo '## in4up_docs test (tail)'
+            echo '```'
+            tail -n 120 test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$analyze_code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" analyze.log "in4up_docs analyze" 4
+          fi
+          if [ "$test_code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" test.log "in4up_docs tests" 6
+          fi
+          if [ "$analyze_code" -ne 0 ] || [ "$test_code" -ne 0 ]; then
+            exit 1
+          fi

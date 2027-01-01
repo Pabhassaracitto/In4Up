@@ -58,9 +58,18 @@ jobs:
           NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/nano-metadata-venv"
-          "$RUNNER_TEMP/nano-metadata-venv/bin/python" -m pip install --disable-pip-version-check 'onnx==1.17.0'
-          "$RUNNER_TEMP/nano-metadata-venv/bin/python" - <<'PY'
+          on_error() {
+            echo '::error title=Tensor metadata failure::Inspect runner log; last output follows in annotation.'
+            if [[ -f "$RUNNER_TEMP/nano-metadata-error.log" ]]; then
+              printf '::error title=Tensor metadata diagnostic::'
+              tail -c 3500 "$RUNNER_TEMP/nano-metadata-error.log" | tr '\n\r%' '   '
+              printf '\n'
+            fi
+          }
+          trap on_error ERR
+          python3 -m venv "$RUNNER_TEMP/nano-metadata-venv" 2>"$RUNNER_TEMP/nano-metadata-error.log"
+          "$RUNNER_TEMP/nano-metadata-venv/bin/python" -m pip install --disable-pip-version-check 'onnx==1.17.0' 2>"$RUNNER_TEMP/nano-metadata-error.log"
+          "$RUNNER_TEMP/nano-metadata-venv/bin/python" - 2>"$RUNNER_TEMP/nano-metadata-error.log" <<'PY'
           import json, os
           from pathlib import Path
           import onnx

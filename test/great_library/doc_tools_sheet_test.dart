@@ -350,15 +350,21 @@ void main() {
 
     await tester.tap(find.text('Chuyển lên'));
     await tester.pumpAndSettle();
+
+    // Hàng trang nằm ở đỉnh danh sách ⇒ cuộn lên trên mới khẳng định được.
+    await tester.drag(find.byType(ListView), const Offset(0, 800));
+    await tester.pumpAndSettle();
     expect(
       find.text('612 × 792 pt · 90°'),
       findsOneWidget,
       reason: 'trang 90° đã lên vị trí đầu',
     );
-    // (Banner "Thay đổi chưa lưu" assertion nằm ở test xoá trang — ở đây
-    // banner ở đỉnh ListView, ngoài vùng đã cuộn tới.)
+    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
 
-    // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2).
+    // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2):
+    // cuộn xuống mục chỉnh sửa rồi bấm.
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();
     expect(find.text('#3'), findsOneWidget, reason: 'đã chèn trang trống');

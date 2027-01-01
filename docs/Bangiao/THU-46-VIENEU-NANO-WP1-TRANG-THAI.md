@@ -99,3 +99,11 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Nguồn graph**: owner chọn mở mạng tới HF/objects. Kiểm lại 2026-12-31: **vẫn không kết nối được** (exit 35) từ sandbox. Chưa tải được graph, chưa đối chiếu checksum. Chờ owner mở đường mạng hoặc cung cấp tệp.
 - **Chưa làm trong lượt này**: G2P, installer, chọn giọng trong app, định tuyến phát, đóng gói ORT, lifecycle/cache. Lý do: không có Java/Gradle/Dart/Flutter trong sandbox; Maven Central và Google không kết nối được; không có tệp graph. Các phần này cần môi trường có mạng và SDK, hoặc CI.
 - Turbo vẫn là mặc định. Nano chưa có trong beta.
+
+## 12. Xác minh model trên head PR — 2026-12-31
+
+- Nhánh PR đã merge base `0d54fc01` (workflow `verify-nano.yml` và manifest `tools/nano_graphs.txt`), head hiện tại `cf3d56a6`.
+- Workflow `VieNeu Nano — kiểm model ghim`, run `53083156863` trên head PR: **success**. Đã tải bản chính chủ và đối chiếu bytes, SHA-256 (4 graph + `constants.npz`) và Git blob ID của `config.json`.
+- Run này được xác nhận trên head PR, không chỉ trên base.
+- Chưa làm: G2P (sea-g2p), installer trong app (consent, dung lượng, tiến độ, hủy), chọn giọng `nano/Adam`, định tuyến phát, đóng gói ORT theo ABI, lifecycle/cache. Các phần này cần test Flutter/Android trong CI và chưa bắt đầu.
+- Nano chưa có trong beta; Turbo vẫn là mặc định.

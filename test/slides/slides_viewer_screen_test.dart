@@ -125,7 +125,8 @@ Finder _tip(String tooltip) => find.byTooltip(tooltip);
 
 /// Chữ thuần của slide đang hiện (lớp text của màn hình là SelectableText).
 String _visibleSlideText(WidgetTester tester) =>
-    tester.widget<SelectableText>(find.byType(SelectableText).first).data;
+    tester.widget<SelectableText>(find.byType(SelectableText).first).data ??
+    '';
 
 void main() {
   testWidgets('điều hướng slide trước/sau + locator kind=slides', (tester) async {

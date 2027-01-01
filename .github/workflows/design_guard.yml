@@ -217,7 +217,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh api repos/$GITHUB_REPOSITORY/actions/jobs/164383519951/logs > "$RUNNER_TEMP/job.log" 2> "$RUNNER_TEMP/err"; then
+          if ! gh api --allow-escape-sequences repos/$GITHUB_REPOSITORY/actions/jobs/164383519951/logs > "$RUNNER_TEMP/job.log" 2> "$RUNNER_TEMP/err"; then
             echo "::error title=Log API failed::$(head -c 1000 "$RUNNER_TEMP/err")"
             exit 1
           fi

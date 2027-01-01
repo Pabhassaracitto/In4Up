@@ -55,6 +55,7 @@ import 'services/pdf_shortcuts.dart';
 import 'services/pdf_word_hit_test.dart';
 import '../../utils/system_insets.dart';
 import '../../utils/system_bars.dart';
+import 'widgets/doc_tools_sheet.dart';
 import 'widgets/pdf_annotation_layer.dart';
 import 'widgets/pdf_annotation_sheet.dart';
 import 'widgets/pdf_export_row.dart';
@@ -858,6 +859,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                                     ? PdfOcrScope.all
                                     : PdfOcrScope.currentPage,
                           ),
+                          onShowDocTools: _openDocToolsSheet,
                           onSearch: _toggleSearch,
                           onShowToc: _openTocNavigator,
                           onJumpToPage: _showJumpToPageDialog,
@@ -1627,6 +1629,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   /// Mở sheet chọn phạm vi quét OCR (PLAN-035 · PDF-OCR-002).
+  /// PLAN-065 Phase 1: sheet công cụ tài liệu (Document Engine,
+  /// chỉ-đọc) cho file đang mở.
+  void _openDocToolsSheet() {
+    showDocToolsSheet(
+      context,
+      filePath: widget.pdfPath,
+      currentPage: _controller.currentPage + 1,
+    );
+  }
+
   Future<void> _openOcrSheet({
     PdfOcrScope initialScope = PdfOcrScope.currentPage,
   }) async {

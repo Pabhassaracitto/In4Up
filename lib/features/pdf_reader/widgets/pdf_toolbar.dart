@@ -36,6 +36,10 @@ class PdfToolbar extends StatelessWidget {
   /// PLAN-035 · PDF-OCR-002). Null = nền tảng không có OCR (ẩn mục menu).
   final VoidCallback? onOpenOcrSheet;
 
+  /// PLAN-065 Phase 1: mở sheet công cụ tài liệu (Document Engine).
+  /// Null = ẩn mục menu.
+  final VoidCallback? onShowDocTools;
+
   /// Mở tìm kiếm trong file / mục lục / nhảy nhanh tới trang (Wave 1).
   final VoidCallback? onSearch;
   final VoidCallback? onShowToc;
@@ -58,6 +62,7 @@ class PdfToolbar extends StatelessWidget {
     this.onSendToWriting,
     this.onBatchSavePage,
     this.onOpenOcrSheet,
+    this.onShowDocTools,
     this.onSearch,
     this.onShowToc,
     this.onJumpToPage,
@@ -200,6 +205,7 @@ class PdfToolbar extends StatelessWidget {
                         readerThemeState: readerThemeState,
                         onBatchSavePage: onBatchSavePage,
                         onOpenOcrSheet: onOpenOcrSheet,
+                        onShowDocTools: onShowDocTools,
                       ),
                     ],
                   ),
@@ -600,6 +606,10 @@ class _MoreButton extends StatelessWidget {
   final VoidCallback? onOpenGrammarSettings;
   final VoidCallback? onBatchSavePage;
   final VoidCallback? onOpenOcrSheet;
+
+  /// PLAN-065 Phase 1: mở sheet công cụ tài liệu (Document Engine).
+  /// Null = ẩn mục menu.
+  final VoidCallback? onShowDocTools;
   final VoidCallback? onShowShortcuts;
   final VoidCallback? onAskSara;
   final VoidCallback? onShowReaderTheme;
@@ -612,6 +622,7 @@ class _MoreButton extends StatelessWidget {
     this.onOpenGrammarSettings,
     this.onBatchSavePage,
     this.onOpenOcrSheet,
+    this.onShowDocTools,
     this.onShowShortcuts,
     this.onAskSara,
     this.onShowReaderTheme,
@@ -653,6 +664,7 @@ class _MoreButton extends StatelessWidget {
           onOpenGrammarSettings: onOpenGrammarSettings,
           onBatchSavePage: onBatchSavePage,
           onOpenOcrSheet: onOpenOcrSheet,
+          onShowDocTools: onShowDocTools,
           onShowShortcuts: onShowShortcuts,
                 onAskSara: onAskSara,
           onShowReaderTheme: onShowReaderTheme,
@@ -669,6 +681,10 @@ class _PdfOptionsSheet extends StatelessWidget {
   final VoidCallback? onOpenGrammarSettings;
   final VoidCallback? onBatchSavePage;
   final VoidCallback? onOpenOcrSheet;
+
+  /// PLAN-065 Phase 1: mở sheet công cụ tài liệu (Document Engine).
+  /// Null = ẩn mục menu.
+  final VoidCallback? onShowDocTools;
   final VoidCallback? onShowReaderTheme;
   final PdfReaderThemeState? readerThemeState;
   final VoidCallback? onShowShortcuts;
@@ -680,6 +696,7 @@ class _PdfOptionsSheet extends StatelessWidget {
     this.onOpenGrammarSettings,
     this.onBatchSavePage,
     this.onOpenOcrSheet,
+    this.onShowDocTools,
     this.onShowShortcuts,
     this.onAskSara,
     this.onShowReaderTheme,
@@ -796,6 +813,32 @@ class _PdfOptionsSheet extends StatelessWidget {
               onTap: () {
                 Navigator.pop(context);
                 onOpenOcrSheet?.call();
+              },
+            ),
+
+          // PLAN-065 Phase 1: công cụ tài liệu bằng Document Engine
+          // (thông tin + trích văn bản, chỉ-đọc). Engine vắng mặt được
+          // sheet xử lý bằng lời dẫn tới quản lý gói.
+          if (onShowDocTools != null)
+            ListTile(
+              leading: Icon(
+                Icons.handyman_outlined,
+                color: TabPalette.read.color,
+              ),
+              title: Text(
+                context.uiText('Công cụ tài liệu (Document Engine)'),
+                style: const TextStyle(color: Colors.white),
+              ),
+              subtitle: Text(
+                context.uiText(
+                  'Thông tin tài liệu · xuất văn bản bằng Document Engine',
+                ),
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+              onTap: () {
+                Navigator.pop(context);
+                onShowDocTools?.call();
               },
             ),
 

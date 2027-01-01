@@ -114,6 +114,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_protect':
+        _pushUndo();
+        dirty = true;
       case 'doc_combine':
       case 'doc_split':
         // Giả: gộp/tách ghi ra file ngoài; tài liệu đang mở không đổi.
@@ -246,6 +249,19 @@ void main() {
       );
       expect(combined, isNotNull);
       expect(fake.calls, contains('write:doc_combine:null'));
+      handle.close();
+    });
+
+    test('đặt mật khẩu đi đúng tool, làm bẩn phiên, undo gỡ bẩn', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.protect(openPassword: 's3cret');
+      expect(fake.calls, contains('write:doc_protect:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+      handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
       handle.close();
     });
 

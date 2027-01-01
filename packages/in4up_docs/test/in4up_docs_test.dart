@@ -150,6 +150,7 @@ void main() {
           'page_move',
           'doc_combine',
           'doc_split',
+          'doc_protect',
         ]),
       );
       expect(
@@ -165,6 +166,7 @@ void main() {
         'page_move',
         'doc_combine',
         'doc_split',
+        'doc_protect',
       ]) {
         expect(
           docToolMayRunWrite(

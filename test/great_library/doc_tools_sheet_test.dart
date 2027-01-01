@@ -148,6 +148,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_protect':
+        _pushUndo();
+        dirty = true;
       case 'doc_combine':
       case 'doc_split':
         // Giả: gộp/tách ghi ra file ngoài; tài liệu đang mở không đổi.
@@ -404,5 +407,37 @@ void main() {
     await tester.tap(find.text('Tách'));
     await tester.pumpAndSettle();
     expect(find.text('Đã tách tài liệu'), findsOneWidget);
+  });
+
+  testWidgets('đặt mật khẩu mở file: hộp thoại → báo đặt (áp dụng khi lưu)', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    // Nút đặt mật khẩu nằm cuối danh sách ⇒ cuộn xuống đáy.
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Đặt mật khẩu mở file…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mật khẩu mở file'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 's3cret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Đặt mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Đã đặt mật khẩu (áp dụng khi lưu)'),
+      findsOneWidget,
+    );
   });
 }

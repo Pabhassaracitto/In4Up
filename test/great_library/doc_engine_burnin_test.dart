@@ -15,6 +15,7 @@
 //   B11 chèn trang từ file khác + undo trong phiên.
 //   B12 gộp hai file bằng doc_combine ở cấp phiên (lát 5).
 //   B13 tách tài liệu mỗi trang một file bằng doc_split.
+//   B14 đặt mật khẩu mở file: áp dụng ở lần lưu, file đích cần mật khẩu.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -474,6 +475,64 @@ void main() {
           (await pagesOf(copyPath)).length,
           2,
           reason: 'B13 file gốc nguyên vẹn',
+        );
+      });
+
+      test('B14 đặt mật khẩu mở file: áp dụng khi lưu ra file mới', () async {
+        final copyPath = copyOf('protect');
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_protect_out.pdf';
+        final handle = (await writeService.openHandle(copyPath))!;
+
+        handle.protect(openPassword: 'in4up');
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B14 đặt mật khẩu làm bẩn phiên',
+        );
+        handle.undo();
+        expect(
+          handle.refreshInfo().dirty,
+          isFalse,
+          reason: 'B14 hoàn tác gỡ đặt mật khẩu',
+        );
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        // File đích không mở được khi thiếu mật khẩu…
+        await expectLater(
+          runner.runReadOnlyTool(
+            path: outPath,
+            tool: 'doc_info',
+            argsFor: (doc) => {'doc': doc},
+          ),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.needsPassword,
+            ),
+          ),
+          reason: 'B14 file đích đã mã hoá',
+        );
+        // …và mở được bằng mật khẩu vừa đặt.
+        final result = await runner.runReadOnlyTool(
+          path: outPath,
+          password: 'in4up',
+          tool: 'doc_info',
+          argsFor: (doc) => {'doc': doc},
+        );
+        expect(
+          ((result! as Map)['pages'] as List).length,
+          2,
+          reason: 'B14 đúng mật khẩu mở được 2 trang',
+        );
+        // File gốc (chưa lưu đè) vẫn không mã hoá.
+        expect(
+          (await pagesOf(copyPath)).length,
+          2,
+          reason: 'B14 lưu ra path khác không đụng file gốc',
         );
       });
     },

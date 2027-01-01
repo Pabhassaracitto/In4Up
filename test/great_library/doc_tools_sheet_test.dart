@@ -508,6 +508,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Xuất ảnh trang này'));
+    // Ghi PNG là IO thật — synthetic async của widget test không chờ
+    // nó; cho IO hoàn tất trong vùng async thật rồi mới pump tiếp.
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pumpAndSettle();
     expect(find.text('Đã xuất ảnh trang hiện tại'), findsOneWidget);
   });

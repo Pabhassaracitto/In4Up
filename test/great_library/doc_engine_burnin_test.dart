@@ -21,6 +21,7 @@
 //   B17 đốt ghi chú (doc_flatten) trên fixture có annotation thật.
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
+//   B20 ghi chú hai chiều: comment_add + comment_reply rồi lưu, đọc lại.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -832,6 +833,67 @@ void main() {
             ),
           ),
           reason: 'B19 file bảo vệ gốc vẫn mã hoá',
+        );
+      });
+
+      test('B20 ghi chú hai chiều: thêm + trả lời rồi lưu, đọc lại đủ', () async {
+        final annotatedPath =
+            '${Directory.systemTemp.path}/in4up_burnin_annot_src.pdf';
+        File(annotatedPath).writeAsBytesSync(_buildAnnotatedPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_comment_copy.pdf';
+        File(annotatedPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_comment_out.pdf';
+
+        Future<List> commentsOf(String path) async {
+          final r = await runner.runReadOnlyTool(
+            path: path,
+            tool: 'comment_list',
+            argsFor: (doc) => {'doc': doc},
+          );
+          return (r! as Map)['comments'] as List;
+        }
+
+        expect(
+          await commentsOf(copyPath),
+          hasLength(1),
+          reason: 'B20 fixture có 1 ghi chú gốc',
+        );
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.addNote(page: 1, contents: 'Ghi chu moi B20');
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B20 thêm ghi chú làm bẩn phiên',
+        );
+        handle.undo();
+        expect(handle.refreshInfo().dirty, isFalse, reason: 'B20 undo thêm');
+        handle.redo();
+        // Ghi chú mới là index 2 trên trang 1 (sau ghi chú fixture).
+        handle.replyToComment(page: 1, index: 2, text: 'Tra loi B20');
+        handle.save(path: outPath);
+        handle.close();
+
+        final saved = await commentsOf(outPath);
+        expect(saved, hasLength(2), reason: 'B20 file đích có 2 ghi chú gốc');
+        final added = saved
+            .cast<Map>()
+            .firstWhere((c) => c['contents'] == 'Ghi chu moi B20');
+        expect(added['author'], 'In4Up', reason: 'B20 tác giả ghi chú mới');
+        final replies = added['replies'] as List;
+        expect(replies, hasLength(1), reason: 'B20 có đúng 1 trả lời');
+        expect(
+          (replies[0] as Map)['contents'],
+          'Tra loi B20',
+          reason: 'B20 nội dung trả lời đúng',
+        );
+
+        expect(
+          await commentsOf(copyPath),
+          hasLength(1),
+          reason: 'B20 file gốc nguyên vẹn (chưa lưu đè)',
         );
       });
     },

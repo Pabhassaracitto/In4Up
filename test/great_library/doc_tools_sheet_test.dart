@@ -46,6 +46,24 @@ class _FakeSession implements DocToolSession {
       ].where((p) => wanted == null || wanted.contains(p['page'])).toList();
       return jsonEncode({'pages': pages});
     }
+    if (name == 'comment_list') {
+      return jsonEncode({
+        'count': 1,
+        'comments': [
+          {
+            'id': 'ann-1',
+            'page': 1,
+            'index': 1,
+            'type': 'Text',
+            'author': 'Tác giả A',
+            'contents': 'Ghi chú mẫu trong file',
+            'replies': [
+              {'author': 'Người trả lời', 'contents': 'Trả lời mẫu'},
+            ],
+          },
+        ],
+      });
+    }
     throw StateError('tool không ngờ: $name');
   }
 
@@ -150,6 +168,10 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'comment_add':
+      case 'comment_reply':
+        _pushUndo();
+        dirty = true;
       case 'doc_unprotect':
         _pushUndo();
         dirty = true;
@@ -628,5 +650,60 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Bỏ mật khẩu'));
     await tester.pumpAndSettle();
     expect(find.text('Đã gỡ mật khẩu (áp dụng khi lưu)'), findsOneWidget);
+  });
+
+  testWidgets('ghi chú trong file: hiện danh sách, trả lời được', (tester) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    expect(find.text('Ghi chú trong file'), findsOneWidget);
+    expect(find.text('Trang 1 · Tác giả A'), findsOneWidget);
+    expect(find.text('Ghi chú mẫu trong file'), findsOneWidget);
+    expect(find.text('Người trả lời: Trả lời mẫu'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.reply_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Nội dung trả lời'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Cảm ơn bạn');
+    await tester.tap(find.widgetWithText(FilledButton, 'Trả lời'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã gửi trả lời'), findsOneWidget);
+  });
+
+  testWidgets('thêm ghi chú: hộp thoại → báo đã thêm', (tester) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Thêm ghi chú…'), 100);
+    await tester.ensureVisible(find.text('Thêm ghi chú…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Thêm ghi chú…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nội dung ghi chú'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Chú thích mới');
+    await tester.tap(find.widgetWithText(FilledButton, 'Thêm ghi chú'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã thêm ghi chú'), findsOneWidget);
   });
 }

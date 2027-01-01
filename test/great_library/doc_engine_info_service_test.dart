@@ -130,4 +130,42 @@ void main() {
       expect(parseDocEngineExtract({'pages': 'x'}), isEmpty);
     });
   });
+
+  group('parser comment_list', () {
+    test('bóc ghi chú + trả lời lồng, giữ page/index 1-based', () {
+      final comments = parseDocEngineComments({
+        'count': 2,
+        'comments': [
+          {
+            'id': 'ann-1',
+            'page': 3,
+            'index': 2,
+            'type': 'Text',
+            'author': 'Tác giả A',
+            'contents': 'Chú thích gốc',
+            'replies': [
+              {'author': 'Người trả lời', 'contents': 'Đã rõ'},
+            ],
+          },
+          {'page': 1, 'index': 1, 'contents': 'Không tác giả'},
+        ],
+      });
+      expect(comments, hasLength(2));
+      expect(comments[0].page, 3);
+      expect(comments[0].index, 2);
+      expect(comments[0].id, 'ann-1');
+      expect(comments[0].author, 'Tác giả A');
+      expect(comments[0].contents, 'Chú thích gốc');
+      expect(comments[0].replies.single.contents, 'Đã rõ');
+      expect(comments[0].replies.single.author, 'Người trả lời');
+      expect(comments[1].author, isNull);
+      expect(comments[1].replies, isEmpty);
+    });
+
+    test('JSON lạ → danh sách rỗng, không ném', () {
+      expect(parseDocEngineComments(null), isEmpty);
+      expect(parseDocEngineComments({'comments': 'x'}), isEmpty);
+      expect(parseDocEngineComments('không phải map'), isEmpty);
+    });
+  });
 }

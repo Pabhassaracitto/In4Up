@@ -155,6 +155,8 @@ void main() {
           'doc_flatten',
           'doc_reduce',
           'doc_unprotect',
+          'comment_add',
+          'comment_reply',
         ]),
       );
       expect(
@@ -175,6 +177,8 @@ void main() {
         'doc_flatten',
         'doc_reduce',
         'doc_unprotect',
+        'comment_add',
+        'comment_reply',
       ]) {
         expect(
           docToolMayRunWrite(

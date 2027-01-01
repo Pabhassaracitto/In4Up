@@ -115,6 +115,10 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'comment_add':
+      case 'comment_reply':
+        _pushUndo();
+        dirty = true;
       case 'doc_unprotect':
         _pushUndo();
         dirty = true;
@@ -353,6 +357,20 @@ void main() {
       expect(handle.refreshInfo().dirty, isTrue);
       handle.undo();
       expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
+    });
+
+    test('thêm ghi chú + trả lời đi đúng tool và làm bẩn phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.addNote(page: 2, contents: 'Chú thích mới');
+      expect(fake.calls, contains('write:comment_add:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+
+      handle.replyToComment(page: 2, index: 1, text: 'Đã rõ');
+      expect(fake.calls, contains('write:comment_reply:5'));
       handle.close();
     });
 

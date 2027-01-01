@@ -147,3 +147,15 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Kiểm model: workflow `VieNeu Nano — kiểm model ghim` (`verify-nano.yml`) đã success trên `cf3d56a6` (run `53083156863`). Chưa chạy lại trên `81fda229` vì không đổi đường dẫn nó theo dõi.
 - Chưa làm: đóng gói ORT module, installer UI, import trên điện thoại, chọn giọng, routing, lifecycle/cache. Lý do: phụ thuộc quyết định đóng gói và chỉ kiểm được qua CI Android.
 - Chưa đạt: spike Nano 16 bước trên ORT arm64, RTF và chất lượng trên Android. Không có bằng chứng nào cho các mục này.
+
+## 17. Chặn đóng gói ORT theo cách tải-khi-cần — 2026-01-01
+
+- Thiết kế đã chốt với người dùng: ORT là thành phần riêng, chỉ tải khi bật Nano, không nằm trong APK chính.
+- **Vấn đề chính sách**: Google Play cấm app tải mã thực thi (dex, JAR, `.so`) từ nguồn ngoài Google Play. Ngoại lệ chỉ áp dụng cho mã chạy trong máy ảo hoặc trình thông dịch. Nguồn: Play Console Help, "Device and Network Abuse" (support.google.com/googleplay/android-developer/answer/16559646). Vì vậy **không được tải `libonnxruntime.so` từ HF/GitHub** nếu bản phát hành đi qua Play.
+- **Không bị chặn**: tải tệp dữ liệu model (graph `.onnx`, JSON, npz) sau khi có consent và kiểm checksum. Chính sách ở trên nói về mã thực thi, không phải dữ liệu. Graph ONNX là dữ liệu đầu vào cho ORT; cần xác nhận lại với HUB nếu coi đây là mã.
+- **Các lựa chọn** (chờ owner quyết định):
+  1. ORT là **dynamic feature module** do Play giao khi người dùng bật Nano (Play Feature Delivery). Cần app bundle và Play Core. Đây là đường hợp lệ với Play.
+  2. Beta phát hành ngoài Play (APK sideload). Khi đó cấm nói trên không áp dụng cho Play, nhưng phải ghi rõ đây không phải bản Play.
+  3. ORT nằm trong APK chính. Vượt ngân sách size guard (+5%, khoảng 10,3 MB trên baseline arm64 205 337 122 byte). Chưa đo kích thước AAR; Maven Central không kết nối được từ sandbox.
+- **Chưa làm**: không viết module ORT, không sửa Gradle, không thêm bước CI đo kích thước (thư mục `.github/workflows/` là file cổng, cần HUB/owner).
+- Trạng thái spike 16 bước, RTF, chất lượng trên Android: không đổi. Chưa đạt, chưa đo.

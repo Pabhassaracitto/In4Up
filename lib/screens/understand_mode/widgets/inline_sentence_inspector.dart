@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 
 import '../../../features/grammar/models/grammar_category.dart';
 import '../../../features/grammar/services/grammar_analysis_service.dart';
+import 'understand_deep_sections.dart';
 import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/tts/tts_service.dart';
 import '../../../features/word_lookup/services/word_insight_service.dart';
@@ -1012,6 +1013,13 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
                 ),
               ),
           ],
+        ),
+        // «Chứng cứ» + «Kết tinh» — hai mục trước đây KHÔNG có trong code.
+        // Không gọi thêm mạng: chỉ bày dữ liệu đã có + nguồn + chỗ chưa đo.
+        UnderstandDeepSections(
+          sentence: widget.sentence,
+          grammarExplanation: analysis?.grammar?.explanationVi,
+          wordLookedUp: _wordInsight != null,
         ),
       ],
     );

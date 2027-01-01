@@ -12,12 +12,13 @@ class _FakeSession implements DocToolSession {
   String executeResult = '{"ok":true}';
   var closeCount = 0;
   var disposeCount = 0;
+  var openCount = 0;
 
   @override
   int open(String path, {String? password}) {
     calls.add('open:$path:$password');
     if (openError != null) throw openError!;
-    return 7;
+    return 7 + openCount++;
   }
 
   @override
@@ -130,6 +131,67 @@ void main() {
       expect(fake.calls, [
         'open:/tmp/a.pdf:null',
         'exec:doc_close:7',
+        'close:7',
+        'dispose',
+      ]);
+    });
+  });
+
+  group('DocEngineToolRunner.runReadOnlyToolWithOther (S5)', () {
+    test('mở đúng hai tài liệu, truyền hai id, đóng cả hai rồi huỷ phiên',
+        () async {
+      final fake = _FakeSession()..executeResult = '{"identical":true}';
+      final runner = DocEngineToolRunner(opener: () async => fake);
+      final result = await runner.runReadOnlyToolWithOther(
+        path: '/tmp/new.pdf',
+        password: 'p1',
+        otherPath: '/tmp/old.pdf',
+        otherPassword: 'p2',
+        tool: 'doc_compare',
+        argsFor: (doc, other) => {'doc': doc, 'other': other},
+      );
+      expect(result, {'identical': true});
+      expect(fake.calls, [
+        'open:/tmp/new.pdf:p1',
+        'open:/tmp/old.pdf:p2',
+        'exec:doc_compare:7',
+        'close:8',
+        'close:7',
+        'dispose',
+      ]);
+    });
+
+    test('engine vắng → null, không mở tài liệu nào', () async {
+      final runner = DocEngineToolRunner(opener: () async => null);
+      final result = await runner.runReadOnlyToolWithOther(
+        path: '/tmp/new.pdf',
+        otherPath: '/tmp/old.pdf',
+        tool: 'doc_compare',
+        argsFor: (doc, other) => {'doc': doc, 'other': other},
+      );
+      expect(result, isNull);
+    });
+
+    test('execute lỗi: vẫn đóng đủ hai tài liệu và huỷ phiên', () async {
+      final fake = _FakeSession()
+        ..executeError = const DocEngineException(
+          kind: DocEngineErrorKind.engine,
+        );
+      final runner = DocEngineToolRunner(opener: () async => fake);
+      await expectLater(
+        runner.runReadOnlyToolWithOther(
+          path: '/tmp/new.pdf',
+          otherPath: '/tmp/old.pdf',
+          tool: 'doc_compare',
+          argsFor: (doc, other) => {'doc': doc, 'other': other},
+        ),
+        throwsA(isA<DocEngineException>()),
+      );
+      expect(fake.calls, [
+        'open:/tmp/new.pdf:null',
+        'open:/tmp/old.pdf:null',
+        'exec:doc_compare:7',
+        'close:8',
         'close:7',
         'dispose',
       ]);

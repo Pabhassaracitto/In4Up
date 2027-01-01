@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up/features/pdf_reader/widgets/doc_tools_sheet.dart';
@@ -218,11 +219,91 @@ class _FakeWriteSession implements DocWriteSession {
   void dispose() {}
 }
 
+/// Báo cáo giả cho widget test của hai mục kiểm tra S5 (không cần engine).
+class _FakeCheckService extends DocEngineCheckService {
+  _FakeCheckService({
+    this.checkReport,
+    this.compareReport,
+    this.error,
+  }) : super(DocEngineToolRunner(opener: () async => null));
+
+  final DocEngineCheckReport? checkReport;
+  final DocEngineCompareReport? compareReport;
+  final Object? error;
+  String? lastComparedPath;
+
+  @override
+  Future<DocEngineCheckReport?> check(String path, {String? password}) async {
+    if (error != null) throw error!;
+    return checkReport;
+  }
+
+  @override
+  Future<DocEngineCompareReport?> compare({
+    required String path,
+    String? password,
+    required String otherPath,
+    String? otherPassword,
+    required int currentPageCount,
+  }) async {
+    lastComparedPath = otherPath;
+    if (error != null) throw error!;
+    return compareReport;
+  }
+}
+
+DocEngineCheckReport _sampleCheckReport() => DocEngineCheckReport(
+      accessibility: DocEngineAccessibilityReport(
+        passed: 1,
+        failed: 1,
+        manual: 0,
+        skipped: 0,
+        items: [
+          DocEngineAccessibilityItem(
+            rule: 'tagged-pdf',
+            category: 'document',
+            status: 'failed',
+            messages: const ['Document is not tagged PDF'],
+          ),
+          DocEngineAccessibilityItem(
+            rule: 'title',
+            category: 'document',
+            status: 'passed',
+          ),
+        ],
+      ),
+      pdfa: const DocEnginePdfaReport(
+        level: 'PDF/A-2b',
+        compliant: false,
+        issues: [
+          DocEnginePdfaIssue(
+            clause: '6.7.2',
+            message: 'An output intent is required',
+            fixable: true,
+          ),
+        ],
+      ),
+    );
+
+DocEngineCompareReport _sampleCompareReport() => const DocEngineCompareReport(
+      identical: false,
+      replaced: 0,
+      inserted: 1,
+      deleted: 0,
+      oldWords: 2,
+      newWords: 3,
+      changedPages: [2],
+      currentPageCount: 2,
+      otherPageCount: 1,
+    );
+
 Future<void> _openSheet(
   WidgetTester tester, {
   required DocEngineToolRunner runner,
   int? currentPage,
   DocEngineWriteService? writeService,
+  DocEngineCheckService? checkService,
+  Future<String?> Function(BuildContext)? compareFilePicker,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -243,6 +324,8 @@ Future<void> _openSheet(
                 currentPage: currentPage,
                 runner: runner,
                 writeService: writeService,
+                checkService: checkService,
+                compareFilePicker: compareFilePicker,
               ),
               child: const Text('MỞ'),
             ),
@@ -738,5 +821,87 @@ void main() {
       reason: 'thêm ghi chú làm bẩn phiên (banner hiện)',
     );
     expect(find.text('Đã thêm ghi chú'), findsOneWidget);
+  });
+
+  testWidgets('S5 kiểm tra: hiện báo cáo đạt/lỗi + PDF/A với fake, không bẩn phiên',
+      (tester) async {
+    final checkFake = _FakeCheckService(checkReport: _sampleCheckReport());
+    final writeFake = _FakeWriteSession();
+    await _openSheet(
+      tester,
+      runner: DocEngineToolRunner(opener: () async => _FakeSession()),
+      writeService: DocEngineWriteService(opener: () async => writeFake),
+      checkService: checkFake,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Kiểm tra'), 100);
+    await tester.ensureVisible(find.text('Kiểm tra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kiểm tra'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Báo cáo kiểm tra'), findsOneWidget);
+    expect(find.text('Đạt: 1'), findsOneWidget);
+    expect(find.text('Lỗi: 1'), findsOneWidget);
+    expect(
+      find.text('Lỗi · Tài liệu có thẻ cấu trúc (tagged PDF)'),
+      findsOneWidget,
+    );
+    expect(find.text('Đạt · Có tiêu đề tài liệu rõ ràng'), findsOneWidget);
+    expect(find.textContaining('Kiểm tra PDF/A 2b: Không đạt chuẩn PDF/A'),
+        findsOneWidget);
+    expect(find.textContaining('Điều khoản 6.7.2'), findsOneWidget);
+
+    await tester.tap(find.text('Đóng'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Thay đổi chưa lưu'),
+      findsNothing,
+      reason: 'kiểm tra chỉ-đọc không bẩn phiên, không dính nút Lưu',
+    );
+  });
+
+  testWidgets('S5 so sánh: picker → báo đúng khác biệt, path tuyệt đối, không bẩn',
+      (tester) async {
+    final checkFake = _FakeCheckService(compareReport: _sampleCompareReport());
+    final writeFake = _FakeWriteSession();
+    await _openSheet(
+      tester,
+      runner: DocEngineToolRunner(opener: () async => _FakeSession()),
+      writeService: DocEngineWriteService(opener: () async => writeFake),
+      checkService: checkFake,
+      compareFilePicker: (_) async => 'goc.pdf',
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('So sánh với file gốc…'), 100);
+    await tester.ensureVisible(find.text('So sánh với file gốc…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('So sánh với file gốc…'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Báo cáo so sánh'), findsOneWidget);
+    expect(find.text('Khác biệt văn bản'), findsOneWidget);
+    expect(find.text('Thay thế: 0 · Thêm: 1 · Xoá: 0'), findsOneWidget);
+    expect(find.text('Số trang: 1 → 2'), findsOneWidget);
+    expect(find.text('Trang khác biệt: 2'), findsOneWidget);
+    expect(find.text('Không có khác biệt'), findsNothing);
+    expect(
+      checkFake.lastComparedPath,
+      isNotEmpty,
+      reason: 'đã nhận đường dẫn từ picker',
+    );
+    expect(checkFake.lastComparedPath, endsWith('goc.pdf'));
+    expect(
+      checkFake.lastComparedPath!.startsWith('/') ||
+          checkFake.lastComparedPath!.contains(':\\'),
+      isTrue,
+      reason: 'path truyền xuống engine phải tuyệt đối',
+    );
+
+    await tester.tap(find.text('Đóng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thay đổi chưa lưu'), findsNothing);
   });
 }

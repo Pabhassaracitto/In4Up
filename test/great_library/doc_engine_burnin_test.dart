@@ -31,6 +31,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up_docs/in4up_docs.dart';
@@ -204,6 +205,38 @@ Uint8List _buildBloatedPdf() {
   return latin1.encode(pdf);
 }
 
+/// PDF tối giản, MỖI [lines] phần tử là một trang chữ Latin phẳng, KHÔNG
+/// có cây thẻ cấu trúc, XMP hay output intent — fixture cố tình lỗi
+/// accessibility (`tagged-pdf`) và PDF/A-2b cho B28.
+Uint8List _buildSimplePdf(List<String> lines) {
+  final objects = <String>[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [${[for (var i = 0; i < lines.length; i++) '${4 + i * 2} 0 R'].join(' ')}] /Count ${lines.length} >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  for (var i = 0; i < lines.length; i++) {
+    final content = 'BT /F1 18 Tf 70 700 Td (${lines[i]}) Tj ET';
+    objects
+      ..add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+          '/Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>')
+      ..add('<< /Length ${content.length} >>\nstream\n$content\nendstream');
+  }
+  var pdf = '%PDF-1.4\n';
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(latin1.encode(pdf).length);
+    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
+  }
+  final xref = latin1.encode(pdf).length;
+  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
+  for (final offset in offsets) {
+    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n';
+  return latin1.encode(pdf);
+}
+
 void main() {
   group(
     'Phase 1 burn-in qua DocEngineToolRunner',
@@ -212,8 +245,12 @@ void main() {
       late DocEngineToolRunner runner;
       late DocumentEngine engine;
       late DocEngineWriteService writeService;
+      late DocEngineCheckService checkService;
       late String twoPagePath;
       late String encryptedPath;
+      late String b28OnePagePath;
+      late String b28TwoPagePath;
+      late String b28IdenticalPath;
 
       setUpAll(() {
         engine = DocumentEngine.load(_ffiLib!);
@@ -223,6 +260,7 @@ void main() {
         writeService = DocEngineWriteService(
           opener: () async => _LiveWriteTestSession(engine.createSession()),
         );
+        checkService = DocEngineCheckService(runner);
         final twoPageFile = File(
           '${Directory.systemTemp.path}/in4up_burnin_two.pdf',
         )..writeAsBytesSync(_buildTwoPagePdf());
@@ -230,6 +268,17 @@ void main() {
         encryptedPath = File(
           'test/great_library/fixtures/corpus_encrypted.pdf',
         ).absolute.path;
+        final one = _buildSimplePdf(const ['Alpha']);
+        final two = _buildSimplePdf(const ['Alpha', 'Beta']);
+        final oneFile = File('${Directory.systemTemp.path}/in4up_b28_one.pdf')
+          ..writeAsBytesSync(one);
+        final twoFile = File('${Directory.systemTemp.path}/in4up_b28_two.pdf')
+          ..writeAsBytesSync(two);
+        final sameFile = File('${Directory.systemTemp.path}/in4up_b28_same.pdf')
+          ..writeAsBytesSync(two);
+        b28OnePagePath = oneFile.absolute.path;
+        b28TwoPagePath = twoFile.absolute.path;
+        b28IdenticalPath = sameFile.absolute.path;
       });
 
       test('B1 doc_info: số trang, xoay và khổ qua runner', () async {
@@ -895,6 +944,81 @@ void main() {
           hasLength(1),
           reason: 'B20 file gốc nguyên vẹn (chưa lưu đè)',
         );
+      });
+
+      test('B28a accessibility_check + pdfa_verify: đo đúng mục lỗi theo schema',
+          () async {
+        final bytesBefore = File(twoPagePath).readAsBytesSync();
+        final report = await checkService.check(twoPagePath);
+        expect(report, isNotNull, reason: 'B28a engine trả báo cáo kiểm tra');
+
+        final a11y = report!.accessibility;
+        expect(a11y.items, isNotEmpty, reason: 'B28a 32 quy tắc được liệt kê');
+        expect(a11y.failed, greaterThan(0));
+        final tagged = a11y.items
+            .where((item) => item.rule == 'tagged-pdf')
+            .single;
+        expect(
+          tagged.status,
+          'failed',
+          reason: 'B28a fixture không có cây thẻ ⇒ đúng mục tagged-pdf lỗi',
+        );
+        expect(tagged.messages, isNotEmpty, reason: 'B28a có diễn giải lỗi');
+        expect(
+          kDocEngineAccessibilityRuleHints[tagged.rule],
+          'Tài liệu có thẻ cấu trúc (tagged PDF)',
+        );
+        expect(
+          a11y.items
+              .where((item) => item.rule == 'tagged-pdf' && item.status == 'passed'),
+          isEmpty,
+          reason: 'B28a không báo đạt sai',
+        );
+
+        final pdfa = report.pdfa;
+        expect(pdfa.level, 'PDF/A-2b');
+        expect(pdfa.compliant, isFalse,
+            reason: 'B28a fixture phẳng không đạt PDF/A-2b');
+        expect(pdfa.issues, isNotEmpty);
+        expect(pdfa.issues.first.clause, isNotEmpty);
+
+        expect(
+          File(twoPagePath).readAsBytesSync(),
+          bytesBefore,
+          reason: 'B28a kiểm tra chỉ-đọc, không đổi bytes file',
+        );
+      });
+
+      test('B28b doc_compare: hai file lệch đúng một trang → chỉ báo trang đó',
+          () async {
+        final report = await checkService.compare(
+          path: b28TwoPagePath,
+          otherPath: b28OnePagePath,
+          currentPageCount: 2,
+        );
+        expect(report, isNotNull);
+        expect(report!.identical, isFalse);
+        expect(report.otherPageCount, 1, reason: 'B28b bản gốc 1 trang');
+        expect(report.currentPageCount, 2, reason: 'B28b bản mới 2 trang');
+        expect(report.pagesDiffer, isTrue);
+        expect(report.changedPages, [2],
+            reason: 'B28b chỉ trang 2 (Beta) khác biệt, trang 1 giữ nguyên');
+        expect(report.inserted, 1, reason: 'B28b thêm đúng 1 từ Beta');
+        expect(report.replaced, 0);
+        expect(report.deleted, 0);
+      });
+
+      test('B28c doc_compare: hai file giống hệt → không khác biệt', () async {
+        final report = await checkService.compare(
+          path: b28TwoPagePath,
+          otherPath: b28IdenticalPath,
+          currentPageCount: 2,
+        );
+        expect(report, isNotNull);
+        expect(report!.identical, isTrue);
+        expect(report.pagesDiffer, isFalse);
+        expect(report.changedPages, isEmpty);
+        expect(report.replaced + report.inserted + report.deleted, 0);
       });
     },
   );

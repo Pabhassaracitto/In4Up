@@ -46,6 +46,29 @@ class _FakeSession implements DocToolSession {
       ].where((p) => wanted == null || wanted.contains(p['page'])).toList();
       return jsonEncode({'pages': pages});
     }
+    if (name == 'form_fields') {
+      return jsonEncode({
+        'count': 2,
+        'fields': [
+          {
+            'name': 'ho_ten',
+            'type': 'text',
+            'value': 'Nguyễn A',
+            'page': 1,
+            'read_only': false,
+            'required': false,
+          },
+          {
+            'name': 'dong_y',
+            'type': 'checkbox',
+            'value': false,
+            'page': 1,
+            'read_only': false,
+            'required': false,
+          },
+        ],
+      });
+    }
     if (name == 'comment_list') {
       return jsonEncode({
         'count': 1,
@@ -83,9 +106,16 @@ class _FakeWriteSession implements DocWriteSession {
   final _undoStack = <({List<int> rotations, bool dirty})>[];
   final _redoStack = <({List<int> rotations, bool dirty})>[];
 
+  // Giá trị biểu mẫu trong phiên ghi (lát S2) — tên → giá trị.
+  final formValues = <String, Object?>{'ho_ten': 'Nguyễn A', 'dong_y': false};
+  final _formUndo = <Map<String, Object?>>[];
+  final _formRedo = <Map<String, Object?>>[];
+
   void _pushUndo() {
     _undoStack.add((rotations: List.of(rotations), dirty: dirty));
     _redoStack.clear();
+    _formUndo.add(Map<String, Object?>.of(formValues));
+    _formRedo.clear();
   }
 
   @override
@@ -93,6 +123,20 @@ class _FakeWriteSession implements DocWriteSession {
 
   @override
   String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name == 'form_fields') {
+      return jsonEncode({
+        'count': formValues.length,
+        'fields': [
+          for (final entry in formValues.entries)
+            {
+              'name': entry.key,
+              'type': entry.key == 'dong_y' ? 'checkbox' : 'text',
+              'value': entry.value,
+              'page': 1,
+            },
+        ],
+      });
+    }
     if (name != 'doc_info') throw StateError('tool không ngờ: $name');
     return jsonEncode({
       'document': {
@@ -160,6 +204,12 @@ class _FakeWriteSession implements DocWriteSession {
           final prev = _undoStack.removeLast();
           rotations = prev.rotations;
           dirty = prev.dirty;
+          if (_formUndo.isNotEmpty) {
+            _formRedo.add(Map<String, Object?>.of(formValues));
+            formValues
+              ..clear()
+              ..addAll(_formUndo.removeLast());
+          }
         }
       case 'edit_redo':
         if (_redoStack.isNotEmpty) {
@@ -167,7 +217,25 @@ class _FakeWriteSession implements DocWriteSession {
           final next = _redoStack.removeLast();
           rotations = next.rotations;
           dirty = next.dirty;
+          if (_formRedo.isNotEmpty) {
+            _formUndo.add(Map<String, Object?>.of(formValues));
+            formValues
+              ..clear()
+              ..addAll(_formRedo.removeLast());
+          }
         }
+      case 'form_fill':
+        // Giả lập đúng thứ tự của engine: kiểm hết rồi mới áp (một bước
+        // hoàn tác cho cả lượt; field lạ thì không đổi gì).
+        final values = (args['values'] as Map).cast<String, Object?>();
+        for (final key in values.keys) {
+          if (!formValues.containsKey(key)) {
+            throw const DocEngineException(kind: DocEngineErrorKind.engine);
+          }
+        }
+        _pushUndo();
+        formValues.addAll(values);
+        dirty = true;
       case 'comment_add':
       case 'comment_reply':
         _pushUndo();
@@ -253,6 +321,20 @@ Future<void> _openSheet(
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('MỞ'));
+  await tester.pumpAndSettle();
+}
+
+/// Nút điền của một field biểu mẫu (khoá ổn định trên từng hàng —
+/// ListView dựng lười nên không đánh số thứ tự theo tooltip được).
+Finder _fillButtonOf(String name) => find.descendant(
+      of: find.byKey(ValueKey<String>('doc-form-field-$name')),
+      matching: find.byType(IconButton),
+    );
+
+/// Cuộn ListView (lười) tới khi [finder] dựng và nằm trong viewport.
+Future<void> _reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 100);
+  await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
 
@@ -739,4 +821,205 @@ void main() {
     );
     expect(find.text('Đã thêm ghi chú'), findsOneWidget);
   });
+
+  // ——— PLAN-065 Phase 3 S2: mục Biểu mẫu.
+
+  testWidgets('mục Biểu mẫu: liệt kê field (tên + giá trị hiện tại)', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('Biểu mẫu'));
+    expect(find.text('ho_ten'), findsOneWidget);
+    expect(find.text('Giá trị hiện tại: Nguyễn A'), findsOneWidget);
+
+    await _reveal(tester, find.text('dong_y'));
+    expect(find.text('dong_y'), findsOneWidget);
+    expect(find.text('Giá trị hiện tại: false'), findsOneWidget);
+  });
+
+  testWidgets('điền trường text: hộp thoại → áp dụng → bẩn phiên + giá trị mới', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('ho_ten'));
+
+    // Nút điền nằm cùng hàng với tên field (ListView dựng lười nên
+    // không đánh số thứ tự tooltip được).
+    await tester.tap(_fillButtonOf('ho_ten'));
+    await tester.pumpAndSettle();
+    expect(find.text('Điền biểu mẫu'), findsOneWidget);
+    expect(find.text('Giá trị hiện tại: Nguyễn A'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), 'Trần B');
+    await tester.tap(find.widgetWithText(FilledButton, 'Áp dụng'));
+    await tester.pumpAndSettle();
+
+    expect(writeFake.formValues['ho_ten'], 'Trần B');
+    expect(writeFake.dirty, isTrue, reason: 'điền biểu mẫu làm bẩn phiên');
+    expect(find.text('Đã điền giá trị vào biểu mẫu'), findsOneWidget);
+    await _reveal(tester, find.text('Giá trị hiện tại: Trần B'));
+    expect(find.text('Giá trị hiện tại: Trần B'), findsOneWidget);
+  });
+
+  testWidgets('điền ô kiểm: bật trong hộp thoại → giá trị true', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('dong_y'));
+
+    // Field ô kiểm `dong_y`: nút điền cùng hàng.
+    await tester.tap(_fillButtonOf('dong_y'));
+    await tester.pumpAndSettle();
+    expect(find.text('Điền biểu mẫu'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Áp dụng'));
+    await tester.pumpAndSettle();
+
+    expect(writeFake.formValues['dong_y'], isTrue);
+    await _reveal(tester, find.text('Giá trị hiện tại: true'));
+    expect(find.text('Giá trị hiện tại: true'), findsOneWidget);
+  });
+
+  testWidgets('huỷ ở hộp thoại điền: phiên KHÔNG bẩn, giá trị cũ nguyên', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('ho_ten'));
+    await tester.tap(_fillButtonOf('ho_ten'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Không áp dụng');
+    await tester.tap(find.widgetWithText(TextButton, 'Huỷ'));
+    await tester.pumpAndSettle();
+
+    expect(writeFake.formValues['ho_ten'], 'Nguyễn A');
+    expect(writeFake.dirty, isFalse,
+        reason: 'huỷ hộp xác nhận ⇒ phiên không bẩn (checklist Phase 3)');
+    await _reveal(tester, find.text('Giá trị hiện tại: Nguyễn A'));
+    expect(find.text('Giá trị hiện tại: Nguyễn A'), findsOneWidget);
+  });
+
+  testWidgets('đốt biểu mẫu: hộp xác nhận → báo đã đốt (áp dụng khi lưu)', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('Đốt biểu mẫu vào trang…'));
+
+    await tester.tap(find.text('Đốt biểu mẫu vào trang…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đốt biểu mẫu vào trang'), findsOneWidget,
+        reason: 'hộp xác nhận hiện trước khi đổi phiên');
+
+    await tester.tap(find.widgetWithText(TextButton, 'Huỷ'));
+    await tester.pumpAndSettle();
+    expect(writeFake.dirty, isFalse,
+        reason: 'huỷ ở hộp xác nhận ⇒ phiên không bẩn');
+
+    await tester.tap(find.text('Đốt biểu mẫu vào trang…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Đốt biểu mẫu'));
+    await tester.pumpAndSettle();
+    expect(writeFake.dirty, isTrue, reason: 'đốt biểu mẫu làm bẩn phiên');
+    expect(find.text('Đã đốt biểu mẫu (áp dụng khi lưu)'), findsOneWidget);
+  });
+
+  testWidgets('tệp không có biểu mẫu: hiện lời giải thích, không nút đốt', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _EmptyFormSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await _reveal(tester, find.text('Tệp này không có biểu mẫu điền được.'));
+    expect(find.text('Biểu mẫu'), findsOneWidget);
+    expect(find.text('Đốt biểu mẫu vào trang…'), findsNothing);
+  });
+}
+
+/// Phiên giả cho đường ĐỌC của sheet: không có field biểu mẫu nào.
+class _EmptyFormSession implements DocToolSession {
+  @override
+  int open(String path, {String? password}) => 3;
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name == 'doc_info') return jsonEncode(_infoJson);
+    if (name == 'form_fields') return jsonEncode({'count': 0, 'fields': []});
+    if (name == 'comment_list') {
+      return jsonEncode({'count': 0, 'comments': []});
+    }
+    throw StateError('tool không ngờ: $name');
+  }
+
+  @override
+  void close(int doc) {}
+
+  @override
+  void dispose() {}
 }

@@ -85,12 +85,23 @@ bool docToolMayRunReadOnly({
 /// ghi chú vào trang; lát 10 thêm nén tối ưu doc_reduce — ghi bản
 /// nhỏ hơn ra file đích, tài liệu đang mở không đổi; lát 11 thêm bỏ
 /// mật khẩu doc_unprotect; lát 12 thêm ghi chú hai chiều tối thiểu
-/// — thêm ghi chú và trả lời). Mỗi tên ở đây
+/// — thêm ghi chú và trả lời. Phase 3 lát S2 thêm **điền biểu mẫu**
+/// `form_fill`: đặt giá trị các field AcroForm (nhiều field một lượt =
+/// một bước hoàn tác), CHỈ đặt giá trị — không đụng cấu trúc field).
+/// Mỗi tên ở đây
 /// là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
 /// readOnly (fail-closed cả hai chiều) — xem [docToolMayRunWrite].
+///
+/// CỐ Ý KHÔNG có ở đây (lát S2 chỉ đặt giá trị): `form_reset` (xoá biểu
+/// mẫu — destructive), `form_add_field`, `form_add_field_table`,
+/// `form_delete_field`, `form_set_props`, `form_set_actions`,
+/// `form_set_script`, `form_set_image`, `form_tab_order`,
+/// `form_calculation_order`, `form_detect_fields`, `xfa_to_static`.
+/// Tool không có thật trong bảng `crates/automation/src/tools.rs` tại rev
+/// ghim thì không bao giờ được thêm (INV #3).
 const Set<String> kDocEngineWriteTools = <String>{
   'page_rotate',
   'page_delete',
@@ -106,6 +117,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_unprotect',
   'comment_add',
   'comment_reply',
+  'form_fill',
   'edit_undo',
   'edit_redo',
   'doc_save',

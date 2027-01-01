@@ -107,3 +107,13 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Run này được xác nhận trên head PR, không chỉ trên base.
 - Chưa làm: G2P (sea-g2p), installer trong app (consent, dung lượng, tiến độ, hủy), chọn giọng `nano/Adam`, định tuyến phát, đóng gói ORT theo ABI, lifecycle/cache. Các phần này cần test Flutter/Android trong CI và chưa bắt đầu.
 - Nano chưa có trong beta; Turbo vẫn là mặc định.
+
+## 13. Lát installer và mặc định Adam — 2026-12-31 (SHA `55d4b8d4`)
+
+- **Installer thuần** (`packages/in4up_stt/lib/tts/vieneu_nano_install_plan.dart`): quyết định consent → manifest → checksum ghim → dung lượng (kèm biên 64 MiB); kiểm SHA-256 và Git blob ID; tiến độ kẹp [0,1]; token hủy. Không mạng, không ghi tệp.
+- **Mặc định Adam**: `parseVieneuNanoCatalog(source, preferredDefault: 'Adam')` ghi đè `default_voice` upstream; nếu Adam không có trong catalog thì ném lỗi, không rơi về Minh Quân.
+- **Test**: `test/tts/vieneu_nano_install_plan_test.dart` (mới) và `test/tts/vieneu_nano_catalog_test.dart` (thêm 3 ca Adam). Vector băm lấy từ `sha256sum` và `git hash-object`.
+- **CI trên `55d4b8d4`**: bước `VIENEU-NANO-001 — parser catalog regression` **success** (chạy `vieneu_nano_catalog_test.dart`, kể cả ca Adam). Bước agent-kit **success**.
+- **Chưa được CI chạy**: `vieneu_nano_install_plan_test.dart`. Gate chỉ chạy đúng file catalog; HUB cần thêm file này vào cổng để nó thành bằng chứng.
+- Job `vocabulary-form-regressions` đỏ trên head PR. Nhánh này không đổi file nào thuộc vocabulary; nguyên nhân chưa xác định (log không tải được).
+- Chưa làm: G2P, nối installer vào app, chọn giọng trong UI, định tuyến phát, ORT theo ABI, lifecycle/cache.

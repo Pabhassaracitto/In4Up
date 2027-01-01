@@ -137,3 +137,13 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Chưa làm trong lượt này**: ORT theo ABI, G2P, installer trong app, chọn giọng UI, định tuyến phát, lifecycle/cache. Sandbox không có Flutter/Gradle/Android; mọi test Dart chỉ chạy được qua CI.
 - **Kiểm đã chạy**: không có test mới trong lượt này. Đã gỡ `tool/vieneu_nano_verify.py` và test của nó vì `tool/*.py` là file của cổng (`tool/nam_cham.txt`), thêm file mới ở đó làm cổng Nam châm đỏ. Không khẳng định kết quả nào từ script đó.
 - Không thay đổi Turbo mặc định, không thay đổi cổng gate (README, AGENT-SYNC, KANBAN, pubspec, l10n).
+
+## 16. CI tại SHA `81fda229` — 2026-01-01
+
+- Commit `81fda229` gỡ script `tool/*.py` mới (cổng Nam châm khóa `tool/*.py`) và sửa báo cáo. Không đổi mã app.
+- Kết quả run trên `81fda229`:
+  - **success**: PR danh tính, Nam châm (chỉ cổng được ghi), Design guard, Listen queue regression tests, App Analyze + Locale Test (gồm `VIENEU-NANO-001 — parser catalog regression`, `BETA-1.29.0 / L6 — VieNeu native engine contract`, `PSRC-183..186`).
+  - **failure**: `Docs stats guard` — bước `Check README stats`. Đây là cổng README (file gate-owned, không sửa trong nhánh này). Lỗi này đã có trước đó; HUB xử lý.
+- Kiểm model: workflow `VieNeu Nano — kiểm model ghim` (`verify-nano.yml`) đã success trên `cf3d56a6` (run `53083156863`). Chưa chạy lại trên `81fda229` vì không đổi đường dẫn nó theo dõi.
+- Chưa làm: đóng gói ORT module, installer UI, import trên điện thoại, chọn giọng, routing, lifecycle/cache. Lý do: phụ thuộc quyết định đóng gói và chỉ kiểm được qua CI Android.
+- Chưa đạt: spike Nano 16 bước trên ORT arm64, RTF và chất lượng trên Android. Không có bằng chứng nào cho các mục này.

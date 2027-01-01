@@ -41,6 +41,8 @@ class DocEngineInfo {
     this.dirty = false,
     this.canUndo = false,
     this.canRedo = false,
+    this.undoLabel,
+    this.redoLabel,
   });
 
   final int pageCount;
@@ -53,9 +55,15 @@ class DocEngineInfo {
   final bool dirty;
 
   /// Còn bước hoàn tác/làm lại trong ngăn xếp của engine
-  /// (`document.undo`/`redo`).
+  /// (`document.undo`/`redo`). Engine trả NHÃN của bước sẽ gỡ (chuỗi
+  /// như "Rotate pages"), `null` khi ngăn xếp rỗng — không phải bool.
   final bool canUndo;
   final bool canRedo;
+
+  /// Nhãn engine đặt cho bước hoàn tác/làm lại kế tiếp (`document.undo`
+  /// /`document.redo` dạng chữ), null khi không có bước nào.
+  final String? undoLabel;
+  final String? redoLabel;
 
   /// Tên file/tài liệu engine báo qua `document.name` (dự phòng khi
   /// tài liệu không có Title trong metadata).
@@ -236,6 +244,14 @@ String? _asString(Object? raw) {
   return text.isEmpty ? null : text;
 }
 
+/// Cờ "có bước" từ giá trị engine trả: nhãn chuỗi khác rỗng (đúng dạng
+/// `document.undo`/`redo` của engine) hoặc bool true.
+bool _asFlag(Object? raw) {
+  if (raw is bool) return raw;
+  if (raw is String) return raw.trim().isNotEmpty;
+  return raw != null;
+}
+
 int _asInt(Object? raw, [int fallback = 0]) =>
     raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? fallback;
 
@@ -273,8 +289,13 @@ DocEngineInfo parseDocEngineInfo(Object? json) {
     name: _asString(document['name']),
     pages: pages,
     dirty: document['dirty'] == true,
-    canUndo: document['undo'] == true,
-    canRedo: document['redo'] == true,
+    // Engine trả `undo`/`redo` là NHÃN của bước (chuỗi), không phải cờ
+    // bool: `document.undo = "Rotate pages"` khi có bước, `null` khi
+    // ngăn xếp rỗng. Nhận cả bool cho tương thích chỗ dựng tay.
+    canUndo: _asFlag(document['undo']),
+    canRedo: _asFlag(document['redo']),
+    undoLabel: document['undo'] is String ? _asString(document['undo']) : null,
+    redoLabel: document['redo'] is String ? _asString(document['redo']) : null,
   );
 }
 

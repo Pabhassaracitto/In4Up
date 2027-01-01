@@ -166,6 +166,45 @@ void main() {
       expect(parseDocEngineExtract(null), isEmpty);
       expect(parseDocEngineExtract({'pages': 'x'}), isEmpty);
     });
+
+    test('undo/redo: engine trả NHÃN chuỗi, không phải bool', () {
+      // Đúng dạng `summary()` của engine (rev ghim, automation/src/lib.rs):
+      // `"undo": d.can_undo()` — `Option<&str>` là nhãn bước kế tiếp,
+      // `null` khi ngăn xếp rỗng.
+      final withSteps = parseDocEngineInfo({
+        'document': {
+          'name': 'x.pdf',
+          'pages': 1,
+          'dirty': true,
+          'undo': 'Rotate pages',
+          'redo': 'Delete page',
+        },
+      });
+      expect(withSteps.canUndo, isTrue,
+          reason: 'nhãn chuỗi ⇒ có bước hoàn tác');
+      expect(withSteps.canRedo, isTrue);
+      expect(withSteps.undoLabel, 'Rotate pages');
+      expect(withSteps.redoLabel, 'Delete page');
+
+      final empty = parseDocEngineInfo({
+        'document': {'pages': 1, 'dirty': false, 'undo': null, 'redo': null},
+      });
+      expect(empty.canUndo, isFalse);
+      expect(empty.canRedo, isFalse);
+      expect(empty.undoLabel, isNull);
+
+      final blank = parseDocEngineInfo({
+        'document': {'undo': '', 'redo': '   '},
+      });
+      expect(blank.canUndo, isFalse, reason: 'nhãn rỗng không tính là có bước');
+
+      // Bool vẫn nhận (chỗ dựng tay trong test/ghi chú cũ).
+      expect(parseDocEngineInfo({'document': {'undo': true}}).canUndo, isTrue);
+      expect(
+        parseDocEngineInfo({'document': {'undo': false}}).canUndo,
+        isFalse,
+      );
+    });
   });
 
   group('parser comment_list', () {

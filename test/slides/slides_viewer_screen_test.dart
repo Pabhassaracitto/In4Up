@@ -118,6 +118,16 @@ Future<void> _pumpDeck(
       ),
     ),
   );
+  await _settle(tester);
+}
+
+/// `decodeImageFromPixels` hoàn tất bằng async THẬT của engine nên không
+/// trôi trong FakeAsync mặc định của testWidgets — phải nhả vào runAsync
+/// rồi mới pumpAndSettle (đúng tiền lệ karaoke/listen queue tests).
+Future<void> _settle(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 100)),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -143,14 +153,14 @@ void main() {
     );
 
     await tester.tap(_tip('Slide sau'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Slide 2 / 3'), findsOneWidget);
     expect(_visibleSlideText(tester), contains('slide hai'));
     expect(locators.last.kind, 'slides');
     expect(locators.last.page, 2);
 
     await tester.tap(_tip('Slide sau'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Slide 3 / 3'), findsOneWidget);
     expect(
       tester.widget<IconButton>(_tip('Slide sau')).onPressed,
@@ -159,7 +169,7 @@ void main() {
     );
 
     await tester.tap(_tip('Slide trước'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Slide 2 / 3'), findsOneWidget);
     expect(locators.last.page, 2);
   });
@@ -168,17 +178,17 @@ void main() {
     await _pumpDeck(tester);
 
     await tester.tap(_tip('Trình chiếu'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('Deck mau'), findsNothing, reason: 'AppBar ẩn khi trình chiếu');
     expect(_tip('Thoát trình chiếu'), findsOneWidget);
 
     await tester.tap(_tip('Slide sau'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Slide 2 / 3'), findsOneWidget);
 
     await tester.tap(_tip('Thoát trình chiếu'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Deck mau'), findsOneWidget);
     expect(find.text('Slide 2 / 3'), findsOneWidget, reason: 'giữ nguyên slide đang xem');
   });
@@ -188,7 +198,7 @@ void main() {
     await _pumpDeck(tester, speechDriver: driver);
 
     await tester.tap(_tip('Slide sau'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     await tester.tap(_tip('Đọc slide hiện tại'));
     await tester.pump();
@@ -202,7 +212,7 @@ void main() {
     );
 
     await tester.tap(_tip('Dừng đọc'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(driver.stopCalls, greaterThanOrEqualTo(1));
   });
 

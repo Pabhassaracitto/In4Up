@@ -343,10 +343,16 @@ void main() {
 
     await tester.tap(find.text('Xoá'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Thay đổi chưa lưu'), -100);
+    await tester.ensureVisible(find.text('Thay đổi chưa lưu'));
+    await tester.pumpAndSettle();
     expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
     expect(find.text('#2'), findsNothing, reason: 'trang 2 đã bị xoá');
 
     await tester.tap(find.text('Hoàn tác'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('#2'), 100);
+    await tester.ensureVisible(find.text('#2'));
     await tester.pumpAndSettle();
     expect(find.text('#2'), findsOneWidget, reason: 'hoàn tác khôi phục');
     expect(find.text('Thay đổi chưa lưu'), findsNothing);
@@ -374,7 +380,13 @@ void main() {
     await tester.tap(find.text('Xoay 90°'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('612 × 792 pt · 90°'), -100);
+    await tester.ensureVisible(find.text('612 × 792 pt · 90°'));
+    await tester.pumpAndSettle();
     expect(find.text('612 × 792 pt · 90°'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Thay đổi chưa lưu'), -100);
+    await tester.ensureVisible(find.text('Thay đổi chưa lưu'));
+    await tester.pumpAndSettle();
     expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
   });
 
@@ -716,6 +728,9 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Chú thích mới');
     await tester.tap(find.widgetWithText(FilledButton, 'Thêm ghi chú'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Thay đổi chưa lưu'), -100);
+    await tester.ensureVisible(find.text('Thay đổi chưa lưu'));
     await tester.pumpAndSettle();
     expect(
       find.text('Thay đổi chưa lưu'),

@@ -185,14 +185,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
       if (mounted) setState(() => _writeBusy = false);
     }
     if (!mounted) return;
+    // Không gắn action Hoàn tác lên SnackBar: từ bề mặt sheet, SnackBar
+    // hiện trên Scaffold bên dưới route modal (bị sheet che, không bấm
+    // được). Hoàn tác/làm lại nằm ở banner "Thay đổi chưa lưu" luôn
+    // hiện khi tài liệu bẩn — một bề mặt duy nhất, không mơ hồ.
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.uiText(doneMessageKey)),
-        action: SnackBarAction(
-          label: context.uiText('Hoàn tác'),
-          onPressed: () => _undoRedo(redo: false),
-        ),
-      ),
+      SnackBar(content: Text(context.uiText(doneMessageKey))),
     );
   }
 

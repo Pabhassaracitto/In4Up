@@ -238,7 +238,7 @@ void main() {
     expect(find.text('Báo cáo'), findsOneWidget);
   });
 
-  testWidgets('xoá trang hiện tại (có xác nhận) rồi hoàn tác qua SnackBar', (
+  testWidgets('xoá trang hiện tại (có xác nhận) rồi hoàn tác ở banner', (
     tester,
   ) async {
     final writeFake = _FakeWriteSession();
@@ -268,12 +268,7 @@ void main() {
     expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
     expect(find.text('#2'), findsNothing, reason: 'trang 2 đã bị xoá');
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SnackBar),
-        matching: find.text('Hoàn tác'),
-      ),
-    );
+    await tester.tap(find.text('Hoàn tác'));
     await tester.pumpAndSettle();
     expect(find.text('#2'), findsOneWidget, reason: 'hoàn tác khôi phục');
     expect(find.text('Thay đổi chưa lưu'), findsNothing);

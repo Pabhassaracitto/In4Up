@@ -70,3 +70,9 @@ HUB kiểm [Onas Audio](https://github.com/HoaPham98/Onas-Audio) `a0175b8908f377
 Đối chiếu [vinext-voice PR #2](https://github.com/BachDaThan/vinext-voice/pull/2), head `56f596a97958c1b05ca6f55a3862470a543de042`: repo MIT, job [nano-model 51369682718](https://github.com/BachDaThan/vinext-voice/actions/runs/51369682718/job/158712432321) xanh; có parity Kotlin/Python trên model thật trong CI upstream. Đó không chứng minh code In4Up đã chạy.
 
 Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license/NOTICE, thay package và khởi tạo ORT CPU; có test đồ thị giả, workflow JVM độc lập. Model card chính chủ revision `58743fbdfbc6675cfdbe7b6f6d75489660cb16d9` có metadata LFS của bốn graph và constants ở `MODEL-REFERENCE.md`; chưa tải hay xác minh file thực tại sandbox. Chưa gắn lõi vào APK: cần tích hợp Android ORT/ABI, G2P, cấp model theo consent, catalog giọng và routing, test synth thật. Không coi là Nano đã chạy trong beta; Turbo giữ mặc định và QA Android sẽ gom đợt beta chung.
+
+## 9. Kiểm tệp chính chủ trong CI
+
+Nhận manifest năm file từ PR #402 commit `5134e511`: bốn graph và `constants.npz`, ghim URL revision và SHA-256 LFS chính chủ; HUB thêm `tools/verify_nano_manifest.py`, test và workflow `verify-nano.yml`. `config.json` kiểm riêng bằng Git blob ID `28775f73b90821ca586215eedc7c20be83d02ee3` và độ dài 2927 bytes; CI in SHA-256 đo được sau khi blob khớp, không nói nguồn đã công bố SHA-256 đó. Workflow tải vào thư mục tạm, không upload/commit model, chỉ cho phép đúng năm URL và digest đã ghim.
+
+Test verifier cục bộ dùng fixture, không chứng minh download hay inference; chờ kết quả workflow trên đúng SHA cổng. Lõi Android vẫn chưa gắn vào app; test checksum không thay việc nối G2P/installer/routing và kiểm QA beta chung.

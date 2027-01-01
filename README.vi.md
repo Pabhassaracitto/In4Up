@@ -12,7 +12,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 - Kanban: **355** dòng; **155** xong, **125** đang làm, **68** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
 - **1192** file Dart; **493.725** dòng trong `lib/`; **653** file `*_test.dart`.
 - **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
-- **33** module nghiệp vụ; **715 file** trong features; **7.822** dòng native; 35 workflow.
+- **33** module nghiệp vụ; **715 file** trong features; **7.822** dòng native; 36 workflow.
 - Lộ trình: **125** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 

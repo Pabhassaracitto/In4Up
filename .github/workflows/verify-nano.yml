@@ -1,0 +1,53 @@
+name: VieNeu Nano — kiểm model ghim
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'tools/nano_graphs.txt'
+      - 'tools/verify_nano_manifest.py'
+      - 'tools/test_verify_nano_manifest.py'
+      - '.github/workflows/verify-nano.yml'
+  pull_request:
+    paths:
+      - 'tools/nano_graphs.txt'
+      - 'tools/verify_nano_manifest.py'
+      - 'tools/test_verify_nano_manifest.py'
+      - '.github/workflows/verify-nano.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-model:
+    name: Tải bản chính chủ và đối chiếu checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test verifier và đối chiếu manifest với pin
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools -p 'test_verify_nano_manifest.py' -v
+          python3 tools/verify_nano_manifest.py
+      - name: Tải vào thư mục tạm, không commit model
+        env:
+          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
+        run: |
+          set -euo pipefail
+          mkdir -p "$NANO_DIR"
+          while read -r digest name url; do
+            [[ -z "${digest:-}" || "$digest" == \#* ]] && continue
+            echo "Tải $name từ revision đã ghim"
+            curl --fail --location --silent --show-error --retry 3 \
+              --connect-timeout 30 --max-time 600 --max-filesize 180000000 \
+              "$url" --output "$NANO_DIR/$name"
+          done < tools/nano_graphs.txt
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 30 --max-time 120 --max-filesize 1048576 \
+            'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9/config.json' \
+            --output "$NANO_DIR/config.json"
+      - name: Đối chiếu bytes, SHA-256 và Git blob ID
+        env:
+          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
+        run: python3 tools/verify_nano_manifest.py --dir "$NANO_DIR"
+      # Không upload model. Log SHA-256 config tính được là số đo của tệp đã
+      # qua kiểm Git blob ID, không khẳng định là SHA-256 do nguồn công bố.

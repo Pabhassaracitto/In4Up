@@ -258,6 +258,16 @@ jobs:
           for name,b in candidates:
               assert b[:4]==b'\x7fELF' and b[4]==2 and b[5]==1 and int.from_bytes(b[18:20],'little')==183,name
               lines.append(f'Package {name}: bytes={len(b)} sha256={h(b)} build-id={buildid(b)} exact-apk-match={b==apk}')
+              first_diff=next((i for i,(x,y) in enumerate(zip(b,apk)) if x!=y),None)
+              lines.append(f'Byte comparison: first-difference={first_diff}, APK-equals-package-prefix={b[:len(apk)]==apk}, lengths={len(b)}/{len(apk)}')
+              strip=os.path.join(os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk'),'ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip')
+              if os.path.exists(strip):
+                  with tempfile.NamedTemporaryFile() as t:
+                      t.write(b);t.flush()
+                      result=subprocess.run([strip,'--strip-unneeded',t.name],capture_output=True,text=True)
+                      stripped=Path(t.name).read_bytes()
+                      lines.append(f'NDK28 strip: exit={result.returncode}; bytes={len(stripped)}; sha256={h(stripped)}; exact-apk-match={stripped==apk}')
+              else: lines.append('NDK28 llvm-strip not installed; exact build transform not tested.')
           if not candidates: lines.append('No arm64 libonnxruntime.so was found directly or within an AAR/ZIP; source not established.')
           print('::notice title=Sherpa ORT provenance::'+'\n'.join(lines).replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PY

@@ -1,0 +1,193 @@
+// PLAN-065 Phase 1 — DocEngineWriteService/Handle với phiên giả:
+// rotate/delete/undo/redo/save đi đúng tool + doc id, refreshInfo đọc
+// cờ dirty/undo, đóng hai lần chỉ đóng một lần, thao tác sau đóng bị
+// chặn tại chỗ (StateError).
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
+import 'package:in4up_docs/in4up_docs.dart';
+
+class _FakeWriteSession implements DocWriteSession {
+  final calls = <String>[];
+  Object? openError;
+  bool requirePassword = false;
+  var disposeCount = 0;
+
+  // Trạng thái tài liệu giả: xoay từng trang + cờ bẩn + ngăn xếp undo.
+  var rotations = <int>[0, 0];
+  var dirty = false;
+  final _undoStack = <({List<int> rotations, bool dirty})>[];
+  final _redoStack = <({List<int> rotations, bool dirty})>[];
+
+  void _pushUndo() {
+    _undoStack.add((rotations: List.of(rotations), dirty: dirty));
+    _redoStack.clear();
+  }
+
+  @override
+  int open(String path, {String? password}) {
+    calls.add('open:$path:$password');
+    if (openError != null) throw openError!;
+    if (requirePassword && password != 'in4up') {
+      throw const DocEngineException(
+        kind: DocEngineErrorKind.needsPassword,
+      );
+    }
+    return 5;
+  }
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name != 'doc_info') throw StateError('tool không ngờ: $name');
+    return jsonEncode({
+      'document': {
+        'name': 'x.pdf',
+        'pages': rotations.length,
+        'dirty': dirty,
+        'undo': _undoStack.isNotEmpty,
+        'redo': _redoStack.isNotEmpty,
+      },
+      'title': 'T',
+      'pages': [
+        for (var i = 0; i < rotations.length; i++)
+          {
+            'page': i + 1,
+            'label': '${i + 1}',
+            'width': 612,
+            'height': 792,
+            'rotation': rotations[i],
+          },
+      ],
+    });
+  }
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) {
+    calls.add('write:$name:${args['doc']}');
+    final pages = (args['pages'] as List?)?.cast<int>() ?? const <int>[];
+    switch (name) {
+      case 'page_rotate':
+        _pushUndo();
+        final degrees = args['degrees'] as int;
+        for (final p in pages) {
+          rotations[p - 1] = ((rotations[p - 1] + degrees) % 360 + 360) % 360;
+        }
+        dirty = true;
+      case 'page_delete':
+        _pushUndo();
+        final sorted = [...pages]..sort((a, b) => b.compareTo(a));
+        for (final p in sorted) {
+          rotations.removeAt(p - 1);
+        }
+        dirty = true;
+      case 'edit_undo':
+        if (_undoStack.isNotEmpty) {
+          _redoStack.add((rotations: List.of(rotations), dirty: dirty));
+          final prev = _undoStack.removeLast();
+          rotations = prev.rotations;
+          dirty = prev.dirty;
+        }
+      case 'edit_redo':
+        if (_redoStack.isNotEmpty) {
+          _undoStack.add((rotations: List.of(rotations), dirty: dirty));
+          final next = _redoStack.removeLast();
+          rotations = next.rotations;
+          dirty = next.dirty;
+        }
+      case 'doc_save':
+        calls.add('save:${args['path']}');
+        dirty = false;
+      default:
+        throw StateError('tool ghi không ngờ: $name');
+    }
+    return '{"ok":true}';
+  }
+
+  @override
+  void close(int doc) => calls.add('close:$doc');
+
+  @override
+  void dispose() {
+    disposeCount++;
+    calls.add('dispose');
+  }
+}
+
+void main() {
+  group('DocEngineWriteService', () {
+    test('engine vắng (opener null) → handle null', () async {
+      final service = DocEngineWriteService(opener: () async => null);
+      expect(await service.openHandle('/tmp/x.pdf'), isNull);
+    });
+
+    test('mở hỏng (needsPassword): ném nguyên vẹn + đã huỷ phiên dở', () async {
+      final fake = _FakeWriteSession()..requirePassword = true;
+      final service = DocEngineWriteService(opener: () async => fake);
+      await expectLater(
+        service.openHandle('/tmp/x.pdf'),
+        throwsA(
+          isA<DocEngineException>().having(
+            (e) => e.kind,
+            'kind',
+            DocEngineErrorKind.needsPassword,
+          ),
+        ),
+      );
+      expect(fake.disposeCount, 1);
+    });
+
+    test('xoay → refresh thấy xoay + dirty + undo; undo/redo ngược lại', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.rotatePages([1], 90);
+      var info = handle.refreshInfo();
+      expect(info.pages[0].rotation, 90);
+      expect(info.dirty, isTrue);
+      expect(info.canUndo, isTrue);
+      expect(fake.calls, contains('write:page_rotate:5'));
+
+      handle.undo();
+      info = handle.refreshInfo();
+      expect(info.pages[0].rotation, 0);
+      expect(info.dirty, isFalse);
+      expect(info.canRedo, isTrue);
+
+      handle.redo();
+      expect(handle.refreshInfo().pages[0].rotation, 90);
+      handle.close();
+    });
+
+    test('xoá trang giảm số trang; lưu hết bẩn và ghi path khi có', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.deletePages([2]);
+      expect(handle.refreshInfo().pageCount, 1);
+      handle.undo();
+      expect(handle.refreshInfo().pageCount, 2);
+
+      handle.rotatePages([2], 90);
+      handle.save(path: '/tmp/out.pdf');
+      expect(handle.refreshInfo().dirty, isFalse);
+      expect(fake.calls, contains('save:/tmp/out.pdf'));
+      handle.close();
+    });
+
+    test('đóng hai lần chỉ đóng một lần; thao tác sau đóng bị chặn', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.close();
+      handle.close();
+      expect(fake.calls.where((c) => c == 'close:5'), hasLength(1));
+      expect(fake.disposeCount, 1);
+      expect(() => handle.rotatePages([1], 90), throwsStateError);
+      expect(() => handle.refreshInfo(), throwsStateError);
+    });
+  });
+}

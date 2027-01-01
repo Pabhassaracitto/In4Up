@@ -89,6 +89,65 @@ void main() {
     });
   });
 
+  group('whitelist ghi tường minh', () {
+    test('chỉ cho tên đã duyệt + tồn tại ở runtime + không readOnly', () {
+      const known = {'page_rotate', 'page_delete', 'doc_save', 'doc_close'};
+      const readOnly = {'doc_close'};
+      expect(
+        docToolMayRunWrite(
+          name: 'page_rotate',
+          runtimeKnown: known,
+          runtimeReadOnly: readOnly,
+        ),
+        isTrue,
+      );
+      // Chưa duyệt ở Dart → chặn dù runtime biết.
+      expect(
+        docToolMayRunWrite(
+          name: 'doc_close',
+          runtimeKnown: known,
+          runtimeReadOnly: readOnly,
+        ),
+        isFalse,
+      );
+      // Runtime không có tool (bản engine khác) → chặn.
+      expect(
+        docToolMayRunWrite(
+          name: 'page_delete',
+          runtimeKnown: const <String>{},
+          runtimeReadOnly: readOnly,
+        ),
+        isFalse,
+      );
+      // Runtime khai readOnly cho một tên đã duyệt → fail-closed, chặn.
+      expect(
+        docToolMayRunWrite(
+          name: 'doc_save',
+          runtimeKnown: {'doc_save'},
+          runtimeReadOnly: {'doc_save'},
+        ),
+        isFalse,
+      );
+      // Tool chỉ-đọc đã duyệt ở đường read-only không lọt đường ghi.
+      expect(
+        docToolMayRunWrite(
+          name: 'doc_info',
+          runtimeKnown: {'doc_info'},
+          runtimeReadOnly: const <String>{},
+        ),
+        isFalse,
+      );
+    });
+
+    test('danh sách ghi tách bạch với danh sách chỉ-đọc', () {
+      expect(kDocEngineWriteTools, containsAll(['page_rotate', 'doc_save']));
+      expect(
+        kDocEngineWriteTools.intersection(kDocEngineReadOnlyTools),
+        isEmpty,
+      );
+    });
+  });
+
   group('phiên bản giao thức', () {
     test('chỉ chấp nhận đúng phiên bản shim hiện tại', () {
       expect(

@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
+import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up_docs/in4up_docs.dart';
 
 const _marker = 'IN4UPMARKER';
@@ -38,6 +39,31 @@ class _LiveTestSession implements DocToolSession {
   @override
   String executeReadOnly(String name, Map<String, Object?> args) =>
       _session.executeReadOnly(name, args);
+
+  @override
+  void close(int doc) => _session.close(doc);
+
+  @override
+  void dispose() => _session.dispose();
+}
+
+// Adapter ghi cho burn-in: bọc DocumentSession trực tiếp như đường đọc.
+class _LiveWriteTestSession implements DocWriteSession {
+  _LiveWriteTestSession(this._session);
+
+  final DocumentSession _session;
+
+  @override
+  int open(String path, {String? password}) =>
+      _session.open(path, password: password).id;
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) =>
+      _session.executeReadOnly(name, args);
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) =>
+      _session.executeWrite(name, args);
 
   @override
   void close(int doc) => _session.close(doc);
@@ -96,13 +122,18 @@ void main() {
     skip: _ffiLib == null ? 'cần IN4UP_DOC_FFI (lane plan065_corpus)' : false,
     () {
       late DocEngineToolRunner runner;
+      late DocumentEngine engine;
+      late DocEngineWriteService writeService;
       late String twoPagePath;
       late String encryptedPath;
 
       setUpAll(() {
-        final engine = DocumentEngine.load(_ffiLib!);
+        engine = DocumentEngine.load(_ffiLib!);
         runner = DocEngineToolRunner(
           opener: () async => _LiveTestSession(engine.createSession()),
+        );
+        writeService = DocEngineWriteService(
+          opener: () async => _LiveWriteTestSession(engine.createSession()),
         );
         final twoPageFile = File(
           '${Directory.systemTemp.path}/in4up_burnin_two.pdf',
@@ -197,6 +228,97 @@ void main() {
         );
         final pages = (result! as Map)['pages'] as List;
         expect(pages.length, 1, reason: 'B4 fixture mã hoá 1 trang');
+      });
+
+      // ——— Phase 1 lát 3: đường ghi (xoay/xoá/undo/lưu) trên engine thật.
+
+      String copyOf(String name) {
+        final dst = File(
+          '${Directory.systemTemp.path}/in4up_burnin_$name.pdf',
+        );
+        File(twoPagePath).copySync(dst.path);
+        return dst.absolute.path;
+      }
+
+      Future<List<dynamic>> pagesOf(String path) async {
+        final result = await runner.runReadOnlyTool(
+          path: path,
+          tool: 'doc_info',
+          argsFor: (doc) => {'doc': doc},
+        );
+        return (result! as Map)['pages'] as List;
+      }
+
+      test('B5 xoay + lưu ra file mới: đích nhận xoay, gốc không đổi', () async {
+        final copyPath = copyOf('rotate');
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_rotate_out.pdf';
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.rotatePages([1], 90);
+        expect(
+          handle.refreshInfo().pages[0].rotation,
+          90,
+          reason: 'B5 xoay trong phiên chưa lưu',
+        );
+        handle.save(path: outPath);
+        handle.close();
+
+        final outPages = await pagesOf(outPath);
+        expect(
+          ((outPages[0] as Map)['rotation'] as num).toInt(),
+          90,
+          reason: 'B5 xoay đã ghi xuống file đích',
+        );
+        final copyPages = await pagesOf(copyPath);
+        expect(
+          ((copyPages[0] as Map)['rotation'] as num).toInt(),
+          0,
+          reason: 'B5 lưu ra path khác không đụng file gốc',
+        );
+      });
+
+      test('B6 undo/redo trong phiên; đóng không lưu thì file nguyên vẹn', () async {
+        final copyPath = copyOf('undo');
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.rotatePages([1], 90);
+        handle.undo();
+        expect(handle.refreshInfo().pages[0].rotation, 0, reason: 'B6 undo');
+        handle.redo();
+        expect(handle.refreshInfo().pages[0].rotation, 90, reason: 'B6 redo');
+        handle.close();
+
+        final pages = await pagesOf(copyPath);
+        expect(
+          ((pages[0] as Map)['rotation'] as num).toInt(),
+          0,
+          reason: 'B6 đóng không lưu ⇒ thay đổi bị huỷ',
+        );
+      });
+
+      test('B7 xoá trang rồi hoàn tác trong phiên', () async {
+        final copyPath = copyOf('delete');
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.deletePages([2]);
+        expect(handle.refreshInfo().pageCount, 1, reason: 'B7 đã xoá');
+        handle.undo();
+        expect(handle.refreshInfo().pageCount, 2, reason: 'B7 đã hoàn tác');
+        handle.close();
+        expect((await pagesOf(copyPath)).length, 2, reason: 'B7 file nguyên');
+      });
+
+      test('B8 tường lửa facade: doc_close không qua được cổng ghi', () {
+        final session = engine.createSession();
+        addTearDown(session.dispose);
+        expect(
+          () => session.executeWrite('doc_close', {'doc': 1}),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.notWhitelisted,
+            ),
+          ),
+        );
       });
     },
   );

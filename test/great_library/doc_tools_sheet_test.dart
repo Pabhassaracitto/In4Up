@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
+import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up/features/pdf_reader/widgets/doc_tools_sheet.dart';
 import 'package:in4up_docs/in4up_docs.dart';
 
@@ -53,10 +54,101 @@ class _FakeSession implements DocToolSession {
   void dispose() {}
 }
 
+/// Phiên giả cho đường ghi của sheet: giữ trạng thái xoay/số trang/
+/// dirty + ngăn xếp undo bằng snapshot, đủ cho luồng xoá → banner →
+/// hoàn tác qua SnackBar.
+class _FakeWriteSession implements DocWriteSession {
+  var rotations = <int>[0, 90];
+  var dirty = false;
+  final _undoStack = <({List<int> rotations, bool dirty})>[];
+  final _redoStack = <({List<int> rotations, bool dirty})>[];
+
+  void _pushUndo() {
+    _undoStack.add((rotations: List.of(rotations), dirty: dirty));
+    _redoStack.clear();
+  }
+
+  @override
+  int open(String path, {String? password}) => 5;
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name != 'doc_info') throw StateError('tool không ngờ: $name');
+    return jsonEncode({
+      'document': {
+        'name': 'bao-cao.pdf',
+        'pages': rotations.length,
+        'dirty': dirty,
+        'undo': _undoStack.isNotEmpty,
+        'redo': _redoStack.isNotEmpty,
+      },
+      'title': 'Báo cáo',
+      'author': 'Tác giả A',
+      'pages': [
+        for (var i = 0; i < rotations.length; i++)
+          {
+            'page': i + 1,
+            'label': '${i + 1}',
+            'width': i == 1 ? 792.0 : 612,
+            'height': i == 1 ? 612 : 792,
+            'rotation': rotations[i],
+          },
+      ],
+    });
+  }
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) {
+    final pages = (args['pages'] as List?)?.cast<int>() ?? const <int>[];
+    switch (name) {
+      case 'page_rotate':
+        _pushUndo();
+        final degrees = args['degrees'] as int;
+        for (final p in pages) {
+          rotations[p - 1] = ((rotations[p - 1] + degrees) % 360 + 360) % 360;
+        }
+        dirty = true;
+      case 'page_delete':
+        _pushUndo();
+        final sorted = [...pages]..sort((a, b) => b.compareTo(a));
+        for (final p in sorted) {
+          rotations.removeAt(p - 1);
+        }
+        dirty = true;
+      case 'edit_undo':
+        if (_undoStack.isNotEmpty) {
+          _redoStack.add((rotations: List.of(rotations), dirty: dirty));
+          final prev = _undoStack.removeLast();
+          rotations = prev.rotations;
+          dirty = prev.dirty;
+        }
+      case 'edit_redo':
+        if (_redoStack.isNotEmpty) {
+          _undoStack.add((rotations: List.of(rotations), dirty: dirty));
+          final next = _redoStack.removeLast();
+          rotations = next.rotations;
+          dirty = next.dirty;
+        }
+      case 'doc_save':
+        dirty = false;
+      default:
+        throw StateError('tool ghi không ngờ: $name');
+    }
+    return '{"ok":true}';
+  }
+
+  @override
+  void close(int doc) {}
+
+  @override
+  void dispose() {}
+}
+
 Future<void> _openSheet(
   WidgetTester tester, {
   required DocEngineToolRunner runner,
   int? currentPage,
+  DocEngineWriteService? writeService,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -76,6 +168,7 @@ Future<void> _openSheet(
                 filePath: '/tmp/x.pdf',
                 currentPage: currentPage,
                 runner: runner,
+                writeService: writeService,
               ),
               child: const Text('MỞ'),
             ),
@@ -143,5 +236,68 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Báo cáo'), findsOneWidget);
+  });
+
+  testWidgets('xoá trang hiện tại (có xác nhận) rồi hoàn tác qua SnackBar', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 2,
+    );
+
+    expect(find.text('#2'), findsOneWidget);
+    expect(find.text('Thay đổi chưa lưu'), findsNothing);
+
+    await tester.tap(find.text('Xoá trang'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Xoá trang hiện tại? Có thể hoàn tác trước khi lưu.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Xoá'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+    expect(find.text('#2'), findsNothing, reason: 'trang 2 đã bị xoá');
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('Hoàn tác'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('#2'), findsOneWidget, reason: 'hoàn tác khôi phục');
+    expect(find.text('Thay đổi chưa lưu'), findsNothing);
+  });
+
+  testWidgets('xoay trang hiện tại: hàng trang nhận thêm góc xoay', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.tap(find.text('Xoay 90°'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('612 × 792 pt · 90°'), findsOneWidget);
+    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
   });
 }

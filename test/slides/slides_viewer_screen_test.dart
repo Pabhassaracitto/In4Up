@@ -133,6 +133,16 @@ Future<void> _settle(WidgetTester tester) async {
 
 Finder _tip(String tooltip) => find.byTooltip(tooltip);
 
+/// IconButton mang tooltip [tooltip] — byTooltip trả RawTooltip bên trong
+/// IconButton nên phải leo lên tổ tiên thay vì cast trực tiếp.
+IconButton _buttonWithTip(WidgetTester tester, String tooltip) =>
+    tester.widget<IconButton>(
+      find.ancestor(
+        of: _tip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
+
 /// Chữ thuần của slide đang hiện (lớp text của màn hình là SelectableText).
 String _visibleSlideText(WidgetTester tester) =>
     tester.widget<SelectableText>(find.byType(SelectableText).first).data ??
@@ -147,10 +157,7 @@ void main() {
     expect(find.text('Slide 1 / 3'), findsOneWidget);
     expect(_visibleSlideText(tester), contains('IN4UPMARKER slide mot'));
     // Slide đầu: nút Trước tắt.
-    expect(
-      tester.widget<IconButton>(_tip('Slide trước')).onPressed,
-      isNull,
-    );
+    expect(_buttonWithTip(tester, 'Slide trước').onPressed, isNull);
 
     await tester.tap(_tip('Slide sau'));
     await _settle(tester);
@@ -163,7 +170,7 @@ void main() {
     await _settle(tester);
     expect(find.text('Slide 3 / 3'), findsOneWidget);
     expect(
-      tester.widget<IconButton>(_tip('Slide sau')).onPressed,
+      _buttonWithTip(tester, 'Slide sau').onPressed,
       isNull,
       reason: 'slide cuối: nút Sau tắt',
     );

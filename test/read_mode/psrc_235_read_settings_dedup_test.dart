@@ -168,8 +168,12 @@ void main() {
     // đọc» ra thành chip thường trực. Vì vậy shell KHÔNG còn chứa nhãn «Tùy
     // biến» — pin cũ được thay bằng pin mới dưới đây.
     test('panel dock vẫn là «Tùy biến» (một nguồn, một tên)', () {
-      expect(dock.contains("ReadDockPanel.display: 'Tùy biến',"), isTrue,
-          reason: 'nhãn tab dock (định nghĩa trong read_bottom_dock.dart)');
+      // Nhãn của cửa nay nằm trong `models/read_dock_doors.dart` (cửa là dữ
+      // liệu, dock chỉ vẽ). Vẫn ĐÚNG MỘT nguồn, không nhân bản nhãn.
+      final doors =
+          _code('lib/screens/read_mode/models/read_dock_doors.dart');
+      expect(doors.contains("label: 'Tùy biến'"), isTrue,
+          reason: 'nhãn tab dock (định nghĩa trong read_dock_doors.dart)');
       expect(dock.contains("tooltip: context.uiText('Tùy biến'),"), isTrue);
     });
 

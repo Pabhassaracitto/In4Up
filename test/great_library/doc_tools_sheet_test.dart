@@ -331,9 +331,18 @@ Finder _fillButtonOf(String name) => find.descendant(
       matching: find.byType(IconButton),
     );
 
-/// Cuộn ListView (lười) tới khi [finder] dựng và nằm trong viewport.
+/// Cuộn ListView (lười) XUỐNG tới khi [finder] dựng và nằm trong viewport.
 Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder, 100);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Cuộn ListView (lười) LÊN tới khi [finder] hiện (banner "Thay đổi chưa
+/// lưu", hàng trang ở đỉnh danh sách). Không drag cố định: độ dài nội
+/// dung đổi theo từng lát cắt nên `drag(0, 800)` không đủ tin cậy.
+Future<void> _revealUp(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, -100);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
 }
@@ -507,14 +516,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hàng trang nằm ở đỉnh danh sách ⇒ cuộn lên trên mới khẳng định được.
-    await tester.drag(find.byType(ListView), const Offset(0, 800));
-    await tester.pumpAndSettle();
+    await _revealUp(tester, find.text('Thay đổi chưa lưu'));
+    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+    await _revealUp(tester, find.text('612 × 792 pt · 90°'));
     expect(
       find.text('612 × 792 pt · 90°'),
       findsOneWidget,
       reason: 'trang 90° đã lên vị trí đầu',
     );
-    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
 
     // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2):
     // cuộn tới khi nút hiện — scrollUntilVisible chịu được ListView
@@ -529,8 +538,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hàng trang ở đỉnh danh sách ⇒ cuộn lên trên mới thấy trang mới.
-    await tester.drag(find.byType(ListView), const Offset(0, 800));
-    await tester.pumpAndSettle();
+    await _revealUp(tester, find.text('#3'));
     expect(find.text('#3'), findsOneWidget, reason: 'đã chèn trang trống');
   });
 
@@ -840,6 +848,9 @@ void main() {
     );
 
     await _reveal(tester, find.text('Biểu mẫu'));
+    expect(find.text('Biểu mẫu'), findsOneWidget);
+
+    await _reveal(tester, find.text('ho_ten'));
     expect(find.text('ho_ten'), findsOneWidget);
     expect(find.text('Giá trị hiện tại: Nguyễn A'), findsOneWidget);
 
@@ -996,9 +1007,13 @@ void main() {
       currentPage: 1,
     );
 
-    await _reveal(tester, find.text('Tệp này không có biểu mẫu điền được.'));
+    await _reveal(tester, find.text('Biểu mẫu'));
     expect(find.text('Biểu mẫu'), findsOneWidget);
-    expect(find.text('Đốt biểu mẫu vào trang…'), findsNothing);
+    expect(find.text('Đốt biểu mẫu vào trang…'), findsNothing,
+        reason: 'tệp không có biểu mẫu ⇒ không có nút đốt');
+
+    await _reveal(tester, find.text('Tệp này không có biểu mẫu điền được.'));
+    expect(find.text('Tệp này không có biểu mẫu điền được.'), findsOneWidget);
   });
 }
 

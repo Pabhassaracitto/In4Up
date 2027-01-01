@@ -26,6 +26,7 @@ import 'core/files/incoming_file_router.dart';
 import 'core/responsive/app_responsive.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/surface_tone.dart';
+import 'features/epub_reader/services/epub_incoming_opener.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
 import 'features/pdf_reader/diagnostics/pdf_diagnostics.dart';
@@ -220,6 +221,7 @@ Future<void> main(List<String> args) async {
     DictDeepLinkRouter.instance.attachFileOpenHandler(
       IncomingFileRouter.instance.handleOpenPathLink,
     );
+    IncomingFileRouter.instance.epubOpener = openIncomingEpub;
     unawaited(IncomingFileRouter.instance.start(args));
   }
 

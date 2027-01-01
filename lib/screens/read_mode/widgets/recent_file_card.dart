@@ -197,6 +197,8 @@ class RecentFileCard extends StatelessWidget {
     switch (file.type) {
       case RecentFileType.localPdf:
         return [const Color(0xFF7B1818), const Color(0xFFBF3030)];
+      case RecentFileType.localEpub:
+        return [AppColors.glassOceanMid, TabPalette.read.color];
       case RecentFileType.cloud:
         return [const Color(0xFF0D3060), const Color(0xFF1565C0)];
       case RecentFileType.localText:
@@ -209,6 +211,8 @@ class RecentFileCard extends StatelessWidget {
     switch (file.type) {
       case RecentFileType.localPdf:
         return AppColors.danger;
+      case RecentFileType.localEpub:
+        return TabPalette.read.color;
       case RecentFileType.cloud:
         return TabPalette.read.color;
       case RecentFileType.localText:

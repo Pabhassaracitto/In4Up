@@ -99,6 +99,15 @@ class IncomingFileRouter {
 
   final List<IncomingFilePayload> _pendingQueue = <IncomingFilePayload>[];
   IncomingFileOpenHost? _host;
+
+  /// READER-EPUB-001 — Mở EPUB. Nhận tệp GỐC, tự kiểm tra an toàn rồi mới chép
+  /// vào bộ nhớ app, nên sách hỏng/nguy hiểm không để lại bản sao. Trả `false`
+  /// khi chưa có chỗ để mở. `main.dart` gắn hàm này lúc khởi động.
+  Future<bool> Function({
+    required String sourcePath,
+    required String displayName,
+  })? epubOpener;
+
   bool _started = false;
   bool _draining = false;
 
@@ -277,6 +286,11 @@ class IncomingFileRouter {
       classification.canonicalExtension,
     );
 
+    if (classification.category == IncomingFileCategory.epub) {
+      await _openEpub(srcFile, normalizedDisplayName, host);
+      return;
+    }
+
     String persistentPath;
     try {
       persistentPath = await _persistIntoAppStorage(
@@ -326,6 +340,7 @@ class IncomingFileRouter {
             localPath: persistentPath,
             displayName: normalizedDisplayName,
           );
+        case IncomingFileCategory.epub: // Đã xử lý ở `_openEpub`.
         case IncomingFileCategory.unsupported:
           break;
       }
@@ -333,6 +348,26 @@ class IncomingFileRouter {
       debugPrint('[IncomingFileRouter] open failed: $e');
       host.showOpenError(displayName: normalizedDisplayName);
     }
+  }
+
+  Future<void> _openEpub(
+    File sourceFile,
+    String displayName,
+    IncomingFileOpenHost host,
+  ) async {
+    var opened = false;
+    try {
+      opened = await epubOpener?.call(
+            sourcePath: sourceFile.path,
+            displayName: displayName,
+          ) ??
+          false;
+    } catch (e) {
+      // Chỉ ghi loại lỗi: nội dung lỗi có thể chứa tên sách và đường dẫn.
+      debugPrint('[IncomingFileRouter] open epub failed: ${e.runtimeType}');
+    }
+    await _deleteIfStagingFile(sourceFile);
+    if (!opened) host.showOpenError(displayName: displayName);
   }
 
   Future<String> _persistIntoAppStorage({

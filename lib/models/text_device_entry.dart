@@ -15,7 +15,7 @@ class TextDeviceEntry {
   final int sizeBytes;
   final DateTime modified;
 
-  /// Extension chữ thường: txt / lrc / srt / md / markdown / json / docx / pdf.
+  /// Extension chữ thường: txt / lrc / srt / md / markdown / json / docx / pdf / epub.
   final String ext;
 
   /// Tiêu đề hiển thị (không kèm extension) — tính sẵn một lần để tìm kiếm/render
@@ -77,6 +77,8 @@ class TextDeviceEntry {
 
   bool get isPdf => ext == 'pdf';
 
+  bool get isEpub => ext == 'epub';
+
   /// Emoji thể hiện loại file.
   String get iconEmoji {
     switch (ext) {
@@ -84,6 +86,8 @@ class TextDeviceEntry {
         return '📕';
       case 'docx':
         return '📘';
+      case 'epub':
+        return '📖';
       case 'lrc':
       case 'srt':
         return '🎵';

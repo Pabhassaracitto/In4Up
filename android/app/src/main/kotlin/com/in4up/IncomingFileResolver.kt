@@ -254,6 +254,7 @@ object IncomingFileResolver {
                 },
                 Charsets.US_ASCII,
             )
+            if (ascii.startsWith("mimetypeapplication/epub+zip", 30)) return "epub"
             if (ascii.contains("word/")) return "docx"
         }
         return null
@@ -264,6 +265,7 @@ object IncomingFileResolver {
             ?.takeIf { it.isNotEmpty() } ?: return null
         return when (mime) {
             "application/pdf" -> "pdf"
+            "application/epub+zip" -> "epub"
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
             "text/markdown", "text/x-markdown" -> "md"
             "application/x-subrip", "text/srt" -> "srt"

@@ -48,7 +48,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<!-- PSRC-222: cho phép "Mở bằng In4Up" từ ứng dụng Tệp / Chia sẻ trên iOS
-	     cho tài liệu (.txt, .md, .pdf, .docx), âm thanh (.mp3, .m4a...) và video (.mp4...).
+	     cho tài liệu (.txt, .md, .pdf, .epub, .docx), âm thanh (.mp3, .m4a...) và video (.mp4...).
 	     KHÔNG nhận public.item hay public.data chung chung. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -60,6 +60,7 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.adobe.pdf</string>
+				<string>org.idpf.epub-container</string>
 				<string>org.openxmlformats.wordprocessingml.document</string>
 				<string>public.plain-text</string>
 				<string>net.daringfireball.markdown</string>

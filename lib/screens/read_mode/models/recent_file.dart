@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-enum RecentFileType { localText, localPdf, cloud }
+enum RecentFileType { localText, localPdf, cloud, localEpub }
 
 class RecentFile {
   final String id;
@@ -47,6 +47,10 @@ class RecentFile {
     if (totalLines == 0) return 'Chưa đọc';
     if (lastReadLine == 0) return 'Mới thêm';
     if (isCompleted) return 'Đã đọc xong ✓';
+    // EPUB chảy theo cỡ chữ nên không có số dòng cố định: ghi phần trăm.
+    if (type == RecentFileType.localEpub) {
+      return '${(readProgress * 100).round()}%';
+    }
     return 'Dòng $lastReadLine / $totalLines';
   }
 
@@ -54,6 +58,8 @@ class RecentFile {
     switch (type) {
       case RecentFileType.localPdf:
         return 'PDF';
+      case RecentFileType.localEpub:
+        return 'EPUB';
       case RecentFileType.cloud:
         return 'Cloud';
       case RecentFileType.localText:
@@ -65,6 +71,8 @@ class RecentFile {
     switch (type) {
       case RecentFileType.localPdf:
         return '📄';
+      case RecentFileType.localEpub:
+        return '📖';
       case RecentFileType.cloud:
         return '☁️';
       case RecentFileType.localText:
@@ -164,6 +172,26 @@ class RecentFile {
       localPath: normalizedPath,
       lastOpened: DateTime.now(),
       thumbnailEmoji: '📄',
+    );
+  }
+
+  /// Từ sách EPUB local. [title]/[author] lấy từ siêu dữ liệu của sách.
+  factory RecentFile.fromLocalEpub(
+    String path, {
+    String? title,
+    String? author,
+  }) {
+    final normalizedPath = path.replaceAll("\\", "/");
+    final name = normalizedPath.split('/').last;
+    return RecentFile(
+      id: 'epub_${md5.convert(utf8.encode(normalizedPath.toLowerCase())).toString().substring(0, 12)}',
+      title: title ??
+          (name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : name),
+      subtitle: author ?? normalizedPath,
+      type: RecentFileType.localEpub,
+      localPath: normalizedPath,
+      lastOpened: DateTime.now(),
+      thumbnailEmoji: '📖',
     );
   }
 

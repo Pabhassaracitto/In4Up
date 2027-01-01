@@ -148,6 +148,10 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_combine':
+      case 'doc_split':
+        // Giả: gộp/tách ghi ra file ngoài; tài liệu đang mở không đổi.
+        break;
       case 'doc_save':
         dirty = false;
       default:
@@ -358,5 +362,37 @@ void main() {
     await tester.tap(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();
     expect(find.text('#3'), findsOneWidget, reason: 'đã chèn trang trống');
+  });
+
+  testWidgets('tách tài liệu: hộp thoại → xác nhận → báo kết quả', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    // Nút tách nằm dưới fold của ListView ⇒ cuộn xuống trước.
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tách tài liệu…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Số trang trong mỗi file'), findsOneWidget);
+    expect(
+      find.text('Mỗi trang một file, đặt cùng thư mục với file gốc.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Tách'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tách tài liệu'), findsOneWidget);
   });
 }

@@ -148,6 +148,8 @@ void main() {
           'page_insert_blank',
           'page_insert_file',
           'page_move',
+          'doc_combine',
+          'doc_split',
         ]),
       );
       expect(
@@ -161,6 +163,8 @@ void main() {
         'page_insert_blank',
         'page_insert_file',
         'page_move',
+        'doc_combine',
+        'doc_split',
       ]) {
         expect(
           docToolMayRunWrite(

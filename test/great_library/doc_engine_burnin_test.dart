@@ -13,6 +13,8 @@
 //   B9 chèn trang trống (giữa + cuối tài liệu) + undo/redo + lưu (lát 4).
 //   B10 di chuyển trang lên/xuống + undo; đóng không lưu ⇒ file nguyên.
 //   B11 chèn trang từ file khác + undo trong phiên.
+//   B12 gộp hai file bằng doc_combine ở cấp phiên (lát 5).
+//   B13 tách tài liệu mỗi trang một file bằng doc_split.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -408,6 +410,71 @@ void main() {
         handle.undo();
         expect(handle.refreshInfo().pageCount, 2, reason: 'B11 undo');
         handle.close();
+      });
+
+      test('B12 gộp hai file bằng doc_combine ở cấp phiên', () async {
+        final aPath = copyOf('combine_a');
+        final bPath = copyOf('combine_b');
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_combine_out.pdf';
+
+        final result = await writeService.combine(
+          [aPath, bPath],
+          outPath: outPath,
+        );
+        expect(result, isNotNull, reason: 'B12 combine trả kết quả');
+
+        final outPages = await pagesOf(outPath);
+        expect(outPages.length, 4, reason: 'B12 file gộp gồm 2+2 trang');
+        expect(
+          ((outPages[0] as Map)['rotation'] as num).toInt(),
+          0,
+          reason: 'B12 trang đầu từ file A',
+        );
+        expect(
+          ((outPages[3] as Map)['rotation'] as num).toInt(),
+          90,
+          reason: 'B12 trang cuối từ file B',
+        );
+        expect(
+          (await pagesOf(aPath)).length,
+          2,
+          reason: 'B12 file nguồn nguyên vẹn',
+        );
+      });
+
+      test('B13 tách tài liệu mỗi trang một file bằng doc_split', () async {
+        final copyPath = copyOf('split');
+        final outDir = Directory(
+          '${Directory.systemTemp.path}/in4up_burnin_split_out',
+        );
+        if (outDir.existsSync()) outDir.deleteSync(recursive: true);
+        outDir.createSync(recursive: true);
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.split(outDir: outDir.absolute.path, every: 1);
+        // Tách không làm bẩn tài liệu đang mở ⇒ đóng thường được.
+        handle.close();
+
+        final parts = outDir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.pdf'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+        expect(parts.length, 2, reason: 'B13 tách 2 trang thành 2 file');
+        for (final part in parts) {
+          expect(
+            (await pagesOf(part.absolute.path)).length,
+            1,
+            reason: 'B13 mỗi file phần đúng 1 trang',
+          );
+        }
+        expect(
+          (await pagesOf(copyPath)).length,
+          2,
+          reason: 'B13 file gốc nguyên vẹn',
+        );
       });
     },
   );

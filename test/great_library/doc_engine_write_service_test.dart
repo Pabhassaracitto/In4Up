@@ -114,6 +114,10 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_combine':
+      case 'doc_split':
+        // Giả: gộp/tách ghi ra file ngoài; tài liệu đang mở không đổi.
+        break;
       case 'doc_save':
         calls.add('save:${args['path']}');
         dirty = false;
@@ -225,6 +229,23 @@ void main() {
       handle.insertPagesFromFile('/tmp/other.pdf', at: 2);
       expect(handle.refreshInfo().pageCount, 4);
       expect(fake.calls, contains('write:page_insert_file:5'));
+      handle.close();
+    });
+
+    test('tách tài liệu mở + gộp ở cấp phiên đi đúng tool', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.split(outDir: '/tmp/parts', every: 2);
+      expect(fake.calls, contains('write:doc_split:5'));
+
+      final combined = await service.combine(
+        ['/tmp/x.pdf', '/tmp/y.pdf'],
+        outPath: '/tmp/z.pdf',
+      );
+      expect(combined, isNotNull);
+      expect(fake.calls, contains('write:doc_combine:null'));
       handle.close();
     });
 

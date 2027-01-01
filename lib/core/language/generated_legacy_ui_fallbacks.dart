@@ -3,6 +3,21 @@
 // Exact presentation-source fallbacks only; unknown runtime text is untouched.
 
 const Map<String, String> generatedLegacyUiEnglishFallbacks = {
+  'Chọn bảng tính': 'Select worksheet',
+  'Chỉ đọc': 'Read-only',
+  'Trích bảng thành văn bản': 'Extract the table as text',
+  'Chép ô đang chọn': 'Copy the selected cell',
+  'Tìm trong lưới': 'Search the grid',
+  'Chưa chọn ô nào': 'No cell selected',
+  'Ô đang chọn': 'Selected cell',
+  'Công thức': 'Formula',
+  'Đã chép nội dung ô.': 'Cell contents copied.',
+  'Đã chép bảng, {value0} dòng': 'Table copied, {value0} rows',
+  'Kết quả {value0} / {value1}': 'Match {value0} / {value1}',
+  'Bảng {value0}': 'Sheet {value0}',
+  'Lưới chỉ hiển thị tối đa {value0} hàng × {value1} cột': 'The grid shows at most {value0} rows × {value1} columns',
+  'Không đọc được file bảng tính này.': 'This spreadsheet could not be read.',
+  'Bảng tính trống.': 'The spreadsheet is empty.',
   '  Âm cần chú ý: {value0}': '  Sounds to focus on: {value0}',
   ' (Whisper tự đặt tên)': ' (Whisper named them)',
   ' · lần {value0}': ' · repeat {value0}',

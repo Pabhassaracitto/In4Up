@@ -918,8 +918,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     await _runWriteOp(
       (handle) => handle.addNote(page: page, contents: text.trim()),
       doneMessageKey: 'Đã thêm ghi chú',
-      afterRefresh: _loadComments,
     );
+    // Nạp lại danh sách ghi chú SAU khi _runWriteOp xong (hàm async
+    // không đi qua afterRefresh đồng bộ của nó).
+    _loadComments();
   }
 
   /// Trả lời một ghi chú qua hộp thoại nhập nội dung.
@@ -946,8 +948,8 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
         text: text.trim(),
       ),
       doneMessageKey: 'Đã gửi trả lời',
-      afterRefresh: _loadComments,
     );
+    _loadComments();
   }
 
   /// Hàng một ghi chú trong mục "Ghi chú trong file": trang + tác giả

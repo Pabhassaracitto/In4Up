@@ -330,6 +330,10 @@ void main() {
     expect(find.text('#2'), findsOneWidget);
     expect(find.text('Thay đổi chưa lưu'), findsNothing);
 
+    await tester.scrollUntilVisible(find.text('Xoá trang'), 100);
+    await tester.ensureVisible(find.text('Xoá trang'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Xoá trang'));
     await tester.pumpAndSettle();
     expect(
@@ -362,6 +366,10 @@ void main() {
       writeService: writeService,
       currentPage: 1,
     );
+
+    await tester.scrollUntilVisible(find.text('Xoay 90°'), 100);
+    await tester.ensureVisible(find.text('Xoay 90°'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Xoay 90°'));
     await tester.pumpAndSettle();
@@ -677,6 +685,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Cảm ơn bạn');
     await tester.tap(find.widgetWithText(FilledButton, 'Trả lời'));
     await tester.pumpAndSettle();
+    expect(
+      find.text('Thay đổi chưa lưu'),
+      findsOneWidget,
+      reason: 'trả lời ghi chú làm bẩn phiên (banner hiện)',
+    );
     expect(find.text('Đã gửi trả lời'), findsOneWidget);
   });
 
@@ -704,6 +717,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Chú thích mới');
     await tester.tap(find.widgetWithText(FilledButton, 'Thêm ghi chú'));
     await tester.pumpAndSettle();
+    expect(
+      find.text('Thay đổi chưa lưu'),
+      findsOneWidget,
+      reason: 'thêm ghi chú làm bẩn phiên (banner hiện)',
+    );
     expect(find.text('Đã thêm ghi chú'), findsOneWidget);
   });
 }

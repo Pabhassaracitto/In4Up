@@ -106,7 +106,13 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
 
   @override
   void dispose() {
-    _writeHandle?.close();
+    // Đóng sheet = bỏ thay đổi chưa lưu (handle.close huỷ phiên ở
+    // finally kể cả khi engine còn báo lỗi — dispose không được ném).
+    try {
+      _writeHandle?.close(discardUnsavedChanges: true);
+    } on Object {
+      // Phiên đã được handle tự huỷ trong finally; bỏ qua lỗi đóng.
+    }
     _passwordController.dispose();
     super.dispose();
   }

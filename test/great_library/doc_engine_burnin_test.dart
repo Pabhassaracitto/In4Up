@@ -66,7 +66,8 @@ class _LiveWriteTestSession implements DocWriteSession {
       _session.executeWrite(name, args);
 
   @override
-  void close(int doc) => _session.close(doc);
+  void close(int doc, {bool discardChanges = false}) =>
+      _session.close(doc, discard: discardChanges);
 
   @override
   void dispose() => _session.dispose();
@@ -285,7 +286,9 @@ void main() {
         expect(handle.refreshInfo().pages[0].rotation, 0, reason: 'B6 undo');
         handle.redo();
         expect(handle.refreshInfo().pages[0].rotation, 90, reason: 'B6 redo');
-        handle.close();
+        // Engine từ chối đóng khi còn thay đổi chưa lưu (đo được ở đây)
+        // ⇒ phải xin huỷ thay đổi tường minh.
+        handle.close(discardUnsavedChanges: true);
 
         final pages = await pagesOf(copyPath);
         expect(

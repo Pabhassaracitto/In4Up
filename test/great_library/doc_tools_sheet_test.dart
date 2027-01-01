@@ -138,7 +138,7 @@ class _FakeWriteSession implements DocWriteSession {
   }
 
   @override
-  void close(int doc) {}
+  void close(int doc, {bool discardChanges = false}) {}
 
   @override
   void dispose() {}

@@ -105,7 +105,8 @@ class _FakeWriteSession implements DocWriteSession {
   }
 
   @override
-  void close(int doc) => calls.add('close:$doc');
+  void close(int doc, {bool discardChanges = false}) =>
+      calls.add('close:$doc:$discardChanges');
 
   @override
   void dispose() {
@@ -184,10 +185,18 @@ void main() {
 
       handle.close();
       handle.close();
-      expect(fake.calls.where((c) => c == 'close:5'), hasLength(1));
+      expect(fake.calls.where((c) => c == 'close:5:false'), hasLength(1));
       expect(fake.disposeCount, 1);
       expect(() => handle.rotatePages([1], 90), throwsStateError);
       expect(() => handle.refreshInfo(), throwsStateError);
+    });
+
+    test('close(discardUnsavedChanges) truyền cờ huỷ thay đổi xuống phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+      handle.close(discardUnsavedChanges: true);
+      expect(fake.calls, contains('close:5:true'));
     });
   });
 }

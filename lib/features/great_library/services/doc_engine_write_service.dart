@@ -39,7 +39,9 @@ abstract interface class DocWriteSession {
 
   String executeWrite(String name, Map<String, Object?> args);
 
-  void close(int doc);
+  /// Đóng tài liệu; [discardChanges] huỷ thay đổi chưa lưu thay vì để
+  /// engine từ chối đóng (hành vi thật của engine, đo ở burn-in B6).
+  void close(int doc, {bool discardChanges = false});
 
   void dispose();
 }
@@ -62,7 +64,8 @@ class _LiveDocWriteSession implements DocWriteSession {
       _session.executeWrite(name, args);
 
   @override
-  void close(int doc) => _session.close(doc);
+  void close(int doc, {bool discardChanges = false}) =>
+      _session.close(doc, discard: discardChanges);
 
   @override
   void dispose() => _session.dispose();
@@ -125,13 +128,15 @@ class DocEngineWriteHandle {
     return parseDocEngineInfo(jsonDecode(raw));
   }
 
-  /// Đóng tài liệu (huỷ mọi thay đổi chưa lưu) và huỷ phiên. Gọi nhiều
-  /// lần chỉ đóng một lần.
-  void close() {
+  /// Đóng tài liệu và huỷ phiên. Engine TỪ CHỐI đóng khi còn thay đổi
+  /// chưa lưu trừ khi [discardUnsavedChanges] — sheet truyền true vì
+  /// đóng sheet đồng nghĩa bỏ thay đổi chưa lưu (đã báo cho người dùng).
+  /// Gọi nhiều lần chỉ đóng một lần; phiên luôn được huỷ ở finally.
+  void close({bool discardUnsavedChanges = false}) {
     if (_closed) return;
     _closed = true;
     try {
-      _session.close(_docId);
+      _session.close(_docId, discardChanges: discardUnsavedChanges);
     } finally {
       _session.dispose();
     }

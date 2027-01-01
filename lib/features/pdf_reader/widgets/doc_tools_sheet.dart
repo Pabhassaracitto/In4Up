@@ -9,11 +9,13 @@
 // quản lý gói (EnginePackScreen) thay vì lỗi khó hiểu. File mã hoá ⇒
 // sheet xin mật khẩu và thử lại bằng mật khẩu đó cho cả trích văn bản.
 //
-// Ghi (PLAN-065 Phase 1 lát 3): xoay/xoá trang hiện tại qua phiên ghi
-// stateful dùng chung ngăn xếp undo của engine — xoá có hộp xác nhận,
-// mọi thay đổi chỉ ghi xuống file khi bấm "Lưu thay đổi". Các thao tác
-// ghi khác (gộp/tách/mật khẩu/watermark/đốt ghi chú) là lát cắt sau,
-// mỗi thao tác một đường riêng tường minh.
+// Ghi (PLAN-065 Phase 1 từ lát 3): xoay/xoá/chèn/di chuyển trang hiện
+// tại qua phiên ghi stateful dùng chung ngăn xếp undo của engine —
+// xoá có hộp xác nhận, mọi thay đổi chỉ ghi xuống file khi bấm "Lưu
+// thay đổi". Lát 5 thêm gộp file (doc_combine ở cấp phiên, không đụng
+// tài liệu đang mở) và tách tài liệu thành nhiều file cùng thư mục.
+// Các thao tác ghi còn lại (mật khẩu/watermark/đốt ghi chú) là lát cắt
+// sau, mỗi thao tác một đường riêng tường minh.
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,68 @@ import '../../../screens/settings/engine_pack_screen.dart';
 import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
 import '../../great_library/services/doc_engine_write_service.dart';
+
+/// Hộp thoại chọn số trang trong mỗi file khi tách tài liệu. Controller
+/// thuộc vòng đời của dialog (dispose trong State.dispose) — không huỷ
+/// controller ngay sau khi showDialog trả về vì TextField còn sống
+/// trong cây suốt exit animation.
+class _SplitOptionsDialog extends StatefulWidget {
+  const _SplitOptionsDialog();
+
+  @override
+  State<_SplitOptionsDialog> createState() => _SplitOptionsDialogState();
+}
+
+class _SplitOptionsDialogState extends State<_SplitOptionsDialog> {
+  final _pagesController = TextEditingController(text: '1');
+
+  @override
+  void dispose() {
+    _pagesController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final every = int.tryParse(_pagesController.text.trim());
+    Navigator.of(context).pop(every ?? 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Tách tài liệu')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText('Mỗi trang một file, đặt cùng thư mục với file gốc.'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _pagesController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              labelText: context.uiText('Số trang trong mỗi file'),
+            ),
+            onSubmitted: (_) => _confirm(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: Text(context.uiText('Tách')),
+        ),
+      ],
+    );
+  }
+}
 
 /// Mở sheet công cụ tài liệu cho [filePath] (đường dẫn từ reader; sẽ
 /// được tuyệt đối hoá vì engine đòi path tuyệt đối). [currentPage] là
@@ -298,6 +362,111 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
       (handle) =>
           handle.insertPagesFromFile(p.absolute(picked), at: page + 1),
       doneMessageKey: 'Đã chèn trang từ file',
+    );
+  }
+
+  /// Gộp file hiện tại với các PDF khác (chọn qua picker, nhiều file)
+  /// thành file mới cùng thư mục. Gộp không đụng tài liệu đang mở nên
+  /// không qua handle/undo — chạy doc_combine ở tầng service.
+  Future<void> _confirmCombine() async {
+    if (_writeBusy) return;
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+      allowMultiple: true,
+      dialogTitle: context.uiText('Chọn các file PDF để gộp'),
+    );
+    final files = result?.files ?? const <PlatformFile>[];
+    final picked = [
+      for (final f in files)
+        if (f.path != null && f.path!.isNotEmpty) p.absolute(f.path!),
+    ];
+    if (picked.isEmpty || !mounted) return;
+    final current = widget.absolutePath;
+    final paths = <String>[
+      current,
+      for (final path in picked)
+        if (path != current) path,
+    ];
+    final dir = p.dirname(current);
+    final base = p.basenameWithoutExtension(current);
+    var out = p.join(dir, '$base-gop.pdf');
+    var suffix = 2;
+    while (paths.contains(out)) {
+      out = p.join(dir, '$base-gop-$suffix.pdf');
+      suffix++;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Gộp với file PDF khác…')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              dialogContext.uiText(
+                'Các file được gộp theo thứ tự: file hiện tại trước, rồi các file đã chọn.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              p.basename(out),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Gộp')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _writeBusy = true);
+    try {
+      await widget.writeService.combine(paths, outPath: out);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã gộp các file'))),
+    );
+  }
+
+  /// Tách tài liệu hiện tại thành nhiều file cùng thư mục, mỗi file
+  /// gồm số trang do người dùng chọn ở hộp thoại. Tách không sửa tài
+  /// liệu đang mở nên dùng _runWriteOp như thao tác ghi thông thường
+  /// (mở phiên/mật khẩu/lỗi đi chung đường cũ).
+  Future<void> _confirmSplit() async {
+    if (_writeBusy) return;
+    final every = await showDialog<int>(
+      context: context,
+      builder: (_) => const _SplitOptionsDialog(),
+    );
+    if (!mounted) return;
+    if (every == null) return;
+    if (every < 1) {
+      _showWriteError();
+      return;
+    }
+    await _runWriteOp(
+      (handle) => handle.split(
+        outDir: p.dirname(widget.absolutePath),
+        every: every,
+      ),
+      doneMessageKey: 'Đã tách tài liệu',
     );
   }
 
@@ -762,6 +931,29 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             style: const TextStyle(color: Colors.white38, fontSize: 11),
           ),
         ],
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            context.uiText('Gộp & tách'),
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.merge_outlined, size: 18),
+          label: Text(context.uiText('Gộp với file PDF khác…')),
+          onPressed: _writeBusy ? null : _confirmCombine,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.call_split_outlined, size: 18),
+          label: Text(context.uiText('Tách tài liệu…')),
+          onPressed: _writeBusy ? null : _confirmSplit,
+        ),
       ],
     );
   }

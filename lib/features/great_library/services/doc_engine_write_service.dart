@@ -125,6 +125,16 @@ class DocEngineWriteHandle {
   Object? movePages(List<int> pages, int to) =>
       _write('page_move', {'doc': _docId, 'pages': pages, 'to': to});
 
+  /// Tách tài liệu đang mở thành nhiều file `<tên>-partK.pdf` trong
+  /// thư mục TUYỆT ĐỐI [outDir]: mỗi file gồm [every] trang (null =
+  /// engine tự quyết). Không sửa tài liệu đang mở (không làm bẩn,
+  /// không qua ngăn xếp undo) — các file đích tự đứng vững.
+  Object? split({required String outDir, int? every}) => _write('doc_split', {
+    'doc': _docId,
+    'out_dir': outDir,
+    if (every != null) 'every': every,
+  });
+
   /// Hoàn tác bước ghi cuối cùng trong phiên này.
   Object? undo() => _write('edit_undo', {'doc': _docId});
 
@@ -205,6 +215,29 @@ class DocEngineWriteService {
     } on Object {
       session.dispose();
       rethrow;
+    }
+  }
+
+  /// Gộp các file tại [paths] (ĐƯỜNG DẪN TUYỆT ĐỐI, tối thiểu 2 file)
+  /// thành một PDF tại [outPath] tuyệt đối bằng `doc_combine` của
+  /// engine. Tool chạy ở cấp PHIÊN (không cần tài liệu đang mở) nên
+  /// method này mở phiên riêng rồi huỷ ngay sau khi chạy. Trả null
+  /// khi engine vắng mặt; lỗi engine ném nguyên [DocEngineException].
+  Future<Object?> combine(
+    List<String> paths, {
+    required String outPath,
+  }) async {
+    final session = await _opener();
+    if (session == null) return null;
+    try {
+      return jsonDecode(
+        session.executeWrite('doc_combine', {
+          'paths': paths,
+          'out': outPath,
+        }),
+      );
+    } finally {
+      session.dispose();
     }
   }
 }

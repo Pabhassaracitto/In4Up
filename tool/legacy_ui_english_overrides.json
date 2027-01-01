@@ -4756,5 +4756,17 @@
   "Đã chèn trang trống": "Blank page inserted",
   "Đã chuyển trang": "Page moved",
   "Đã chèn trang từ file": "Pages inserted from file",
-  "Chọn file PDF để chèn trang": "Choose a PDF file to insert pages from"
+  "Chọn file PDF để chèn trang": "Choose a PDF file to insert pages from",
+  "Gộp & tách": "Merge & split",
+  "Gộp với file PDF khác…": "Merge with other PDF files…",
+  "Tách tài liệu…": "Split document…",
+  "Tách tài liệu": "Split document",
+  "Số trang trong mỗi file": "Pages in each file",
+  "Mỗi trang một file, đặt cùng thư mục với file gốc.": "Files go in the same folder as the original file.",
+  "Các file được gộp theo thứ tự: file hiện tại trước, rồi các file đã chọn.": "Files are merged in order: the current file first, then the files you picked.",
+  "Đã gộp các file": "Files merged",
+  "Đã tách tài liệu": "Document split",
+  "Gộp": "Merge",
+  "Tách": "Split",
+  "Chọn các file PDF để gộp": "Choose PDF files to merge"
 }

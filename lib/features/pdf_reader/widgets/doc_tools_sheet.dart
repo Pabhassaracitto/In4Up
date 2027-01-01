@@ -15,8 +15,9 @@
 // thay đổi". Lát 5 thêm gộp/tách file; lát 6 đặt mật khẩu mở file
 // (áp dụng khi Lưu); lát 7 thêm watermark; lát 8 xuất ảnh trang hiện
 // tại bằng đường render trực tiếp của shim (PNG cùng thư mục, gồm cả
-// thay đổi chưa lưu). Còn lại đốt ghi chú (doc_flatten) — lát sau,
-// vẫn một đường riêng tường minh.
+// thay đổi chưa lưu). Lát 9 thêm đốt ghi chú vào trang (doc_flatten,
+// có xác nhận, hoàn tác được tới khi lưu). Còn lại nén tối ưu và
+// bỏ mật khẩu — lát sau, vẫn một đường riêng tường minh.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -672,6 +673,42 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Đốt ghi chú vào trang: phá huỷ về bản chất (hết sửa được) một
+  /// khi đã lưu nên qua hộp xác nhận như xoá trang; trong phiên vẫn
+  /// hoàn tác được tới khi Lưu.
+  Future<void> _confirmFlatten() async {
+    if (_writeBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Đốt ghi chú')),
+        content: Text(
+          dialogContext.uiText(
+            'Ghi chú sẽ bị đốt cứng vào nội dung trang và không sửa được nữa. Có thể hoàn tác trước khi lưu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Đốt ghi chú')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (handle) => handle.flatten(),
+      doneMessageKey: 'Đã đốt ghi chú (áp dụng khi lưu)',
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1138,6 +1175,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             icon: const Icon(Icons.image_outlined, size: 18),
             label: Text(context.uiText('Xuất ảnh trang này')),
             onPressed: _writeBusy ? null : _exportCurrentPage,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.local_fire_department_outlined, size: 18),
+            label: Text(context.uiText('Đốt ghi chú vào PDF…')),
+            onPressed: _writeBusy ? null : _confirmFlatten,
           ),
           const SizedBox(height: 8),
           Text(

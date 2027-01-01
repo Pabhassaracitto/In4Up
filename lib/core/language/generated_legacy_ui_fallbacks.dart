@@ -1304,6 +1304,11 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Đã thêm watermark': 'Watermark added',
   'Xuất ảnh trang này': 'Export this page as image',
   'Đã xuất ảnh trang hiện tại': 'Current page exported as image',
+  'Đốt ghi chú vào PDF…': 'Burn annotations into PDF…',
+  'Đốt ghi chú': 'Burn annotations',
+  'Ghi chú sẽ bị đốt cứng vào nội dung trang và không sửa được nữa. Có thể hoàn tác trước khi lưu.':
+      'Annotations will be baked into the page content and can no longer be edited. You can undo before saving.',
+  'Đã đốt ghi chú (áp dụng khi lưu)': 'Annotations burned in (applies on save)',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

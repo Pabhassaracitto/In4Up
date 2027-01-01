@@ -197,6 +197,16 @@ class DocEngineWriteHandle {
     return img.encodePng(image);
   }
 
+  /// Đốt ghi chú (mặc định) và/hoặc trường biểu mẫu (mặc định) vào
+  /// nội dung trang: từ đó xem/in được khắp nơi nhưng không sửa được
+  /// nữa. Là một edit của engine — hoàn tác được tới khi lưu.
+  Object? flatten({bool comments = true, bool fields = true}) =>
+      _write('doc_flatten', {
+        'doc': _docId,
+        'comments': comments,
+        'fields': fields,
+      });
+
   /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
   /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).
   DocEngineInfo refreshInfo() {

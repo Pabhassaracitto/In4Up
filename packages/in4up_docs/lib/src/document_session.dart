@@ -81,8 +81,8 @@ bool docToolMayRunReadOnly({
 /// tác trang cơ bản + undo/redo + lưu; lát 4 thêm chèn trang trống/
 /// chèn trang từ file/di chuyển trang; lát 5 thêm gộp/tách tài liệu —
 /// doc_combine chạy ở cấp phiên, không gắn với tài liệu đang mở;
-/// lát 6 thêm đặt mật khẩu mở file; lát 7 thêm watermark).
-/// Mỗi tên ở đây là một quyết
+/// lát 6 thêm đặt mật khẩu mở file; lát 7 thêm watermark; lát 9 đốt
+/// ghi chú vào trang). Mỗi tên ở đây là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
@@ -97,6 +97,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_split',
   'doc_protect',
   'doc_watermark',
+  'doc_flatten',
   'edit_undo',
   'edit_redo',
   'doc_save',

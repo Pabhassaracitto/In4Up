@@ -20,6 +20,7 @@
 //   B16 xuất ảnh trang: đường render trực tiếp của shim → PNG đúng khổ.
 //   B17 đốt ghi chú (doc_flatten) trên fixture có annotation thật.
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
+//   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -770,6 +771,67 @@ void main() {
           File(outPath).lengthSync(),
           lessThan(File(copyPath).lengthSync()),
           reason: 'B18 file đích thật nhỏ hơn file gốc phình',
+        );
+      });
+
+      test('B19 bỏ mật khẩu: mở quyền → gỡ → lưu ⇒ đích không mã hoá', () async {
+        final copyPath = copyOf('unprotect_src');
+        final protectedPath =
+            '${Directory.systemTemp.path}/in4up_burnin_protected.pdf';
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_unprotect_out.pdf';
+
+        // Đặt bảo vệ bằng chính đường của B14 (mật khẩu mở + mật khẩu quyền).
+        var handle = (await writeService.openHandle(copyPath))!;
+        handle.protect(
+          openPassword: 'in4up-open',
+          permissionsPassword: 'in4up-perm',
+        );
+        handle.save(path: protectedPath);
+        handle.close();
+
+        // Mở bằng mật khẩu quyền rồi gỡ bảo vệ, lưu áp dụng.
+        handle = (await writeService.openHandle(
+          protectedPath,
+          password: 'in4up-perm',
+        ))!;
+        handle.unprotect();
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B19 gỡ mật khẩu làm bẩn phiên',
+        );
+        handle.undo();
+        expect(
+          handle.refreshInfo().dirty,
+          isFalse,
+          reason: 'B19 undo khôi phục bảo vệ',
+        );
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        // File đích mở không cần mật khẩu…
+        expect(
+          (await pagesOf(outPath)).length,
+          2,
+          reason: 'B19 file đích đã gỡ mã hoá',
+        );
+        // …file đã bảo vệ vẫn chặn khi thiếu mật khẩu.
+        await expectLater(
+          runner.runReadOnlyTool(
+            path: protectedPath,
+            tool: 'doc_info',
+            argsFor: (doc) => {'doc': doc},
+          ),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.needsPassword,
+            ),
+          ),
+          reason: 'B19 file bảo vệ gốc vẫn mã hoá',
         );
       });
     },

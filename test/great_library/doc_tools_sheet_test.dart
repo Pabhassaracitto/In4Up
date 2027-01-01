@@ -150,6 +150,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_unprotect':
+        _pushUndo();
+        dirty = true;
       case 'doc_reduce':
         return '{"written":true,"bytes_before":100,"bytes_after":50}';
       case 'doc_flatten':
@@ -592,5 +595,38 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Tạo bản nén'));
     await tester.pumpAndSettle();
     expect(find.text('Đã tạo bản nén'), findsOneWidget);
+  });
+
+  testWidgets('bỏ mật khẩu: hộp xác nhận → báo đã gỡ (áp dụng khi lưu)', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Bỏ mật khẩu…'), 100);
+    await tester.ensureVisible(find.text('Bỏ mật khẩu…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Bỏ mật khẩu…'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Mật khẩu bảo vệ sẽ được gỡ khi bấm Lưu. File lưu sau đó mở không cần mật khẩu.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Bỏ mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã gỡ mật khẩu (áp dụng khi lưu)'), findsOneWidget);
   });
 }

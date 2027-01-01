@@ -50,7 +50,8 @@ void main() {
   });
 
   test('context survives existing vocab JSON, sync-shaped merge and copyWith', () {
-    final capture = bridge.capture(session: session, entry: entry, selectedText: 'world');
+    final capture = bridge.capture(
+        session: session, entry: entry, selectedText: 'world', now: DateTime(2026));
     final context = VocabContext.fromJson(jsonDecode(jsonEncode(capture.context.toJson())));
     final merged = context.mergeWith(context.copyWith(encounteredAt: DateTime(2027)));
     expect(CabinVocabBridge.source(merged)!.toJson(), CabinVocabBridge.source(context)!.toJson());

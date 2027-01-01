@@ -367,6 +367,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();
+
+    // Hàng trang ở đỉnh danh sách ⇒ cuộn lên trên mới thấy trang mới.
+    await tester.drag(find.byType(ListView), const Offset(0, 800));
+    await tester.pumpAndSettle();
     expect(find.text('#3'), findsOneWidget, reason: 'đã chèn trang trống');
   });
 

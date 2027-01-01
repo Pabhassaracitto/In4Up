@@ -198,3 +198,27 @@ chạy. Trạng thái nền lúc đo:
   → 11 (danh sách ở §2.1)
 * fixture: 2392 bytes / 7 phần tử zip / Numbers 4×3 / Notes 2×2 /
   B4=100, C4=1, C2=0.4, C3=0.6, marker tại A4
+
+## 8. Quyết định của owner (2027-01-01) — chốt đường đi
+
+Chủ sở hữu đọc số đo và chốt hai việc:
+
+1. **Đi R3** — adapter `.xlsx` thuần Dart (`package:archive`, app đã có dep
+   `^4.0.9`), không sửa shim, không thêm tool. Hệ quả đã chấp nhận:
+   * ô công thức hiển thị **giá trị cache trong file**, không tính lại;
+   * lát này chỉ nhận `.xlsx`; `.xls/.xlsb/.ods/.csv` vẫn chờ đường engine
+     (R1) — reader Dart không đoán định dạng cũ;
+   * lưới Excel **không cần Document Engine** ⇒ câu chuyện "cần pack ~41 MB"
+     của S5 chỉ còn đúng cho `.docx`/`.pptx`. Ghi ở §5.
+2. **Deferred locator** — KHÔNG thêm khóa địa chỉ ô vào `EvidenceLocator` ở
+   lát này. Màn lưới chỉ hiển thị địa chỉ (`Numbers!B4`) và bắn
+   `onCellSelected(sheetName, address)` cho tầng trên; việc ghi locator
+   `kind=sheets` + ô chờ (a) S1 merge vào base và (b) hub duyệt khóa địa chỉ ô
+   cho schema MVA. Ghi nợ trong báo cáo lát.
+
+Lát được thi công theo R3 trên cùng branch (`arena/c298eada-in4up`):
+`lib/features/sheets/services/xlsx_document.dart` (reader),
+`lib/features/sheets/services/xlsx_grid_opener.dart` (cổng đĩa, chặn path
+tương đối), `lib/features/sheets/sheets_grid_screen.dart` (lưới chỉ-đọc),
+test `test/sheets/**` + burn-in B23. R1 (thêm `in4up_doc_sheet_*`) được ghi
+nợ thành một lát shim riêng, có chủ trương, không làm tiện tay.

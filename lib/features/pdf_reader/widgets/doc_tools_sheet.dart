@@ -15,6 +15,7 @@
 // ghi khác (gộp/tách/mật khẩu/watermark/đốt ghi chú) là lát cắt sau,
 // mỗi thao tác một đường riêng tường minh.
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up_docs/in4up_docs.dart';
 import 'package:path/path.dart' as p;
@@ -175,6 +176,7 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
   Future<void> _runWriteOp(
     Object? Function(DocEngineWriteHandle handle) op, {
     required String doneMessageKey,
+    VoidCallback? afterRefresh,
   }) async {
     if (_writeBusy) return;
     final handle = await _ensureWriteHandle();
@@ -183,6 +185,9 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     try {
       op(handle);
       _refreshFromHandle(handle);
+      // Ví dụ: sau khi chuyển trang, "trang hiện tại" đi theo trang đã
+      // chuyển để người dùng tiếp tục thao tác trên cùng một trang.
+      if (afterRefresh != null && mounted) setState(afterRefresh);
     } catch (e) {
       if (!mounted) return;
       _handleOpError(e);
@@ -251,6 +256,48 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     await _runWriteOp(
       (handle) => handle.deletePages([page]),
       doneMessageKey: 'Đã xoá trang',
+    );
+  }
+
+  /// Chèn/di chuyển trang là thao tác không phá huỷ (undo được) nên
+  /// không cần hộp xác nhận — chỉ xoá trang và lưu mới cần (lát 3).
+  /// Sau khi chuyển, highlight đi theo trang đã chuyển.
+  Future<void> _moveCurrentPage(int delta) async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    await _runWriteOp(
+      (handle) => handle.movePages([page], page + delta),
+      doneMessageKey: 'Đã chuyển trang',
+      afterRefresh: () => _currentPage = page + delta,
+    );
+  }
+
+  Future<void> _insertBlankAfterCurrent() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    await _runWriteOp(
+      (handle) => handle.insertBlankPage(page + 1),
+      doneMessageKey: 'Đã chèn trang trống',
+    );
+  }
+
+  Future<void> _insertFromFileAfterCurrent() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+      allowMultiple: false,
+      dialogTitle: context.uiText('Chọn file PDF để chèn trang'),
+    );
+    final picked = result != null && result.files.isNotEmpty
+        ? result.files.first.path
+        : null;
+    if (picked == null || picked.isEmpty || !mounted) return;
+    await _runWriteOp(
+      (handle) =>
+          handle.insertPagesFromFile(p.absolute(picked), at: page + 1),
+      doneMessageKey: 'Đã chèn trang từ file',
     );
   }
 
@@ -669,6 +716,42 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
                       _writeBusy || info.pageCount <= 1
                       ? null
                       : _confirmDeleteCurrentPage,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add_box_outlined, size: 18),
+            label: Text(context.uiText('Chèn trang trống sau trang này')),
+            onPressed: _writeBusy ? null : _insertBlankAfterCurrent,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.file_open_outlined, size: 18),
+            label: Text(context.uiText('Chèn trang từ file…')),
+            onPressed: _writeBusy ? null : _insertFromFileAfterCurrent,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.arrow_upward, size: 18),
+                  label: Text(context.uiText('Chuyển lên')),
+                  onPressed: _writeBusy || _currentPage! <= 1
+                      ? null
+                      : () => _moveCurrentPage(-1),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.arrow_downward, size: 18),
+                  label: Text(context.uiText('Chuyển xuống')),
+                  onPressed: _writeBusy || _currentPage! >= info.pageCount
+                      ? null
+                      : () => _moveCurrentPage(1),
                 ),
               ),
             ],

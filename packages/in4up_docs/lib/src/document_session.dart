@@ -77,8 +77,9 @@ bool docToolMayRunReadOnly({
 }) =>
     kDocEngineReadOnlyTools.contains(name) && runtimeReadOnly.contains(name);
 
-/// Các công cụ GHI đã duyệt ở phía Dart (PLAN-065 Phase 1 lát cắt đầu:
-/// thao tác trang cơ bản + undo/redo + lưu). Mỗi tên ở đây là một quyết
+/// Các công cụ GHI đã duyệt ở phía Dart (PLAN-065 Phase 1: lát 3 thao
+/// tác trang cơ bản + undo/redo + lưu; lát 4 thêm chèn trang trống/
+/// chèn trang từ file/di chuyển trang). Mỗi tên ở đây là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
@@ -86,6 +87,9 @@ bool docToolMayRunReadOnly({
 const Set<String> kDocEngineWriteTools = <String>{
   'page_rotate',
   'page_delete',
+  'page_insert_blank',
+  'page_insert_file',
+  'page_move',
   'edit_undo',
   'edit_redo',
   'doc_save',

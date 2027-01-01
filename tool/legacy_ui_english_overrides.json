@@ -4748,5 +4748,13 @@
   "Không nạp được thư viện Document Engine": "Could not load the Document Engine library",
   "Công cụ này không nằm trong danh sách được phép": "This tool is not on the allowlist",
   "Phiên Document Engine đã đóng": "The Document Engine session is closed",
-  "Lỗi không xác định khi xử lý tài liệu": "Unknown error while processing the document"
+  "Lỗi không xác định khi xử lý tài liệu": "Unknown error while processing the document",
+  "Chèn trang trống sau trang này": "Insert a blank page after this page",
+  "Chèn trang từ file…": "Insert pages from file…",
+  "Chuyển lên": "Move up",
+  "Chuyển xuống": "Move down",
+  "Đã chèn trang trống": "Blank page inserted",
+  "Đã chuyển trang": "Page moved",
+  "Đã chèn trang từ file": "Pages inserted from file",
+  "Chọn file PDF để chèn trang": "Choose a PDF file to insert pages from"
 }

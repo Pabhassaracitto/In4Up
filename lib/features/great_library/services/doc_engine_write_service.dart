@@ -107,6 +107,24 @@ class DocEngineWriteHandle {
   Object? deletePages(List<int> pages) =>
       _write('page_delete', {'doc': _docId, 'pages': pages});
 
+  /// Chèn một trang trống để nó trở thành trang số [at] (1-based;
+  /// at = số trang + 1 nghĩa là thêm vào cuối). Kích thước theo trang
+  /// kề bên. Hoàn tác được tới khi lưu.
+  Object? insertBlankPage(int at) =>
+      _write('page_insert_blank', {'doc': _docId, 'at': at});
+
+  /// Chèn các trang của file PDF khác tại [path] (ĐƯỜNG DẪN TUYỆT ĐỐI —
+  /// engine từ chối path tương đối) để trang đầu của chúng trở thành
+  /// trang số [at] (1-based). Hoàn tác được tới khi lưu.
+  Object? insertPagesFromFile(String path, {required int at}) =>
+      _write('page_insert_file', {'doc': _docId, 'path': path, 'at': at});
+
+  /// Di chuyển các trang [pages] (1-based) sao cho trang đầu của chúng
+  /// đậu ở vị trí [to] (1-based, đếm theo vị trí trước khi di chuyển).
+  /// Hoàn tác được tới khi lưu.
+  Object? movePages(List<int> pages, int to) =>
+      _write('page_move', {'doc': _docId, 'pages': pages, 'to': to});
+
   /// Hoàn tác bước ghi cuối cùng trong phiên này.
   Object? undo() => _write('edit_undo', {'doc': _docId});
 

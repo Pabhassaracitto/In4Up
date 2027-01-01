@@ -169,3 +169,13 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
   2. Ghim SHA-256 cần CI có quyền tới Maven. Bước này là việc thêm vào workflow, thuộc file cổng (`.github/workflows/*`) nên cần HUB/owner thực hiện.
   3. Màn hình consent, tiến độ, hủy và import trên điện thoại: chưa làm.
 - Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.
+
+## 19. Điều chỉnh sau kết quả ORT trên base `251e` — 2026-01-01
+
+- Đã kiểm lại trên nhánh nền: CI `53179225533` **success** trên `24809ca3` (head `251e`), workflow `VieNeu Nano — kiểm model ghim` và job kiểm AAR ORT 1.20.0. Đây là CI trên `251e`, không phải trên nhánh này.
+- Tệp `docs/Bangiao/THU-46-ORT-REFERENCE-001.md` chỉ có trên `251e` (`24809ca3`), chưa có trên nhánh này. Số liệu trong đó (AAR 27.867.924 byte; `libonnxruntime.so` arm64 17.571.160 byte; `libonnxruntime4j_jni.so` 915.968 byte) do CI báo cáo; tôi chưa đối chiếu byte.
+- **APK beta 1.41.1-beta.1 đã có `lib/arm64-v8a/libonnxruntime.so` (22.249.552 byte)**, theo báo cáo đó. Byte khác AAR 1.20.0.
+- `packages/in4up_stt/pubspec.yaml` khai báo `sherpa_onnx: ^1.13.6`. Nguồn ORT trong APK **chưa xác định**; giả thuyết hợp lý là plugin sherpa đóng gói ORT riêng. Chưa kiểm chứng.
+- Hệ quả: **mục 17–18 về "tải ORT riêng" cần xem lại.** Trước khi tải thêm runtime, phải xác định: (a) ORT trong APK từ đâu và phiên bản nào; (b) lõi Nano dùng API Java `ai.onnxruntime` (1.20.0) có tương thích với `libonnxruntime.so` của sherpa không (API C và JNI khác nhau); (c) có xung đột khi nạp hai bản ORT không.
+- Đề xuất tạm thời: **không tải hay ghim `.so` mới** cho đến khi (a)–(c) được kiểm trên CI. Nếu phải thêm runtime, vẫn cần owner xác nhận lại đường phát hành.
+- Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.

@@ -53,10 +53,13 @@ void main() {
     final capture = bridge.capture(
         session: session, entry: entry, selectedText: 'world', now: DateTime(2026));
     final context = VocabContext.fromJson(jsonDecode(jsonEncode(capture.context.toJson())));
-    final merged = context.mergeWith(context.copyWith(encounteredAt: DateTime(2027)));
+    // Mốc 2099: mergeWith giữ encounteredAt MỚI HƠN — mốc phải xa đủ để
+    // độc lập với đồng hồ runner (test cũ dùng DateTime(2027) và đỏ khi
+    // UTC bước sang 2027-01-01 vì 'bây giờ' mới hơn mốc).
+    final merged = context.mergeWith(context.copyWith(encounteredAt: DateTime(2099)));
     expect(CabinVocabBridge.source(merged)!.toJson(), CabinVocabBridge.source(context)!.toJson());
     expect(merged.textStartOffset, 6);
-    expect(merged.encounteredAt, DateTime(2027));
+    expect(merged.encounteredAt, DateTime(2099));
   });
 
   test('invalid or unrelated references are never resolved as file paths', () {

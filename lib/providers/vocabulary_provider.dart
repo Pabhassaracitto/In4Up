@@ -24,7 +24,18 @@ import '../services/vocabulary/vocabulary_form_index.dart';
 import '../services/vocabulary/vocabulary_reconciliation.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
+import '../services/vocabulary/vocab_topic_manager.dart';
 import 'vocabulary_bridge.dart';
+
+/// Kết quả đọc journal chủ đề: các bản ghi đọc được + số bản ghi HỎNG.
+/// Bản hỏng ⇒ trạng thái journal CHƯA XÁC ĐỊNH ĐƯỢC (không biết có lượt
+/// ghi dở đang treo hay không) ⇒ mọi thao tác chủ đề mới bị từ chối cho
+/// tới khi bản hỏng được dọn (fail-closed thật, không tự sửa — HUB).
+class _TopicOpsSnapshot {
+  const _TopicOpsSnapshot(this.ops, this.unreadable);
+  final List<TopicOperationJournal> ops;
+  final int unreadable;
+}
 
 class VocabularyProvider extends ChangeNotifier {
   static const String _boxName = 'vocabulary_v2';
@@ -36,6 +47,10 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _conceptBoxName = 'concept_nodes_v1';
   static const String _customLanguagesKey = 'custom_languages';
   static const String _customTopicsKey = 'custom_topics';
+
+  /// VOCAB-TOPIC-MANAGE-001 (THƯ-54) — journal bền vững cho xoá/gộp chủ đề.
+  /// Only additive: client cũ bỏ qua box này, không đổi schema từ vựng.
+  static const String _topicOpsBoxName = 'vocab_topic_ops_v1';
 
   final List<WordEntry> _words = [];
 
@@ -97,6 +112,85 @@ class VocabularyProvider extends ChangeNotifier {
       await Hive.openBox<String>(_formLinkOpsBoxName);
     }
   }
+
+  static Future<void> _ensureTopicOpsBoxOpen() async {
+    if (!Hive.isBoxOpen(_topicOpsBoxName)) {
+      await Hive.openBox<String>(_topicOpsBoxName);
+    }
+  }
+
+  Box<String> get _topicOpsBox => Hive.box<String>(_topicOpsBoxName);
+
+  /// Các trạng thái journal nghĩa là CÒN lượt ghi chưa phục hồi. Khi có bất
+  /// kỳ lượt nào ở các trạng thái này (hoặc journal có bản hỏng), PHIÊN
+  /// hiện tại bị khóa mọi thao tác chủ đề cho tới khi recovery hoàn tất
+  /// (loadData / mở lại app) — không cho phép lượt mới đè lên dữ liệu nửa
+  /// before/nửa after (phản hồi HUB 2026-12-31).
+  static const Set<String> _unrecoveredTopicStatuses = {
+    TopicOperationJournal.statusPending,
+    TopicOperationJournal.statusFailed,
+    TopicOperationJournal.statusUndoing,
+  };
+
+  /// Tuần tự hoá mọi thao tác xoá/gộp/hoàn tác chủ đề trong cùng một phiên,
+  /// chặn hai lượt cùng đọc một before-snapshot rồi ghi đè nhau.
+  Future<void> _topicOpTail = Future.value();
+
+  Future<T> _runTopicOperation<T>(Future<T> Function() body) async {
+    final previous = _topicOpTail;
+    final gate = Completer<void>();
+    _topicOpTail = gate.future;
+    try {
+      await previous.catchError((_) {});
+      return await body();
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
+
+  /// Kết quả đọc journal: các bản ghi đọc được + số bản ghi HỎNG.
+  /// Bản hỏng ⇒ trạng thái journal CHƯA XÁC ĐỊNH ĐƯỢC (không biết có lượt
+  /// ghi dở hay không) ⇒ mọi thao tác chủ đề mới bị từ chối cho tới khi
+  /// bản hỏng được dọn (fail-closed thật, không tự sửa — phản hồi HUB).
+  _TopicOpsSnapshot _loadTopicOperations() {
+    if (!Hive.isBoxOpen(_topicOpsBoxName)) {
+      return const _TopicOpsSnapshot(<TopicOperationJournal>[], 0);
+    }
+    final out = <TopicOperationJournal>[];
+    var unreadable = 0;
+    for (final raw in _topicOpsBox.values) {
+      try {
+        out.add(
+            TopicOperationJournal.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+      } catch (e) {
+        unreadable++;
+        debugPrint('⚠️ VocabularyProvider: corrupt topic op skipped: $e');
+      }
+    }
+    return _TopicOpsSnapshot(out, unreadable);
+  }
+
+  /// Số bản ghi journal chủ đề không đọc được. >0 ⇒ thao tác chủ đề bị
+  /// từ chối (xem [_loadTopicOperations]).
+  int get unreadableTopicOps => _loadTopicOperations().unreadable;
+
+  /// Đúng khi còn lượt chủ đề CHƯA phục hồi (`pending`/`failed`/`undoing`)
+  /// hoặc journal có bản hỏng. Khi đúng, MỌI thao tác chủ đề — kể cả
+  /// thêm/xoá tên chủ đề custom — bị từ chối cho tới khi recovery hoàn tất
+  /// (loadData / khởi động lại); UI phải báo rõ.
+  bool get topicOpsLocked {
+    final snapshot = _loadTopicOperations();
+    if (snapshot.unreadable > 0) return true;
+    return snapshot.ops
+        .any((o) => _unrecoveredTopicStatuses.contains(o.status));
+  }
+
+  /// Failpoint kiểm thử (HUB 2027-01-01): nếu >0, lượt ghi journal chủ đề
+  /// ném [TopicWriteException] SAU khi ghi thành công đúng N entry rồi tự
+  /// đặt lại về 0 — mô phỏng lỗi ghi thật (đĩa đầy/box đóng) giữa lô,
+  /// chứng minh rollback/undoing/recovery trên đường lỗi thật.
+  @visibleForTesting
+  int debugTopicWriteFailAfterN = 0;
 
   /// The latest operation which still has safely undoable deltas. Loaded from
   /// the journal during [loadData], so a process restart does not lose undo.
@@ -771,6 +865,7 @@ class VocabularyProvider extends ChangeNotifier {
       await Hive.openBox<String>('vocabulary_output_v1');
     }
     await _ensureFormLinkOpsBoxOpen();
+    await _ensureTopicOpsBoxOpen();
   }
 
   Box<String> get _box => Hive.box<String>(_boxName);
@@ -956,6 +1051,9 @@ class VocabularyProvider extends ChangeNotifier {
           return null;
         }
       }).whereType<ConceptNode>());
+      // VOCAB-TOPIC-MANAGE-001: lượt xoá/gộp bị kill giữa lô được rollback
+      // fail-closed khi mở lại app, không âm thầm hoàn tất nửa vời.
+      await _recoverTopicOperations();
       debugPrint('VocabularyProvider: loaded ${_words.length} words');
     } catch (e) {
       debugPrint('VocabularyProvider._reloadFromHive error: $e');
@@ -1160,21 +1258,352 @@ class VocabularyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addCustomTopic(String topic, {bool select = true}) async {
-    final normalized = topic.trim();
-    if (normalized.isEmpty) return;
-    _customTopics.add(normalized);
-    if (select) _filterTopic = normalized;
-    await _saveMetaSet(_customTopicsKey, _customTopics);
-    notifyListeners();
+  /// Phản hồi HUB 2026-12-31: thêm/xoá tên chủ đề custom NỐI CHUNG hàng
+  /// đợi với xoá/gộp/hoàn tác (`_runTopicOperation`) — tên trùng tập delta
+  /// không còn bị xen giữa lượt và bị gỡ/khôi phục lại trái ý người dùng.
+  /// Phiên còn lượt chưa phục hồi (`topicOpsLocked`) ⇒ fail-closed không đụng.
+  Future<void> addCustomTopic(String topic, {bool select = true}) =>
+      _runTopicOperation(() async {
+        if (topicOpsLocked) return;
+        final normalized = topic.trim();
+        if (normalized.isEmpty) return;
+        _customTopics.add(normalized);
+        if (select) _filterTopic = normalized;
+        await _saveMetaSet(_customTopicsKey, _customTopics);
+        notifyListeners();
+      });
+
+  Future<void> removeCustomTopic(String topic) =>
+      _runTopicOperation(() async {
+        if (topicOpsLocked) return;
+        _customTopics.remove(topic);
+        if (_filterTopic == topic) _filterTopic = null;
+        await _saveMetaSet(_customTopicsKey, _customTopics);
+        notifyListeners();
+      });
+
+  // ═══════════════════════════════════════════════════════
+  // VOCAB-TOPIC-MANAGE-001 (THƯ-54) — XOÁ / GỘP CHỦ ĐỀ AN TOÀN
+  //
+  // Mọi lượt ghi đi qua journal `vocab_topic_ops_v1`:
+  //   pending → (ghi từng entry + metadata) → applied
+  // Lỗi giữa lô ⇒ rollback về before; kill/restart ⇒ rollback pending;
+  // lượt applied có undo bền vững qua [undoTopicOperation].
+  // ═══════════════════════════════════════════════════════
+
+  TopicChangePlan previewTopicChange({
+    required TopicOperationKind kind,
+    required String source,
+    String? target,
+  }) =>
+      planTopicChange(
+        words: _words,
+        customTopics: _customTopics,
+        kind: kind,
+        source: source,
+        target: target,
+        filterTopic: _filterTopic,
+        reviewTopicScope: _reviewTopicScope,
+      );
+
+  TopicOperationJournal? get latestUndoableTopicOperation {
+    final applied = _loadTopicOperations()
+        .ops
+        .where((op) => op.status == TopicOperationJournal.statusApplied)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return applied.isEmpty ? null : applied.last;
   }
 
-  Future<void> removeCustomTopic(String topic) async {
-    _customTopics.remove(topic);
-    if (_filterTopic == topic) _filterTopic = null;
-    await _saveMetaSet(_customTopicsKey, _customTopics);
-    notifyListeners();
+  Future<TopicMutationResult> deleteTopic(String source) =>
+      _executeTopicChange(kind: TopicOperationKind.delete, source: source);
+
+  Future<TopicMutationResult> mergeTopic(String source, String target) =>
+      _executeTopicChange(
+          kind: TopicOperationKind.merge, source: source, target: target);
+
+  Future<TopicMutationResult> _executeTopicChange({
+    required TopicOperationKind kind,
+    required String source,
+    String? target,
+  }) =>
+      _runTopicOperation(() async {
+        await ensureBoxOpen();
+        // Còn lượt chưa phục hồi hoặc journal hỏng ⇒ khóa phiên: không cho
+        // lượt mới đè lên dữ liệu nửa before/nửa after (phản hồi HUB).
+        if (topicOpsLocked) {
+          return const TopicMutationResult.stale();
+        }
+        TopicChangePlan plan;
+        try {
+          plan = previewTopicChange(kind: kind, source: source, target: target);
+        } on TopicPlanException catch (e) {
+          return TopicMutationResult.invalid(e.failure);
+        }
+        // Fail-closed khi thao tác trùng/đồng thời hoặc sync đổi dữ liệu
+        // giữa lúc xem trước và lúc bấm xác nhận. Không đọc được storage
+        // (box đóng/hỏng) cũng tính là stale — không ghi khi không chắc.
+        final bool matches;
+        try {
+          matches = _matchesCurrentTopicState(plan);
+        } catch (e) {
+          debugPrint('VocabularyProvider: topic state check failed: $e');
+          return const TopicMutationResult.stale();
+        }
+        if (!matches) {
+          return const TopicMutationResult.stale();
+        }
+        final op = TopicOperationJournal(
+          id: const Uuid().v4(),
+          plan: plan,
+          status: TopicOperationJournal.statusPending,
+          createdAt: DateTime.now(),
+        );
+        await _topicOpsBox.put(op.id, jsonEncode(op.toJson()));
+        try {
+          await _writeTopicJournal(op, forward: true);
+          _applySessionTopicState(op.plan.impact, forward: true);
+          final applied = op.copyWith(
+            status: TopicOperationJournal.statusApplied,
+            appliedAt: DateTime.now(),
+          );
+          await _topicOpsBox.put(applied.id, jsonEncode(applied.toJson()));
+          notifyListeners();
+          return TopicMutationResult.success(applied);
+        } catch (e) {
+          debugPrint('VocabularyProvider._executeTopicChange rollback: $e');
+          var rollbackOk = true;
+          try {
+            await _writeTopicJournal(op, forward: false);
+            _applySessionTopicState(op.plan.impact, forward: false);
+          } catch (rollbackError) {
+            rollbackOk = false;
+            debugPrint(
+                'VocabularyProvider._executeTopicChange ROLLBACK FAILED: $rollbackError');
+          }
+          await _topicOpsBox.put(
+            op.id,
+            jsonEncode(op.copyWith(
+              status: rollbackOk
+                  ? TopicOperationJournal.statusRolledBack
+                  : TopicOperationJournal.statusFailed,
+            ).toJson()),
+          );
+          notifyListeners();
+          return TopicMutationResult.writeFailed(rolledBack: rollbackOk);
+        }
+      });
+
+  Future<TopicMutationResult> undoTopicOperation(String opId) =>
+      _runTopicOperation(() async {
+        await ensureBoxOpen();
+        // Khóa phiên khi còn lượt chưa phục hồi (của thao tác KHÁC) hoặc
+        // journal hỏng — không hoàn tác đè lên dữ liệu nửa vời.
+        if (topicOpsLocked) {
+          return const TopicMutationResult.stale();
+        }
+        final snapshot = _loadTopicOperations();
+        final op = snapshot.ops
+            .where((o) =>
+                o.id == opId &&
+                o.status == TopicOperationJournal.statusApplied)
+            .firstOrNull;
+        if (op == null) return const TopicMutationResult.stale();
+        // PRE-CHECK (phản hồi HUB 2027-01-01): mọi từ phải còn nguyên ở
+        // `after` TRƯỚC khi ghi ý định hoàn tác. Có từ lệch (sync/người
+        // dùng sửa khác before/after sau lô) ⇒ trả `stale` NGAY — không
+        // ghi ý định, không sửa từ nào, không khóa phiên: nếu cứ ghi ngược
+        // thì các từ đứng trước từ lệch đã bị hoàn tác partial rồi mới
+        // gặp divergent ⇒ recovery lặp vô hạn, khóa vĩnh viễn.
+        for (final change in op.plan.changes) {
+          final w = _words.where((e) => e.id == change.wordId).firstOrNull;
+          if (w == null || !sameTopicList(w.topics, change.after)) {
+            return const TopicMutationResult.stale();
+          }
+        }
+        try {
+          // GHI Ý ĐỊNH hoàn tác BỀN VỮNG trước khi đụng dữ liệu (phản hồi
+          // HUB): kill giữa undo để lại `undoing` — mở lại app sẽ TIẾP TỤC
+          // hoàn tác idempotent thay vì bỏ lô nửa before/nửa after.
+          await _topicOpsBox.put(
+            op.id,
+            jsonEncode(op
+                .copyWith(status: TopicOperationJournal.statusUndoing)
+                .toJson()),
+          );
+        } catch (e) {
+          // Không ghi được ý định ⇒ CHƯA đụng dữ liệu nào, thao tác vẫn
+          // `applied` nguyên vẹn, undo có thể thử lại.
+          debugPrint(
+              'VocabularyProvider.undoTopicOperation: không ghi được ý định: $e');
+          return const TopicMutationResult.writeFailed(rolledBack: true);
+        }
+        try {
+          await _writeTopicJournal(op, forward: false);
+          _applySessionTopicState(op.plan.impact, forward: false);
+          final undone = op.copyWith(
+              status: TopicOperationJournal.statusRolledBack);
+          await _topicOpsBox.put(undone.id, jsonEncode(undone.toJson()));
+          notifyListeners();
+          return TopicMutationResult.success(undone);
+        } catch (e) {
+          // GIỮ `undoing` (đã bền): recovery sẽ tiếp tục hoàn tác khi mở
+          // lại app/đọc lại Hive thay vì bỏ lô nửa vời.
+          debugPrint(
+              'VocabularyProvider.undoTopicOperation failed — giữ undoing để phục hồi: $e');
+          notifyListeners();
+          return const TopicMutationResult.writeFailed(rolledBack: false);
+        }
+      });
+
+  bool _matchesCurrentTopicState(TopicChangePlan plan) {
+    final byId = {for (final w in _words) w.id: w};
+    for (final change in plan.changes) {
+      final w = byId[change.wordId];
+      if (w == null || !sameTopicList(w.topics, change.before)) return false;
+      final raw = _box.get(change.wordId);
+      if (raw != null) {
+        try {
+          final stored =
+              WordEntry.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+          if (!sameTopicList(stored.topics, change.before)) return false;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+    return _customTopics.length == plan.impact.customTopicsBefore.length &&
+        _customTopics.containsAll(plan.impact.customTopicsBefore);
   }
+
+  /// Ghi/journal theo một hướng; mỗi entry chỉ đổi `topics` + `updatedAt`.
+  /// [TopicWriteException] khi ghi Hive lỗi hoặc entry đã phân nhánh ngoài
+  /// before/after ⇒ caller rollback.
+  Future<void> _writeTopicJournal(
+    TopicOperationJournal op, {
+    required bool forward,
+  }) async {
+    final changes = forward
+        ? op.plan.changes
+        : List<TopicWordChange>.of(op.plan.changes).reversed.toList();
+    var written = 0;
+    for (final change in changes) {
+      final expected = forward ? change.before : change.after;
+      final next = forward ? change.after : change.before;
+      final w = _words.where((e) => e.id == change.wordId).firstOrNull;
+      if (w == null) {
+        throw TopicWriteException('entry ${change.wordId} missing');
+      }
+      if (!sameTopicList(w.topics, expected) &&
+          !sameTopicList(w.topics, next)) {
+        throw TopicWriteException('entry ${change.wordId} diverged');
+      }
+      if (sameTopicList(w.topics, next)) continue;
+      w.topics = List.of(next);
+      w.updatedAt = DateTime.now();
+      final saved = await _saveWord(w);
+      if (!saved) {
+        w.topics = List.of(expected);
+        throw TopicWriteException('hive write failed: ${change.wordId}');
+      }
+      written++;
+      // Failpoint kiểm thử (HUB yêu cầu test lỗi ghi THỰC giữa lô, không
+      // giả lập bằng phân nhánh dữ liệu): ném lỗi SAU khi ghi thành công
+      // đúng N entry — mô phỏng đĩa đầy/box đóng lúc nửa chừng.
+      if (debugTopicWriteFailAfterN > 0 &&
+          written >= debugTopicWriteFailAfterN) {
+        debugTopicWriteFailAfterN = 0;
+        throw TopicWriteException(
+            'failpoint: simulated hive failure after $written writes');
+      }
+    }
+    // Metadata: áp dụng ĐÚNG delta của lượt này (phản hồi HUB 2026-12-31 —
+    // TRƯỚC ĐÂY clear() toàn bộ rồi gán lại ⇒ chủ đề người dùng tạo SAU
+    // thao tác bị xoá mất khi rollback/undo). Thêm/bỏ đúng cặp
+    // {trước→sau} của chính lượt; chủ đề không liên quan được bảo toàn.
+    // Chiều xuôi kiểm chặt (fail-closed); chiều ngược khoan dung để phục
+    // hồi idempotent dù metadata đã sang after hay còn ở before.
+    final metaBefore = op.plan.impact.customTopicsBefore;
+    final metaAfter = op.plan.impact.customTopicsAfter;
+    final metaAdded = forward
+        ? metaAfter.difference(metaBefore)
+        : metaBefore.difference(metaAfter);
+    final metaRemoved = forward
+        ? metaBefore.difference(metaAfter)
+        : metaAfter.difference(metaBefore);
+    if (forward) {
+      for (final t in metaRemoved) {
+        if (!_customTopics.contains(t)) {
+          throw TopicWriteException('metadata "$t" missing before removal');
+        }
+      }
+    }
+    _customTopics.addAll(metaAdded);
+    _customTopics.removeAll(metaRemoved);
+    await _saveMetaSet(_customTopicsKey, _customTopics);
+  }
+
+  void _applySessionTopicState(
+    TopicChangeImpact impact, {
+    required bool forward,
+  }) {
+    if (forward) {
+      if (_filterTopic == impact.filterTopicBefore) {
+        _filterTopic = impact.filterTopicAfter;
+      }
+      if (_topicScopeEquals(_reviewTopicScope, impact.scopeBefore)) {
+        _reviewTopicScope = impact.scopeAfter;
+      }
+    } else {
+      if (_filterTopic == impact.filterTopicAfter) {
+        _filterTopic = impact.filterTopicBefore;
+      }
+      if (_topicScopeEquals(_reviewTopicScope, impact.scopeAfter)) {
+        _reviewTopicScope = impact.scopeBefore;
+      }
+    }
+  }
+
+  bool _topicScopeEquals(ReviewTopicScope a, ReviewTopicScope b) =>
+      a.topics.length == b.topics.length && a.topics.containsAll(b.topics);
+
+  Future<void> _recoverTopicOperations() =>
+      // Nối chung hàng đợi với mọi thao tác chủ đề: recovery không va chạm
+      // lượt đang ghi (sync reloadData giữa lượt sẽ đợi lượt hoàn tất rồi
+      // mới phục hồi; lượt đã `applied`/`rolledBack` sẽ bị bỏ qua).
+      _runTopicOperation(() async {
+    final snapshot = _loadTopicOperations();
+    if (snapshot.unreadable > 0) {
+      // Không dọn được trạng thái không đọc được: không tự chế hành vi,
+      // chỉ ghi rõ và CHẶN thao tác mới (xem [unreadableTopicOps]).
+      debugPrint(
+          '⚠️ VocabularyProvider: ${snapshot.unreadable} bản ghi journal chủ đề hỏng — '
+          'thao tác chủ đề bị từ chối cho tới khi bản hỏng được dọn');
+    }
+    // Phục hồi idempotent: `pending`/`failed` = lượt ghi dở ⇒ rollback về
+    // before; `undoing` = undo dở ⇒ TIẾP TỤC hoàn tác (từng từ đã ở before
+    // thì bỏ qua, còn ở after thì trả về before, metadata áp delta — chạy
+    // lại an toàn nhiều lần, phản hồi HUB về kill giữa undo).
+    final ops = snapshot.ops
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    for (final op in ops) {
+      if (!_unrecoveredTopicStatuses.contains(op.status)) {
+        continue;
+      }
+      try {
+        await _writeTopicJournal(op, forward: false);
+        _applySessionTopicState(op.plan.impact, forward: false);
+        await _topicOpsBox.put(
+          op.id,
+          jsonEncode(
+              op.copyWith(status: TopicOperationJournal.statusRolledBack)
+                  .toJson()),
+        );
+      } catch (e) {
+        debugPrint('⚠️ VocabularyProvider._recoverTopicOperations failed: $e');
+      }
+    }
+  });
 
   // ═══════════════════════════════════════════════════════
   // CRUD ACTIONS
@@ -1949,6 +2378,7 @@ class VocabularyProvider extends ChangeNotifier {
 
   Future<void> clearAllData() async {
     await _box.clear();
+    if (Hive.isBoxOpen(_topicOpsBoxName)) await _topicOpsBox.clear();
     _words.clear();
     notifyListeners();
   }

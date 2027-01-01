@@ -80,8 +80,8 @@ bool docToolMayRunReadOnly({
 /// Các công cụ GHI đã duyệt ở phía Dart (PLAN-065 Phase 1: lát 3 thao
 /// tác trang cơ bản + undo/redo + lưu; lát 4 thêm chèn trang trống/
 /// chèn trang từ file/di chuyển trang; lát 5 thêm gộp/tách tài liệu —
-/// doc_combine chạy ở cấp phiên, không gắn với tài liệu đang mở).
-/// Mỗi tên ở đây là một quyết
+/// doc_combine chạy ở cấp phiên, không gắn với tài liệu đang mở;
+/// lát 6 thêm đặt mật khẩu mở file). Mỗi tên ở đây là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
@@ -94,6 +94,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'page_move',
   'doc_combine',
   'doc_split',
+  'doc_protect',
   'edit_undo',
   'edit_redo',
   'doc_save',

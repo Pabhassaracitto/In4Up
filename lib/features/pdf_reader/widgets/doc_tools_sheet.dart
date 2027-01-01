@@ -32,6 +32,67 @@ import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
 import '../../great_library/services/doc_engine_write_service.dart';
 
+/// Hộp thoại nhập mật khẩu mở file mới. Controller thuộc vòng đời
+/// dialog như [_SplitOptionsDialog]. Trả mật khẩu qua pop; chuỗi rỗng
+/// nghĩa là người dùng xác nhận mà chưa nhập gì (tầng gọi báo lỗi).
+class _ProtectDialog extends StatefulWidget {
+  const _ProtectDialog();
+
+  @override
+  State<_ProtectDialog> createState() => _ProtectDialogState();
+}
+
+class _ProtectDialogState extends State<_ProtectDialog> {
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Đặt mật khẩu')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText(
+              'File sẽ được mã hoá khi bấm Lưu. Mở file sau đó sẽ cần mật khẩu này.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passwordController,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: context.uiText('Mật khẩu mở file'),
+            ),
+            onSubmitted: (_) =>
+                Navigator.of(context).pop(_passwordController.text),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop(_passwordController.text),
+          child: Text(context.uiText('Đặt mật khẩu')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Hộp thoại chọn số trang trong mỗi file khi tách tài liệu. Controller
 /// thuộc vòng đời của dialog (dispose trong State.dispose) — không huỷ
 /// controller ngay sau khi showDialog trả về vì TextField còn sống
@@ -467,6 +528,27 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
         every: every,
       ),
       doneMessageKey: 'Đã tách tài liệu',
+    );
+  }
+
+  /// Đặt mật khẩu mở file: chỉ ghi trạng thái vào phiên ghi (dirty),
+  /// mã hoá thật sự xảy ra ở lần Lưu kế tiếp — cùng luồng
+  /// xác nhận/hoàn tác với mọi thay đổi trang.
+  Future<void> _confirmProtect() async {
+    if (_writeBusy) return;
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ProtectDialog(),
+    );
+    if (!mounted) return;
+    if (password == null) return;
+    if (password.isEmpty) {
+      _showWriteError();
+      return;
+    }
+    await _runWriteOp(
+      (handle) => handle.protect(openPassword: password),
+      doneMessageKey: 'Đã đặt mật khẩu (áp dụng khi lưu)',
     );
   }
 
@@ -953,6 +1035,23 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.call_split_outlined, size: 18),
           label: Text(context.uiText('Tách tài liệu…')),
           onPressed: _writeBusy ? null : _confirmSplit,
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            context.uiText('Bảo mật'),
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.lock_outline, size: 18),
+          label: Text(context.uiText('Đặt mật khẩu mở file…')),
+          onPressed: _writeBusy ? null : _confirmProtect,
         ),
       ],
     );

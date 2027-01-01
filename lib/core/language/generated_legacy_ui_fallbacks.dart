@@ -1289,6 +1289,13 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Gộp': 'Merge',
   'Tách': 'Split',
   'Chọn các file PDF để gộp': 'Choose PDF files to merge',
+  'Bảo mật': 'Security',
+  'Đặt mật khẩu mở file…': 'Set open password…',
+  'Đặt mật khẩu': 'Set password',
+  'Mật khẩu mở file': 'Open password',
+  'File sẽ được mã hoá khi bấm Lưu. Mở file sau đó sẽ cần mật khẩu này.':
+      'The file will be encrypted when you tap Save. Opening it afterwards will require this password.',
+  'Đã đặt mật khẩu (áp dụng khi lưu)': 'Password set (applies on save)',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

@@ -135,6 +135,20 @@ class DocEngineWriteHandle {
     if (every != null) 'every': every,
   });
 
+  /// Đặt mật khẩu mở file cho tài liệu: mã hoá áp dụng ở lần [save]
+  /// kế tiếp (engine ghi lại toàn bộ file). Hoàn tác được tới khi lưu.
+  /// [permissionsPassword] (tuỳ chọn) bật hệ hạn chế quyền của engine
+  /// — để trống để mọi quyền giữ nguyên, chỉ thêm mật khẩu mở.
+  Object? protect({
+    required String openPassword,
+    String? permissionsPassword,
+  }) => _write('doc_protect', {
+    'doc': _docId,
+    'open_password': openPassword,
+    if (permissionsPassword != null)
+      'permissions_password': permissionsPassword,
+  });
+
   /// Hoàn tác bước ghi cuối cùng trong phiên này.
   Object? undo() => _write('edit_undo', {'doc': _docId});
 

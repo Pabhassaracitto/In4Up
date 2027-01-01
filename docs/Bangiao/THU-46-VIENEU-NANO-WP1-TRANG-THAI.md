@@ -117,3 +117,10 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Chưa được CI chạy**: `vieneu_nano_install_plan_test.dart`. Gate chỉ chạy đúng file catalog; HUB cần thêm file này vào cổng để nó thành bằng chứng.
 - Job `vocabulary-form-regressions` đỏ trên head PR. Nhánh này không đổi file nào thuộc vocabulary; nguyên nhân chưa xác định (log không tải được).
 - Chưa làm: G2P, nối installer vào app, chọn giọng trong UI, định tuyến phát, ORT theo ABI, lifecycle/cache.
+
+## 14. Theo phản hồi HUB 2026-01-01 — merge 251e và chạy lại CI (SHA `438055f1`)
+
+- Merge base `251e` tại `f6154441` (cổng Nano chạy cả parser và installer; bản sửa đồng hồ vocabulary). Nhánh PR ở `438055f1`.
+- Run `53139074316` trên `438055f1`: **success**, gồm: `VIENEU-NANO-001 — parser catalog regression` (chạy cả `vieneu_nano_catalog_test.dart` và `vieneu_nano_install_plan_test.dart`), bước agent-kit, và `vocabulary-form-regressions` (trước đó đỏ, nay xanh).
+- `Docs stats guard` (run `53139078075`) **đỏ** trên head mới; thuộc cổng README, chưa đụng tới. HUB xử.
+- Bằng chứng chỉ cho lát thuần (installer, parser). Chưa có APK, synth thật, G2P, chọn giọng UI, định tuyến phát, ORT theo ABI, lifecycle/cache.

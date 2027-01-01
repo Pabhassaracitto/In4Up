@@ -207,6 +207,15 @@ class DocEngineWriteHandle {
         'fields': fields,
       });
 
+  /// Tạo bản nén của tài liệu đang mở tại [outPath] TUYỆT ĐỐI bằng
+  /// `doc_reduce` (kiểu Acrobat Reduce File Size: hạ ảnh thừa ppi,
+  /// gộp đối tượng trùng, bỏ đối tượng không dùng, object streams).
+  /// Tài liệu đang mở KHÔNG đổi (không bẩn, không undo); nếu bản nén
+  /// không nhỏ hơn, engine không ghi file (`written: false` trong
+  /// map kết quả gồm bytes_before/bytes_after).
+  Object? reduceTo(String outPath) =>
+      _write('doc_reduce', {'doc': _docId, 'path': outPath});
+
   /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
   /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).
   DocEngineInfo refreshInfo() {

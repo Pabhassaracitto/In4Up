@@ -16,8 +16,10 @@
 // (áp dụng khi Lưu); lát 7 thêm watermark; lát 8 xuất ảnh trang hiện
 // tại bằng đường render trực tiếp của shim (PNG cùng thư mục, gồm cả
 // thay đổi chưa lưu). Lát 9 thêm đốt ghi chú vào trang (doc_flatten,
-// có xác nhận, hoàn tác được tới khi lưu). Còn lại nén tối ưu và
-// bỏ mật khẩu — lát sau, vẫn một đường riêng tường minh.
+// có xác nhận, hoàn tác được tới khi lưu). Lát 10 thêm tạo bản nén
+// (doc_reduce: ghi bản nhỏ hơn ra file cạnh gốc, tài liệu đang mở
+// không đổi). Còn lại bỏ mật khẩu và comment hai chiều — lát sau,
+// vẫn một đường riêng tường minh.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -709,6 +711,78 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Tạo bản nén của tài liệu hiện tại bằng doc_reduce: ghi file
+  /// `<tên>-nen.pdf` cùng thư mục khi nhỏ hơn được, tài liệu đang mở
+  /// không đổi (không dirty/undo) nên không qua _runWriteOp — tự
+  /// quản busy và đọc cờ `written` trong kết quả để báo đúng việc.
+  Future<void> _createReducedCopy() async {
+    if (_writeBusy) return;
+    final current = widget.absolutePath;
+    final out = p.join(
+      p.dirname(current),
+      '${p.basenameWithoutExtension(current)}-nen.pdf',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Tạo bản nén')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              dialogContext.uiText(
+                'Bản nén được tạo cùng thư mục với file gốc. Tài liệu đang mở không thay đổi.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              p.basename(out),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Tạo bản nén')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final handle = await _ensureWriteHandle();
+    if (handle == null || !mounted) return;
+    setState(() => _writeBusy = true);
+    Object? result;
+    try {
+      result = handle.reduceTo(out);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    if (!mounted) return;
+    final written = result is Map && result['written'] == true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.uiText(
+            written
+                ? 'Đã tạo bản nén'
+                : 'Bản gốc đã tối ưu, không tạo được bản nhỏ hơn',
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1210,6 +1284,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.call_split_outlined, size: 18),
           label: Text(context.uiText('Tách tài liệu…')),
           onPressed: _writeBusy ? null : _confirmSplit,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.archive_outlined, size: 18),
+          label: Text(context.uiText('Tạo bản nén…')),
+          onPressed: _writeBusy ? null : _createReducedCopy,
         ),
         const SizedBox(height: 20),
         Padding(

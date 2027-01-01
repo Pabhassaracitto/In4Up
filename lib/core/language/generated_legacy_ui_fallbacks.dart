@@ -1309,6 +1309,13 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Ghi chú sẽ bị đốt cứng vào nội dung trang và không sửa được nữa. Có thể hoàn tác trước khi lưu.':
       'Annotations will be baked into the page content and can no longer be edited. You can undo before saving.',
   'Đã đốt ghi chú (áp dụng khi lưu)': 'Annotations burned in (applies on save)',
+  'Tạo bản nén…': 'Create reduced copy…',
+  'Tạo bản nén': 'Create reduced copy',
+  'Bản nén được tạo cùng thư mục với file gốc. Tài liệu đang mở không thay đổi.':
+      'The reduced copy is created in the same folder as the original file. The open document is unchanged.',
+  'Đã tạo bản nén': 'Reduced copy created',
+  'Bản gốc đã tối ưu, không tạo được bản nhỏ hơn':
+      'The original is already optimized; no smaller copy was created',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

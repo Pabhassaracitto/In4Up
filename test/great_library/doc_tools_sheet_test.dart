@@ -175,6 +175,14 @@ class _FakeWriteSession implements DocWriteSession {
       case 'comment_reply':
         _pushUndo();
         dirty = true;
+      case 'redact_mark':
+        _pushUndo();
+        dirty = true;
+        redactMarkCount++;
+      case 'redact_apply':
+        _pushUndo();
+        dirty = true;
+        redactApplyCount++;
       case 'doc_unprotect':
         _pushUndo();
         dirty = true;

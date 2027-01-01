@@ -452,7 +452,10 @@ không sửa README/KANBAN/PLAN từ nhánh con (hub giữ độc quyền — AG
 | S1 vendor engine | ✅ CI xanh | Submodule `third_party/artefact` ghim rev `da4a929…` đúng khuôn sea-g2p/llama.cpp; `third_party/ARTEFACT_VENDOR.md` ghi patch-log + cảnh báo model CC-BY-SA phải loại trước khi phát hành gói; màn hình Document Engine có mục "Mã nguồn mở" (dialog giấy phép tự chứa — SDK 3.44 đã gỡ `LicenseWithAuthors`, `LicenseEntry` thành abstract). Bằng chứng build: spike run `52663011345` (engine stripped 36.8MB) + job Android của shim build |
 | S3 shim C-ABI + package `in4up_docs` | ✅ CI xanh (2026-12-30) | Crate `packages/in4up_docs/rust` (`in4up-doc-ffi`, C ABI thuần không UniFFI: copy-buffer cho RGBA, chuỗi JSON tự do bằng hàm free, catch_unwind) nối `MobileSession` trực tiếp; package Dart có loader theo đường dẫn tuyệt đối + `DocumentSession` với cổng whitelist hai lớp cho 155 công cụ (48 chỉ-đọc đã duyệt ∧ cờ runtime). Run `52670211573`: host `cargo test` 5/5 pass, Android arm64-v8a build ra `libin4up_doc_ffi.so` artifact **41MB** (digest `sha256:58912183…`, trong ngân sách Tier 2 35–50MB); lane `plan065_tests` job docs-package: analyze sạch + 13/13 test thuần pass. Hai bài học chốt cứng: (1) shim phải **mirror mục `[patch.*]` của engine** (`hayro-syntax` vendored có `TypedIter::committed` mà bản crates.io không có; patch chỉ hiệu lực trong workspace gốc) — ghi trong `rust/Cargo.toml`; (2) hai chỗ gọi `unsafe fn` không bọc (`slice::from_raw_parts_mut`, `CStr::from_ptr`) là lỗi E0133 |
 | Nhập gói engine từ cục bộ (owner chốt 2026-12-30) | ✅ CI xanh | `PackType.nativeEngine` (append-only, JSON additive) + `EnginePackInstaller` (verify bằng PackFile.verify: zip-slip/payload sha256, khoá platform/ABI/api, cài atomic vào `extension_packs/doc_engine/<ver>/<abi>/`) — cùng đích đến với đường tải mạng §13. UI nhập/gỡ ở màn hình Document Engine (nút trên thanh app của Home); `DocumentEngineGate` nuốt mọi hụt thành vắng mặt im lặng. Lane `plan065_tests` (installer + gate tests) và App Analyze wide oracle đều xanh; QA máy thật (nhập `.i4upack` từ thiết bị) chờ owner |
-| S4 corpus, S6 audit toạ độ | ⏳ bước tiếp theo | Shim đã xanh nên không còn chặn: đối chiếu corpus với pdfrx (S4), audit quy ước toạ độ/font hai engine (S6) rồi mới quyết iOS (§13.7 điểm 3) |
+| S4 corpus, S6 audit toạ độ | ✅ đạt (2026-12-30) | Phần PDF qua cổng (§10.2, run `53022344655`); nhóm Office của S4 dời sang cửa Phase 2 theo ghi chú ở §10.2 |
+| Phase 1 — Document Tools headless | ✅ đóng (2026-12-29) | 12 lát từ runner headless tới comment hai chiều, burn-in B1–B20 trên engine thật qua lane `plan065_corpus`; hồi quy `plan065_tests` xanh tại HEAD `58c97ee` (run `53185641248`); App Analyze chỉ còn cabin date-bomb có từ trước. Sheet công cụ chưa vào checklist QA máy thật THƯ-59 — phát QA cần bổ sung |
+| iOS (§13.7 điểm 3) | ✅ chốt (a) 2026-12-29 | Phase 1–2 không Document Engine trên iOS (tính năng tự ẩn); subset tĩnh (b) chỉ khi đủ ba điều kiện kiểm chứng/gate/không đổi Android — owner không lo dung lượng IPA, lo lỗi nặng |
+| Phase 2 — Office nguyên bản | 📋 prompt uỷ quyền xong (2026-12-29) | Bộ prompt S1–S5 tại `docs/plans/PLAN-065-phase2-delegation-prompts.md`; thứ tự S1 (nền `kind`/locator) tuần tự trước, S2–S4 song song sau S1, S5 cuối. Phase 3 chưa viết prompt — chờ owner xác nhận phạm vi (§11 câu 3) |
 | i18n chuỗi mới | ✅ có một nợ ghi rõ | 15 chuỗi mới đã đăng ký ở `legacy_ui_english_overrides.json` và chèn đúng thứ tự vào `generated_legacy_ui_fallbacks.dart`; **generator hiện hỏng từ trước** (`1081` stale > sàn `1068` ngay trên base, đã kiểm chứng bằng cách chạy thử trên bản sạch) nên không sinh lại được — hub xử lý sàn stale trước, lần sinh lại kế tiếp sẽ tự sắp xếp lại các mục này. Đợt S1/S3 đăng ký thêm 33 chuỗi cùng cơ chế chèn tay (khớp nguyên văn literal từ nguồn; overrides 4715 khóa, catalog 4633 mục) |
 
 ### 10.2 Đợt ba (2026-12-30): S4 corpus đối chiếu + S6 audit toạ độ/font
@@ -523,6 +526,8 @@ font, nên đầu vào cho §13.7 điểm 3 không đổi khuyến nghị hoãn.
 lane corpus riêng theo path, chạy lạnh ~15 phút, có cache dùng chung
 với lane shim; (d) notices ✓; (e) toạ độ không đổi quy ước đã lưu ✓.
 Phần PDF qua cổng; Phase 1 chờ quyết iOS ở §13.7 điểm 3.
+(Cập nhật 2026-12-29: iOS đã chốt (a) ở §13.7 điểm 3; Phase 1 hoàn tất
+cùng ngày — xem hai dòng cuối bảng §10.1.)
 
 ---
 
@@ -629,7 +634,8 @@ nghiệm cài-là-dùng-ngay phải ở Tầng 0 dù nặng.
     cấu hình này. Lựa chọn thật cho iOS là (a) Phase 1 chưa có Document
     Engine trên iOS (tính năng tự ẩn, các nền tảng khác không bị kéo
     theo), hoặc (b) đóng gói tĩnh một subset đã đo thiệt hại dung lượng
-    vào IPA. Quyết sau spike (S6), không hứa trước.
+    vào IPA. Đã chốt **(a)** tại §13.7 điểm 3 (2026-12-29) kèm điều kiện
+   mở lại (b).
   - *Web:* ngoài phạm vi như mọi native khác (PLAN-064 đã chốt khung).
 
 ### 13.3 Trải nghiệm "plug" — ba điểm chạm, không một cái nào được là nút chết
@@ -683,13 +689,18 @@ nguyên khối (manifest + catalogue ứng) thay vì tải file lẻ.
 1. ✅ **Đồng ý** mô hình 3 tầng + engine pack là đường mặc định cho
    Document Engine (thay câu hỏi nhị phân ở §11.1 cũ).
 2. ✅ **Đồng ý** nguồn pack là GitHub Release kèm SHA256SUMS như hiện nay.
-3. ⏳ iOS: quyết sau spike S6 (Phase 1 vắng Document Engine trên iOS theo
-   §13.2, hay đóng gói tĩnh subset) — điểm duy nhất còn mở trong ba điểm.
-   Cập nhật 2026-12-30: S6 đã xong (§10.2) — hình học tương thích qua lớp
-   chuyển đổi, font host đã kiểm chứng; rào cản còn lại là dlopen/
-   codesign như đã biết, iOS vẫn ghi nhận là chưa làm. Khuyến nghị giữ
-   nguyên: Phase 1 không có Document Engine trên iOS; đóng gói tĩnh
-   subset chỉ khởi động khi có nhu cầu iOS cụ thể.
+3. ✅ **Chốt 2026-12-29 (owner): chọn (a)** — Phase 1 không có Document
+   Engine trên iOS (§13.2); tính năng tự ẩn qua gate như hiện hành, các
+   nền tảng khác không bị kéo theo. Đóng gói tĩnh subset (b) **không bị
+   loại vì dung lượng** — owner ghi rõ không ngại dung lượng IPA, chỉ
+   ngại lỗi nặng khó lường. (b) chỉ khởi động khi đủ cả ba: (i) kiểm
+   chứng được trước trên iPhone thật (xcframework tĩnh + ký chạy được,
+   không chỉ build host); (ii) subset đi qua cùng gate fail-closed
+   (engine vắng mặt/lệch apiVersion thì tự ẩn tính năng, không crash);
+   (iii) đường Android/engine pack giữ nguyên không đổi. Chưa đủ ba
+   điều kiện thì iOS giữ (a) — điều này không chặn Phase 2 trên Android.
+   Lịch sử: khuyến nghị (a) sau S6 (2026-12-30, §10.2) nay thành quyết
+   định chính thức.
 4. ✅ **Bổ sung 2026-12-30**: nhập gói từ **file cục bộ** là đường chính thức
    ngang hàng tải từ mạng — người dùng tải `.i4upack` về máy bằng bất kỳ
    kênh nào rồi nhập trong app (verify sha256 + khoá nền tảng trước khi

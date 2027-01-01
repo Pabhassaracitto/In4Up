@@ -70,3 +70,19 @@ HUB kiểm [Onas Audio](https://github.com/HoaPham98/Onas-Audio) `a0175b8908f377
 Đối chiếu [vinext-voice PR #2](https://github.com/BachDaThan/vinext-voice/pull/2), head `56f596a97958c1b05ca6f55a3862470a543de042`: repo MIT, job [nano-model 51369682718](https://github.com/BachDaThan/vinext-voice/actions/runs/51369682718/job/158712432321) xanh; có parity Kotlin/Python trên model thật trong CI upstream. Đó không chứng minh code In4Up đã chạy.
 
 Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license/NOTICE, thay package và khởi tạo ORT CPU; có test đồ thị giả, workflow JVM độc lập. Model card chính chủ revision `58743fbdfbc6675cfdbe7b6f6d75489660cb16d9` có metadata LFS của bốn graph và constants ở `MODEL-REFERENCE.md`; chưa tải hay xác minh file thực tại sandbox. Chưa gắn lõi vào APK: cần tích hợp Android ORT/ABI, G2P, cấp model theo consent, catalog giọng và routing, test synth thật. Không coi là Nano đã chạy trong beta; Turbo giữ mặc định và QA Android sẽ gom đợt beta chung.
+
+## 7. Cập nhật 2026-12-31 — đồng bộ base `28cbd50a` và trạng thái đường Android
+
+**Đồng bộ**: nhánh đã merge base `arena/01a0251e-in4up` (`28cbd50a`) bằng merge commit, không rebase và không force-push (rebase nhánh đã đẩy lên sẽ buộc phải force-push). Xung đột duy nhất là tệp này; đã giữ bản của base (có mục HUB).
+
+**Bằng chứng CI đã có, và giới hạn của nó**:
+- Run `53052118092` (`VieNeu Nano Android core (JVM)`, head `28cbd50a`) thành công. Đây là test JVM của lõi Kotlin với **graph giả (mock)**. Không phải tổng hợp thật, không chứng minh model, APK hay Android.
+- Parser/test catalog Nano đã có trên base, nội dung trùng với nhánh.
+
+**Đường Android còn thiếu** (theo README của `tool/vieneu_nano/android_runtime`): nối G2P (sea-g2p), model installer có consent/dung lượng/checksum/tiến độ/hủy, chọn giọng trong namespace `nano/<id>`, định tuyến phát, đóng gói ORT theo ABI, lifecycle và cache. Hiện **không thể chọn Nano trong beta**.
+
+**Hai quyết định chưa có đáp án từ owner/HUB**:
+1. Giọng mặc định: HUB yêu cầu giữ **Adam** khi tích hợp thật; catalog upstream `voices_v3_nano.json` (`pnnbao97/VieNeu-TTS@2e3532fd`) ghi default **Minh Quân**. Cần chốt trước khi viết installer/voice picker.
+2. Nguồn catalog giọng và graph để tải on-demand: graph chính chủ (revision `58743fbd…`, LFS SHA-256 trong `MODEL-REFERENCE.md`) chưa tải được từ sandbox; checksum đó chưa đối chiếu với tệp thật.
+
+**Chưa làm trong lượt này**: không nối Flutter/routing (không có Flutter SDK để build), không tải graph (mạng chặn), không đo Android. Không đổi Turbo mặc định.

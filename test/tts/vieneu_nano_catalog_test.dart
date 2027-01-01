@@ -32,6 +32,7 @@ String _catalog(Map<String, Object?> presets, {String defaultVoice = 'Minh Quân
     });
 
 void main() {
+  mainAdamDefault();
   group('PSRC-VIENEU-NANO — parser danh mục giọng', () {
     test('đọc đúng giọng, mặc định và id namespace nano/', () {
       final cat = parseVieneuNanoCatalog(_catalog({
@@ -130,6 +131,31 @@ void main() {
       expect(cat.rejected, isEmpty);
       expect(cat.defaultVoiceId, 'nano/Minh Quân');
       expect(cat.voices.every((v) => v.id.startsWith(kVieneuNanoIdPrefix)), isTrue);
+    });
+  });
+}
+
+// Mặc định Nano = Adam (owner, THU-46): ghi đè default_voice upstream.
+void mainAdamDefault() {
+  group('PSRC-VIENEU-NANO — mặc định Adam', () {
+    test('preferredDefault ghi đè default_voice upstream', () {
+      final cat = parseVieneuNanoCatalog(
+        _catalog({'Minh Quân': _preset(), 'Adam': _preset()}),
+        preferredDefault: 'Adam',
+      );
+      expect(cat.defaultVoiceId, 'nano/Adam');
+    });
+
+    test('không có preferredDefault thì giữ default_voice upstream', () {
+      final cat = parseVieneuNanoCatalog(_catalog({'Minh Quân': _preset(), 'Adam': _preset()}));
+      expect(cat.defaultVoiceId, 'nano/Minh Quân');
+    });
+
+    test('preferredDefault không có trong catalog thì ném lỗi, không rơi về upstream', () {
+      expect(
+        () => parseVieneuNanoCatalog(_catalog({'Minh Quân': _preset()}), preferredDefault: 'Adam'),
+        throwsA(isA<VieneuNanoCatalogException>()),
+      );
     });
   });
 }

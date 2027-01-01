@@ -102,7 +102,7 @@ List<List<double>>? _style(Object? raw) {
 /// Throws [VieneuNanoCatalogException] when the file is not a catalog or the
 /// default voice is missing/invalid. Individual malformed presets are skipped
 /// and listed in [VieneuNanoCatalog.rejected].
-VieneuNanoCatalog parseVieneuNanoCatalog(String source) {
+VieneuNanoCatalog parseVieneuNanoCatalog(String source, {String? preferredDefault}) {
   final Object? decoded;
   try {
     decoded = jsonDecode(source);
@@ -149,11 +149,14 @@ VieneuNanoCatalog parseVieneuNanoCatalog(String source) {
     voices.add(voice);
   }
 
-  if (!presets.containsKey(defaultVoice) || !voices.any((v) => v.name == defaultVoice)) {
-    throw const VieneuNanoCatalogException('default_voice is not a valid preset');
+  // Owner chỉ định mặc định Nano = Adam (THU-46). Nếu được yêu cầu, mặc định
+  // phải là preset hợp lệ; không lặng lẽ rơi về default_voice của upstream.
+  final chosen = preferredDefault ?? defaultVoice;
+  if (!presets.containsKey(chosen) || !voices.any((v) => v.name == chosen)) {
+    throw const VieneuNanoCatalogException('default voice is not a valid preset');
   }
   return VieneuNanoCatalog(
-    defaultVoiceName: defaultVoice,
+    defaultVoiceName: chosen,
     voices: voices,
     rejected: rejected,
   );

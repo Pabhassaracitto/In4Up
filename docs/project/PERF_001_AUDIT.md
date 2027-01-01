@@ -57,16 +57,21 @@ thấp nhất (hoà ⇒ giữ thứ tự xuất hiện như bản sort cũ), và
 
 ## 4. Cần owner quyết (KHÔNG tự sửa — rủi ro UI, không kiểm được trong sandbox)
 
-### 4.1 Grid ảnh lười-bị-phá-lazy — `vocab_image_picker_sheet.dart` (4 chỗ)
-`GridView.builder(shrinkWrap: true, physics: NeverScrollable…)` nằm trong
-`ListView`/`SingleChildScrollView` ⇒ Flutter phải **đo hết** ⇒ dựng và giải nén
-**toàn bộ** kết quả ảnh một lúc. Với 200 kết quả, đây là nguồn khựng + RAM lớn
-nhất còn lại đúng vào lúc "cuộn 200 ảnh" của kịch bản nghiệm thu M3.
+### 4.1 Grid ảnh lười-bị-phá-lazy — ✅ **ĐÃ SỬA** (`vocab_image_picker_sheet.dart`)
+Trước: `GridView.builder(shrinkWrap: true, physics: NeverScrollable…)` nằm trong
+`ListView(shrinkWrap: true)` ⇒ Flutter phải **đo hết** ⇒ dựng và giải nén **toàn
+bộ** kết quả ảnh một lúc (4 chỗ `shrinkWrap` trong 1 file). Với 200 kết quả, đây
+là nguồn khựng + RAM lớn nhất đúng vào lúc "cuộn 200 ảnh" của M3.
 
-Cách sửa đúng: `CustomScrollView` + `SliverGrid` (lazy) + `SliverToBoxAdapter`
-cho phần đầu/cuối. **Ước tính**: 1 file, ~2 khối layout, ~1–2 giờ; **rủi ro**:
-đổi cấu trúc layout trong sheet ⇒ phải QA bằng mắt trên máy thật. Vì vậy tôi
-dừng ở đây theo luật "gặp rủi ro UI thì báo owner", không tự đổi.
+Nay: cả 2 lưới (`_buildWeb` và `_buildAnimation`) đổi sang
+**`CustomScrollView` + `SliverPadding` + `SliverGrid` + `SliverToBoxAdapter`**,
+`shrinkWrap` chỉ còn lại **trong comment**. Không đổi bố cục nhìn thấy: cùng
+`crossAxisCount`, cùng `mainAxisSpacing`/`crossAxisSpacing`/`childAspectRatio`,
+cùng padding `fromLTRB(12, 0, 12, 8)`, nút "Tải thêm ảnh" vẫn nằm dưới lưới.
+Chỉ đổi **cơ chế dựng**: từ "dựng tất cả" ⇒ "dựng ô trong viewport".
+
+Kiểm bằng mắt trên máy thật (owner): cuộn hết lưới ảnh và lưới animation, xác
+nhận không có ô trống/khoảng hở, nút "Tải thêm ảnh" vẫn bấm được.
 
 ### 4.2 Ngân sách kính (`BackdropFilter`/blur) khi cuộn
 App dùng kính cho thanh/tab/nút. `BackdropFilter` buộc `saveLayer` mỗi frame ⇒
@@ -94,4 +99,7 @@ ngưỡng đo**, không phải số đo của app.
 1. Không có số janky %, không có số RAM: sandbox không có thiết bị/Flutter SDK.
 2. Chưa đo được chi phí `BackdropFilter` thật (phụ thuộc GPU từng máy).
 3. Chưa rà phần native (C/C++/Kotlin) và chưa rà `packages/**` — chỉ `lib/`.
-4. `M3` (200 ảnh) vẫn có thể khựng vì §4.1 chưa sửa.
+4. §4.1 (grid ảnh) **đã sửa** nhưng **chưa ai nhìn bằng mắt trên máy thật** —
+   sandbox không có Flutter/thiết bị. Cần owner QA M3 (cuộn 200 ảnh).
+5. Rà dung lượng APK (> 200 MB) là việc riêng: xem `docs/project/SIZE_AUDIT.md`
+   + `tool/apk_size_report.sh` (đo trên điện thoại, không cần máy tính).

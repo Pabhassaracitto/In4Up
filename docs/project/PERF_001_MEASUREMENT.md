@@ -247,3 +247,68 @@ bị bỏ sót.
    chỉ suy ra từ code đã có (facade tự `restartEngine` khi state = `disposed`).
 4. Cảm giác "hết khựng" chỉ owner xác nhận được (mở PDF 50 trang, cuộn 200
    ảnh, mở LRC 2 giờ).
+
+---
+
+## 9. Chỉ có điện thoại + Termux (không có máy tính) — làm được gì?
+
+Owner hiện không có PC. Mọi bước dưới đây chạy **trên chính điện thoại**.
+
+### 9.1 Cài công cụ (một lần)
+
+```bash
+pkg update && pkg install -y python git gh unzip android-tools
+gh auth login            # chọn GitHub.com → HTTPS → login bằng trình duyệt (device code)
+```
+
+### 9.2 Lấy APK từ CI về điện thoại (không cần build trên máy)
+
+```bash
+gh run list  --branch arena/e563943a-in4up --limit 10        # tìm run "Build" / "Release"
+gh run download <RUN_ID> -n <tên-artifact>                    # tải artifact APK
+unzip -o *.zip -d apk/ 2>/dev/null || true
+ls -lh apk/
+termux-open apk/app-release.apk        # mở trình cài đặt Android
+```
+
+Nếu artifact không có sẵn: `gh run watch <RUN_ID>` để theo dõi, hoặc nhờ cổng build
+chạy `build_final_complete.yml` (workflow là **nam châm** ⇒ agent không tự sửa).
+
+### 9.3 Đo dung lượng ngay trên điện thoại
+
+```bash
+bash tool/apk_size_report.sh apk/app-release.apk
+```
+
+Không cần Flutter, không cần adb. Chi tiết cách đọc: `docs/project/SIZE_AUDIT.md`.
+
+### 9.4 Đo janky % / RAM: 2 đường, chọn đường nào chạy được
+
+**Đường A — adb nối vào chính máy mình (Android 11+, "Gỡ lỗi không dây"):**
+
+```bash
+# Cài đặt → Hệ thống → Tuỳ chọn nhà phát triển → Gỡ lỗi không dây → Ghép bằng mã
+adb pair localhost:<PORT_GHÉP>        # nhập mã 6 số trên màn hình
+adb connect localhost:<PORT_KẾT_NỐI>
+adb devices                           # phải thấy "device"
+adb shell dumpsys gfxinfo com.in4up reset
+# … giờ mở app, làm M1→M5 bằng tay …
+adb shell dumpsys gfxinfo com.in4up | head -30
+adb shell dumpsys meminfo com.in4up | head -20
+```
+
+⚠️ Đường này **không phải máy nào cũng chạy** (một số ROM chặn tự-kết-nối). Nếu
+`adb devices` không ra `device` thì đừng mất thời gian — sang đường B.
+
+**Đường B — không cần adb (luôn chạy được):**
+
+1. Bật **Tuỳ chọn nhà phát triển → Hiển thị tốc độ làm mới / "GPU rendering profile"**
+   để thấy cột frame trên màn hình khi cuộn — đủ để nói "mượt / khựng" bằng mắt.
+2. Quay màn hình (`Ctrl` trong quick settings) 5 mốc M1–M5, gửi kèm.
+3. Bản **debug** có màn chẩn đoán RAM (`PERF-001-C`): Cài đặt → (mục hiệu năng)
+   → đọc số MB ảnh/model ngay trong app, chụp ảnh màn hình 5 mốc.
+4. Log `[in4up-perf]` xem bằng `logcat` app (nếu có app đọc logcat) hoặc màn chẩn đoán.
+
+**Số nào được coi là "bằng chứng"?** Chỉ số đọc từ §9.3/§9.4 trên máy thật của
+owner. Không có số nào trong tài liệu này là số đo — mọi con số trong §6 đều ghi rõ
+là **kỳ vọng**.

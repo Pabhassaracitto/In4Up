@@ -839,47 +839,58 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
           Flexible(
             child: Scrollbar(
               controller: _scroll,
-              child: ListView(
+              // PERF-001 (audit §4.1) — sliver hoá: KHÔNG còn
+              // `ListView(shrinkWrap)` bọc `GridView(shrinkWrap)`.
+              // Cách cũ dựng HẾT ô ảnh ngay khi mở (shrinkWrap buộc grid
+              // đo toàn bộ), nên sheet ~200 ảnh là khựng + RAM ảnh tăng.
+              // SliverGrid chỉ dựng ô trong viewport như mọi list lazy.
+              child: CustomScrollView(
                 controller: _scroll,
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                children: [
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    gridDelegate:
-                        SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 0.78,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 0.78,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _buildResultTile(_results[index], index),
+                        childCount: _results.length,
+                      ),
                     ),
-                    itemCount: _results.length,
-                    itemBuilder: (context, index) =>
-                        _buildResultTile(_results[index], index),
                   ),
                   // PLAN-043 mục 4 — tải thêm trang kết quả.
                   if (_canLoadMore)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 6),
-                      child: Center(
-                        child: _loadingMore
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.primary,
-                                ),
-                              )
-                            : OutlinedButton.icon(
-                                onPressed: () => _search(append: true),
-                                icon: const Icon(
-                                    Icons.expand_more_rounded,
-                                    size: 18),
-                                label: Text(context.uiText('Tải thêm ảnh')),
-                              ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      sliver: SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 6),
+                          child: Center(
+                            child: _loadingMore
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: scheme.primary,
+                                    ),
+                                  )
+                                : OutlinedButton.icon(
+                                    onPressed: () => _search(append: true),
+                                    icon: const Icon(
+                                        Icons.expand_more_rounded,
+                                        size: 18),
+                                    label: Text(
+                                        context.uiText('Tải thêm ảnh')),
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -1398,25 +1409,27 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
           Flexible(
             child: Scrollbar(
               controller: _animScroll,
-              child: ListView(
+              // PERF-001 (audit §4.1) — sliver hoá (cùng lý do với
+              // lưới ảnh tĩnh ở `_buildWeb`).
+              child: CustomScrollView(
                 controller: _animScroll,
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                children: [
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    gridDelegate:
-                        SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 0.78,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 0.78,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _buildAnimationTile(_animResults[index]),
+                        childCount: _animResults.length,
+                      ),
                     ),
-                    itemCount: _animResults.length,
-                    itemBuilder: (context, index) =>
-                        _buildAnimationTile(_animResults[index]),
                   ),
                 ],
               ),

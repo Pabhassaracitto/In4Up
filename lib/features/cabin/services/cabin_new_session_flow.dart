@@ -90,27 +90,38 @@ class CabinNewSessionFlow {
 /// luồng lưu phiên cần trả bằng chứng, không chỉ "đã xong". Dùng cho
 /// `_checkPendingSession` (HUB mục 1: listener và nút có thể gọi đồng thời) và
 /// chặn bấm «Phiên mới» hai lần liên tiếp.
+///
+/// Hợp đồng: body khởi động **đồng bộ tới `await` đầu tiên**, nên `isRunning`
+/// bật lên ngay trong lần bấm đầu và lượt bấm thứ hai (cùng vi task) chắc chắn
+/// nhập chung — không có cửa sổ "đã gọi mà chưa chạy".
 class CabinSharedTask<T> {
-  Future<T>? _running;
+  Future<T>? _inFlight;
+  bool _started = false;
 
-  bool get isRunning => _running != null;
+  bool get isRunning => _started;
 
+  /// Khởi động body **đồng bộ tới `await` đầu tiên** rồi mới gán future đang chạy.
+  /// Vì vậy `isRunning` và việc nhập chung có hiệu lực ngay ở lần bấm thứ hai,
+  /// kể cả khi hai caller đi liền nhau trong cùng một vi task.
   Future<T> runOnce(Future<T> Function() body) {
-    final running = _running;
-    if (running != null) return running;
-    late final Future<T> operation;
-    // `Future(...)` hẹn body chạy ở vi task sau ⇒ `_running` kịp gán trước khi
-    // body bắt đầu, kể cả khi body completes ngay. Dọn cờ NGAY trong body
-    // (không `.whenComplete` lên một future vứt đi — future đó sẽ ném lỗi
-    // "unhandled" khi body fail).
-    operation = Future<T>(() async {
-      try {
-        return await body();
-      } finally {
-        if (identical(_running, operation)) _running = null;
+    final inFlight = _inFlight;
+    if (_started && inFlight != null) return inFlight;
+    _started = true;
+    Future<T> operation;
+    try {
+      operation = body();
+    } catch (error, stack) {
+      operation = Future<T>.error(error, stack);
+    }
+    late final Future<T> tracked;
+    tracked = operation.whenComplete(() {
+      // So theo danh tính: nếu đã có lượt mới chạy thì không được xóa nhầm cờ.
+      if (identical(_inFlight, tracked)) {
+        _inFlight = null;
+        _started = false;
       }
     });
-    _running = operation;
-    return operation;
+    _inFlight = tracked;
+    return tracked;
   }
 }

@@ -26,10 +26,13 @@ import 'package:in4up/features/cabin/services/cabin_session_store.dart';
 const _servicePath = 'lib/features/cabin/services/stts_cabin_service.dart';
 const _screenPath = 'lib/features/cabin/screens/live_cabin_screen.dart';
 const _sheetPath = 'lib/features/cabin/widgets/cabin_save_sheet.dart';
+const _flowPath =
+    'lib/features/cabin/services/cabin_new_session_flow.dart';
 
 String get _service => File(_servicePath).readAsStringSync();
 String get _screen => File(_screenPath).readAsStringSync();
 String get _sheet => File(_sheetPath).readAsStringSync();
+String get _flow => File(_flowPath).readAsStringSync();
 
 /// Cắt thân một hàm để pin thứ tự lời gọi bên trong.
 String _body(String source, String startMarker, String endMarker) {
@@ -213,6 +216,9 @@ void main() {
       final second = task.runOnce(work);
       expect(task.isRunning, isTrue);
       expect(runs, 1, reason: 'double tap phải nhập chung, không chạy hai lần');
+      // Pin chính hợp đồng khởi động đồng bộ (đây là chỗ round 2 trượt CI).
+      expect(_flow, contains('operation = body();'));
+      expect(_flow, isNot(contains('Future<T>(() async {')));
       gate.release();
       expect(await first, isTrue);
       expect(await second, isTrue);

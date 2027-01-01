@@ -185,6 +185,13 @@ class VocabularyProvider extends ChangeNotifier {
         .any((o) => _unrecoveredTopicStatuses.contains(o.status));
   }
 
+  /// Failpoint kiểm thử (HUB 2027-01-01): nếu >0, lượt ghi journal chủ đề
+  /// ném [TopicWriteException] SAU khi ghi thành công đúng N entry rồi tự
+  /// đặt lại về 0 — mô phỏng lỗi ghi thật (đĩa đầy/box đóng) giữa lô,
+  /// chứng minh rollback/undoing/recovery trên đường lỗi thật.
+  @visibleForTesting
+  int debugTopicWriteFailAfterN = 0;
+
   /// The latest operation which still has safely undoable deltas. Loaded from
   /// the journal during [loadData], so a process restart does not lose undo.
   FormLinkReceipt? get latestUndoableFormLinkReceipt {
@@ -1402,11 +1409,18 @@ class VocabularyProvider extends ChangeNotifier {
                 o.status == TopicOperationJournal.statusApplied)
             .firstOrNull;
         if (op == null) return const TopicMutationResult.stale();
-        // KHÔNG pre-check cứng «mọi từ phải còn ở after»: mỗi change trong
-        // `_writeTopicJournal(forward: false)` tự kiểm tại chỗ — còn after
-        // thì hoàn tác, đã before thì bỏ qua (idempotent như recovery),
-        // lệch cả hai (sync/đổi khác xen giữa lô) ⇒ TopicWriteException
-        // GIỮA LÔ, journal giữ `undoing`, phiên bị khóa cho tới recovery.
+        // PRE-CHECK (phản hồi HUB 2027-01-01): mọi từ phải còn nguyên ở
+        // `after` TRƯỚC khi ghi ý định hoàn tác. Có từ lệch (sync/người
+        // dùng sửa khác before/after sau lô) ⇒ trả `stale` NGAY — không
+        // ghi ý định, không sửa từ nào, không khóa phiên: nếu cứ ghi ngược
+        // thì các từ đứng trước từ lệch đã bị hoàn tác partial rồi mới
+        // gặp divergent ⇒ recovery lặp vô hạn, khóa vĩnh viễn.
+        for (final change in op.plan.changes) {
+          final w = _words.where((e) => e.id == change.wordId).firstOrNull;
+          if (w == null || !sameTopicList(w.topics, change.after)) {
+            return const TopicMutationResult.stale();
+          }
+        }
         try {
           // GHI Ý ĐỊNH hoàn tác BỀN VỮNG trước khi đụng dữ liệu (phản hồi
           // HUB): kill giữa undo để lại `undoing` — mở lại app sẽ TIẾP TỤC
@@ -1472,6 +1486,7 @@ class VocabularyProvider extends ChangeNotifier {
     final changes = forward
         ? op.plan.changes
         : List<TopicWordChange>.of(op.plan.changes).reversed.toList();
+    var written = 0;
     for (final change in changes) {
       final expected = forward ? change.before : change.after;
       final next = forward ? change.after : change.before;
@@ -1490,6 +1505,16 @@ class VocabularyProvider extends ChangeNotifier {
       if (!saved) {
         w.topics = List.of(expected);
         throw TopicWriteException('hive write failed: ${change.wordId}');
+      }
+      written++;
+      // Failpoint kiểm thử (HUB yêu cầu test lỗi ghi THỰC giữa lô, không
+      // giả lập bằng phân nhánh dữ liệu): ném lỗi SAU khi ghi thành công
+      // đúng N entry — mô phỏng đĩa đầy/box đóng lúc nửa chừng.
+      if (debugTopicWriteFailAfterN > 0 &&
+          written >= debugTopicWriteFailAfterN) {
+        debugTopicWriteFailAfterN = 0;
+        throw TopicWriteException(
+            'failpoint: simulated hive failure after $written writes');
       }
     }
     // Metadata: áp dụng ĐÚNG delta của lượt này (phản hồi HUB 2026-12-31 —

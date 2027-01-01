@@ -123,8 +123,8 @@ Cổng khác trên HEAD cuối:
 
 | cổng | run | kết quả |
 |---|---|---|
-| Design guard (`design_lint` + theme tests) | `53204625826` | ✓ success (trước đó ✗ vì `Colors.blue`, xem mục 6) |
-| Deploy Flutter web | `53204625823` | ✓ success |
+| Design guard (`design_lint` + theme tests) | `53206528600` (HEAD) · `53204625826` | ✓ success (trước đó ✗ vì `Colors.blue`, xem mục 6) |
+| Deploy Flutter web | `53206528543` (HEAD) · `53204625823` | ✓ success |
 | Web preview | `53204625816` | skipped (đúng thiết kế — không phải PR) |
 | App Analyze + Locale Test (wide oracle) | `53204545485` | ✗ — nhưng **không phải vì lát này** |
 

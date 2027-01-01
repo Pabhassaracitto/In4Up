@@ -513,24 +513,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Xuất ảnh trang này'));
-    // Ghi PNG là IO thật — synthetic async của widget test không chờ
-    // nó; cho IO hoàn tất trong vùng async thật rồi mới pump tiếp.
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
     await tester.pumpAndSettle();
-    final successShown =
-        find.text('Đã xuất ảnh trang hiện tại').evaluate().isNotEmpty;
-    final errorShown =
-        find.text('Không thực hiện được thay đổi.').evaluate().isNotEmpty;
-    var fileExists = false;
-    await tester.runAsync(() async {
-      fileExists = await File('/tmp/x-trang1.png').exists();
-    });
+    expect(find.text('Đã xuất ảnh trang hiện tại'), findsOneWidget);
     expect(
-      successShown,
+      File('/tmp/x-trang1.png').existsSync(),
       isTrue,
-      reason: 'success=$successShown error=$errorShown file=$fileExists',
+      reason: 'PNG đã ghi cùng thư mục với file gốc giả lập',
     );
   });
 }

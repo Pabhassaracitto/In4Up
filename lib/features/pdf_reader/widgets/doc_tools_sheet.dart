@@ -656,8 +656,11 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
       p.dirname(widget.absolutePath),
       '${p.basenameWithoutExtension(widget.absolutePath)}-trang$page.png',
     );
+    // Ghi đồng bộ như toàn bộ đường ghi của sheet (FFI đồng bộ):
+    // PNG một trang nhỏ, và tránh khoảng trống async giữa render
+    // và báo kết quả.
     try {
-      await File(out).writeAsBytes(png);
+      File(out).writeAsBytesSync(png);
     } on Object {
       if (!mounted) return;
       _showWriteError();

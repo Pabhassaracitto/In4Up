@@ -83,7 +83,8 @@ bool docToolMayRunReadOnly({
 /// doc_combine chạy ở cấp phiên, không gắn với tài liệu đang mở;
 /// lát 6 thêm đặt mật khẩu mở file; lát 7 thêm watermark; lát 9 đốt
 /// ghi chú vào trang; lát 10 thêm nén tối ưu doc_reduce — ghi bản
-/// nhỏ hơn ra file đích, tài liệu đang mở không đổi). Mỗi tên ở đây
+/// nhỏ hơn ra file đích, tài liệu đang mở không đổi; lát 11 thêm bỏ
+/// mật khẩu doc_unprotect). Mỗi tên ở đây
 /// là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
@@ -101,6 +102,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_watermark',
   'doc_flatten',
   'doc_reduce',
+  'doc_unprotect',
   'edit_undo',
   'edit_redo',
   'doc_save',

@@ -18,8 +18,9 @@
 // thay đổi chưa lưu). Lát 9 thêm đốt ghi chú vào trang (doc_flatten,
 // có xác nhận, hoàn tác được tới khi lưu). Lát 10 thêm tạo bản nén
 // (doc_reduce: ghi bản nhỏ hơn ra file cạnh gốc, tài liệu đang mở
-// không đổi). Còn lại bỏ mật khẩu và comment hai chiều — lát sau,
-// vẫn một đường riêng tường minh.
+// không đổi). Lát 11 thêm bỏ mật khẩu (doc_unprotect, đối xứng với
+// đặt mật khẩu ở lát 6). Còn lại comment hai chiều — lát sau, vẫn
+// một đường riêng tường minh.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -783,6 +784,42 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Gỡ bảo vệ mật khẩu: đối xứng với đặt mật khẩu — ghi trạng thái
+  /// vào phiên (dirty), gỡ thật ở lần Lưu kế tiếp; qua hộp xác nhận
+  /// vì sau khi lưu file mở không cần mật khẩu nữa.
+  Future<void> _confirmUnprotect() async {
+    if (_writeBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Bỏ mật khẩu')),
+        content: Text(
+          dialogContext.uiText(
+            'Mật khẩu bảo vệ sẽ được gỡ khi bấm Lưu. File lưu sau đó mở không cần mật khẩu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Bỏ mật khẩu')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (handle) => handle.unprotect(),
+      doneMessageKey: 'Đã gỡ mật khẩu (áp dụng khi lưu)',
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1307,6 +1344,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.lock_outline, size: 18),
           label: Text(context.uiText('Đặt mật khẩu mở file…')),
           onPressed: _writeBusy ? null : _confirmProtect,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.lock_open_outlined, size: 18),
+          label: Text(context.uiText('Bỏ mật khẩu…')),
+          onPressed: _writeBusy ? null : _confirmUnprotect,
         ),
       ],
     );

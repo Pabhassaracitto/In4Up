@@ -207,6 +207,11 @@ class DocEngineWriteHandle {
         'fields': fields,
       });
 
+  /// Gỡ bảo vệ mật khẩu của tài liệu (phải đã mở bằng mật khẩu
+  /// quyền): áp dụng ở lần [save] kế tiếp như [protect], hoàn tác
+  /// được tới khi lưu.
+  Object? unprotect() => _write('doc_unprotect', {'doc': _docId});
+
   /// Tạo bản nén của tài liệu đang mở tại [outPath] TUYỆT ĐỐI bằng
   /// `doc_reduce` (kiểu Acrobat Reduce File Size: hạ ảnh thừa ppi,
   /// gộp đối tượng trùng, bỏ đối tượng không dùng, object streams).

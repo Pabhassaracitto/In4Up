@@ -1316,6 +1316,11 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Đã tạo bản nén': 'Reduced copy created',
   'Bản gốc đã tối ưu, không tạo được bản nhỏ hơn':
       'The original is already optimized; no smaller copy was created',
+  'Bỏ mật khẩu…': 'Remove password…',
+  'Bỏ mật khẩu': 'Remove password',
+  'Mật khẩu bảo vệ sẽ được gỡ khi bấm Lưu. File lưu sau đó mở không cần mật khẩu.':
+      'Password protection will be removed when you tap Save. The saved file will then open without a password.',
+  'Đã gỡ mật khẩu (áp dụng khi lưu)': 'Password removed (applies on save)',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

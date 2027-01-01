@@ -4790,5 +4790,9 @@
   "Tạo bản nén": "Create reduced copy",
   "Bản nén được tạo cùng thư mục với file gốc. Tài liệu đang mở không thay đổi.": "The reduced copy is created in the same folder as the original file. The open document is unchanged.",
   "Đã tạo bản nén": "Reduced copy created",
-  "Bản gốc đã tối ưu, không tạo được bản nhỏ hơn": "The original is already optimized; no smaller copy was created"
+  "Bản gốc đã tối ưu, không tạo được bản nhỏ hơn": "The original is already optimized; no smaller copy was created",
+  "Bỏ mật khẩu…": "Remove password…",
+  "Bỏ mật khẩu": "Remove password",
+  "Mật khẩu bảo vệ sẽ được gỡ khi bấm Lưu. File lưu sau đó mở không cần mật khẩu.": "Password protection will be removed when you tap Save. The saved file will then open without a password.",
+  "Đã gỡ mật khẩu (áp dụng khi lưu)": "Password removed (applies on save)"
 }

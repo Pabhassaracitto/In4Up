@@ -281,7 +281,9 @@ class _LocalTextEntryDialogState extends State<LocalTextEntryDialog> {
                         SwitchListTile.adaptive(
                           value: _uploadToCloud,
                           onChanged: (value) => setState(() => _uploadToCloud = value),
-                          activeColor: AppColors.jade,
+                          // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                          // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+                          // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                           contentPadding: EdgeInsets.zero,
                           title: const Text(
                             'Đồng thời lưu lên cloud',

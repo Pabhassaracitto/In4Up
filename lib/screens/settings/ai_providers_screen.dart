@@ -9,11 +9,12 @@
 // - Tên preset là proper noun (không dịch).
 // - KHÔNG log/hiển thị apiKey ở dạng rõ (obscure text field).
 // - Chưa cấu hình gì → app hành xử y hệt trước khi có tầng API.
-// - Tương thích 100% hợp đồng MODEL-PICKER-001 (`_ModelPickerField`,
+// - Tương thích 100% hợp đồng MODEL-PICKER-001 (`ModelPickerField`,
 //   `_ProviderPickerField`, `_SearchPickerDialog`, `_RoutingTile`).
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
@@ -799,7 +800,9 @@ class _ProviderCardState extends State<_ProviderCard> {
                 label: l10n.aiProviderEnabled,
                 child: Switch.adaptive(
                   value: _config.enabled,
-                  activeColor: AppColors.success,
+                  // I4U-SWITCH-TONE-001: bỏ màu núm riêng — chỉ đổi NÚM mà không
+                  // đổi thanh thì núm chìm vào nền jade (1.0–1.8:1).
+                  // Để SwitchThemeData lo: glassDeep trên jade = 10.53:1.
                   onChanged: (v) =>
                       widget.onChanged(_config.copyWith(enabled: v)),
                 ),
@@ -1005,6 +1008,19 @@ class _ProviderFormDialog extends StatefulWidget {
   @override
   State<_ProviderFormDialog> createState() => _ProviderFormDialogState();
 }
+
+/// AI-MODEL-KIND-001 — lối dựng hộp thoại thêm/sửa nguồn AI cho WIDGET TEST.
+///
+/// Hộp thoại là lớp riêng tư nên test không dựng thẳng được, mà mở nó qua màn
+/// hình thật lại đòi một chuỗi thao tác chạm không liên quan tới điều đang
+/// kiểm (bố cục nhóm model). Hàm này giữ lớp riêng tư nguyên vẹn mà vẫn cho
+/// test dựng ĐÚNG widget sản phẩm.
+@visibleForTesting
+Widget buildProviderFormDialogForTest({
+  AiProviderConfig? existing,
+  AiProviderPreset? preset,
+}) =>
+    _ProviderFormDialog(existing: existing, preset: preset);
 
 class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   late final TextEditingController _label;
@@ -1442,16 +1458,28 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                           borderRadius: AppRadius.cardBorder,
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
+                        // AI-MODEL-KIND-001: trước đây 4 ô chọn model nằm
+                        // thành một cột phẳng, không nói ô nào thuộc LOẠI
+                        // nào. Người dùng phổ thông không thuộc tên model,
+                        // nhưng nhận ra LOẠI việc. Nay gom theo 3 loại, mỗi
+                        // loại một tiêu đề: việc bằng tiếng Việt đứng trước,
+                        // mã kỹ thuật (LLM/STT/TTS) là huy hiệu phụ.
                         child: Column(
                           children: [
-                            _ModelPickerField(
+                            _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-llm'),
+                              icon: Icons.psychology_outlined,
+                              title: context.uiText('Hiểu & viết chữ'),
+                              code: 'LLM',
+                            ),
+                            ModelPickerField(
                               label: l10n.aiProviderChatModel,
                               models: _models,
                               value: _chatModel,
                               noneLabel: l10n.aiProviderNone,
                               onChanged: (v) => setState(() => _chatModel = v),
                             ),
-                            _ModelPickerField(
+                            ModelPickerField(
                               label: context
                                   .uiText('Model dịch (dùng cho Dịch thuật)'),
                               models: _models,
@@ -1462,14 +1490,26 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                               onChanged: (v) =>
                                   setState(() => _translationModel = v),
                             ),
-                            _ModelPickerField(
+                            _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-stt'),
+                              icon: Icons.mic_none_outlined,
+                              title: context.uiText('Nghe thành chữ'),
+                              code: 'STT',
+                            ),
+                            ModelPickerField(
                               label: l10n.aiProviderSttModel,
                               models: _models,
                               value: _sttModel,
                               noneLabel: l10n.aiProviderNone,
                               onChanged: (v) => setState(() => _sttModel = v),
                             ),
-                            _ModelPickerField(
+                            _CapabilityGroupHeader(
+                              key: const Key('ai-model-group-tts'),
+                              icon: Icons.volume_up_outlined,
+                              title: context.uiText('Đọc chữ thành tiếng'),
+                              code: 'TTS',
+                            ),
+                            ModelPickerField(
                               label: l10n.aiProviderTtsModel,
                               models: _models,
                               value: _ttsModel,
@@ -1584,15 +1624,90 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   }
 }
 
+/// AI-MODEL-KIND-001 — tiêu đề một LOẠI năng lực trong thẻ nhà cung cấp.
+///
+/// Thứ tự thông tin cố ý đặt theo mức dễ hiểu giảm dần: biểu tượng → việc nó
+/// làm (tiếng Việt) → mã kỹ thuật. Người dùng phổ thông đọc hai thứ đầu là đủ;
+/// mã LLM/STT/TTS để người biết nghề đối chiếu nhanh, nên nó nhỏ và mờ hơn.
+///
+/// Huy hiệu mã KHÔNG tô màu riêng theo loại: màn này vừa được dọn cho nhất
+/// quán màu (I4U-SWITCH-TONE-001), thêm ba màu mới vào đây là đi ngược lại. Phân
+/// biệt loại bằng BIỂU TƯỢNG + CHỮ, không bằng màu.
+class _CapabilityGroupHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String code;
+
+  const _CapabilityGroupHeader({
+    // AI-MODEL-KIND-001: `super.key` để widget test định vị được từng nhóm
+    // (HUB yêu cầu test widget thật, không quét chuỗi nguồn).
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.code,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          // Expanded + ellipsis: nhan đề qua 8 locale dài ngắn khác nhau,
+          // không chặn bề ngang là tràn Row (xem RA_SOAT_UI_UX mục V1).
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppSurfaceTone.base,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Text(
+              code,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// MODEL-PICKER-001 (owner 2026-10-26): thay Dropdown bằng **ô chọn có tìm kiếm**.
-class _ModelPickerField extends StatelessWidget {
+/// AI-MODEL-KIND-001 — công khai (chỉ để test) thay vì `_ModelPickerField`:
+/// HUB yêu cầu bằng chứng 4 ô chọn model GIỮ NGUYÊN `value` và `onChanged`
+/// sau khi gom nhóm. Đọc hai trường đó từ cây widget cần tên lớp, nên lớp
+/// phải công khai; đây vẫn là ĐÚNG widget sản phẩm, không phải bản sao.
+@visibleForTesting
+class ModelPickerField extends StatelessWidget {
   final String label;
   final List<String> models;
   final String? value;
   final String noneLabel;
   final ValueChanged<String?> onChanged;
 
-  const _ModelPickerField({
+  const ModelPickerField({
+    super.key,
     required this.label,
     required this.models,
     required this.value,

@@ -71,7 +71,13 @@ HUB kiểm [Onas Audio](https://github.com/HoaPham98/Onas-Audio) `a0175b8908f377
 
 Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license/NOTICE, thay package và khởi tạo ORT CPU; có test đồ thị giả, workflow JVM độc lập. Model card chính chủ revision `58743fbdfbc6675cfdbe7b6f6d75489660cb16d9` có metadata LFS của bốn graph và constants ở `MODEL-REFERENCE.md`; chưa tải hay xác minh file thực tại sandbox. Chưa gắn lõi vào APK: cần tích hợp Android ORT/ABI, G2P, cấp model theo consent, catalog giọng và routing, test synth thật. Không coi là Nano đã chạy trong beta; Turbo giữ mặc định và QA Android sẽ gom đợt beta chung.
 
-## 7. Cập nhật 2026-12-31 — đồng bộ base `28cbd50a` và trạng thái đường Android
+## 9. Kiểm tệp chính chủ trong CI
+
+Nhận manifest năm file từ PR #402 commit `5134e511`: bốn graph và `constants.npz`, ghim URL revision và SHA-256 LFS chính chủ; HUB thêm `tools/verify_nano_manifest.py`, test và workflow `verify-nano.yml`. `config.json` kiểm riêng bằng Git blob ID `28775f73b90821ca586215eedc7c20be83d02ee3` và độ dài 2927 bytes; CI in SHA-256 đo được sau khi blob khớp, không nói nguồn đã công bố SHA-256 đó. Workflow tải vào thư mục tạm, không upload/commit model, chỉ cho phép đúng năm URL và digest đã ghim.
+
+Test verifier cục bộ dùng fixture, không chứng minh download hay inference; chờ kết quả workflow trên đúng SHA cổng. Lõi Android vẫn chưa gắn vào app; test checksum không thay việc nối G2P/installer/routing và kiểm QA beta chung.
+
+## 10. Cập nhật 2026-12-31 — đồng bộ base `28cbd50a` và trạng thái đường Android
 
 **Đồng bộ**: nhánh đã merge base `arena/01a0251e-in4up` (`28cbd50a`) bằng merge commit, không rebase và không force-push (rebase nhánh đã đẩy lên sẽ buộc phải force-push). Xung đột duy nhất là tệp này; đã giữ bản của base (có mục HUB).
 
@@ -87,7 +93,7 @@ Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license
 
 **Chưa làm trong lượt này**: không nối Flutter/routing (không có Flutter SDK để build), không tải graph (mạng chặn), không đo Android. Không đổi Turbo mặc định.
 
-## 8. Quyết định owner — 2026-12-31
+## 11. Quyết định owner — 2026-12-31
 
 - **Giọng mặc định Nano: Adam** (owner chọn sau khi được hỏi lại; "Thiền Minh Đức" không có trong catalog Nano 11 giọng, gần nhất "Thiền Tâm Đức" chỉ có ở Turbo). Khi tích hợp thật, mặc định Nano phải là `nano/Adam`, **không** lấy `default_voice` của file upstream (Minh Quân). Parser hiện tại đọc `default_voice` từ file; cần ghi đè khi nối app.
 - **Nguồn graph**: owner chọn mở mạng tới HF/objects. Kiểm lại 2026-12-31: **vẫn không kết nối được** (exit 35) từ sandbox. Chưa tải được graph, chưa đối chiếu checksum. Chờ owner mở đường mạng hoặc cung cấp tệp.

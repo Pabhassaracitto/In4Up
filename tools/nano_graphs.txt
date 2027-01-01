@@ -2,7 +2,7 @@
 # Nguồn: pnnbao-ump/VieNeu-TTS-v3-Nano, revision 58743fbdfbc6675cfdbe7b6f6d75489660cb16d9.
 # SHA-256 lấy từ tool/vieneu_nano/android_runtime/MODEL-REFERENCE.md (LFS do nguồn chính chủ công bố,
 # CHƯA đối chiếu với tệp thật). URL suy ra từ revision theo mẫu HF resolve.
-# config.json KHÔNG có trong manifest: chỉ có git blob ID, chưa có SHA-256 đã công bố. Chưa ghim.
+# config.json được workflow kiểm riêng bằng Git blob ID ghim; không giả SHA-256 từ blob ID.
 204f02cccae1f16ccb2d3840f05721a37fe250b82cbd456337a0ccb49615e4bf text_encoder.onnx https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9/text_encoder.onnx
 20fd7fa60006d0a48ee82e0451b3f920d2052588c083c756cce669f3947c0a68 duration_predictor.onnx https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9/duration_predictor.onnx
 c6c1d4398ca35d3ad1bd3f0459413d1b975d09e7f2f3a2b4493a7b92bbf6ce93 vector_estimator.onnx https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano/resolve/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9/vector_estimator.onnx

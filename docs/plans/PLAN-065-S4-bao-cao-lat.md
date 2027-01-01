@@ -88,6 +88,55 @@ ghi bất kỳ thứ gì xuống file nguồn.
    hai catalog i18n (đều chèn ở đầu) ⇒ conflict textual dễ, giữ cả hai phía.
    Line B23 đánh số theo kế hoạch (B21/B22 dành cho S2/S3 song song).
 
-## 5. Run-id CI (đúng HEAD của lát)
+## 5. Run-id và kết quả CI (đo trên `arena/c298eada-in4up`)
 
-_(điền khi run kết thúc — bảng dưới được cập nhật bằng commit docs tiếp theo)_
+Lane nghiệm thu lát — `plan065_tests.yml`:
+
+| run | HEAD | kết quả |
+|---|---|---|
+| `53196371416` | `8a6e4a9` | cancelled (runner nghẹt queue) |
+| `53196474313` | `4a19d77` | ✗ — 3 lỗi compile/test CI bắt được |
+| `53198845245` | `2007eb7` | ✗ — hết lỗi reader, còn assertion `TextEditor` |
+| `53202411350` | `344252a` | ✗ — 2 widget case đỏ |
+| **`53204020705`** | **`a934cf4`** | **✓ success** — `in4up_docs package analyze + test` ✓, `plan065-regressions` ✓ (10 widget case + reader unit + máy bắt i18n + hồi quy XFDF/mindmap) |
+
+Burn-in B23 với engine THẬT — lane `plan065_corpus.yml`, run **`53198845244`**
+(HEAD `2007eb7`): **✓ success**. Bước `Corpus đối chiếu (engine vs pdfrx)` chạy
+`flutter test doc_engine_corpus_test.dart doc_engine_burnin_test.dart` với
+`IN4UP_DOC_FFI` chỉ tới `.so` build từ submodule ⇒ B23 THỰC SỰ chạy, không skip.
+Đây là phép đo §6.2 của spike: engine mở được fixture, `Numbers` dựng 4 "trang"
+(= 4 hàng), `Notes` 1 "trang" (= 2 hàng), nhãn trang `A1…A4` = địa chỉ hàng,
+`page_plain_text` của trang 0 chứa `100` (giá trị cache của `=SUM(B2:B3)`) và
+`IN4UPMARKER` rơi ở ô `A4` — cùng số với reader Dart.
+
+Lane `deploy_web.yml` trên HEAD cuối: **✓ success** (`53204020725`).
+
+## 6. Ba lỗi CI bắt được mà tự soát không ra (bài học, có ghi ở spike)
+
+1. **`ZipEncoder().encode()` trả `List<int>`, không phải `Uint8List`** (archive
+   4.x). Hai file test_fail-to-load vì chữ ký. Không có SDK trong sandbox ⇒ chỉ
+   CI thấy.
+2. **`find.byTooltip` khớp `RawTooltip` chứ không phải `IconButton`** ở flutter
+   3.44 ⇒ muốn đọc `onPressed` phải `find.ancestor(of: byTooltip, matching:
+   byType(IconButton))`. Tương tự `TextEditor` không tồn tại trong bản material
+   exports của bản này.
+3. **Chuỗi nội suy bị template chung của catalog nuốt**: `'Đã chép bảng, 3 dòng'`
+   khớp khuôn `'{value0} dòng'` ⇒ dịch ra `… 3 lines`, không phải `… 3 rows`.
+   Lát sau đổi sang nhãn tĩnh `Đã chép bảng tính vào clipboard.` + chip số
+   `3 × 2` (ký hiệu trung lập locale). Máy bắt i18n mới là thứ lộ ra chuyện này;
+   nó phải ở lại test suite.
+4. **`Colors.blue.shade100` làm đỏ `design_guard`** — ratchet màu của
+   `tool/design_lint_baseline.json` (blue: 48 chỗ). Đã đổi lưới sang
+   `ColorScheme` + `AppColors.gold`; kèm bài học: `design_lint.py` chạy được Lokal
+   (cần python3 thôi) ⇒ những lần sau phải chạy trước khi push.
+
+## 7. Kết luận lát
+
+S4 đạt nghiệm thu: reader thuần Dart đọc đúng fixture (kể cả ô công thức = giá trị
+cache), màn lưới cuộn hàng/cột, tìm kiếm nhảy tới ô, trích bảng một dòng/ô nối
+TAB, chỉ-đọc, không FFI, không đường sửa. `plan065_tests.yml` ✓ + burn-in B23 với
+engine thật ✓. Nợ còn lại ghi ở mục 4 — đáng kể nhất là locator ô (defer theo
+quyết định owner) và lát shim R1 để `.docx`/`.pptx` đi cùng đường engine.
+
+**Chưa xong việc của nhánh con:** không tự merge, không sửa README/KANBAN/PLAN
+trên nhánh con — owner mở PR từ `arena/c298eada-in4up`.

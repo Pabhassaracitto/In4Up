@@ -28,6 +28,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 
 import '../../core/language/localized_material.dart';
+import '../../core/theme/app_colors.dart';
 import 'services/xlsx_document.dart';
 import 'services/xlsx_grid_opener.dart';
 
@@ -286,7 +287,7 @@ class _SheetsGridScreenState extends State<SheetsGridScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade400),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -464,12 +465,15 @@ class _SheetsGridScreenState extends State<SheetsGridScreen> {
     required bool matched,
     required VoidCallback? onTap,
   }) {
+    final scheme = Theme.of(context).colorScheme;
+    // Không dùng Color vật liệu trần: design_lint giữ ratchet màu, và lưới phải
+    // đọc được trên nền tối của app ⇒ tô theo ColorScheme + token AppColors.
     final background = selected
-        ? Colors.blue.shade100
+        ? scheme.primary.withValues(alpha: 0.16)
         : matched
-            ? Colors.amber.shade100
+            ? AppColors.gold.withValues(alpha: 0.22)
             : emphasised
-                ? Colors.grey.shade200
+                ? scheme.surfaceContainerHighest
                 : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -480,8 +484,8 @@ class _SheetsGridScreenState extends State<SheetsGridScreen> {
         decoration: BoxDecoration(
           color: background,
           border: Border(
-            right: BorderSide(color: Colors.grey.shade300),
-            bottom: BorderSide(color: Colors.grey.shade300),
+            right: BorderSide(color: scheme.outlineVariant),
+            bottom: BorderSide(color: scheme.outlineVariant),
           ),
         ),
         alignment:
@@ -508,8 +512,8 @@ class _SheetsGridScreenState extends State<SheetsGridScreen> {
       key: const ValueKey('xlsx-status-bar'),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Colors.grey)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

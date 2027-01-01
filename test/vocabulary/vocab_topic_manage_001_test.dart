@@ -702,10 +702,11 @@ void main() {
       final undo = await provider.undoTopicOperation(op.id);
       expect(undo.ok, isFalse);
       expect(undo.failure, TopicMutationFailure.stale);
-      // KHÔNG sửa từ nào (raw vẫn ở trạng thái after của lô), journal còn
+      // KHÔNG sửa từ nào ở storage (raw vẫn ở trạng thái after của lô —
+      // 'Spice' chỉ nằm ở bộ nhớ chưa được ai lưu), journal còn
       // `applied`, phiên KHÔNG khóa — không partial-write.
       expect(topicsOf('a'), isEmpty);
-      expect(topicsOf('b'), ['Spice']);
+      expect(topicsOf('b'), ['Travel']);
       expect(opStatus(op.id), TopicOperationJournal.statusApplied);
       expect(provider.topicOpsLocked, isFalse);
       expect(provider.latestUndoableTopicOperation?.id, op.id);

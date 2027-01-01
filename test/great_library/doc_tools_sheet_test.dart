@@ -150,6 +150,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_flatten':
+        _pushUndo();
+        dirty = true;
       case 'doc_watermark':
         _pushUndo();
         dirty = true;
@@ -520,5 +523,38 @@ void main() {
       isTrue,
       reason: 'PNG đã ghi cùng thư mục với file gốc giả lập',
     );
+  });
+
+  testWidgets('đốt ghi chú: hộp xác nhận → báo đã đốt (áp dụng khi lưu)', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Đốt ghi chú vào PDF…'), 100);
+    await tester.ensureVisible(find.text('Đốt ghi chú vào PDF…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Đốt ghi chú vào PDF…'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Ghi chú sẽ bị đốt cứng vào nội dung trang và không sửa được nữa. Có thể hoàn tác trước khi lưu.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Đốt ghi chú'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã đốt ghi chú (áp dụng khi lưu)'), findsOneWidget);
   });
 }

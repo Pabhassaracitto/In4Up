@@ -115,6 +115,9 @@ class _FakeWriteSession implements DocWriteSession {
           rotations = next.rotations;
           dirty = next.dirty;
         }
+      case 'doc_flatten':
+        _pushUndo();
+        dirty = true;
       case 'doc_watermark':
         _pushUndo();
         dirty = true;
@@ -307,6 +310,19 @@ void main() {
       expect(png.sublist(1, 4), [0x50, 0x4E, 0x47]);
       expect(fake.calls, contains('render:5:0'));
       expect(handle.refreshInfo().dirty, isFalse, reason: 'render không bẩn');
+      handle.close();
+    });
+
+    test('đốt ghi chú đi đúng tool và làm bẩn phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.flatten();
+      expect(fake.calls, contains('write:doc_flatten:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+      handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
       handle.close();
     });
 

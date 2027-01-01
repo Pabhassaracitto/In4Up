@@ -18,6 +18,7 @@
 //   B14 đặt mật khẩu mở file: áp dụng ở lần lưu, file đích cần mật khẩu.
 //   B15 thêm watermark chữ: bẩn phiên, undo/redo, lưu ⇒ chữ nằm trong file đích.
 //   B16 xuất ảnh trang: đường render trực tiếp của shim → PNG đúng khổ.
+//   B17 đốt ghi chú (doc_flatten) trên fixture có annotation thật.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -116,6 +117,37 @@ Uint8List _buildTwoPagePdf() {
       ..add('<< /Length ${contents[i].length} >>\nstream\n'
           '${contents[i]}\nendstream');
   }
+  var pdf = '%PDF-1.4\n';
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(latin1.encode(pdf).length);
+    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
+  }
+  final xref = latin1.encode(pdf).length;
+  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
+  for (final offset in offsets) {
+    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n';
+  return latin1.encode(pdf);
+}
+
+/// PDF một trang có sẵn một ghi chú /Text — fixture cho B17 (đốt ghi
+/// chú cần tài liệu có annotation thật, engine báo lỗi nếu không có
+/// gì để đốt).
+Uint8List _buildAnnotatedPdf() {
+  final content = _markerLine(70, 700);
+  final objects = <String>[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+        '/Resources << /F1 3 0 R >> /Contents 5 0 R /Annots [6 0 R] >>',
+    '<< /Length ${content.length} >>\nstream\n$content\nendstream',
+    '<< /Type /Annot /Subtype /Text /Rect [100 600 120 620] '
+        '/Contents (Ghi chu mau) /Open false >>',
+  ];
   var pdf = '%PDF-1.4\n';
   final offsets = <int>[];
   for (var i = 0; i < objects.length; i++) {
@@ -609,6 +641,56 @@ void main() {
 
         // Render chỉ đọc: phiên không bẩn ⇒ đóng thường được.
         handle.close();
+      });
+
+      test('B17 đốt ghi chú: flatten + lưu ⇒ annotation biến mất', () async {
+        final annotatedPath =
+            '${Directory.systemTemp.path}/in4up_burnin_annot_src.pdf';
+        File(annotatedPath).writeAsBytesSync(_buildAnnotatedPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_flatten_copy.pdf';
+        File(annotatedPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_flatten_out.pdf';
+
+        Future<List> annotationsOf(String path) async {
+          final r = await runner.runReadOnlyTool(
+            path: path,
+            tool: 'doc_info',
+            argsFor: (doc) => {'doc': doc},
+          );
+          return (r! as Map)['annotations'] as List;
+        }
+
+        expect(
+          await annotationsOf(copyPath),
+          hasLength(1),
+          reason: 'B17 fixture có đúng 1 ghi chú',
+        );
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.flatten();
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B17 đốt làm bẩn phiên',
+        );
+        handle.undo();
+        expect(handle.refreshInfo().dirty, isFalse, reason: 'B17 undo');
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        expect(
+          await annotationsOf(outPath),
+          isEmpty,
+          reason: 'B17 ghi chú đã đốt cứng vào trang đích',
+        );
+        expect(
+          await annotationsOf(copyPath),
+          hasLength(1),
+          reason: 'B17 file gốc nguyên vẹn',
+        );
       });
     },
   );

@@ -1302,6 +1302,8 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Watermark chéo lên mọi trang, áp dụng khi bấm Lưu.':
       'A diagonal watermark on every page, applied when you tap Save.',
   'Đã thêm watermark': 'Watermark added',
+  'Xuất ảnh trang này': 'Export this page as image',
+  'Đã xuất ảnh trang hiện tại': 'Current page exported as image',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

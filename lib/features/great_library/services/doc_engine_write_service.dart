@@ -22,8 +22,10 @@
 // close() ném StateError (lỗi lập trình của tầng gọi).
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:in4up_docs/in4up_docs.dart';
 
 import 'doc_engine_info_service.dart';
@@ -38,6 +40,10 @@ abstract interface class DocWriteSession {
   String executeReadOnly(String name, Map<String, Object?> args);
 
   String executeWrite(String name, Map<String, Object?> args);
+
+  /// Đường render trực tiếp của shim: RGBA thô của trang [page]
+  /// (0-based) ở [scale] (pixel/point).
+  RenderedDocPage renderPage(int doc, int page, double scale);
 
   /// Đóng tài liệu; [discardChanges] huỷ thay đổi chưa lưu thay vì để
   /// engine từ chối đóng (hành vi thật của engine, đo ở burn-in B6).
@@ -62,6 +68,10 @@ class _LiveDocWriteSession implements DocWriteSession {
   @override
   String executeWrite(String name, Map<String, Object?> args) =>
       _session.executeWrite(name, args);
+
+  @override
+  RenderedDocPage renderPage(int doc, int page, double scale) =>
+      _session.renderPage(doc, page, scale: scale);
 
   @override
   void close(int doc, {bool discardChanges = false}) =>
@@ -171,6 +181,21 @@ class DocEngineWriteHandle {
     'doc': _docId,
     if (path != null) 'path': path,
   });
+
+  /// Dựng trang [page] (1-based) thành ảnh PNG ở [dpi] bằng đường
+  /// render trực tiếp của shim (RGBA → mã hoá PNG). Chỉ đọc: không
+  /// làm bẩn tài liệu, và gồm cả thay đổi chưa lưu trong phiên.
+  Uint8List renderPagePng(int page, {double dpi = 150}) {
+    _requireOpen();
+    final rendered = _session.renderPage(_docId, page - 1, dpi / 72);
+    final image = img.Image.fromBytes(
+      width: rendered.width,
+      height: rendered.height,
+      bytes: rendered.rgba,
+      numChannels: 4,
+    );
+    return img.encodePng(image);
+  }
 
   /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
   /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).

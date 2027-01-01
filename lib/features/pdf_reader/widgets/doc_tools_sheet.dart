@@ -12,10 +12,14 @@
 // Ghi (PLAN-065 Phase 1 từ lát 3): xoay/xoá/chèn/di chuyển trang hiện
 // tại qua phiên ghi stateful dùng chung ngăn xếp undo của engine —
 // xoá có hộp xác nhận, mọi thay đổi chỉ ghi xuống file khi bấm "Lưu
-// thay đổi". Lát 5 thêm gộp file (doc_combine ở cấp phiên, không đụng
-// tài liệu đang mở) và tách tài liệu thành nhiều file cùng thư mục.
-// Các thao tác ghi còn lại (mật khẩu/watermark/đốt ghi chú) là lát cắt
-// sau, mỗi thao tác một đường riêng tường minh.
+// thay đổi". Lát 5 thêm gộp/tách file; lát 6 đặt mật khẩu mở file
+// (áp dụng khi Lưu); lát 7 thêm watermark; lát 8 xuất ảnh trang hiện
+// tại bằng đường render trực tiếp của shim (PNG cùng thư mục, gồm cả
+// thay đổi chưa lưu). Còn lại đốt ghi chú (doc_flatten) — lát sau,
+// vẫn một đường riêng tường minh.
+
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -629,6 +633,42 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Xuất ảnh trang hiện tại thành PNG cùng thư mục với file gốc.
+  /// Chỉ đọc (render qua phiên ghi đang mở nên gồm cả thay đổi chưa
+  /// lưu) — không đụng trạng thái dirty/undo của tài liệu.
+  Future<void> _exportCurrentPage() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    final handle = await _ensureWriteHandle();
+    if (handle == null || !mounted) return;
+    setState(() => _writeBusy = true);
+    final Uint8List png;
+    try {
+      png = handle.renderPagePng(page);
+    } catch (e) {
+      if (!mounted) return;
+      _handleOpError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    final out = p.join(
+      p.dirname(widget.absolutePath),
+      '${p.basenameWithoutExtension(widget.absolutePath)}-trang$page.png',
+    );
+    try {
+      await File(out).writeAsBytes(png);
+    } on Object {
+      if (!mounted) return;
+      _showWriteError();
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã xuất ảnh trang hiện tại'))),
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1089,6 +1129,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             icon: const Icon(Icons.text_fields_outlined, size: 18),
             label: Text(context.uiText('Thêm watermark…')),
             onPressed: _writeBusy ? null : _confirmWatermark,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.image_outlined, size: 18),
+            label: Text(context.uiText('Xuất ảnh trang này')),
+            onPressed: _writeBusy ? null : _exportCurrentPage,
           ),
           const SizedBox(height: 8),
           Text(

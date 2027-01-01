@@ -3,6 +3,7 @@
 // cờ dirty/undo, đóng hai lần chỉ đóng một lần, thao tác sau đóng bị
 // chặn tại chỗ (StateError).
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
@@ -131,6 +132,18 @@ class _FakeWriteSession implements DocWriteSession {
         throw StateError('tool ghi không ngờ: $name');
     }
     return '{"ok":true}';
+  }
+
+
+  @override
+  RenderedDocPage renderPage(int doc, int page, double scale) {
+    calls.add('render:$doc:$page');
+    return RenderedDocPage(
+      width: 2,
+      height: 2,
+      // 2x2 pixel đỏ đục — đủ để mã hoá PNG thật.
+      rgba: Uint8List.fromList([255, 0, 0, 255] * 4),
+    );
   }
 
   @override
@@ -278,6 +291,19 @@ void main() {
       expect(handle.refreshInfo().dirty, isTrue);
       handle.undo();
       expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
+    });
+
+    test('xuất ảnh trang: render qua phiên + mã hoá PNG hợp lệ', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      final png = handle.renderPagePng(1);
+      expect(png[0], 0x89);
+      expect(png.sublist(1, 4), [0x50, 0x4E, 0x47]);
+      expect(fake.calls, contains('render:5:0'));
+      expect(handle.refreshInfo().dirty, isFalse, reason: 'render không bẩn');
       handle.close();
     });
 

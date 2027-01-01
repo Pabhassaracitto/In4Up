@@ -1,6 +1,7 @@
 // PLAN-065 Phase 1 — sheet Công cụ tài liệu: hiển thị doc_info, trích
 // văn bản trang hiện tại, trạng thái engine vắng và xin mật khẩu.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -164,6 +165,16 @@ class _FakeWriteSession implements DocWriteSession {
         throw StateError('tool ghi không ngờ: $name');
     }
     return '{"ok":true}';
+  }
+
+
+  @override
+  RenderedDocPage renderPage(int doc, int page, double scale) {
+    return RenderedDocPage(
+      width: 2,
+      height: 2,
+      rgba: Uint8List.fromList([255, 0, 0, 255] * 4),
+    );
   }
 
   @override
@@ -475,5 +486,26 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Thêm watermark'));
     await tester.pumpAndSettle();
     expect(find.text('Đã thêm watermark'), findsOneWidget);
+  });
+
+  testWidgets('xuất ảnh trang hiện tại: báo kết quả', (tester) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Xuất ảnh trang này'), 100);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Xuất ảnh trang này'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã xuất ảnh trang hiện tại'), findsOneWidget);
   });
 }

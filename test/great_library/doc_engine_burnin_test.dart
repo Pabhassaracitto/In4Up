@@ -17,6 +17,7 @@
 //   B13 tách tài liệu mỗi trang một file bằng doc_split.
 //   B14 đặt mật khẩu mở file: áp dụng ở lần lưu, file đích cần mật khẩu.
 //   B15 thêm watermark chữ: bẩn phiên, undo/redo, lưu ⇒ chữ nằm trong file đích.
+//   B16 xuất ảnh trang: đường render trực tiếp của shim → PNG đúng khổ.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -25,6 +26,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up_docs/in4up_docs.dart';
@@ -73,6 +75,10 @@ class _LiveWriteTestSession implements DocWriteSession {
   @override
   String executeWrite(String name, Map<String, Object?> args) =>
       _session.executeWrite(name, args);
+
+  @override
+  RenderedDocPage renderPage(int doc, int page, double scale) =>
+      _session.renderPage(doc, page, scale: scale);
 
   @override
   void close(int doc, {bool discardChanges = false}) =>
@@ -584,6 +590,25 @@ void main() {
           isNot(contains('WATERMARKXYZ')),
           reason: 'B15 file gốc không bị thêm watermark',
         );
+      });
+
+      test('B16 xuất ảnh trang: render trực tiếp → PNG đúng khổ', () async {
+        final copyPath = copyOf('render');
+        final handle = (await writeService.openHandle(copyPath))!;
+
+        final png1 = handle.renderPagePng(1, dpi: 72);
+        expect(png1[0], 0x89, reason: 'B16 đầu PNG');
+        expect(png1.sublist(1, 4), [0x50, 0x4E, 0x47], reason: 'B16 chữ PNG');
+        final decoded1 = img.decodePng(png1)!;
+        expect(decoded1.width, 612, reason: 'B16 trang 1 ở 72dpi: ngang');
+        expect(decoded1.height, 792, reason: 'B16 trang 1 ở 72dpi: dọc');
+
+        final decoded2 = img.decodePng(handle.renderPagePng(2, dpi: 72))!;
+        expect(decoded2.width, 792, reason: 'B16 trang 2 xoay 90°: ngang');
+        expect(decoded2.height, 612, reason: 'B16 trang 2 xoay 90°: dọc');
+
+        // Render chỉ đọc: phiên không bẩn ⇒ đóng thường được.
+        handle.close();
       });
     },
   );

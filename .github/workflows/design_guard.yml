@@ -212,7 +212,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Download and verify all release assets
         env:
@@ -267,25 +267,3 @@ jobs:
           summary=$(cat "$RUNNER_TEMP/verify.txt" "$RUNNER_TEMP/apk-badge"; grep 'certificate SHA-256 digest' "$RUNNER_TEMP/apk-cert")
           summary=${summary//'%'/'%25'}; summary=${summary//$'\n'/'%0A'}; summary=${summary//$'\r'/'%0D'}
           echo "::notice title=Beta asset audit::$summary"
-
-  beta-audit-diagnostic:
-    name: Diagnose beta asset audit
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Show last audit log lines
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --allow-escape-sequences repos/$GITHUB_REPOSITORY/actions/jobs/164395794482/logs > "$RUNNER_TEMP/audit.log"
-          python3 - <<'PY'
-          import os,re
-          lines=open(os.environ['RUNNER_TEMP']+'/audit.log',encoding='utf-8',errors='replace').read().splitlines()
-          hits=[i for i,x in enumerate(lines) if 'Process completed with exit code' in x]
-          text='\n'.join(lines[max(0,hits[-1]-25):hits[-1]+1]) if hits else '\n'.join(lines[-30:])
-          text=re.sub(r'https?://\S+', '[URL]',text)
-          text=text.replace('%','%25').replace('\r','%0D').replace('\n','%0A')
-          print('::notice title=Beta audit diagnostic::'+text[-9000:])
-          PY

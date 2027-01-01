@@ -206,3 +206,12 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Rủi ro mở**: Sherpa có thể build ORT với tùy chọn ẩn hoặc không export C API đầy đủ; phải kiểm ở bước 1 trước khi viết mã.
 - Không tải hay ghim `.so` mới. Không đổi Turbo mặc định.
 - Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.
+
+## 22. Probe symbol ORT trong Sherpa arm64 1.13.8 — 2026-01-01
+
+- Probe do HUB thêm trên `251e` (head `93ca93a7`, ancestor của `251e`). Run CI `53185138657` **success**, job `Probe C API trong ORT Sherpa arm64 (chỉ tham khảo)` **success**. Được xác nhận: metadata run khớp `93ca93a7`. Chưa đối chiếu nội dung log.
+- Kết quả được báo cáo: gói `sherpa_onnx_android_arm64` 1.13.8 xuất dynamic symbol `OrtGetApiBase`.
+- **Chưa chứng minh**: `dlsym` chạy được trên Android; header ORT C API tương thích; Nano inference thành công; không có xung đột khi nạp.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Nano để beta sau.
+- Bước tiếp theo (mục 21, bước 2): cầu nối C++ gọi `OrtGetApiBase` qua `dlsym` trên thư viện đã nạp. Cần nguồn header ORT C API đã ghim cùng phiên bản, và cần quyết định của HUB về việc ai viết cầu nối này.
+- Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.

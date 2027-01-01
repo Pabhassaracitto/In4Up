@@ -205,3 +205,37 @@ jobs:
             exit "$code"
           fi
           echo "✓ Cả ba bộ test hoà sắc xanh"
+
+  thu59-pack-audit:
+    name: Audit THU-59 CI pack
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify original CI pack and native payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/thu59" && cd "$RUNNER_TEMP/thu59"
+          gh run download 53048406034 --repo "$GITHUB_REPOSITORY" --name in4up-doc-engine-pack
+          sha256sum -c SHA256SUMS.txt
+          python3 - <<'PY'
+          import glob, hashlib, json, os, zipfile
+          from pathlib import Path
+          packs=glob.glob('*.i4upack')
+          assert len(packs)==1, packs
+          p=Path(packs[0])
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              assert sorted(z.namelist()) == ['data/libin4up_doc_ffi.so','manifest.json'], z.namelist()
+              manifest=json.loads(z.read('manifest.json'))
+              assert manifest['type']=='native-engine' and manifest['platform']=='android' and manifest['abi']=='arm64-v8a', manifest
+              lib=z.read('data/libin4up_doc_ffi.so')
+              assert lib[:4]==b'\x7fELF' and lib[4]==2 and lib[5]==1 and int.from_bytes(lib[18:20],'little')==183, 'not little-endian ELF64 AArch64'
+              payload=hashlib.sha256(('data/libin4up_doc_ffi.so\n'+str(len(lib))+'\n').encode()+lib).hexdigest()
+              assert payload == manifest['payloadSha256']
+              result=f"Pack={p.name}; size={p.stat().st_size}; sha256={hashlib.sha256(p.read_bytes()).hexdigest()}; platform={manifest['platform']}; abi={manifest['abi']}; engineVersion={manifest['engineVersion']}; apiVersion={manifest['apiVersion']}; ELF64-AArch64={len(lib)} bytes; payload-sha256={payload}"
+              print('::notice title=THU-59 pack evidence::'+result)
+          PY

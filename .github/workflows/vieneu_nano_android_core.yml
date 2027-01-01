@@ -1,0 +1,36 @@
+name: VieNeu Nano Android core (JVM)
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'tool/vieneu_nano/android_runtime/**'
+      - '.github/workflows/vieneu_nano_android_core.yml'
+  pull_request:
+    paths:
+      - 'tool/vieneu_nano/android_runtime/**'
+      - '.github/workflows/vieneu_nano_android_core.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nano-core:
+    name: Kotlin ONNX core — mock graph tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle --no-daemon -p tool/vieneu_nano/android_runtime test
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vieneu-nano-core-jvm-test
+          path: tool/vieneu_nano/android_runtime/build/reports/tests/test/
+          if-no-files-found: ignore

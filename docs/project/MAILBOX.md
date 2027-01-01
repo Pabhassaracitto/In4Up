@@ -116,8 +116,8 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
-| THU-59 | `PDF-DOCENGINE-QA-001` | [QA đóng băng Document Engine, Mindmap và XFDF](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) | 📬 CHỜ NHẬN · cần build và bộ thử đúng `27ee322` |
-| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 CHỜ NHẬN · sau lỗi |
+| THU-59 | `PDF-DOCENGINE-QA-001` | [QA đóng băng Document Engine, Mindmap và XFDF](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) | 📬 BETA · mã nhập cổng, chờ CI cây hợp và QA beta chung |
+| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 BETA · PR #421 nhập cổng; chờ CI cây hợp và QA chung |
 | THU-57 | `DICT-SKYPEDIA-001` | [Tải từ điển Anh–Việt Skypedia dùng offline](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) | 📬 CHỜ NHẬN · sau lỗi, rà giấy phép |
 | THU-56 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-56-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi · đổi số từ THU-55 để tránh trùng |
 | THU-55 | `STREAM-002-PLAYLIST` | [Bộ phân giải playlist đài phát thanh](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) | 📬 CHỜ NHẬN · chỉ nhánh `arena/7de0348c-in4up` |
@@ -129,7 +129,7 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 | THU-49 | `WEB-TRANSLATION-TARGET-001` | [Web Reader chọn ngôn ngữ dịch riêng](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-48 | `CABIN-SESSION-RESET-001` | [Cabin bắt đầu phiên mới không lẫn chữ phiên cũ](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-47 | `I4U-VIDEO-FLOW-001` | [Video tạo lời không khóa trải nghiệm](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
-| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
+| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 🔨 ĐÃ NHẬN · PR #402 · WP1 Go có điều kiện; parser thử nghiệm nhập riêng |
 | THU-45 | `VIENEU-VOICE-INFO-001` | [Thông tin giới tính, miền và phong cách để chọn giọng đọc](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
 | THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |

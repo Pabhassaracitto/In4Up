@@ -107,7 +107,10 @@ class WebWordTapSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cleanWord = word.toLowerCase().replaceAll(RegExp(r"[^\w']"), '');
+    // WEB-THUA-TU-PHAP-001: dùng khoá chuẩn hoá dùng chung (Unicode) thay vì
+    // regex ASCII — regex cũ cắt dấu nên "dhammadānaṃ" thành khoá sai và
+    // không khớp từ đã lưu, đúng lỗi trang Thừa Tự Pháp hay gặp (Pāḷi/Việt).
+    final cleanWord = normalizeVocabKey(word);
 
     return Consumer<VocabularyProvider>(
       builder: (context, provider, _) {

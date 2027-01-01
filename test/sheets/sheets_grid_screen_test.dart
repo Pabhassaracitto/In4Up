@@ -108,12 +108,23 @@ Finder _horizontalGrid() => find.descendant(
       matching: find.byType(Scrollable),
     );
 
+/// ScrollPosition thật của lưới dọc — cuộn qua nó, không đoán pixel.
+ScrollPosition _verticalPosition(WidgetTester tester) =>
+    tester.state<ScrollableState>(_verticalGrid().first).position;
+
 double _offsetOf(WidgetTester tester, Finder finder) {
   final scrollable = tester.widget<Scrollable>(finder.first);
   return scrollable.controller!.position.pixels;
 }
 
 Finder _tip(String tooltip) => find.byTooltip(tooltip);
+
+/// flutter 3.44: `find.byTooltip` khớp `RawTooltip` nội bộ chứ không phải
+/// `IconButton` ⇒ muốn đọc `onPressed` thì phải tìm tổ tiên IconButton.
+Finder _tipButton(String tooltip) => find.ancestor(
+      of: find.byTooltip(tooltip),
+      matching: find.byType(IconButton),
+    );
 
 /// Cho SnackBar tự tàn (hết timer 4s) để test không chết vì Timer pending.
 Future<void> _dismissSnackBar(WidgetTester tester) async {
@@ -237,8 +248,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Không có kết quả'), findsOneWidget);
-    expect(tester.widget<IconButton>(_tip('Kết quả tiếp theo')).onPressed, isNull);
-    expect(tester.widget<IconButton>(_tip('Kết quả trước')).onPressed, isNull);
+    expect(tester.widget<IconButton>(_tipButton('Kết quả tiếp theo')).onPressed,
+        isNull);
+    expect(tester.widget<IconButton>(_tipButton('Kết quả trước')).onPressed,
+        isNull);
     expect(find.text('Chưa chọn ô nào'), findsOneWidget);
   });
 
@@ -313,19 +326,21 @@ void main() {
     expect(find.text('Notes!A2'), findsOneWidget);
   });
 
-  testWidgets('dưới fold: scrollUntilVisible + ensureVisible (INV-5)',
+  testWidgets('dưới fold: cuộn ScrollPosition + ensureVisible (INV-5)',
       (tester) async {
     await _pump(tester, _doc(<XlsxSheet>[_wideSheet()]));
 
-    // Hàng 40 chưa được build ⇒ phải cuộn thật trên Scrollable của lưới.
+    // Hàng 40 chưa được dựng ⇒ lưới dựng lười (lazy), chỉ ô trong viewport.
     expect(find.text('r40 c0'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('r40 c0'),
-      kSheetGridRowExtent,
-      scrollable: _verticalGrid().first,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('r40 c0'), findsOneWidget);
+    final position = _verticalPosition(tester);
+    expect(position.maxScrollExtent,
+        greaterThan(kSheetGridRowExtent * 40),
+        reason: 'lưới phải cuộn được tới hàng 40');
+    // Cuộn qua chính ScrollPosition của Scrollable — không đoán số pixel.
+    position.jumpTo(kSheetGridRowExtent * 38);
+    await tester.pump();
+    expect(find.text('r40 c0'), findsOneWidget,
+        reason: 'ô dưới fold chỉ tồn tại sau khi cuộn thật');
 
     // Cột L đã được build nhưng nằm ngoài viewport ngang ⇒ ensureVisible.
     final gridRect =

@@ -1758,6 +1758,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           label: Text(context.uiText('Bỏ mật khẩu…')),
           onPressed: _writeBusy ? null : _confirmUnprotect,
         ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.visibility_off_outlined, size: 18),
+          label: Text(context.uiText('Che vùng nhạy cảm…')),
+          onPressed: _writeBusy ? null : _confirmRedact,
+        ),
       ],
     );
   }

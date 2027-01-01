@@ -1,6 +1,7 @@
 // PLAN-065 Phase 1 — sheet Công cụ tài liệu: hiển thị doc_info, trích
 // văn bản trang hiện tại, trạng thái engine vắng và xin mật khẩu.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -518,6 +519,18 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('Đã xuất ảnh trang hiện tại'), findsOneWidget);
+    final successShown =
+        find.text('Đã xuất ảnh trang hiện tại').evaluate().isNotEmpty;
+    final errorShown =
+        find.text('Không thực hiện được thay đổi.').evaluate().isNotEmpty;
+    var fileExists = false;
+    await tester.runAsync(() async {
+      fileExists = await File('/tmp/x-trang1.png').exists();
+    });
+    expect(
+      successShown,
+      isTrue,
+      reason: 'success=$successShown error=$errorShown file=$fileExists',
+    );
   });
 }

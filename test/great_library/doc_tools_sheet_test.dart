@@ -388,6 +388,7 @@ void main() {
       find.text('Chèn trang trống sau trang này'),
       100,
     );
+    await tester.ensureVisible(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();
@@ -505,6 +506,9 @@ void main() {
     );
 
     await tester.scrollUntilVisible(find.text('Xuất ảnh trang này'), 100);
+    // scrollUntilVisible dừng ngay khi widget được build (có thể còn
+    // ngoài viewport) ⇒ đưa tâm nút vào viewport trước khi tap.
+    await tester.ensureVisible(find.text('Xuất ảnh trang này'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Xuất ảnh trang này'));

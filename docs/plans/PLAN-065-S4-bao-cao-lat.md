@@ -127,8 +127,9 @@ Lane `deploy_web.yml` trên HEAD cuối: **✓ success** (`53204020725`).
    nó phải ở lại test suite.
 4. **`Colors.blue.shade100` làm đỏ `design_guard`** — ratchet màu của
    `tool/design_lint_baseline.json` (blue: 48 chỗ). Đã đổi lưới sang
-   `ColorScheme` + `AppColors.gold`; kèm bài học: `design_lint.py` chạy được Lokal
-   (cần python3 thôi) ⇒ những lần sau phải chạy trước khi push.
+   `ColorScheme` + `AppColors.gold`; kèm bài học: `design_lint.py` chạy được
+   ngay trong sandbox (chỉ cần python3) ⇒ phải chạy trước khi push; Design guard
+   không cần Flutter SDK nên đừng đổ tại thiếu SDK.
 
 ## 7. Kết luận lát
 

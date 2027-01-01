@@ -534,7 +534,9 @@ class _GlossaryEditorSheetState extends State<_GlossaryEditorSheet> {
               contentPadding: EdgeInsets.zero,
               value: _locked,
               onChanged: (v) => setState(() => _locked = v),
-              activeColor: widget.accentColor,
+              // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+              // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+              // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
               title: Text(
                 context.uiText('Khóa — engine không được đè'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),

@@ -9,6 +9,7 @@
 - **An toàn cài đặt:** kiểm package/version/chữ ký trước nâng cấp; nếu chưa chắc, dùng thiết bị/hồ sơ QA riêng, không gỡ app/dữ liệu owner. Bản beta phải ghi đúng commit và checksum; bảo toàn PDF, Wordlist và dữ liệu người dùng.
 - **THƯ-59, Document Engine/PDF/Mindmap:** chọn/cài/gỡ/cài lại pack hợp lệ; pack hỏng; không có pack vẫn dùng chức năng cũ; license; tạo/sửa/xóa nút, Map ⇄ Outline; XFDF highlight/ghi chú, trang 90°/270°, vòng xuất/nhập PDF sạch; reader thường và PDF mật khẩu sai/đúng. Chỉ thử pack từ nguồn tin cậy đã đối chiếu checksum; đường import chưa xác thực độc lập nguồn native. Chi tiết [THƯ-59](THU-59-PDF-DOCENGINE-QA-001.md).
 - **THƯ-58, Web Reader:** Thừa Tự Pháp, phân miền và Back; chạm từ Pāḷi/Việt, chọn/dịch/TTS, ngoại tuyến và link mở ngoài. Popup/đăng nhập thử bằng dữ liệu thử; Windows chưa nối overlay lỗi. [THƯ-58](THU-58-WEB-THUA-TU-PHAP-001.md).
+- **PR #414:** thử nút gạt sáng/tối, chữ lớn và màn hẹp; nhóm ô model Hiểu/Nghe/Nói là nhãn giao diện, chưa lọc năng lực model.
 - **Tab Đọc / READ-ICONIZE-002:** bật/tắt icon hóa, chạm/giữ/chọn, phát âm và IPA, đổi ngôn ngữ, chuyển dòng; icon hỏng/thiếu phải giữ chữ. Đối chiếu có/không icon trên mẫu nhiều câu.
 - **THƯ-40/39/38/34/25/22:** hồi quy OCR nhiều trang, lặp A–B, chọn nhiều tệp Nghe, ôn chủ đề Wordlist, mép hệ thống và tab chính. Các thư được hộp thư ghi đã nhập; cần đối chiếu SHA APK thực tế trước chạy.
 - **THƯ-46 Nano:** parser/spike chỉ là thử nghiệm; chưa có Nano Android để QA như tính năng. Khi runtime có thật mới thử chọn giọng, audio và RTF cùng lượt beta; không suy ra từ test giả lập. Turbo/clone là hồi quy riêng.
@@ -17,9 +18,10 @@ Mỗi ca ghi **ĐẠT / LỖI / CHẶN / CHƯA KIỂM**, bước, dữ liệu th
 
 ## Đối chiếu PR đang xử lý
 
+- PR #414 `aad68105`: nút gạt và nhóm ô model đã nhập beta; code chỉ nhóm/nhãn, không lọc năng lực model; QA màn hẹp/chữ lớn gom lượt beta.
 - THƯ-59 và THƯ-58: mã đã nhập cổng ở `a94d9aaa` và `a6361e1f`; CI cây hợp mới cần xem đúng SHA beta. Không tạo APK riêng frozen.
 - READ-ICONIZE-002 #420 `93603397`: code/test nhập beta trong lượt này; test tương tác nguồn [53034378395](https://github.com/Pabhassaracitto/In4Up/actions/runs/53034378395), verify asset host thành công; QA tương tác máy gom ở trên.
-- THƯ-54 #418 `4b0c7a97`: agent đã sửa khóa phiên và tuần tự hóa, nhưng test Hive trong [53049673216](https://github.com/Pabhassaracitto/In4Up/actions/runs/53049673216) đỏ (`write`/`stale`); đã phản hồi, chưa nhập. Đây là rủi ro dữ liệu, không phải thiếu QA máy.
+- THƯ-54 #418 `5583c0c4`: test Hive mới trong [53051849776](https://github.com/Pabhassaracitto/In4Up/actions/runs/53051849776) xanh, nhưng bỏ pre-check undo có thể ghi một phần rồi khóa khi từ bị sửa khác; đã phản hồi [trên PR](https://github.com/Pabhassaracitto/In4Up/pull/418#issuecomment-8271922405), chưa nhập. Đây là rủi ro dữ liệu, không phải thiếu QA máy.
 - THƯ-53 #419: còn rà dừng hiệu ứng/ticker và nối test; THƯ-52 #415: còn rà ngôn ngữ/nguồn; THƯ-51 #416: còn rà bảo toàn DB khi restore. Không coi các PR này đã có trong beta.
 - THƯ-50 #411: chờ rà test Kotlin/JVM và test Android gộp beta; THƯ-47 #405: còn kiểm tính nguyên tử khi Apply; THƯ-45 #403: cần rà đường giọng/metadata; THƯ-37 #387: còn race nhập EPUB.
 - THƯ-41 #394 và THƯ-44 #401 hiện là khảo sát, không coi như tính năng hoàn thành. THƯ-55 STREAM, THƯ-56 Podcast và THƯ-57 Skypedia cần đối chiếu nhánh/công việc đang có, không giao trùng; Skypedia còn rà nguồn/giấy phép.

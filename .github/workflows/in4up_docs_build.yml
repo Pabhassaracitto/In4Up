@@ -1,0 +1,230 @@
+name: in4up_docs shim build (PLAN-065 S3)
+
+# Build + test shim C-ABI in4up-doc-ffi (packages/in4up_docs/rust) trên engine
+# Artefact đã vendor dạng submodule (third_party/artefact @ da4a929):
+#  - host: cargo test (kiểm tra giao thức FFI tối thiểu không cần thiết bị)
+#  - Android arm64-v8a: cargo-ndk build --release ra libin4up_doc_ffi.so,
+#    đo dung lượng và đính artifact — đây là payload mẫu của gói Tier 2 (§13)
+#    gồm cả đường nhập cục bộ (installer chỉ cần file .i4upack chứa .so này).
+# Không thuộc đường phát hành của app: không đụng APK/IPA nào.
+# Shim mượn Cargo.lock của engine tại rev ghim (cp trước khi build, cargo
+# chỉ thêm crate in4up-doc-ffi) để không trôi phiên bản phụ thuộc theo
+# crates.io — phân giải "mới nhất" có thể vượt rustc đã ghim.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'packages/in4up_docs/rust/**'
+      - 'packages/in4up_docs/pubspec.yaml'
+      - 'third_party/artefact'
+      - '.gitmodules'
+      - '.github/workflows/in4up_docs_build.yml'
+      - 'tool/pack_builder/build_engine_pack.py'
+  pull_request:
+    paths:
+      - 'packages/in4up_docs/rust/**'
+      - 'packages/in4up_docs/pubspec.yaml'
+      - 'third_party/artefact'
+      - '.gitmodules'
+      - '.github/workflows/in4up_docs_build.yml'
+      - 'tool/pack_builder/build_engine_pack.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: in4up-docs-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SHIM_DIR: packages/in4up_docs/rust
+
+jobs:
+  host-test:
+    name: Shim host test in4up-doc-ffi
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout (kèm submodule artefact)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Rust 1.99.0 (ghim trong engine/rust-toolchain.toml của họ)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.0'
+
+      - name: Cache cargo registry/git/target của shim
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/in4up_docs/rust/target
+          key: in4up-docs-host-${{ hashFiles('packages/in4up_docs/rust/Cargo.toml', 'third_party/artefact/engine/Cargo.lock') }}
+          restore-keys: |
+            in4up-docs-host-
+
+      - name: cargo test -p in4up-doc-ffi (host)
+        working-directory: ${{ env.SHIM_DIR }}
+        run: |
+          set +e
+          cp "$GITHUB_WORKSPACE/third_party/artefact/engine/Cargo.lock" Cargo.lock
+          cargo test 2>&1 | tee cargo-test.log
+          code=${PIPESTATUS[0]}
+          {
+            echo '## cargo test (shim host)'
+            echo '```'
+            tail -n 250 cargo-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" cargo-test.log "cargo test (shim)" 6
+          fi
+          exit $code
+
+  android-arm64:
+    name: Build libin4up_doc_ffi.so arm64-v8a + đo dung lượng
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout (kèm submodule artefact)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Rust 1.99.0 + target Android
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.0'
+          targets: 'aarch64-linux-android'
+
+      - name: Cache cargo (gồm cargo-ndk đã cài)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-ndk
+            packages/in4up_docs/rust/target
+          key: in4up-docs-android-${{ hashFiles('packages/in4up_docs/rust/Cargo.toml', 'third_party/artefact/engine/Cargo.lock') }}
+          restore-keys: |
+            in4up-docs-android-
+
+      - name: Cài cargo-ndk nếu cache chưa có
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.cargo/bin/cargo-ndk" ]; then
+            cargo install cargo-ndk --locked
+          fi
+          cargo ndk --version
+
+      # Cùng cách lấy NDK như bước SEA-G2P trong build_final_complete.yml
+      # (và spike): đặt cả 3 biến về cùng một bản NDK trên runner.
+      - name: Trỏ cargo-ndk vào NDK có sẵn trên runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          NDK_DIR="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "${NDK_DIR:-}" ]; then
+            echo "Chưa có NDK nào trong $SDK/ndk — cài ndk;27.0.11902837"
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.11902837"
+            NDK_DIR="$SDK/ndk/27.0.11902837"
+          fi
+          {
+            echo "ANDROID_NDK_HOME=$NDK_DIR"
+            echo "ANDROID_NDK_ROOT=$NDK_DIR"
+            echo "NDK_HOME=$NDK_DIR"
+            echo "SPIKE_NDK_DIR=$NDK_DIR"
+          } >> "$GITHUB_ENV"
+          echo "Dùng NDK: $NDK_DIR ($(cat "$NDK_DIR/source.properties" 2>/dev/null | tr '\n' ' '))"
+
+      - name: Build in4up-doc-ffi (release, arm64-v8a)
+        working-directory: ${{ env.SHIM_DIR }}
+        run: |
+          set +e
+          cp "$GITHUB_WORKSPACE/third_party/artefact/engine/Cargo.lock" Cargo.lock
+          cargo ndk -t arm64-v8a \
+            -o "$GITHUB_WORKSPACE/docs-out" \
+            build --release 2>&1 | tee cargo-build.log
+          code=${PIPESTATUS[0]}
+          {
+            echo '## cargo build (shim android)'
+            echo '```'
+            tail -n 250 cargo-build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/ci/emit_failure_annotation.py" cargo-build.log "cargo build (shim android)" 6
+            exit $code
+          fi
+          set -e
+          SO="$GITHUB_WORKSPACE/docs-out/arm64-v8a/libin4up_doc_ffi.so"
+          ls -lh "$SO"
+          test -s "$SO" || { echo "::error title=SHIM::cargo-ndk không tạo libin4up_doc_ffi.so"; exit 1; }
+
+      - name: Đo dung lượng (thô / strip / gzip) và ghi job summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          SO="$GITHUB_WORKSPACE/docs-out/arm64-v8a/libin4up_doc_ffi.so"
+          STRIP="$RUNNER_TEMP/libin4up_doc_ffi-stripped.so"
+          cp "$SO" "$STRIP"
+          STRIP_TOOL="$(ls "$SPIKE_NDK_DIR"/toolchains/llvm/prebuilt/*/bin/llvm-strip 2>/dev/null | head -1 || true)"
+          if [ -n "$STRIP_TOOL" ]; then "$STRIP_TOOL" --strip-all "$STRIP"; else echo "Không thấy llvm-strip — chỉ báo cáo bản thô"; cp "$SO" "$STRIP"; fi
+          GZ="$RUNNER_TEMP/libin4up_doc_ffi-stripped.so.gz"
+          gzip -9 -c "$STRIP" > "$GZ"
+          RAW_B=$(stat -c%s "$SO"); STRIP_B=$(stat -c%s "$STRIP"); GZ_B=$(stat -c%s "$GZ")
+          SHA=$(sha256sum "$STRIP" | cut -d' ' -f1)
+          {
+            echo "## in4up-doc-ffi — libin4up_doc_ffi.so (arm64-v8a)"
+            echo ""
+            echo "- Thô (release, chưa strip): $RAW_B bytes"
+            echo "- Đã strip: $STRIP_B bytes — sha256: \`$SHA\`"
+            echo "- Gzip -9 từ bản đã strip (ước lượng pack tải về): $GZ_B bytes"
+            echo "- NDK: \`$SPIKE_NDK_DIR\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cp "$STRIP" "$GITHUB_WORKSPACE/libin4up_doc_ffi-stripped.so"
+
+      - name: Đính kèm bản đã strip làm artifact gói mẫu
+        uses: actions/upload-artifact@v4
+        with:
+          name: libin4up-doc-ffi-arm64
+          path: libin4up_doc_ffi-stripped.so
+          if-no-files-found: error
+
+      # PLAN-065 Tier 2 (THƯ-59): dựng sẵn gói .i4upack native-engine từ
+      # chính bản .so đã strip ở bước trên để phát cho QA nghiệm thu máy
+      # thật — kèm SHA256SUMS.txt trong artifact và trong job summary để
+      # đối chiếu nguồn trước khi cài lên thiết bị.
+      - name: Dựng gói .i4upack native-engine + sha256 (artifact cho QA)
+        run: |
+          set -euo pipefail
+          API_VER=$(grep -oP 'IN4UP_DOC_API_VERSION: u32 = \K[0-9]+' packages/in4up_docs/rust/src/lib.rs)
+          ENGINE_VER=$(python3 -c "import tomllib; print(tomllib.load(open('third_party/artefact/engine/Cargo.toml','rb'))['workspace']['package']['version'])")
+          echo "api-version=$API_VER engine-version=$ENGINE_VER"
+          mkdir -p dist-engine-pack
+          python3 tool/pack_builder/build_engine_pack.py \
+            --so libin4up_doc_ffi-stripped.so \
+            --out dist-engine-pack \
+            --platform android --abi arm64-v8a \
+            --engine-version "$ENGINE_VER" --api-version "$API_VER"
+          {
+            echo "## Gói Document Engine (.i4upack) cho QA — PLAN-065 Tier 2"
+            echo ""
+            echo "- engineVersion (Artefact): \`$ENGINE_VER\` · apiVersion (shim C-ABI): \`$API_VER\`"
+            echo "- Xác minh file đã tải bằng sha256 trong \`SHA256SUMS.txt\` đính kèm."
+            cat dist-engine-pack/SHA256SUMS.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Đính kèm gói engine làm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: in4up-doc-engine-pack
+          path: dist-engine-pack/
+          if-no-files-found: error

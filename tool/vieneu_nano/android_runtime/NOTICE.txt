@@ -1,0 +1,1 @@
+Copied from BachDaThan/vinext-voice, commit 56f596a97958c1b05ca6f55a3862470a543de042, MIT; Kotlin package changed, CPU options inlined, tests authored for In4Up.

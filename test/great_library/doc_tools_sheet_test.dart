@@ -358,8 +358,10 @@ void main() {
       currentPage: 2,
     );
 
-    // Mục chỉnh sửa nằm dưới fold của ListView ⇒ cuộn xuống trước.
-    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    // Mục chỉnh sửa nằm dưới fold của ListView ⇒ cuộn tới khi thấy nút
+    // (chịu được độ dài nội dung thay đổi theo lát cắt).
+    await tester.scrollUntilVisible(find.text('Chuyển xuống'), 100);
+    await tester.ensureVisible(find.text('Chuyển xuống'));
     await tester.pumpAndSettle();
 
     // Đang ở trang cuối ⇒ "Chuyển xuống" bị vô hiệu, "Chuyển lên" bấm được.
@@ -418,8 +420,9 @@ void main() {
       currentPage: 1,
     );
 
-    // Nút tách nằm dưới fold của ListView ⇒ cuộn xuống trước.
-    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    // Nút tách nằm dưới fold của ListView ⇒ cuộn tới khi thấy nút.
+    await tester.scrollUntilVisible(find.text('Tách tài liệu…'), 100);
+    await tester.ensureVisible(find.text('Tách tài liệu…'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tách tài liệu…'));
@@ -450,8 +453,9 @@ void main() {
       currentPage: 1,
     );
 
-    // Nút đặt mật khẩu nằm cuối danh sách ⇒ cuộn xuống đáy.
-    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    // Nút đặt mật khẩu nằm cuối danh sách ⇒ cuộn tới khi thấy nút.
+    await tester.scrollUntilVisible(find.text('Đặt mật khẩu mở file…'), 100);
+    await tester.ensureVisible(find.text('Đặt mật khẩu mở file…'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Đặt mật khẩu mở file…'));
@@ -481,8 +485,7 @@ void main() {
     );
 
     // Nút watermark nằm trong mục chỉnh sửa trang (dưới fold).
-    await tester.drag(find.byType(ListView), const Offset(0, -800));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Thêm watermark…'), 100);
     await tester.ensureVisible(find.text('Thêm watermark…'));
     await tester.pumpAndSettle();
 

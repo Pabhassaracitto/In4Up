@@ -3,6 +3,8 @@
 > CẤP VIỆC: `PDF-DOCENGINE-QA-001`
 > TRẠNG THÁI: 🔨 nhập mã vào cổng beta để QA chung; chưa nghiệm thu chính thức hay QA máy thật
 
+> **Rà beta 1.41.1-beta.1:** xem [báo cáo đối chiếu mã, CI và pack](BAOCAO-THU-59-RA-SOAT-BETA-1.41.1.md). Mindmap chỉ sửa trong phiên, chưa lưu; `DocEngineToolRunner` chưa được giao diện gọi, nên chưa QA được công cụ engine qua UI. Pack QA và fingerprint được ghi trong báo cáo; không cài pack lạ. Các ca máy vẫn CHƯA KIỂM.
+
 ## Điều chỉnh phạm vi — nghiệm thu vào beta chung
 
 Theo chỉ đạo owner, HUB nhập mã từ nhánh Document Engine `0786744cd5cf738bd38613aae4fa66e3fdd19c04` vào cổng beta `arena/01a0251e-in4up`. Đợt này **không yêu cầu build hoặc QA riêng** trên `27ee322`: đây là mốc tham chiếu lịch sử, không phải APK thay thế beta. Các sửa license, sửa/thêm/xóa nút mindmap và đóng gói thử đã nằm sau mốc đó và thuộc cây nhập lần này. Kết luận nhập beta không phải nghiệm thu chính thức hay chấp nhận vào main.

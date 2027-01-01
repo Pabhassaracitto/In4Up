@@ -157,6 +157,8 @@ void main() {
           'doc_unprotect',
           'comment_add',
           'comment_reply',
+          'redact_mark',
+          'redact_apply',
         ]),
       );
       expect(
@@ -179,6 +181,8 @@ void main() {
         'doc_unprotect',
         'comment_add',
         'comment_reply',
+        'redact_mark',
+        'redact_apply',
       ]) {
         expect(
           docToolMayRunWrite(

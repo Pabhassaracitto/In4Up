@@ -22,6 +22,11 @@
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
 //   B20 ghi chú hai chiều: comment_add + comment_reply rồi lưu, đọc lại.
+//   B26 che vùng nhạy cảm (Phase 3 S3): redact một vùng rồi lưu — đo BA
+//      lớp trên file đích (text_extract sạch, bytes thô sạch, doc_info/
+//      comment không lộ), kèm undo-trước-lưu; chuỗi nhạy cảm chỉ nằm
+//      trong fixture cố định, mọi khẳng định dùng bool để thông điệp
+//      lỗi không bao giờ in chuỗi đó ra log.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -187,6 +192,49 @@ Uint8List _buildBloatedPdf() {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     // Stream rác không tham chiếu.
     '<< /Length ${garbage.length} >>\nstream\n$garbage\nendstream',
+  ];
+  var pdf = '%PDF-1.4\n';
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(latin1.encode(pdf).length);
+    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
+  }
+  final xref = latin1.encode(pdf).length;
+  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
+  for (final offset in offsets) {
+    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n';
+  return latin1.encode(pdf);
+}
+
+/// Chuỗi nhạy cảm duy nhất của fixture B26 — chỉ xuất hiện trong
+/// fixture cố định này; mọi khẳng định dùng bool để chuỗi không bao
+/// giờ lọt vào thông điệp lỗi/log khi test hỏng.
+const _secret = 'IN4UP-SECRET-001';
+const _publicMarker = 'IN4UPPUBLIC';
+
+/// PDF một trang cho B26: dòng công khai ở vùng PDF y=700, dòng chứa
+/// chuỗi nhạy cảm ở y=640 (khổ 612x792, Helvetica 22). Toạ độ hiển thị
+/// (gốc trên-trái) của dòng nhạy cảm: baseline 792-640 = 152, chữ
+/// trải x 70..~274 — rect hiển thị x=60, y=120, rộng 320, cao 48 bao
+/// trọn. Kèm ghi chú /Text phủ đúng dòng nhạy cảm (user-space) mang
+/// chính chuỗi trong /Contents: lớp đo comment bắt engine xoá cả
+/// ghi chú nằm dưới vùng che.
+Uint8List _buildRedactPdf() {
+  final content =
+      'BT /F1 22 Tf 70 700 Td ($_publicMarker) Tj ET\n'
+      'BT /F1 22 Tf 70 640 Td ($_secret) Tj ET';
+  final objects = <String>[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+        '/Resources << /F1 3 0 R >> /Contents 5 0 R /Annots [6 0 R] >>',
+    '<< /Length ${content.length} >>\nstream\n$content\nendstream',
+    '<< /Type /Annot /Subtype /Text /Rect [70 628 300 662] '
+        '/Contents ($_secret) /Open false >>',
   ];
   var pdf = '%PDF-1.4\n';
   final offsets = <int>[];
@@ -894,6 +942,151 @@ void main() {
           await commentsOf(copyPath),
           hasLength(1),
           reason: 'B20 file gốc nguyên vẹn (chưa lưu đè)',
+        );
+      });
+
+      // ——— Phase 3 S3: che vùng nhạy cảm (cổng tin cậy — spike B26).
+
+      Future<String> textOf(String path) async {
+        final r = await runner.runReadOnlyTool(
+          path: path,
+          tool: 'text_extract',
+          argsFor: (doc) => {'doc': doc, 'pages': [1]},
+        );
+        final pages = (r! as Map)['pages'] as List;
+        return (pages[0] as Map)['text'] as String;
+      }
+
+      test('B26 redact: lưu xong sạch cả ba lớp (text/bytes/metadata)', () async {
+        final srcPath =
+            '${Directory.systemTemp.path}/in4up_burnin_redact_src.pdf';
+        File(srcPath).writeAsBytesSync(_buildRedactPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_redact_copy.pdf';
+        File(srcPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_redact_out.pdf';
+
+        // Tiền đề fixture: chuỗi nằm trong text + bytes + ghi chú của
+        // bản gốc — thiếu nó thì B26 đo trên hư không. Khẳng định
+        // bằng bool để chuỗi nhạy cảm không bao giờ lọt thông điệp lỗi.
+        expect(
+          (await textOf(copyPath)).contains(_secret),
+          isTrue,
+          reason: 'B26 tiền đề: bản gốc chứa chuỗi trong text layer',
+        );
+        expect(
+          latin1.decode(File(copyPath).readAsBytesSync()).contains(_secret),
+          isTrue,
+          reason: 'B26 tiền đề: bản gốc chứa chuỗi trong bytes thô',
+        );
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.redactRegion(page: 1, x: 60, y: 120, width: 320, height: 48);
+        expect(
+          handle.refreshInfo().dirty,
+          isTrue,
+          reason: 'B26 redact làm bẩn phiên (chưa xuống file)',
+        );
+        // Undo-trước-lưu cả hai bước (áp dụng rồi đánh dấu) về sạch,
+        // redo đưa về trạng thái đã che — đường handle+save y hệt UI.
+        handle.undo();
+        handle.undo();
+        expect(
+          handle.refreshInfo().dirty,
+          isFalse,
+          reason: 'B26 undo hai bước gỡ sạch đánh dấu + áp dụng',
+        );
+        handle.redo();
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        // Lớp 1 — text_extract file đích không còn chuỗi, dòng công
+        // khai ngoài vùng vẫn nguyên (che đúng vùng, không che mù).
+        final outText = await textOf(outPath);
+        expect(
+          outText.contains(_secret),
+          isFalse,
+          reason: 'B26 lớp 1: text_extract file đích còn chuỗi nhạy cảm',
+        );
+        expect(outText, contains(_publicMarker));
+
+        // Lớp 2 — bytes thô file đích không chứa chuỗi (quét như B15):
+        // engine buộc ghi lại toàn bộ file sau redact nên bản cũ của
+        // content stream không còn trong file đích.
+        final outBytes = File(outPath).readAsBytesSync();
+        expect(
+          latin1.decode(outBytes).contains(_secret),
+          isFalse,
+          reason: 'B26 lớp 2: bytes thô file đích còn chuỗi nhạy cảm',
+        );
+
+        // Lớp 3 — doc_info + comment_list file đích không lộ chuỗi:
+        // ghi chú /Text phủ vùng che bị xoá cùng nội dung, marked
+        // annotation không để lại /Contents nào mang nội dung gốc.
+        final info = await runner.runReadOnlyTool(
+          path: outPath,
+          tool: 'doc_info',
+          argsFor: (doc) => {'doc': doc},
+        );
+        expect(
+          jsonEncode(info).contains(_secret),
+          isFalse,
+          reason: 'B26 lớp 3: doc_info file đích lộ chuỗi nhạy cảm',
+        );
+        final comments = await runner.runReadOnlyTool(
+          path: outPath,
+          tool: 'comment_list',
+          argsFor: (doc) => {'doc': doc},
+        );
+        expect(
+          jsonEncode(comments).contains(_secret),
+          isFalse,
+          reason: 'B26 lớp 3: comment file đích lộ chuỗi nhạy cảm',
+        );
+        expect(
+          ((comments! as Map)['comments'] as List),
+          isEmpty,
+          reason: 'B26 ghi chú dưới vùng che đã bị xoá khỏi file đích',
+        );
+
+        // File gốc (chưa lưu đè) vẫn nguyên — redact chỉ xuống file
+        // đích qua save tường minh.
+        expect(
+          (await textOf(copyPath)).contains(_secret),
+          isTrue,
+          reason: 'B26 bản gốc không bị đụng (lưu ra path khác)',
+        );
+      });
+
+      test('B26b tường lửa: redact_apply không qua đường chỉ-đọc', () async {
+        await expectLater(
+          runner.runReadOnlyTool(
+            path: twoPagePath,
+            tool: 'redact_apply',
+            argsFor: (doc) => {'doc': doc},
+          ),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.notWhitelisted,
+            ),
+          ),
+        );
+        final session = engine.createSession();
+        addTearDown(session.dispose);
+        expect(
+          () => session.executeWrite('redact_clear', {'doc': 1}),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.notWhitelisted,
+            ),
+          ),
+          reason: 'redact_clear chưa duyệt ở lát này ⇒ cổng ghi chặn',
         );
       });
     },

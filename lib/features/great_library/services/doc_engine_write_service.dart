@@ -212,6 +212,44 @@ class DocEngineWriteHandle {
   /// được tới khi lưu.
   Object? unprotect() => _write('doc_unprotect', {'doc': _docId});
 
+  /// Che một vùng nhạy cảm trên trang [page] (1-based) rồi áp dụng
+  /// ngay (PLAN-065 Phase 3 S3): đánh dấu rect hiển thị — [x], [y] là
+  /// góc trên-trái, [width]×[height] tính bằng pt theo quy ước điểm
+  /// hiển thị của engine — rồi chạy `redact_apply` chỉ trên trang đó.
+  /// Engine xoá hẳn chữ, ảnh, ghi chú và trường biểu mẫu nằm dưới
+  /// vùng, vẽ hộp che thay thế và tự kiểm chứng không còn gì đọc
+  /// được (còn sót ⇒ toàn bộ thao tác hỏng, tài liệu không đổi).
+  ///
+  /// Là edit của phiên ghi: hoàn tác được tới khi lưu; khi lưu engine
+  /// ghi lại toàn bộ file nên nội dung dưới vùng không còn trong bản
+  /// đã lưu (đo ba lớp ở burn-in B26). Args gửi engine chỉ mang số
+  /// trang + toạ độ — không chứa nội dung vùng che (T3). Ép
+  /// [width]/[height] > 0 và [x]/[y] ≥ 0 tại đây: vùng rỗng/ngược là
+  /// lỗi lập trình của tầng gọi, chặn trước khi chạm engine.
+  Object? redactRegion({
+    required int page,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+  }) {
+    _requireOpen();
+    if (page < 1 || width <= 0 || height <= 0 || x < 0 || y < 0) {
+      throw ArgumentError(
+        'Vùng che không hợp lệ: cần trang ≥ 1, x/y ≥ 0, rộng/cao > 0',
+      );
+    }
+    _write('redact_mark', {
+      'doc': _docId,
+      'page': page,
+      'rect': [x, y, x + width, y + height],
+    });
+    return _write('redact_apply', {
+      'doc': _docId,
+      'pages': [page],
+    });
+  }
+
   /// Thêm ghi chú dính (note) vào trang [page] (1-based) với nội dung
   /// [contents] tại điểm [at] theo toạ độ HIỂN THỊ của engine (gốc
   /// trên-trái, y xuống — quy ước của mọi tool comment). Mặc định

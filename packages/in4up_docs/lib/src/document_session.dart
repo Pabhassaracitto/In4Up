@@ -85,8 +85,8 @@ bool docToolMayRunReadOnly({
 /// ghi chú vào trang; lát 10 thêm nén tối ưu doc_reduce — ghi bản
 /// nhỏ hơn ra file đích, tài liệu đang mở không đổi; lát 11 thêm bỏ
 /// mật khẩu doc_unprotect; lát 12 thêm ghi chú hai chiều tối thiểu
-/// — thêm ghi chú và trả lời). Mỗi tên ở đây
-/// là một quyết
+/// — thêm ghi chú và trả lời; Phase 3 S3 thêm che vùng nhạy cảm
+/// redact_mark/redact_apply). Mỗi tên ở đây là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
@@ -106,6 +106,8 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_unprotect',
   'comment_add',
   'comment_reply',
+  'redact_mark',
+  'redact_apply',
   'edit_undo',
   'edit_redo',
   'doc_save',

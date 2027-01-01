@@ -147,6 +147,7 @@ jobs:
           symbols = (root / 'ort-dynsyms.txt').read_text(errors='replace').splitlines()
           matches = [s for s in symbols if re.search(r'\bOrtGetApiBase(?:@@?\S+)?$', s)]
           print('OrtGetApiBase defined dynamic symbol:', 'CÓ' if matches else 'KHÔNG')
+          print('::notice title=Sherpa ORT probe::OrtGetApiBase defined dynamic symbol: ' + ('YES' if matches else 'NO'))
           for line in matches:
               print(line)
           strings = (root / 'ort-strings.txt').read_text(errors='replace').splitlines()

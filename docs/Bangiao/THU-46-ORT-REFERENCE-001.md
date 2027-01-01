@@ -24,9 +24,17 @@ Workflow `VieNeu Nano — kiểm model ghim` kiểm lại AAR này và các hash
 
 ## APK beta 1.41.1-beta.1
 
-APK `dcdd448fc1a2703b0c07325f0feeb67a0e3aa184` đã có `lib/arm64-v8a/libonnxruntime.so`: **22.249.552 byte**, SHA-256 `7a2fb92eb67037837c3f0e428bd732fd0d05ced0546d9e740090c07573d8249a`. Các byte **khác** thư viện từ AAR ứng viên; chưa xác định chính xác phiên bản/nguồn, tương thích C/Java API, các dependency, hoặc việc nạp đồng thời. Trong đường dẫn arm64 của APK đó, phép kiểm chỉ tìm thấy file `.so` có tên chứa `onnxruntime` này. Không suy ra Nano dùng lại được, cũng không suy ra phải tải thêm ORT.
+APK `dcdd448fc1a2703b0c07325f0feeb67a0e3aa184` có `lib/arm64-v8a/libonnxruntime.so`: **22.249.552 byte**, SHA-256 `7a2fb92eb67037837c3f0e428bd732fd0d05ced0546d9e740090c07573d8249a`. Trong đường dẫn arm64 của APK đó, phép kiểm chỉ tìm thấy một file `.so` có tên chứa `onnxruntime`.
 
-Cần điều tra dependency tạo ra ORT trong APK, phiên bản, bản quyền, API/JNI và xung đột đóng gói; sau đó so sánh tái sử dụng runtime, đóng gói thống nhất hay mô-đun phân phối phù hợp. Không có thay đổi tích hợp app trong lượt kiểm này.
+### Đối chiếu nguồn Sherpa — đã kiểm bytes
+
+- `pubspec.lock` tại commit beta khóa `sherpa_onnx` và `sherpa_onnx_android_arm64` **1.13.8**. CI tải archive Android arm64 1.13.8 từ pub.dev và kiểm SHA-256 archive `29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4` đúng lockfile.
+- File trong archive `android/src/main/jniLibs/arm64-v8a/libonnxruntime.so`: **22.249.560 byte**, SHA-256 `33847ad43bffe204699fd4a27f7f3603452a8cdaf2f9a44983a0bc31ffcf2da1`. Tệp gốc không trùng byte APK; không được so hash thô rồi kết luận khác nguồn.
+- [CI run 53181483862, job 164685994398](https://github.com/Pabhassaracitto/In4Up/actions/runs/53181483862/job/164685994398) dùng `llvm-strip --strip-unneeded` từ Android NDK **28.2.13676358**, đúng phiên bản khai báo trong Gradle bản beta. Kết quả strip **trùng byte và SHA-256 với file trong APK**; 4 ELF PT_LOAD cũng trùng metadata/nội dung khi bỏ qua ELF header. Đây là bằng chứng mạnh file APK tương ứng thư viện trong gói Sherpa đã khóa sau phép strip này; không khẳng định đã quan sát trực tiếp từng bước của build gốc.
+- [CMake upstream tag `v1.13.8`, commit `11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf`](https://github.com/k2-fsa/sherpa-onnx/blob/11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf/cmake/onnxruntime-android-aarch64.cmake) tham chiếu gói ONNX Runtime **1.28.2**; cả hai file cũng chứa chuỗi `1.28.2`. Đây là bằng chứng phù hợp, **chưa phải** phép gọi `OrtGetApiBase()->GetVersionString()` từ chính runtime trên Android.
+- File APK khác thư viện từ AAR 1.20.0 tham khảo. Chưa xác nhận tương thích C/Java API, JNI, khả năng nạp đồng thời, các dependency hoặc Nano; không suy byte khác là không tương thích, cũng không suy Nano dùng lại được. Chưa có thay đổi tích hợp app trong lượt kiểm này.
+
+Cần kiểm API/JNI và bản quyền rồi thử build/tổng hợp thật trên Android trước khi chọn tái sử dụng, đóng gói thống nhất hay mô-đun phân phối. Không tự tải thêm runtime chỉ vì tên phiên bản khác.
 
 ## Model và việc còn lại
 

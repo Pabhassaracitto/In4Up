@@ -142,7 +142,10 @@ class _FakeWriteSession implements DocWriteSession {
       width: 2,
       height: 2,
       // 2x2 pixel đỏ đục — đủ để mã hoá PNG thật.
-      rgba: Uint8List.fromList([255, 0, 0, 255] * 4),
+      rgba: Uint8List.fromList(<int>[
+        255, 0, 0, 255, 255, 0, 0, 255,
+        255, 0, 0, 255, 255, 0, 0, 255,
+      ]),
     );
   }
 

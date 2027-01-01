@@ -191,7 +191,7 @@ class DocEngineWriteHandle {
     final image = img.Image.fromBytes(
       width: rendered.width,
       height: rendered.height,
-      bytes: rendered.rgba,
+      bytes: rendered.rgba.buffer,
       numChannels: 4,
     );
     return img.encodePng(image);

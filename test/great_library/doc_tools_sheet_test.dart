@@ -173,7 +173,10 @@ class _FakeWriteSession implements DocWriteSession {
     return RenderedDocPage(
       width: 2,
       height: 2,
-      rgba: Uint8List.fromList([255, 0, 0, 255] * 4),
+      rgba: Uint8List.fromList(<int>[
+        255, 0, 0, 255, 255, 0, 0, 255,
+        255, 0, 0, 255, 255, 0, 0, 255,
+      ]),
     );
   }
 

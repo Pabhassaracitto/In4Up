@@ -159,3 +159,13 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
   3. ORT nằm trong APK chính. Vượt ngân sách size guard (+5%, khoảng 10,3 MB trên baseline arm64 205 337 122 byte). Chưa đo kích thước AAR; Maven Central không kết nối được từ sandbox.
 - **Chưa làm**: không viết module ORT, không sửa Gradle, không thêm bước CI đo kích thước (thư mục `.github/workflows/` là file cổng, cần HUB/owner).
 - Trạng thái spike 16 bước, RTF, chất lượng trên Android: không đổi. Chưa đạt, chưa đo.
+
+## 18. Quyết định phát hành: ngoài Play trước — 2026-01-01
+
+- **Người dùng chọn** (tạm thời chưa có tài khoản tải lên Google Play): beta phát hành **ngoài Play** (APK sideload). Khi lên Play, phải xem lại mục 17: tải `.so` khi cần không được phép trên Play. Ghi nhận từ tin nhắn của người dùng; chưa có xác nhận chính thức của owner/HUB.
+- **Hệ quả**: ORT tải khi bật Nano là phương án khả thi cho beta ngoài Play. Vẫn phải ghim nguồn và SHA-256 của `libonnxruntime.so` arm64. Khi có Play, phải chuyển ORT sang dynamic feature module hoặc đưa vào APK chính.
+- **Điều còn thiếu để làm ORT**:
+  1. Chọn nguồn `.so`: thường là AAR chính thức `com.microsoft.onnxruntime:onnxruntime-android` (phiên bản ghim), lấy `jni/arm64-v8a/libonnxruntime.so`. Sandbox không kết nối Maven Central, nên chưa tải được, chưa đo kích thước, chưa ghim SHA.
+  2. Ghim SHA-256 cần CI có quyền tới Maven. Bước này là việc thêm vào workflow, thuộc file cổng (`.github/workflows/*`) nên cần HUB/owner thực hiện.
+  3. Màn hình consent, tiến độ, hủy và import trên điện thoại: chưa làm.
+- Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.

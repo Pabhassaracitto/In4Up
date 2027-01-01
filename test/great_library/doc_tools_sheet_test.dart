@@ -368,8 +368,12 @@ void main() {
     expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
 
     // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2):
-    // cuộn xuống mục chỉnh sửa rồi bấm.
-    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    // cuộn tới khi nút hiện — scrollUntilVisible chịu được ListView
+    // lười và độ dài nội dung thay đổi theo từng lát cắt.
+    await tester.scrollUntilVisible(
+      find.text('Chèn trang trống sau trang này'),
+      100,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chèn trang trống sau trang này'));
     await tester.pumpAndSettle();

@@ -215,3 +215,11 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Nano để beta sau.
 - Bước tiếp theo (mục 21, bước 2): cầu nối C++ gọi `OrtGetApiBase` qua `dlsym` trên thư viện đã nạp. Cần nguồn header ORT C API đã ghim cùng phiên bản, và cần quyết định của HUB về việc ai viết cầu nối này.
 - Trạng thái spike 16 bước, RTF, chất lượng Android: không đổi. Chưa đạt, chưa đo.
+
+## 23. Cầu nối ORT C API (bước 2 của mục 21) — 2026-01-01
+
+- Thêm `native/tts_nano_ort/`: `nano_ort_loader.{h,cpp}` lấy `OrtApi` từ `libonnxruntime.so` đã nạp (`dlopen` `RTLD_NOLOAD` + `OrtGetApiBase`). Header ORT **v1.28.2** và LICENSE (MIT) ghim bằng Git blob ID, ghi trong `native/tts_nano_ort/README.md`.
+- **Test host (Linux, sandbox)**: `g++ -std=c++17 -Wall -Wextra` biên dịch sạch; `loader_test` ĐẠT ở đường lỗi; ĐẠT với `libonnxruntime.so.1.28.0` từ PyPI (runtime báo 1.28.0).
+- **Chưa kiểm**: Android thật (`RTLD_NOLOAD` trong namespace app); `GetApi` trên runtime của APK (Sherpa 1.13.8); lõi Nano dùng cầu nối; synth; RTF; chất lượng.
+- Lưu ý: bản test PyPI là 1.28.0, không phải 1.28.2 ghi trong tài liệu Sherpa. Không suy rộng kết quả sang 1.28.2.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Nano để beta sau.

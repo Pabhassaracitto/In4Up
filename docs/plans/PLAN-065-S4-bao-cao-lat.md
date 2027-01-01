@@ -14,7 +14,10 @@ ghim `da4a929…` ở `PLAN-065-S4-spike-xlsx.md`), nên theo đúng điều kho
 đi **R3** (adapter `.xlsx` thuần Dart) và **defer** khóa địa chỉ ô trong
 `EvidenceLocator`. Lát được thi công theo R3: reader + màn lưới chỉ-đọc +
 test; không đụng Rust, không nới whitelist, không đụng `pdf_geometry`, không
-ghi bất kỳ thứ gì xuống file nguồn.
+ghi bất kỳ thứ gì xuống file nguồn. CI đã đóng vòng: `plan065_tests.yml` **xanh**
+(`53204545509`), burn-in B23 chạy thật với engine **xanh** (`53198845244`),
+Design guard **xanh** (`53204625826`); bốn lỗi thật đều do CI bắt, không phải
+do soát nội bộ (mục 6).
 
 ## 1. Số đo spike (tóm tắt, chi tiết trong file spike)
 
@@ -45,19 +48,24 @@ ghi bất kỳ thứ gì xuống file nguồn.
 
 ## 3. Nghiệm thu lát
 
-- **B23** ✅ (chờ run corpus): mở fixture, giá trị ô công thức = cache đúng kỳ
-  vọng (`100`, `1`, `0.4`), kích thước lưới 4×3 / 2×2, marker `IN4UPMARKER`
-  có trong text trích bảng, khuôn `mỗi hàng một dòng · ô nối TAB`.
-- **Widget test tìm kiếm với fake** ✅ không cần thư viện native ⇒ chạy ở lane
-  hồi quy `plan065_tests.yml` (`docs-package` job cũng chạy lại test thuần của
-  package nếu có thay đổi ở package — lát này không đụng `packages/in4up_docs`).
+- **B23** ✅ **đã đo thật trên CI** (run `53198845244`, lane
+  `plan065_corpus.yml`, có `IN4UP_DOC_FFI` chỉ `.so` build từ submodule ⇒ test
+  chạy chứ không skip): engine mở fixture, `Numbers` = 4 "trang", `Notes` = 1
+  "trang", nhãn trang = địa chỉ hàng (`A1…A4`), `page_plain_text` trang 0 chứa
+  `100` (giá trị cache của `=SUM(B2:B3)`), marker `IN4UPMARKER` rơi đúng ô `A4`.
+  Cùng số với reader Dart ⇒ reader và engine nhìn file như nhau.
+- **10 widget case + reader unit + máy bắt i18n** ✅ ở lane hồi quy
+  `plan065_tests.yml` — **xanh ở run `53204545509`** (HEAD `9a2a4b8`), kèm
+  `in4up_docs package analyze + test` ✅. Widget test dùng fake opener nên chạy
+  không cần pack engine; lát này không đụng `packages/in4up_docs`.
 - **Hồi quy + corpus xanh kèm run-id**: xem bảng dưới đây.
 - **INV**: `packages/in4up_docs/rust/**` và `lib/features/pdf_reader/**`
   (gồm `pdf_geometry.dart`) **không đổi một dòng**; path xuống engine/opener
   đều tuyệt đối; `kDocEngineReadOnlyTools`/`kDocEngineWriteTools` không đổi
-  (lát không gọi `execute` nào); i18n đủ hai file; test dưới fold dùng
-  `scrollUntilVisible`/`ensureVisible`, không drag pixel; không sửa
-  `test/cabin/cabin_vocab_bridge_test.dart`.
+  (lát không gọi `execute` nào); i18n đủ hai file; test dưới fold cuộn qua
+  `ScrollPosition` thật của Scrollable + `ensureVisible` — **không có drag theo
+  số pixel** (INV-5); không sửa `test/cabin/cabin_vocab_bridge_test.dart` dù
+  chính test đó làm đỏ wide oracle (mục 5).
 
 ## 4. Nợ ghi lại (có chủ đích, không phải sót)
 
@@ -90,28 +98,46 @@ ghi bất kỳ thứ gì xuống file nguồn.
 
 ## 5. Run-id và kết quả CI (đo trên `arena/c298eada-in4up`)
 
-Lane nghiệm thu lát — `plan065_tests.yml`:
+Lane nghiệm thu lát — `plan065_tests.yml` (ma trận paths + `workflow_dispatch`):
 
 | run | HEAD | kết quả |
 |---|---|---|
-| `53196371416` | `8a6e4a9` | cancelled (runner nghẹt queue) |
-| `53196474313` | `4a19d77` | ✗ — 3 lỗi compile/test CI bắt được |
-| `53198845245` | `2007eb7` | ✗ — hết lỗi reader, còn assertion `TextEditor` |
+| `53196371416` | `8a6e4a9` | cancelled — runner kẹt queue, không phải đỏ vì code |
+| `53196474313` | `4a19d77` | ✗ — 3 lỗi CI bắt được (mục 6) |
+| `53198845245` | `2007eb7` | ✗ — reader hết lỗi, còn assertion `TextEditor` |
 | `53202411350` | `344252a` | ✗ — 2 widget case đỏ |
-| **`53204020705`** | **`a934cf4`** | **✓ success** — `in4up_docs package analyze + test` ✓, `plan065-regressions` ✓ (10 widget case + reader unit + máy bắt i18n + hồi quy XFDF/mindmap) |
+| `53204020705` | `a934cf4` | ✓ success — `plan065-regressions` + `in4up_docs package analyze + test` |
+| **`53204545509`** | **`9a2a4b8`** | **✓ success** (HEAD có lưới tô theo token) — **XANH** |
 
-Burn-in B23 với engine THẬT — lane `plan065_corpus.yml`, run **`53198845244`**
-(HEAD `2007eb7`): **✓ success**. Bước `Corpus đối chiếu (engine vs pdfrx)` chạy
+Burn-in B23 với engine THẬT — lane `plan065_corpus.yml`, run
+**`53198845244`** (HEAD `2007eb7`): **✓ success**. Bước
+`Corpus đối chiếu (engine vs pdfrx)` chạy
 `flutter test doc_engine_corpus_test.dart doc_engine_burnin_test.dart` với
 `IN4UP_DOC_FFI` chỉ tới `.so` build từ submodule ⇒ B23 THỰC SỰ chạy, không skip.
 Đây là phép đo §6.2 của spike: engine mở được fixture, `Numbers` dựng 4 "trang"
 (= 4 hàng), `Notes` 1 "trang" (= 2 hàng), nhãn trang `A1…A4` = địa chỉ hàng,
-`page_plain_text` của trang 0 chứa `100` (giá trị cache của `=SUM(B2:B3)`) và
+`page_plain_text` trang 0 chứa `100` (giá trị cache của `=SUM(B2:B3)`) và
 `IN4UPMARKER` rơi ở ô `A4` — cùng số với reader Dart.
 
-Lane `deploy_web.yml` trên HEAD cuối: **✓ success** (`53204020725`).
+Cổng khác trên HEAD cuối:
 
-## 6. Ba lỗi CI bắt được mà tự soát không ra (bài học, có ghi ở spike)
+| cổng | run | kết quả |
+|---|---|---|
+| Design guard (`design_lint` + theme tests) | `53204625826` | ✓ success (trước đó ✗ vì `Colors.blue`, xem mục 6) |
+| Deploy Flutter web | `53204625823` | ✓ success |
+| Web preview | `53204625816` | skipped (đúng thiết kế — không phải PR) |
+| App Analyze + Locale Test (wide oracle) | `53204545485` | ✗ — nhưng **không phải vì lát này** |
+
+Wide oracle đỏ đúng MỘT test: `test/cabin/cabin_vocab_bridge_test.dart:58`
+(`Expected: DateTime 2027-01-01 00:00:00.000` vs `Actual: … 21:58:55`) —
+`analyze-and-locale-test` và `vocabulary-form-regressions` cùng chết ở đó.
+Đã đối chứng: ba nhánh anh em không có code sheets cũng đỏ y hệt —
+`53201165821` (`arena/4b4f0b06-in4up`), `53200893929` (`arena/c1d879ef-in4up`),
+`53199650305` (`arena/1f52bd99-in4up`). Nợ sẵn có của repo (test ghim
+`DateTime` giữa lúc trời đã sang 2027-01-01), không thuộc phạm vi S4,
+không sửa vì nằm ngoài lát.
+
+## 6. Bốn lỗi CI bắt được mà tự soát không ra (bài học, có ghi ở spike)
 
 1. **`ZipEncoder().encode()` trả `List<int>`, không phải `Uint8List`** (archive
    4.x). Hai file test_fail-to-load vì chữ ký. Không có SDK trong sandbox ⇒ chỉ
@@ -135,8 +161,10 @@ Lane `deploy_web.yml` trên HEAD cuối: **✓ success** (`53204020725`).
 
 S4 đạt nghiệm thu: reader thuần Dart đọc đúng fixture (kể cả ô công thức = giá trị
 cache), màn lưới cuộn hàng/cột, tìm kiếm nhảy tới ô, trích bảng một dòng/ô nối
-TAB, chỉ-đọc, không FFI, không đường sửa. `plan065_tests.yml` ✓ + burn-in B23 với
-engine thật ✓. Nợ còn lại ghi ở mục 4 — đáng kể nhất là locator ô (defer theo
+TAB, chỉ-đọc, không FFI, không đường sửa. `plan065_tests.yml` ✓ (`53204545509`) +
+burn-in B23 với engine thật ✓ (`53198845244`) + Design guard ✓ (`53204625826`) +
+Deploy web ✓ (`53204625823`). Wide oracle chỉ đỏ vì nợ ngày-tháng có sẵn của repo,
+đã đối chứng trên ba nhánh anh em. Nợ còn lại ghi ở mục 4 — đáng kể nhất là locator ô (defer theo
 quyết định owner) và lát shim R1 để `.docx`/`.pptx` đi cùng đường engine.
 
 **Chưa xong việc của nhánh con:** không tự merge, không sửa README/KANBAN/PLAN

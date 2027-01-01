@@ -115,6 +115,25 @@ class _FakeWriteSession implements DocWriteSession {
           rotations.removeAt(p - 1);
         }
         dirty = true;
+      case 'page_insert_blank':
+        _pushUndo();
+        rotations.insert((args['at'] as int) - 1, 0);
+        dirty = true;
+      case 'page_insert_file':
+        // Giả: file nguồn luôn đóng góp đúng 1 trang tại `at`.
+        _pushUndo();
+        rotations.insert((args['at'] as int) - 1, 0);
+        dirty = true;
+      case 'page_move':
+        _pushUndo();
+        final to = args['to'] as int;
+        final moved = [for (final p in pages) rotations[p - 1]];
+        final sortedDesc = [...pages]..sort((a, b) => b.compareTo(a));
+        for (final p in sortedDesc) {
+          rotations.removeAt(p - 1);
+        }
+        rotations.insertAll((to - 1).clamp(0, rotations.length), moved);
+        dirty = true;
       case 'edit_undo':
         if (_undoStack.isNotEmpty) {
           _redoStack.add((rotations: List.of(rotations), dirty: dirty));
@@ -294,5 +313,45 @@ void main() {
 
     expect(find.text('612 × 792 pt · 90°'), findsOneWidget);
     expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+  });
+
+  testWidgets('chuyển trang lên: thứ tự đổi, rồi chèn trang trống', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 2,
+    );
+
+    // Đang ở trang cuối ⇒ "Chuyển xuống" bị vô hiệu, "Chuyển lên" bấm được.
+    final downButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Chuyển xuống'),
+    );
+    expect(downButton.onPressed, isNull);
+    final upButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Chuyển lên'),
+    );
+    expect(upButton.onPressed, isNotNull);
+
+    await tester.tap(find.text('Chuyển lên'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('612 × 792 pt · 90°'),
+      findsOneWidget,
+      reason: 'trang 90° đã lên vị trí đầu',
+    );
+    expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+
+    // Highlight đi theo trang đã chuyển ⇒ chèn trống ngay sau nó (vị trí 2).
+    await tester.tap(find.text('Chèn trang trống sau trang này'));
+    await tester.pumpAndSettle();
+    expect(find.text('#3'), findsOneWidget, reason: 'đã chèn trang trống');
   });
 }

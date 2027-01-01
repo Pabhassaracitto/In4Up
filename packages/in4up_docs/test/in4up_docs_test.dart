@@ -140,11 +140,38 @@ void main() {
     });
 
     test('danh sách ghi tách bạch với danh sách chỉ-đọc', () {
-      expect(kDocEngineWriteTools, containsAll(['page_rotate', 'doc_save']));
+      expect(
+        kDocEngineWriteTools,
+        containsAll([
+          'page_rotate',
+          'doc_save',
+          'page_insert_blank',
+          'page_insert_file',
+          'page_move',
+        ]),
+      );
       expect(
         kDocEngineWriteTools.intersection(kDocEngineReadOnlyTools),
         isEmpty,
       );
+    });
+
+    test('tool chèn/di chuyển trang (lát 4) qua cổng khi runtime có', () {
+      for (final name in [
+        'page_insert_blank',
+        'page_insert_file',
+        'page_move',
+      ]) {
+        expect(
+          docToolMayRunWrite(
+            name: name,
+            runtimeKnown: {name},
+            runtimeReadOnly: const <String>{},
+          ),
+          isTrue,
+          reason: name,
+        );
+      }
     });
   });
 

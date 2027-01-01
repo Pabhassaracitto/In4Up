@@ -81,6 +81,25 @@ class _FakeWriteSession implements DocWriteSession {
           rotations.removeAt(p - 1);
         }
         dirty = true;
+      case 'page_insert_blank':
+        _pushUndo();
+        rotations.insert((args['at'] as int) - 1, 0);
+        dirty = true;
+      case 'page_insert_file':
+        // Giả: file nguồn luôn đóng góp đúng 1 trang tại `at`.
+        _pushUndo();
+        rotations.insert((args['at'] as int) - 1, 0);
+        dirty = true;
+      case 'page_move':
+        _pushUndo();
+        final to = args['to'] as int;
+        final moved = [for (final p in pages) rotations[p - 1]];
+        final sortedDesc = [...pages]..sort((a, b) => b.compareTo(a));
+        for (final p in sortedDesc) {
+          rotations.removeAt(p - 1);
+        }
+        rotations.insertAll((to - 1).clamp(0, rotations.length), moved);
+        dirty = true;
       case 'edit_undo':
         if (_undoStack.isNotEmpty) {
           _redoStack.add((rotations: List.of(rotations), dirty: dirty));
@@ -189,6 +208,24 @@ void main() {
       expect(fake.disposeCount, 1);
       expect(() => handle.rotatePages([1], 90), throwsStateError);
       expect(() => handle.refreshInfo(), throwsStateError);
+    });
+
+    test('chèn trang trống / từ file / di chuyển đi đúng tool', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.insertBlankPage(2);
+      expect(handle.refreshInfo().pageCount, 3);
+      expect(fake.calls, contains('write:page_insert_blank:5'));
+
+      handle.movePages([3], 1);
+      expect(fake.calls, contains('write:page_move:5'));
+
+      handle.insertPagesFromFile('/tmp/other.pdf', at: 2);
+      expect(handle.refreshInfo().pageCount, 4);
+      expect(fake.calls, contains('write:page_insert_file:5'));
+      handle.close();
     });
 
     test('close(discardUnsavedChanges) truyền cờ huỷ thay đổi xuống phiên', () async {

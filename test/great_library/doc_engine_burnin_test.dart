@@ -8,6 +8,11 @@
 //      runner (whitelist hai lớp vẫn đứng vững qua tầng app).
 //   B4 mật khẩu qua runner: fixture RC4 thiếu mật khẩu → needsPassword;
 //      đúng mật khẩu → mở được, 1 trang.
+//   B5–B8 đường ghi lát 3: xoay+lưu ra file mới, undo/redo trong phiên,
+//      xoá+hoàn tác, tường lửa facade với doc_close.
+//   B9 chèn trang trống (giữa + cuối tài liệu) + undo/redo + lưu (lát 4).
+//   B10 di chuyển trang lên/xuống + undo; đóng không lưu ⇒ file nguyên.
+//   B11 chèn trang từ file khác + undo trong phiên.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -322,6 +327,87 @@ void main() {
             ),
           ),
         );
+      });
+
+      test(
+        'B9 chèn trang trống: giữa + cuối tài liệu, undo/redo, lưu',
+        () async {
+          final copyPath = copyOf('insert_blank');
+          final outPath =
+              '${Directory.systemTemp.path}/in4up_burnin_insert_blank_out.pdf';
+          final handle = (await writeService.openHandle(copyPath))!;
+
+          handle.insertBlankPage(2);
+          var info = handle.refreshInfo();
+          expect(info.pageCount, 3, reason: 'B9 chèn ở vị trí 2');
+          expect(
+            info.pages[2].rotation,
+            90,
+            reason: 'B9 trang xoay cũ bị đẩy thành trang 3',
+          );
+          handle.undo();
+          expect(handle.refreshInfo().pageCount, 2, reason: 'B9 undo');
+          handle.redo();
+          expect(handle.refreshInfo().pageCount, 3, reason: 'B9 redo');
+
+          // at = số trang + 1: chèn vào cuối tài liệu.
+          handle.insertBlankPage(4);
+          expect(
+            handle.refreshInfo().pageCount,
+            4,
+            reason: 'B9 at=count+1 thêm cuối',
+          );
+          handle.undo();
+          expect(handle.refreshInfo().pageCount, 3, reason: 'B9 undo lần 2');
+
+          handle.save(path: outPath);
+          handle.close();
+          expect(
+            (await pagesOf(outPath)).length,
+            3,
+            reason: 'B9 lưu xuống file đích',
+          );
+        },
+      );
+
+      test('B10 di chuyển trang lên/xuống + undo; đóng không lưu', () async {
+        final copyPath = copyOf('move');
+        final handle = (await writeService.openHandle(copyPath))!;
+        List<int> rotations() =>
+            [for (final p in handle.refreshInfo().pages) p.rotation];
+
+        handle.movePages([2], 1);
+        expect(rotations(), [90, 0], reason: 'B10 trang 2 lên đầu');
+        handle.movePages([1], 2);
+        expect(rotations(), [0, 90], reason: 'B10 trang 1 xuống vị trí 2');
+        handle.undo();
+        expect(rotations(), [90, 0], reason: 'B10 undo');
+        handle.close(discardUnsavedChanges: true);
+
+        final pages = await pagesOf(copyPath);
+        expect(
+          ((pages[0] as Map)['rotation'] as num).toInt(),
+          0,
+          reason: 'B10 đóng không lưu ⇒ thứ tự file nguyên vẹn',
+        );
+      });
+
+      test('B11 chèn trang từ file khác rồi hoàn tác trong phiên', () async {
+        final copyPath = copyOf('insert_file');
+        final handle = (await writeService.openHandle(copyPath))!;
+
+        handle.insertPagesFromFile(twoPagePath, at: 2);
+        final info = handle.refreshInfo();
+        expect(info.pageCount, 4, reason: 'B11 thêm 2 trang từ file nguồn');
+        expect(info.pages[0].rotation, 0, reason: 'B11 trang 1 nguyên');
+        expect(
+          info.pages[3].rotation,
+          90,
+          reason: 'B11 cuối là trang 2 của file nguồn (90°)',
+        );
+        handle.undo();
+        expect(handle.refreshInfo().pageCount, 2, reason: 'B11 undo');
+        handle.close();
       });
     },
   );

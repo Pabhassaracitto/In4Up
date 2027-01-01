@@ -130,11 +130,10 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Tách rời**: Nano không nằm trong APK và không nằm trong bản beta mặc định. Người dùng tải hoặc import khi cần, sau khi đồng ý. Piper vẫn là đường cho quốc tế.
 - **Chỉ tiếng Việt** trong phạm vi hiện tại.
 - **Trạng thái spike: chưa đạt.** Chưa có bằng chứng chạy 16 bước trên ORT arm64 và chưa đo RTF/chất lượng trên Android (WP4). Không hứa thời gian thực.
-- **Cách kiểm model hiện tại**: `tool/vieneu_nano_verify.py` là **script cho máy tính có Python**, không chạy được trên Android. Người dùng chỉ có điện thoại Android nên script này không dùng được cho họ.
+- **Cách kiểm model hiện tại**: không dùng script trên máy người dùng (điện thoại Android không chạy Python). Kiểm model được làm bởi workflow `VieNeu Nano — kiểm model ghim` (`verify-nano.yml`) trên runner CI, tải từ HF ở revision ghim và đối chiếu SHA-256/Git blob. Run `53083156863` trên `cf3d56a6`: success.
   - Kiểm trên điện thoại cần làm trong app (bước import và kiểm checksum). Logic kiểm checksum đã có dạng thuần Dart trong `vieneu_nano_install_plan.dart`, nhưng **chưa nối vào UI**, chưa có màn hình import, và chưa build APK để thử.
   - Nguồn ưu tiên (HF `pnnbao-ump/VieNeu-TTS-v3-Nano`) vẫn chưa kiểm được: cần ghi commit hash và license ở revision đó.
-  - Kết quả của script trên máy tính (nếu chạy) chỉ là báo cáo của người chạy, chưa phải xác minh của sandbox.
 - **ORT**: là engine, không phải model. **Người dùng đồng ý** (ghi nhận từ tin nhắn của người dùng; chưa có xác nhận của owner/HUB): ORT đi như thành phần riêng, chỉ tải khi người dùng bật Nano, không nằm trong APK chính.
 - **Chưa làm trong lượt này**: ORT theo ABI, G2P, installer trong app, chọn giọng UI, định tuyến phát, lifecycle/cache. Sandbox không có Flutter/Gradle/Android; mọi test Dart chỉ chạy được qua CI.
-- **Kiểm đã chạy**: `tool/test_vieneu_nano_verify.py` (5 ca, tệp tổng hợp, không phải model thật) — **chạy trong sandbox, PASS**. Chạy script trên thư mục rỗng — cho kết quả KHÔNG ĐẠT như mong đợi.
+- **Kiểm đã chạy**: không có test mới trong lượt này. Đã gỡ `tool/vieneu_nano_verify.py` và test của nó vì `tool/*.py` là file của cổng (`tool/nam_cham.txt`), thêm file mới ở đó làm cổng Nam châm đỏ. Không khẳng định kết quả nào từ script đó.
 - Không thay đổi Turbo mặc định, không thay đổi cổng gate (README, AGENT-SYNC, KANBAN, pubspec, l10n).

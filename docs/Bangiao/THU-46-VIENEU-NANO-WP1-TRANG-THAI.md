@@ -240,3 +240,11 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Kết quả host (Linux, ORT 1.28.0 từ PyPI)**: biên dịch sạch `-Wall -Wextra`; ĐẠT 0 lỗi (đường lỗi + vòng đời). Không phải Android.
 - **Chưa kiểm**: thư viện thật sự được giải phóng khi release hết tham chiếu (refcount toàn tiến trình, chưa kiểm đầy đủ); Android `RTLD_NOLOAD` trong namespace app; runtime APK.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.
+
+## 26. Sửa test lifecycle làm mất handle đầu — 2026-01-01
+
+- **Lỗi trong test** (nêu trong phản hồi): ca "API version quá cao" dùng lại `&h`; `nano_ort_acquire` đặt `*out_handle = NULL` ngay đầu hàm, nên handle của lần acquire đầu bị mất trước khi release. Test cũ vì vậy không chứng minh được release đầy đủ.
+- **Sửa**: ca lỗi dùng biến riêng `h_bad`/`api_bad`; thêm kiểm tra handle lần đầu còn hợp lệ trước khi release.
+- **Kết quả host (Linux, ORT 1.28.0 từ PyPI)**: biên dịch với `-Wall -Wextra -Werror` sạch; ĐẠT 0 lỗi. Không phải Android.
+- **Chưa kiểm**: CI trên commit sửa này (chưa có run); giải phóng thật sự của thư viện khi refcount về 0; Android; runtime APK; graph inference; chất lượng.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

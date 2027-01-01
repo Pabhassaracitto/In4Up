@@ -63,10 +63,14 @@ int main(int argc, char** argv) {
         }
       }
 
-      CHECK(nano_ort_acquire(path, 9999, &api, nullptr, 0, &h) ==
+      // Dùng biến riêng: không ghi đè h của lần acquire đầu (đang giữ tham chiếu).
+      NanoOrtHandle* h_bad = reinterpret_cast<NanoOrtHandle*>(0x1);
+      const OrtApi* api_bad = nullptr;
+      CHECK(nano_ort_acquire(path, 9999, &api_bad, nullptr, 0, &h_bad) ==
                 NANO_ORT_ERR_API_UNAVAILABLE,
             "API version quá cao -> ERR_API_UNAVAILABLE");
-      CHECK(h == nullptr, "handle NULL khi API không có");
+      CHECK(h_bad == nullptr && api_bad == nullptr,
+            "handle và OrtApi NULL khi API không có");
 
       // Acquire lần 2, release lần 2; tham chiếu của lần 1 vẫn giữ thư viện.
       NanoOrtHandle* h2 = nullptr;
@@ -78,6 +82,7 @@ int main(int argc, char** argv) {
       void* still = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
       CHECK(still != nullptr, "sau release lần 2 vẫn còn tham chiếu lần 1");
       if (still != nullptr) dlclose(still);
+      CHECK(h != nullptr, "handle lần đầu còn hợp lệ trước khi release");
       nano_ort_release(h);
       h = nullptr;
       // Không kiểm "đã unload" ở đây: dlclose thực sự phụ thuộc refcount toàn

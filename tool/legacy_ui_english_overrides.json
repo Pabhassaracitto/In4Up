@@ -8,7 +8,6 @@
   "Ô đang chọn": "Selected cell",
   "Công thức": "Formula",
   "Đã chép nội dung ô.": "Cell contents copied.",
-  "Đã chép bảng, {value0} dòng": "Table copied, {value0} rows",
   "Kết quả {value0} / {value1}": "Match {value0} / {value1}",
   "Bảng {value0}": "Sheet {value0}",
   "Lưới chỉ hiển thị tối đa {value0} hàng × {value1} cột": "The grid shows at most {value0} rows × {value1} columns",
@@ -4817,5 +4816,6 @@
   "Trả lời ghi chú": "Reply to comment",
   "Nội dung trả lời": "Reply text",
   "Đã gửi trả lời": "Reply posted",
-  "Trả lời": "Reply"
+  "Trả lời": "Reply",
+  "Đã chép bảng tính vào clipboard.": "Table copied to the clipboard."
 }

@@ -3,6 +3,7 @@
 // Exact presentation-source fallbacks only; unknown runtime text is untouched.
 
 const Map<String, String> generatedLegacyUiEnglishFallbacks = {
+  'Đã chép bảng tính vào clipboard.': 'Table copied to the clipboard.',
   'Chọn bảng tính': 'Select worksheet',
   'Chỉ đọc': 'Read-only',
   'Trích bảng thành văn bản': 'Extract the table as text',
@@ -12,7 +13,6 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Ô đang chọn': 'Selected cell',
   'Công thức': 'Formula',
   'Đã chép nội dung ô.': 'Cell contents copied.',
-  'Đã chép bảng, {value0} dòng': 'Table copied, {value0} rows',
   'Kết quả {value0} / {value1}': 'Match {value0} / {value1}',
   'Bảng {value0}': 'Sheet {value0}',
   'Lưới chỉ hiển thị tối đa {value0} hàng × {value1} cột': 'The grid shows at most {value0} rows × {value1} columns',

@@ -268,7 +268,8 @@ void main() {
     const expected = 'A\tB\n1\t2\nx\ty';
     expect(captured, <String>[expected], reason: 'callback nhận đúng khuôn');
     expect(clipboard, <String>[expected], reason: 'chép vào clipboard');
-    expect(find.text('Đã chép bảng, 3 dòng'), findsOneWidget);
+    expect(find.text('Đã chép bảng tính vào clipboard.'), findsOneWidget);
+    expect(find.text('3 × 2'), findsOneWidget, reason: 'kích thước bảng, trung lập locale');
     expect(find.byType(TextField), findsOneWidget,
         reason: 'trích bảng không mở trình sửa');
     await _dismissSnackBar(tester);

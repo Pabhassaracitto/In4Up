@@ -204,10 +204,20 @@ class _SheetsGridScreenState extends State<SheetsGridScreen> {
     if (sheet == null) return;
     final text = sheet.tableText();
     final messenger = ScaffoldMessenger.of(context);
-    final label = context.uiText('Đã chép bảng, ${sheet.rows} dòng');
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(label)));
+      ..showSnackBar(
+        SnackBar(
+          // Nhãn tĩnh (i18n) + phần đo bằng số/ký hiệu trung lập — không nhét
+          // số vào chuỗi dịch để tránh bị template chung của catalog nuốt.
+          content: Row(
+            children: [
+              Expanded(child: Text(context.uiText('Đã chép bảng tính vào clipboard.'))),
+              material.Text('${sheet.rows} × ${sheet.cols}'),
+            ],
+          ),
+        ),
+      );
     unawaited(Clipboard.setData(ClipboardData(text: text)));
     widget.onExtractTable?.call(text);
   }

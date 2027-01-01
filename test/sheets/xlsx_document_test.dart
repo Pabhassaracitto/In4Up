@@ -71,7 +71,8 @@ Uint8List _zip(Map<String, String> entries) {
     final bytes = utf8.encode(xml);
     archive.addFile(ArchiveFile(name, bytes.length, bytes));
   });
-  return ZipEncoder().encode(archive);
+  // archive 4.x trả List<int> — bọc thành Uint8List cho chữ ký fixture/reader.
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 void main() {

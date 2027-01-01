@@ -27,7 +27,6 @@ const List<String> _sources = <String>[
 /// Nhãn nội suy: không quét literal được (có `${}`) ⇒ test tra trực tiếp bằng
 /// chuỗi đã điền số, đúng như runtime sẽ gọi `uiText`.
 const Map<String, String> _interpolated = <String, String>{
-  'Đã chép bảng, 3 dòng': 'Table copied, 3 rows',
   'Kết quả 2 / 5': 'Match 2 / 5',
   'Bảng 2': 'Sheet 2',
   'Lưới chỉ hiển thị tối đa 20000 hàng × 256 cột':

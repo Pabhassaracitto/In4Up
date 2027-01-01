@@ -1296,6 +1296,12 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'File sẽ được mã hoá khi bấm Lưu. Mở file sau đó sẽ cần mật khẩu này.':
       'The file will be encrypted when you tap Save. Opening it afterwards will require this password.',
   'Đã đặt mật khẩu (áp dụng khi lưu)': 'Password set (applies on save)',
+  'Thêm watermark…': 'Add watermark…',
+  'Thêm watermark': 'Add watermark',
+  'Nội dung watermark': 'Watermark text',
+  'Watermark chéo lên mọi trang, áp dụng khi bấm Lưu.':
+      'A diagonal watermark on every page, applied when you tap Save.',
+  'Đã thêm watermark': 'Watermark added',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',
   'Hoán đổi ngôn ngữ nguồn và đích': 'Swap source and target language',

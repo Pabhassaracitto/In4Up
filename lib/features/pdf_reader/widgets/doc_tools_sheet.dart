@@ -32,6 +32,63 @@ import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
 import '../../great_library/services/doc_engine_write_service.dart';
 
+/// Hộp thoại nhập nội dung watermark. Controller thuộc vòng đời
+/// dialog như [_ProtectDialog]. Trả nội dung qua pop; chuỗi rỗng
+/// nghĩa là xác nhận mà chưa nhập gì (tầng gọi báo lỗi).
+class _WatermarkDialog extends StatefulWidget {
+  const _WatermarkDialog();
+
+  @override
+  State<_WatermarkDialog> createState() => _WatermarkDialogState();
+}
+
+class _WatermarkDialogState extends State<_WatermarkDialog> {
+  final _textController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Thêm watermark')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText(
+              'Watermark chéo lên mọi trang, áp dụng khi bấm Lưu.',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _textController,
+            decoration: InputDecoration(
+              labelText: context.uiText('Nội dung watermark'),
+            ),
+            onSubmitted: (_) =>
+                Navigator.of(context).pop(_textController.text),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_textController.text),
+          child: Text(context.uiText('Thêm watermark')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Hộp thoại nhập mật khẩu mở file mới. Controller thuộc vòng đời
 /// dialog như [_SplitOptionsDialog]. Trả mật khẩu qua pop; chuỗi rỗng
 /// nghĩa là người dùng xác nhận mà chưa nhập gì (tầng gọi báo lỗi).
@@ -552,6 +609,26 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Thêm watermark chữ lên mọi trang: là edit thường của phiên ghi
+  /// (dirty, hoàn tác được, xuống file khi Lưu) như xoay/xoá trang.
+  Future<void> _confirmWatermark() async {
+    if (_writeBusy) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => const _WatermarkDialog(),
+    );
+    if (!mounted) return;
+    if (text == null) return;
+    if (text.trim().isEmpty) {
+      _showWriteError();
+      return;
+    }
+    await _runWriteOp(
+      (handle) => handle.addWatermark(text: text.trim()),
+      doneMessageKey: 'Đã thêm watermark',
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1006,6 +1083,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.text_fields_outlined, size: 18),
+            label: Text(context.uiText('Thêm watermark…')),
+            onPressed: _writeBusy ? null : _confirmWatermark,
           ),
           const SizedBox(height: 8),
           Text(

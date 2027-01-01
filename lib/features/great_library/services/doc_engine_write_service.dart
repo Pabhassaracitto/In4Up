@@ -149,6 +149,16 @@ class DocEngineWriteHandle {
       'permissions_password': permissionsPassword,
   });
 
+  /// Thêm watermark chữ [text] lên các trang [pages] (null = mọi trang)
+  /// với mặc định của engine (xoay 45°, mờ 0.5). Là một edit thường:
+  /// hoàn tác được tới khi lưu.
+  Object? addWatermark({required String text, List<int>? pages}) =>
+      _write('doc_watermark', {
+        'doc': _docId,
+        'text': text,
+        if (pages != null) 'pages': pages,
+      });
+
   /// Hoàn tác bước ghi cuối cùng trong phiên này.
   Object? undo() => _write('edit_undo', {'doc': _docId});
 

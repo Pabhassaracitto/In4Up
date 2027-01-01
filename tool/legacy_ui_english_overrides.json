@@ -4774,5 +4774,10 @@
   "Đặt mật khẩu": "Set password",
   "Mật khẩu mở file": "Open password",
   "File sẽ được mã hoá khi bấm Lưu. Mở file sau đó sẽ cần mật khẩu này.": "The file will be encrypted when you tap Save. Opening it afterwards will require this password.",
-  "Đã đặt mật khẩu (áp dụng khi lưu)": "Password set (applies on save)"
+  "Đã đặt mật khẩu (áp dụng khi lưu)": "Password set (applies on save)",
+  "Thêm watermark…": "Add watermark…",
+  "Thêm watermark": "Add watermark",
+  "Nội dung watermark": "Watermark text",
+  "Watermark chéo lên mọi trang, áp dụng khi bấm Lưu.": "A diagonal watermark on every page, applied when you tap Save.",
+  "Đã thêm watermark": "Watermark added"
 }

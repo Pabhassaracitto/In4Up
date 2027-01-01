@@ -232,3 +232,11 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Chưa kiểm**: Android thật; giải phóng handle khi app dừng; thời điểm `dlclose` cuối cùng trong vòng đời app.
 - Bước CI kiểm loader `55754650` do HUB thêm: chưa đối chiếu được trên nhánh này (commit không nằm trong lịch sử nhánh tại thời điểm kiểm). Chưa có kết quả CI của loader đã sửa.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.
+
+## 25. Giải phóng tham chiếu ORT và test owner đóng trước — 2026-01-01
+
+- **Sửa lỗi rò tham chiếu** (nêu trong phản hồi HUB): bản trước giữ một tham chiếu `dlopen` mỗi lần acquire thành công và không có cách giải phóng. Nay `nano_ort_acquire` trả về `NanoOrtHandle*`, và `nano_ort_release` giải phóng đúng một lần; `nano_ort_release(NULL)` an toàn.
+- **Test mới**: owner nạp thư viện rồi `dlclose` handle gốc **trước** khi gọi `OrtApi`; thư viện vẫn còn và `CreateStatus`/`GetErrorMessage`/`ReleaseStatus` vẫn chạy. Thêm acquire/release lần 2: tham chiếu lần 1 vẫn giữ thư viện.
+- **Kết quả host (Linux, ORT 1.28.0 từ PyPI)**: biên dịch sạch `-Wall -Wextra`; ĐẠT 0 lỗi (đường lỗi + vòng đời). Không phải Android.
+- **Chưa kiểm**: thư viện thật sự được giải phóng khi release hết tham chiếu (refcount toàn tiến trình, chưa kiểm đầy đủ); Android `RTLD_NOLOAD` trong namespace app; runtime APK.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

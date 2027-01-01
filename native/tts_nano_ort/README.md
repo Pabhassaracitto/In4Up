@@ -1,6 +1,6 @@
 # VieNeu Nano — cầu nối ORT C API (chuẩn bị, chưa tích hợp app)
 
-- `nano_ort_loader.{h,cpp}`: lấy `OrtApi` từ `libonnxruntime.so` đã nạp sẵn trong tiến trình (`dlopen` với `RTLD_NOLOAD`, rồi `OrtGetApiBase`). Không nạp lại, không tải file.
+- `nano_ort_loader.{h,cpp}`: lấy `OrtApi` từ `libonnxruntime.so` đã nạp sẵn trong tiến trình (`dlopen` với `RTLD_NOLOAD`, rồi `OrtGetApiBase`). Không nạp lại, không tải file. Mỗi lần acquire thành công giữ một tham chiếu; phải gọi `nano_ort_release` đúng một lần.
 - `third_party/onnxruntime/`: header ORT C API **v1.28.2** (tag `microsoft/onnxruntime`, `ORT_API_VERSION 28`) và `LICENSE` (MIT). Mỗi tệp khớp Git blob ID ghim:
   - `onnxruntime_c_api.h` `7a29ec34d5808db9921ac713c07896f3743e9050`
   - `onnxruntime_error_code.h` `732fcd7a82eaa0208c7c97aa5f2fb2b0c694456f`
@@ -14,7 +14,7 @@
 ```
 g++ -std=c++17 -Wall -Wextra -o loader_test nano_ort_loader.cpp test/loader_test.cpp -ldl
 ./loader_test                                   # đường lỗi: ĐẠT
-./loader_test /path/libonnxruntime.so.1.28.0    # với ORT 1.28.0 từ PyPI: ĐẠT, version 1.28.0
+./loader_test /path/libonnxruntime.so.1.28.0    # với ORT 1.28.0 từ PyPI: ĐẠT (gồm owner đóng handle trước khi gọi API, acquire/release lần 2), version 1.28.0
 ```
 
 ## Chưa kiểm

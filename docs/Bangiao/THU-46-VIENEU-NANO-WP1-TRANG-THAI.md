@@ -223,3 +223,12 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Chưa kiểm**: Android thật (`RTLD_NOLOAD` trong namespace app); `GetApi` trên runtime của APK (Sherpa 1.13.8); lõi Nano dùng cầu nối; synth; RTF; chất lượng.
 - Lưu ý: bản test PyPI là 1.28.0, không phải 1.28.2 ghi trong tài liệu Sherpa. Không suy rộng kết quả sang 1.28.2.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Nano để beta sau.
+
+## 24. Sửa vòng đời handle trong cầu nối ORT — 2026-01-01
+
+- **Lỗi đã sửa** (phát hiện từ phản hồi HUB): bản trước gọi `dlclose` cả khi thành công, nên `OrtApi` trả về có thể trỏ vào thư viện đã giải phóng. Bản mới giữ handle khi thành công và chỉ `dlclose` ở các đường lỗi (GetApi trả NULL, không có symbol).
+- **Test vòng đời thêm**: sau khi lấy `OrtApi`, thư viện vẫn còn nạp (`RTLD_NOLOAD` thành công), và `CreateStatus`/`GetErrorMessage`/`ReleaseStatus` vẫn gọi được.
+- **Kết quả host (Linux, ORT 1.28.0 từ PyPI)**: biên dịch sạch với `-Wall -Wextra`; ĐẠT 0 lỗi, gồm cả đường lỗi và đường vòng đời. Chỉ là host, không phải Android.
+- **Chưa kiểm**: Android thật; giải phóng handle khi app dừng; thời điểm `dlclose` cuối cùng trong vòng đời app.
+- Bước CI kiểm loader `55754650` do HUB thêm: chưa đối chiếu được trên nhánh này (commit không nằm trong lịch sử nhánh tại thời điểm kiểm). Chưa có kết quả CI của loader đã sửa.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

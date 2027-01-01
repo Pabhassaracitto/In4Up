@@ -41,6 +41,22 @@ int main(int argc, char** argv) {
             "lấy OrtApi API 28 -> OK");
       CHECK(api != nullptr, "OrtApi không NULL");
       printf("runtime version: %s\n", ver);
+      // Vòng đời: sau khi lấy OrtApi, thư viện vẫn phải nằm trong tiến trình
+      // và API còn gọi được (handle không bị giải phóng).
+      void* still = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+      CHECK(still != nullptr, "sau khi lấy OrtApi, thư viện vẫn còn nạp");
+      if (still != nullptr) dlclose(still);
+      if (api != nullptr) {
+        // Gọi một hàm đơn giản để chắc chắn con trỏ OrtApi còn hợp lệ.
+        OrtStatus* st = api->CreateStatus(ORT_FAIL, "probe");
+        CHECK(st != nullptr, "OrtApi còn hoạt động (CreateStatus)");
+        if (st != nullptr) {
+          const char* msg = api->GetErrorMessage(st);
+          CHECK(msg != nullptr && strcmp(msg, "probe") == 0,
+                "GetErrorMessage trả đúng nội dung");
+          api->ReleaseStatus(st);
+        }
+      }
       CHECK(nano_ort_acquire(path, 9999, &api, nullptr, 0) ==
                 NANO_ORT_ERR_API_UNAVAILABLE,
             "API version quá cao -> ERR_API_UNAVAILABLE");

@@ -37,11 +37,12 @@ extern "C" NanoOrtStatus nano_ort_acquire(const char* soname,
     version_buf[version_len - 1] = '\0';
   }
   const OrtApi* api = base->GetApi(api_version);
-  // Không dlclose ở đường thành công: con trỏ OrtApi phải sống cùng thư viện.
-  dlclose(handle);
   if (api == nullptr) {
+    dlclose(handle);
     return NANO_ORT_ERR_API_UNAVAILABLE;
   }
+  // Đường thành công: GIỮ handle. Con trỏ OrtApi trỏ vào thư viện này, nên
+  // handle phải sống đến khi người gọi không còn dùng API. Không dlclose ở đây.
   *out_api = api;
   return NANO_ORT_OK;
 }

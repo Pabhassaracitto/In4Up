@@ -92,3 +92,70 @@ jobs:
           PY
       # Hashes pinned from CI measurement against the Maven Central HTTPS URL;
       # they are not claimed as independent upstream signatures. No upload.
+
+  probe-sherpa-ort-c-api:
+    name: Probe C API trong ORT Sherpa arm64 (chỉ tham khảo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm package đã khóa và trích ELF vào thư mục tạm
+        run: |
+          set -euo pipefail
+          # Pin ở đây gắn đúng APK beta 1.41.1-beta.1, không tự suy từ bản mới.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          lock = Path('pubspec.lock').read_text()
+          section = re.search(r'^  sherpa_onnx_android_arm64:\n(.*?)(?=^  [a-zA-Z0-9_]+:|\Z)', lock, re.M | re.S)
+          assert section, 'Không tìm thấy package trong pubspec.lock'
+          s = section.group(1)
+          assert re.search(r'^    version: "1\.13\.8"$', s, re.M), 'Version khác beta; cần rà lại probe'
+          assert '29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4' in s, 'SHA lock khác beta'
+          PY
+          archive="$RUNNER_TEMP/sherpa-arm64.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 300 --max-filesize 100000000 \
+            'https://pub.dev/api/archives/sherpa_onnx_android_arm64-1.13.8.tar.gz' \
+            --output "$archive"
+          echo '29db5572735afb1bc29f0f95ab160f7fb38b4b3f926f48e9113457fd740264f4  '"$archive" | sha256sum -c -
+          ARCHIVE="$archive" python3 - <<'PY'
+          import hashlib, os, tarfile
+          from pathlib import Path
+          member = 'android/src/main/jniLibs/arm64-v8a/libonnxruntime.so'
+          with tarfile.open(os.environ['ARCHIVE'], 'r:gz') as tar:
+              matches = [m for m in tar.getmembers() if m.name == member and m.isfile()]
+              assert len(matches) == 1 and matches[0].size == 22249560, 'Unexpected ELF member'
+              data = tar.extractfile(matches[0]).read()
+          assert hashlib.sha256(data).hexdigest() == '33847ad43bffe204699fd4a27f7f3603452a8cdaf2f9a44983a0bc31ffcf2da1'
+          assert data[:6] == b'\x7fELF\x02\x01' and int.from_bytes(data[18:20], 'little') == 183, 'Not ELF64 AArch64'
+          out = Path(os.environ['RUNNER_TEMP']) / 'sherpa-libonnxruntime.so'
+          out.write_bytes(data)
+          print(f'Package ELF: {len(data)} bytes; SHA256 {hashlib.sha256(data).hexdigest()}')
+          PY
+      - name: Kiểm dynamic symbol và chuỗi phiên bản
+        run: |
+          set -euo pipefail
+          so="$RUNNER_TEMP/sherpa-libonnxruntime.so"
+          nm -D --defined-only "$so" > "$RUNNER_TEMP/ort-dynsyms.txt"
+          strings -a "$so" > "$RUNNER_TEMP/ort-strings.txt"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          symbols = (root / 'ort-dynsyms.txt').read_text(errors='replace').splitlines()
+          matches = [s for s in symbols if re.search(r'\bOrtGetApiBase(?:@@?\S+)?$', s)]
+          print('OrtGetApiBase defined dynamic symbol:', 'CÓ' if matches else 'KHÔNG')
+          for line in matches:
+              print(line)
+          strings = (root / 'ort-strings.txt').read_text(errors='replace').splitlines()
+          versions = sorted(set(s for s in strings if re.fullmatch(r'1\.\d+\.\d+(?:[-+][A-Za-z0-9.]+)?', s)))
+          print('Chuỗi dạng phiên bản (không chứng minh provenance):', ', '.join(versions[:100]) or '(không thấy)')
+          print('Đây là probe ELF package, không phải test dlsym Android, C API compatibility hay inference.')
+          summary = root / 'ort-probe-summary.txt'
+          summary.write_text('OrtGetApiBase defined dynamic symbol: ' + ('CÓ' if matches else 'KHÔNG') + '\n' + '\n'.join(matches) + '\nVersion-like strings: ' + (', '.join(versions[:100]) or '(none)') + '\nKhông chứng minh dlsym Android, tương thích C API hay inference.\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write('### Sherpa 1.13.8 arm64 — probe C API\n\n```\n' + summary.read_text() + '```\n')
+          PY
+      # Không upload ELF, không thay đổi APK hay ghim thêm runtime cho app.

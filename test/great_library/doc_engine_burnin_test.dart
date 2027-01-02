@@ -380,43 +380,6 @@ Uint8List _buildFormPdf() {
   return latin1.encode(pdf);
 }
 
-/// PDF hai trang nhưng phình to: thêm một stream rác ~60KB không ai
-/// tham chiếu và một bản sao y hệt của font — fixture cho B18 (nén
-/// phải thu nhỏ được mới ghi file).
-Uint8List _buildBloatedPdf() {
-  final contents = [_markerLine(70, 700), _markerLine(120, 600)];
-  final garbage = 'A' * 60000;
-  final objects = <String>[
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
-        '/Resources << /F1 3 0 R >> /Contents 5 0 R >>',
-    '<< /Length ${contents[0].length} >>\nstream\n${contents[0]}\nendstream',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate 90 '
-        '/Resources << /F1 3 0 R >> /Contents 7 0 R >>',
-    '<< /Length ${contents[1].length} >>\nstream\n${contents[1]}\nendstream',
-    // Font trùng hệt object 3 nhưng không ai dùng tới.
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    // Stream rác không tham chiếu.
-    '<< /Length ${garbage.length} >>\nstream\n$garbage\nendstream',
-  ];
-  var pdf = '%PDF-1.4\n';
-  final offsets = <int>[];
-  for (var i = 0; i < objects.length; i++) {
-    offsets.add(latin1.encode(pdf).length);
-    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
-  }
-  final xref = latin1.encode(pdf).length;
-  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
-  for (final offset in offsets) {
-    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
-  }
-  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
-      'startxref\n$xref\n%%EOF\n';
-  return latin1.encode(pdf);
-}
-
 
 /// Chuỗi nhạy cảm duy nhất của fixture B26 — chỉ xuất hiện trong
 /// fixture cố định này; mọi khẳng định dùng bool để chuỗi không bao

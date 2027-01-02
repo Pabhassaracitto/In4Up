@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In4Up — Hiểu chuyên sâu · 4 mục · 5 cổng · neo 1 chạm · sấm sét = Công Cụ</title>
+<style>
+:root{--bg:#090D16;--line:rgba(255,255,255,.09);--ink:#E8EEF9;--ink2:#9AA9C0;--ink3:#6B7A92;
+--read:#419DE2;--listen:#A886E1;--understand:#C38D17;--remember:#4BA964;--ok:#14A9CA;--warn:#E0843E;--bad:#EF5350;
+--alpha:.75;--navh:52px;--hdr:48px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased;
+background:radial-gradient(1000px 520px at 16% -12%,#13243c 0,transparent 62%),radial-gradient(760px 420px at 94% 4%,#141d31 0,transparent 58%),var(--bg)}
+.banner{display:flex;gap:10px;padding:11px 18px;background:linear-gradient(90deg,rgba(195,141,23,.20),rgba(195,141,23,.03));border-bottom:1px solid rgba(195,141,23,.42);font-size:12.5px;line-height:1.55;color:#F3E3C0}
+.banner .tag{flex:0 0 auto;font-weight:700;letter-spacing:.07em;font-size:10px;padding:3px 7px;border-radius:5px;background:var(--understand);color:#1a1204;margin-top:1px}
+.banner b{color:#fff}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 18px 64px}
+h1{font-size:23px;line-height:1.25;margin:10px 0 8px}
+.lead{font-size:12.5px;color:var(--ink2);line-height:1.7;margin:0 0 14px;max-width:980px}
+.lead b{color:var(--ink)}
+.h2{font-size:18px;margin:30px 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.h2 .n{color:var(--understand);font-variant-numeric:tabular-nums}
+.h2 .mono{font-size:10.5px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#8FA6C4;font-size:11px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 6px}
+@media(max-width:980px){.grid3{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(255,255,255,.035);font-size:12px;line-height:1.62}
+.card h3{margin:0 0 6px;font-size:12.5px;letter-spacing:.02em}
+.card .k{color:var(--understand);font-weight:700}
+.card .k2{color:var(--read);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:11.5px;margin:10px 0 6px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+th{color:var(--ink2);font-weight:600;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.03)}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td b{color:#fff}
+.pill{display:inline-block;font-size:9.5px;padding:2px 6px;border-radius:5px;border:1px solid;line-height:1.4;white-space:nowrap}
+.pill.g{color:#8BE2A6;border-color:rgba(75,169,100,.55);background:rgba(75,169,100,.14)}
+.pill.y{color:#F0C46B;border-color:rgba(195,141,23,.6);background:rgba(195,141,23,.16)}
+.pill.r{color:#F6A0A0;border-color:rgba(239,83,80,.55);background:rgba(239,83,80,.14)}
+.pill.b{color:#9DCEF5;border-color:rgba(65,157,226,.55);background:rgba(65,157,226,.14)}
+.note{border-left:2px solid var(--understand);background:rgba(195,141,23,.08);padding:10px 13px;border-radius:0 9px 9px 0;font-size:11.5px;line-height:1.65;color:#E7DCC8;margin:12px 0}
+.note.bad{border-color:var(--bad);background:rgba(239,83,80,.09);color:#F6D3D3}
+.note.ok{border-color:var(--ok);background:rgba(20,169,202,.09);color:#CFEFF7}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+@media(max-width:1180px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.row{grid-template-columns:1fr;max-width:400px;margin:14px auto 0}}
+figure{margin:0}figcaption{text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.55;margin-top:9px}
+figcaption b{color:var(--ink2)}
+.phone{position:relative;width:100%;aspect-ratio:390/800;border-radius:36px;padding:8px;background:linear-gradient(160deg,#242c3e,#0d1320 60%);box-shadow:0 26px 54px -28px #000,0 0 0 1px #2c3648 inset}
+.screen{position:relative;height:100%;border-radius:28px;overflow:hidden;background:#0C1220;display:flex;flex-direction:column;--tabc:var(--understand)}
+.notch{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:82px;height:16px;border-radius:10px;background:#05070C;z-index:12}
+.sb{height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:9.5px;font-weight:600;color:#cfd9ea;flex:0 0 auto}
+.hdr{height:var(--hdr);display:flex;align-items:center;gap:6px;padding:0 10px;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(16px);border-bottom:1px solid var(--line);flex:0 0 auto}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--tabc);box-shadow:0 0 0 3px rgba(195,141,23,.16);flex:0 0 auto}
+.hdr h1{font-size:13px;margin:0;font-weight:650;white-space:nowrap}
+.chev{font-size:8px;color:#7C8CA5}
+.rail{display:flex;gap:3px;align-items:center;margin-left:5px}
+.rail i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.26)}
+.rail i.on{width:10px;border-radius:3px;background:var(--tabc)}
+.ico{width:27px;height:27px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:11.5px;flex:0 0 auto;padding:0}
+.ico:hover{background:rgba(255,255,255,.11);color:#fff}
+.ico.bolt{color:#fff;border-color:rgba(195,141,23,.55);background:linear-gradient(135deg,#C38D17,#8a5f0d)}
+.body{flex:1;overflow-y:auto;padding:10px 12px 12px;scrollbar-width:none;position:relative}
+.body::-webkit-scrollbar{display:none}
+.nav{height:var(--navh);display:flex;align-items:center;justify-content:space-around;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(16px);border-top:1px solid var(--line);background-image:linear-gradient(180deg,rgba(9,13,22,.05),rgba(9,13,22,.62));flex:0 0 auto}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink2);font-size:8px}
+.nav div.on{color:var(--tabc)}
+.nav svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ln{display:flex;gap:6px;padding:4px 5px;border-radius:7px;font-size:9.5px;color:#9FB0C6;line-height:1.45}
+.ln .t{font-family:ui-monospace,monospace;font-size:8px;color:#5f7492;flex:0 0 24px;padding-top:1px}
+.ln.cur{background:rgba(195,141,23,.20);color:#F4E3C2;box-shadow:inset 2px 0 0 var(--understand)}
+.ln.ghost{opacity:.55}
+.sheet{position:absolute;left:6px;right:6px;bottom:6px;max-height:84%;overflow:auto;border-radius:18px;border:1px solid var(--line);background:rgba(16,22,35,.97);backdrop-filter:blur(18px);box-shadow:0 -18px 40px -18px #000;transform:translateY(105%);transition:transform .24s cubic-bezier(.2,.8,.2,1);z-index:11;scrollbar-width:none}
+.sheet.open{transform:translateY(0)}
+.sheet::-webkit-scrollbar{display:none}
+.sh-h{display:flex;align-items:center;gap:8px;padding:11px 12px 6px}
+.sh-h .bx{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;background:linear-gradient(135deg,#7C4DFF,#E040FB)}
+.sh-h b{font-size:11.5px}
+.sh-h span{font-size:8.5px;color:var(--ink3);display:block}
+.sh-h .x{margin-left:auto;font-size:10px;color:var(--ink3);border:1px solid var(--line);border-radius:7px;padding:2px 6px;cursor:pointer;background:none}
+.grp{padding:2px 12px 8px}
+.grp .gt{font-size:8px;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase;margin:6px 0 4px}
+.ti{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;font-size:10px}
+.ti:hover{background:rgba(255,255,255,.06)}
+.ti .b{width:19px;height:19px;border-radius:6px;display:grid;place-items:center;font-size:9px;background:rgba(255,255,255,.07);flex:0 0 auto}
+.ti .s{font-size:8px;color:var(--ink3);display:block;line-height:1.35}
+.ti .cnt{margin-left:auto;font-size:8px;color:#6E7F97}
+.chips{display:flex;gap:5px;padding:0 0 8px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;font-size:9.5px;padding:5px 9px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#A9B8CC;cursor:pointer;white-space:nowrap;font-family:inherit}
+.chip.on{color:#1a1204;background:var(--understand);border-color:var(--understand);font-weight:700}
+.panel>section{display:none}
+.panel>section.on{display:block}
+.blk{border:1px solid var(--line);border-radius:11px;padding:8px 9px;margin-bottom:7px;background:rgba(255,255,255,.03)}
+.blk h4{margin:0 0 4px;font-size:9.5px;letter-spacing:.03em;color:#CFDBEA}
+.blk p{margin:0 0 5px;font-size:9px;line-height:1.5;color:#92A3B9}
+.blk .w{display:inline-block;font-size:9px;padding:2px 5px;border-radius:5px;margin:2px 3px 0 0;background:rgba(195,141,23,.18);border:1px solid rgba(195,141,23,.45);color:#F2DCA9}
+.blk .w i{color:#B99A5C;font-style:normal;font-size:8px}
+.blk .row2{display:flex;gap:5px;margin-top:5px}
+.btn{flex:1;font-size:8.5px;padding:5px 4px;border-radius:8px;border:1px solid rgba(195,141,23,.5);background:rgba(195,141,23,.16);color:#F3DCA6;text-align:center;cursor:pointer;font-family:inherit}
+.btn.gh{border-color:var(--line);background:rgba(255,255,255,.05);color:#A9B8CC}
+.bar5{display:flex;align-items:center;justify-content:space-evenly;padding:6px 4px;border-top:1px solid var(--line);background:rgba(14,20,32,.9);flex:0 0 auto}
+.bar5 b{min-width:26px;min-height:26px;display:grid;place-items:center;font-size:12px;color:#C9D5E4;border-radius:8px;font-weight:400}
+.bar5 b.play{color:#0C1220;background:var(--understand);border-radius:50%;min-width:30px;min-height:30px;font-size:13px}
+.bar5 b.ab{font-size:9px;padding:0 6px;border:1px solid rgba(195,141,23,.5);background:rgba(195,141,23,.14);color:#F0C46B}
+.bar5 b.sp{font-size:9px;color:#A9B8CC}
+.gate{display:flex;align-items:flex-start;gap:7px;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);margin-bottom:6px;cursor:pointer;font-size:9.5px;line-height:1.45}
+.gate .ck{width:15px;height:15px;border-radius:50%;border:1px solid #3d4a60;flex:0 0 auto;display:grid;place-items:center;font-size:9px;color:transparent;margin-top:1px}
+.gate.pass{border-color:rgba(75,169,100,.55);background:rgba(75,169,100,.10)}
+.gate.pass .ck{background:var(--remember);border-color:var(--remember);color:#04140a}
+.gate .g{color:#CFDBEA;font-weight:600;display:block;font-size:9.5px}
+.gate .d{color:#8B9BB2;font-size:8.5px;display:block;margin-top:1px}
+.gbar{height:4px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;margin:2px 0 10px}
+.gbar i{display:block;height:100%;width:20%;background:var(--remember);border-radius:3px;transition:width .2s}
+.gsum{display:flex;align-items:baseline;gap:6px;font-size:10px;color:#CFDBEA;margin-bottom:2px}
+.gsum b{font-size:15px;font-variant-numeric:tabular-nums}
+.gsum span{font-size:8.5px;color:var(--ink3)}
+.anchor{position:absolute;left:10px;right:10px;top:120px;border-radius:13px;border:1px solid rgba(195,141,23,.55);background:rgba(20,16,8,.97);box-shadow:0 16px 34px -16px #000;padding:9px 10px;z-index:10}
+.anchor h5{margin:0 0 4px;font-size:9.5px;color:#F3DCA6}
+.anchor .it{display:flex;align-items:center;gap:6px;font-size:9px;color:#C8BBA4;padding:3px 0}
+.anchor .it.main{color:#1a1204;background:var(--understand);border-radius:7px;padding:5px 6px;font-weight:700;margin:3px 0 4px}
+.anchor .it .i{font-size:10px}
+.foot{margin-top:34px;font-size:11px;color:var(--ink3);line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:4px;color:#BFD2E8}
+</style>
+</head>
+<body>
+<div class="banner">
+  <span class="tag">ĐÃ CHỐT</span>
+  <div><b>“Sấm sét” = nút <span class="mono">Icons.bolt_rounded</span> mở bảng Công Cụ (30 mục)</b> — đã đo lại trong <span class="mono">main_shell.dart:3011–3016</span>. Hướng bạn duyệt: <b>Đọc sơ sơ · Hiểu chuyên sâu</b>. Trang này vẽ phần “Hiểu chuyên sâu” + cái neo 1 chạm bắt buộc đi kèm. <b>Chưa sửa một dòng code nào</b>, chưa sang tab Nghe.</div>
+</div>
+
+<div class="wrap">
+<h1>Tab Hiểu chuyên sâu — 4 mục · 5 cổng · neo 1 chạm</h1>
+<p class="lead">Câu hỏi đặt ra hôm nay không phải “dời món nào đi đâu”, mà là: <b>chuyên sâu thì để ở đâu cho đúng chỗ</b>. Đo được một điều trái với trực giác: nút sấm sét ở tab Hiểu hiện có <b>13 mục</b>, còn ở tab Đọc là <b>15 mục</b> — tức là <b>không thể làm Hiểu “sâu hơn” bằng cách nhét thêm mục vào bảng Công Cụ</b>. Bảng đó là <i>danh sách cửa</i> (mở tài liệu, nhảy tab), không phải nơi chứa chiều sâu. Chiều sâu phải nằm trong thân màn Hiểu: <b>4 mục</b> + <b>5 cổng</b>. Đổi lại, mỗi món rời khỏi tab Đọc phải có <b>neo 1 chạm</b> để không mất ngữ cảnh — và neo này <b>đã chứng minh là làm được bằng 1 tham số</b>, không phải hệ thống mới (mục 3).</p>
+
+<div class="grid3">
+  <div class="card"><h3><span class="k">1 · Sấm sét là gì</span></h3>
+    Nút <code>bolt_rounded</code> trong header tab, tooltip <b>“Công cụ nhanh”</b> (<span class="mono">main_shell.dart:3011–3016</span>) → mở <code>showToolsOverlayV2</code> (<span class="mono">tools_overlay_v2.dart:41</span>) → <b>30 công cụ</b> xếp theo 3 nhóm + 4 mục “dùng gần đây”. Nó là <b>bảng cửa</b>, không phải bảng chức năng chuyên sâu.
+  </div>
+  <div class="card"><h3><span class="k2">2 · Đọc sơ sơ</span></h3>
+    Tab Đọc giữ đúng <b>2</b> thứ liên quan tới “mổ xẻ”: <b>chế độ màu</b> (<span class="mono">read_top_bar.dart:64</span>) và <b>bật/tắt IPA</b> (<span class="mono">:126</span>) — cả hai là <i>công tắc hiển thị</i>, dùng khi đang chạy, không bắt dừng lại.
+  </div>
+  <div class="card"><h3><span class="k">3 · Hiểu chuyên sâu</span></h3>
+    <b>4 mục</b> trong thân màn: <b>Câu · Ngữ cảnh · Chứng cứ · Kết tinh</b>. Mỗi mục có nguồn code thật (mục 4). Bảng Công Cụ ở Hiểu chỉ được <b>thêm 1 mục</b> (Từ điển) — vì thiếu nó mới là lỗi thật.
+  </div>
+</div>
+
+<h2 class="h2"><span class="n">1</span> Đo nút sấm sét trước khi tin nó <span class="mono">main_shell.dart:1349–1594 · 1741–1757</span></h2>
+<p class="lead">Bảng Công Cụ không phải một danh sách phẳng: mỗi tab có 3 nhóm riêng, rồi <b>gộp trùng</b>, rồi <b>chèn 4 mục dùng gần đây</b> lên đầu. Nên con số thật phải đếm sau khi gộp — tôi đếm bằng cách đọc thẳng 3 khối <code>switch (_currentTab)</code>:</p>
+<table>
+  <thead><tr><th>Tab</th><th class="num">Mở nội dung</th><th class="num">Học từ nội dung</th><th class="num">Ôn &amp; phân tích</th><th class="num">Tổng sau gộp</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+    <tr><td>Home</td><td class="num">12</td><td class="num">6</td><td class="num">6</td><td class="num"><b>24</b></td><td>nhiều nhất, vì là bảng “khám phá”</td></tr>
+    <tr><td>Nghe</td><td class="num">7</td><td class="num">5</td><td class="num">4</td><td class="num"><b>16</b></td><td></td></tr>
+    <tr><td><b>Đọc</b></td><td class="num">7</td><td class="num">4</td><td class="num">4</td><td class="num"><b>15</b></td><td>có <span class="pill b">write_mode 100</span> — hạng cao nhất tab Đọc</td></tr>
+    <tr><td><b>Hiểu</b></td><td class="num">5</td><td class="num">4</td><td class="num">4</td><td class="num"><b>13</b></td><td><b>ít hơn Đọc 2 mục</b> — bằng chứng: không thể “sâu” bằng danh sách</td></tr>
+    <tr><td>Nhớ</td><td class="num">5</td><td class="num">2</td><td class="num">10</td><td class="num"><b>13</b></td><td>thô 17, gộp còn 13 (trùng 3 id)</td></tr>
+  </tbody>
+</table>
+<p class="lead" style="margin-top:10px">Và đọc kỹ 13 mục của tab Hiểu thì thấy <b>chỉ 4 mục thật sự “làm việc” tại chỗ</b> (Hỏi AI, Nói, YouGlish, Live Cabin); 5 mục là <i>cửa mở tài liệu / tiện ích</i>, 4 mục là <i>nhảy sang việc khác</i> (Ôn, Từ vựng, Timeline, Bản đồ từ). Đáng chú ý: <b>tab Hiểu không có “Từ điển”</b> — trong khi tra từ chính là việc của nó, và tab Đọc thì có (<span class="mono">main_shell.dart:1454</span> · trọng số 95 ở bảng xếp hạng tab Đọc <span class="mono">:1813</span>).</p>
+<div class="note"><b>Kết luận đo được:</b> muốn “chuyên sâu ở Hiểu” thì phải xây <b>trong thân màn</b>. Bảng Công Cụ chỉ nhận đúng 1 việc sửa: thêm <code>'dictionary'</code> vào nhóm mở-nội-dung của tab Hiểu (<span class="mono">main_shell.dart:1627–1633</span>). Đó là một dòng, không phải một cuộc tái cấu trúc.</div>
+
+<h2 class="h2"><span class="n">2</span> Đọc sơ sơ — và cái neo bắt buộc phải có</h2>
+<p class="lead">Ở tab Đọc hiện còn <b>5 món “mổ xẻ”</b> nằm rải rác: chế độ màu (<span class="mono">read_top_bar.dart:64</span>), chú giải màu (<span class="mono">:96</span>), IPA (<span class="mono">:126</span>), <b>cấu trúc câu</b> (<span class="mono">read_bottom_bar.dart:115</span>, ADR-0007/PLAN-031), grammar legend (<span class="mono">read_mode_screen.dart:885</span>). Luật chia của bạn — <i>không bắt dừng lại thì ở Đọc, chỉ có nghĩa khi đã dừng thì ở Hiểu</i> — cho ra đúng một đường cắt:</p>
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="sb"><span>9:41</span><span>▮▮ ⚡ 84%</span></div>
+      <div class="hdr"><span class="dot"></span><h1>Đọc</h1><span class="chev">▾</span><div class="rail"><i class="on"></i><i></i><i></i></div>
+        <span style="margin-left:auto"></span>
+        <button class="ico" data-sheet="shA" title="Công cụ nhanh">⚡</button>
+        <button class="ico" title="Cài đặt đọc">⚙</button>
+      </div>
+      <div class="body">
+        <div class="ln ghost"><span class="t">10:08</span><span>Khi ấy, Thế Tôn ngụ tại…</span></div>
+        <div class="ln cur"><span class="t">10:12</span><span>vị ấy quán chiếu <b>sắc</b> là vô thường…</span></div>
+        <div class="ln ghost"><span class="t">10:16</span><span>Do quán chiếu như vậy, tâm giải thoát…</span></div>
+        <div class="blk" style="margin-top:8px">
+          <h4>Thanh đọc — còn 3 nút</h4>
+          <p>Màu chữ <span class="w">Màu</span> · IPA <span class="w">IPA</span> — công tắc hiển thị, không cần dừng.</p>
+          <div class="row2"><span class="btn">Mở ở Hiểu — câu này</span></div>
+        </div>
+        <p style="font-size:8.5px;color:#6B7A92;line-height:1.5;margin:8px 0 0">Đã dời sang Hiểu: <b>cấu trúc câu</b>, <b>grammar legend</b>, <b>chú giải màu</b>.</p>
+      </div>
+      <div class="nav"><div class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>Đọc</div><div><svg viewBox="0 0 24 24"><path d="M4 14V9a2 2 0 0 1 2-2h2l5-4v18l-5-4H6a2 2 0 0 1-2-2z"/></svg>Nghe</div><div><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6z"/></svg>Hiểu</div><div><svg viewBox="0 0 24 24"><path d="M12 6v13M6 12h12"/></svg>Nhớ</div></div>
+      <div class="sheet" id="shA">
+        <div class="sh-h"><span class="bx">⚡</span><b>Công Cụ<span>15 công cụ tab này · +15 khám phá thêm</span></b><button class="x" data-sheet="shA">✕</button></div>
+        <div class="grp"><div class="gt">Dùng gần đây</div>
+          <div class="ti"><span class="b">📚</span><span>Thư viện đọc<span class="s">Gần đây · Cloud · Thiết bị</span></span></div>
+          <div class="ti"><span class="b">🌐</span><span>Đọc web<span class="s">Dán link, đọc sạch</span></span></div>
+          <div class="ti"><span class="b">📄</span><span>PDF<span class="s">Mở tệp PDF</span></span></div>
+        </div>
+        <div class="grp"><div class="gt">Mở nội dung · 7</div>
+          <div class="ti"><span class="b">🔎</span><span>Mở nhanh<span class="s">Tìm chức năng, tệp hoặc lệnh…</span></span></div>
+          <div class="ti"><span class="b">📚</span><span>Thư viện đọc<span class="s">Gần đây · Cloud · Thiết bị</span></span></div>
+          <div class="ti"><span class="b">🌐</span><span>Đọc web</span></div>
+          <div class="ti"><span class="b">📄</span><span>PDF</span></div>
+          <div class="ti"><span class="b">📖</span><span>Tipiṭaka<span class="s">Đọc Tam Tạng, tra cứu kinh điển</span></span></div>
+          <div class="ti"><span class="b">📕</span><span>Từ điển<span class="s">Tra từ · Quản lý · Tải bộ từ điển</span></span></div>
+          <div class="ti"><span class="b">⚙</span><span>Giao diện shell</span></div>
+        </div>
+        <div class="grp"><div class="gt">Học từ nội dung · 4</div>
+          <div class="ti"><span class="b">✎</span><span>Viết<span class="s">Bài tập chép và recall</span></span></div>
+          <div class="ti"><span class="b">💡</span><span>Hiểu<span class="s">Không gian đồng bộ audio và text</span></span></div>
+          <div class="ti"><span class="b">🧠</span><span>Hỏi AI</span><span class="cnt">92</span></div>
+          <div class="ti"><span class="b">🎙</span><span>YouGlish</span></div>
+        </div>
+        <div class="grp"><div class="gt">Ôn &amp; phân tích · 4</div>
+          <div class="ti"><span class="b">🎓</span><span>Ôn tập</span><span class="cnt">86</span></div>
+          <div class="ti"><span class="b">☰</span><span>Từ vựng</span><span class="cnt">90</span></div>
+          <div class="ti"><span class="b">📊</span><span>Thống kê từ vựng</span></div>
+          <div class="ti"><span class="b">🗺</span><span>Bản đồ từ</span></div>
+        </div>
+        <div class="grp"><div class="gt" style="color:#B99A5C">Không có mục “mổ xẻ” nào ở đây</div>
+          <p style="font-size:8.5px;color:#7b8ca3;line-height:1.5;margin:0">Bảng này là danh sách cửa. Cấu trúc câu / ngữ pháp không nằm trong bảng — chúng nằm trong thân màn Hiểu.</p></div>
+      </div>
+    </div></div>
+    <figcaption><b>Đọc — sơ sơ.</b> Sấm sét mở <b>15</b> mục, đúng như hiện tại (chỉ thêm dòng chân giải thích). Thân màn chỉ còn <b>2</b> công tắc hiển thị + <b>1</b> nút neo.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="sb"><span>9:41</span><span>▮▮ ⚡ 84%</span></div>
+      <div class="hdr"><span class="dot" style="background:var(--read)"></span><h1>Đọc</h1><span class="chev">▾</span>
+        <span style="margin-left:auto"></span><button class="ico">⚡</button><button class="ico">⚙</button>
+      </div>
+      <div class="body" style="--tabc:var(--read)">
+        <div class="ln ghost"><span class="t">10:08</span><span>Khi ấy, Thế Tôn ngụ tại…</span></div>
+        <div class="ln cur" style="background:rgba(65,157,226,.18);box-shadow:inset 2px 0 0 var(--read);color:#DCEAFB"><span class="t">10:12</span><span>vị ấy quán chiếu <b>sắc</b> là vô thường…</span></div>
+        <div class="ln ghost"><span class="t">10:16</span><span>Do quán chiếu như vậy, tâm giải thoát…</span></div>
+      </div>
+      <div class="anchor">
+        <h5>Nhấn giữ câu 10:12</h5>
+        <div class="it"><span class="i">📋</span> Sao chép</div>
+        <div class="it"><span class="i">🔊</span> Đọc câu này</div>
+        <div class="it main"><span class="i">💡</span> Mở ở Hiểu — câu này</div>
+        <div class="it"><span class="i">✎</span> Chép câu này (Viết)</div>
+        <div class="it"><span class="i">★</span> Lưu vào từ vựng</div>
+      </div>
+      <div class="nav"><div class="on" style="color:var(--read)"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>Đọc</div><div><svg viewBox="0 0 24 24"><path d="M4 14V9a2 2 0 0 1 2-2h2l5-4v18l-5-4H6a2 2 0 0 1-2-2z"/></svg>Nghe</div><div><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6z"/></svg>Hiểu</div><div><svg viewBox="0 0 24 24"><path d="M12 6v13M6 12h12"/></svg>Nhớ</div></div>
+    </div></div>
+    <figcaption><b>Neo 1 chạm.</b> Đúng câu đang đứng, đúng tài liệu đang mở. Không có dòng neo này thì <b>không được dời</b> món nào khỏi Đọc.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="sb"><span>9:41</span><span>▮▮ ⚡ 84%</span></div>
+      <div class="hdr"><span class="dot"></span><h1>Đồng bộ</h1><span class="chev">▾</span><div class="rail"><i class="on"></i><i></i></div>
+        <span style="margin-left:auto"></span><button class="ico bolt">⚡</button><button class="ico">⚙</button>
+      </div>
+      <div class="body">
+        <div style="font-size:8px;color:#8FA6C4;margin:0 0 5px">◀ Đến từ Đọc · câu 12/48 · “Kinh Vô Ngã Tướng”</div>
+        <div class="chips"><button class="chip on" data-p="p1">Câu</button><button class="chip" data-p="p2">Ngữ cảnh</button><button class="chip" data-p="p3">Chứng cứ</button><button class="chip" data-p="p4">Kết tinh</button></div>
+        <div class="panel">
+          <section class="on" data-p="p1">
+            <div class="blk"><h4>Giải phẫu câu 12/48 · 10:12</h4>
+              <p>vị ấy <span class="w">quán chiếu <i>paṭisañcikkhati</i></span> <span class="w">sắc</span> <span class="w">vô thường <i>anicca</i></span></p>
+              <p style="margin:4px 0 0">Chạm từ bất kỳ để xem nghĩa + IPA tức thì.</p>
+            </div>
+            <div class="blk"><h4>Chủ ngữ ẩn</h4><p>“vị ấy” ← <i>so</i> (đại từ hồi chỉ, giống đực, số ít) · động từ chia hiện tại.</p></div>
+            <div class="row2"><span class="btn gh">◀ Câu trước</span><span class="btn gh">Câu kế ▶</span></div>
+          </section>
+          <section data-p="p2">
+            <div class="blk"><h4>Hỏi Sara về câu này</h4><p>Ngữ cảnh gửi đi: <b>câu đang chọn</b> + <b>vài dòng quanh</b> + <b>đoạn vừa nghe</b>. Chỉ văn bản — không audio, không lịch sử học.</p>
+              <div class="row2"><span class="btn">Vì sao dùng “quán chiếu”?</span></div>
+              <div class="row2"><span class="btn gh">Ngữ pháp của câu</span><span class="btn gh">Sắc nghĩa ở đây</span></div>
+            </div>
+          </section>
+          <section data-p="p3">
+            <div class="blk"><h4>Nhại câu này</h4><p>Thu âm → chấm <b>4 trục</b>: cao độ · năng lượng · nhịp · phổ. Tổng = trung bình 4 trục.</p>
+              <div class="row2"><span class="btn">⏺ Nhại</span><span class="btn gh">Nghe câu gốc</span></div>
+            </div>
+            <div class="blk"><h4>Viết lại câu này</h4><p>Chấm 2 trục (thứ tự từ · chính tả), đúng khi ≥ 80%.</p></div>
+          </section>
+          <section data-p="p4">
+            <div class="blk"><h4>Gieo vào Nhớ</h4><p>Thẻ kèm <b>câu ngữ cảnh</b> + mốc <b>10:12</b>. Không gieo từ trần.</p>
+              <div class="row2"><span class="btn">Gieo 3 thẻ</span><span class="btn gh">Kèm audio clip</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="bar5"><b>↺10</b><b class="play">▶</b><b>10↻</b><b class="ab">A–B</b><b class="sp">1.0×</b></div>
+      <div class="nav"><div><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>Đọc</div><div><svg viewBox="0 0 24 24"><path d="M4 14V9a2 2 0 0 1 2-2h2l5-4v18l-5-4H6a2 2 0 0 1-2-2z"/></svg>Nghe</div><div class="on"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6z"/></svg>Hiểu</div><div><svg viewBox="0 0 24 24"><path d="M12 6v13M6 12h12"/></svg>Nhớ</div></div>
+    </div></div>
+    <figcaption><b>Hiểu — nhận neo.</b> Mở thẳng ngăn “Giải phẫu câu” ở đúng câu 12/48, 4 mục bấm được, thanh 5 điểm chạm giữ nguyên.</figcaption>
+  </figure>
+</div>
+<p class="lead" style="margin-top:14px">Bảng cắt — mỗi dòng ghi rõ <b>giữ hay dời</b> và cái gì chứng minh:</p>
+<table>
+  <thead><tr><th>Món</th><th>Nguồn</th><th>Quyết</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>Chế độ màu chữ</td><td class="mono">read_top_bar.dart:64</td><td><span class="pill g">GIỮ ở Đọc</span></td><td>là mức nhớ/hiển thị, đổi khi đang chạy</td></tr>
+    <tr><td>Bật/tắt IPA</td><td class="mono">read_top_bar.dart:126</td><td><span class="pill g">GIỮ ở Đọc</span></td><td>công tắc hiển thị, không phải thao tác phân tích</td></tr>
+    <tr><td>Chú giải màu</td><td class="mono">read_top_bar.dart:96</td><td><span class="pill y">DỜI sang Hiểu</span></td><td>chỉ đọc khi đã dừng lại để hiểu ký hiệu</td></tr>
+    <tr><td>Cấu trúc câu</td><td class="mono">read_bottom_bar.dart:115</td><td><span class="pill y">DỜI sang Hiểu</span></td><td>ADR-0007/PLAN-031 — chính là mục ① Câu</td></tr>
+    <tr><td>Grammar legend</td><td class="mono">read_mode_screen.dart:885</td><td><span class="pill y">DỜI sang Hiểu</span></td><td>là bảng tra, cùng chỗ với ngữ pháp của câu</td></tr>
+  </tbody>
+</table>
+
+<h2 class="h2"><span class="n">3</span> Cái neo — chứng minh là làm được, không phải hệ thống mới</h2>
+<p class="lead">Đây là chỗ dễ hứa suông nhất, nên tôi đọc code trước khi vẽ. Hiện tại bấm “Hiểu” từ bảng Công Cụ chỉ làm đúng một việc — <b>đổi tab, không mang theo gì</b>:</p>
+<table>
+  <thead><tr><th>Mắt xích</th><th>Hiện trạng</th><th>Kết luận</th></tr></thead>
+  <tbody>
+    <tr><td>Nhảy tab</td><td class="mono">main_shell.dart:2012–2014<br><code>case 'understand_tab': _setPrimaryTab(...)</code></td><td><span class="pill r">THIẾU payload</span> không có <code>focusLineIndex</code></td></tr>
+    <tr><td>Mở có ngữ cảnh</td><td class="mono">understand_ai_coach_launcher.dart:68–70<br><code>openUnderstandAiCoach(context, focusLineIndex:)</code></td><td><span class="pill g">ĐÃ CÓ</span> đúng cơ chế cần dùng</td></tr>
+    <tr><td>Ngữ cảnh thuần</td><td class="mono">understand_ai_context.dart:21–29<br>selectedText · surroundingText · recentText</td><td><span class="pill g">ĐÃ CÓ</span> class thuần, test được, chỉ chứa văn bản</td></tr>
+    <tr><td>Cùng một tài liệu</td><td class="mono">read_mode_screen.dart:461 <code>Consumer&lt;TextProvider&gt;</code><br>launcher <code>:73</code> <code>context.read&lt;TextProvider&gt;()</code></td><td><span class="pill g">ĐÃ CÓ</span> hai tab dùng chung <code>TextProvider</code></td></tr>
+    <tr><td>Neo ở màn Hiểu</td><td class="mono">understand_mode_screen.dart:84 &amp; 868</td><td><span class="pill g">ĐÃ CÓ</span> trạng thái ngăn “Giải phẫu câu”</td></tr>
+  </tbody>
+</table>
+<div class="note ok"><b>Nên việc phải làm chỉ là 1 tham số:</b> <code>_handleTool('understand_tab', {focusLineIndex})</code> → lưu vào <code>UnderstandProvider</code> trước khi màn dựng → ngăn ① mở sẵn đúng câu. Ba điều kiện đi kèm, không được bỏ: <b>(a)</b> <code>null</code> thì giữ nguyên hành vi cũ; <b>(b)</b> tài liệu chưa nạp vào <code>TextProvider</code> thì nút neo phải <b>mờ + nói rõ lý do</b>, không mở Hiểu trống rồi im lặng; <b>(c)</b> test: một test widget cho “neo đúng chỉ số dòng”, một test cho “neo khi chưa có tài liệu”.</div>
+
+<h2 class="h2"><span class="n">4</span> Bốn mục của Hiểu — mỗi mục có code thật đứng sau</h2>
+<p class="lead">Bốn mục không phải bốn tab mới. Chúng là <b>bốn câu hỏi liên tiếp</b> của một người đang cố hiểu: <i>câu này cấu tạo thế nào → nó có nghĩa gì ở đây → tôi nói/dịch lại được chưa → chốt lại bằng gì</i>. Đây cũng là lý do 4 mục chịu được việc mở rộng thành chương trình học (mục 6).</p>
+<table>
+  <thead><tr><th style="width:16%">Mục</th><th style="width:26%">Nội dung</th><th>Code đã có (không phải vẽ mới)</th><th style="width:14%">Trạng thái</th></tr></thead>
+  <tbody>
+    <tr><td><b>① Câu</b><br><span class="mono">mổ xẻ</span></td><td>Ngăn 3 phần <b>[Từ &amp; Cụm | Ngữ pháp | Hỏi Sara]</b>, đầu ngăn “Giải phẫu câu N/M”, nút ◀ ▶ nhảy câu, chạm từ để lưu kèm câu ngữ cảnh</td><td><code>inline_sentence_inspector.dart</code> <b>1.014 dòng</b>: tiêu đề <span class="mono">:337</span>, ◀ <span class="mono">:352</span>, ▶ <span class="mono">:362</span>, 3 ngăn <span class="mono">:403–430</span>, “Chạm để lưu từ kèm câu ngữ cảnh” <span class="mono">:649</span>, <b>“Chưa đủ tin cậy để phân tích”</b> <span class="mono">:862</span></td><td><span class="pill g">SẴN SÀNG</span> chỉ cần nhận neo + nhận 3 món dời từ Đọc</td></tr>
+    <tr><td><b>② Ngữ cảnh</b><br><span class="mono">Hỏi Sara</span></td><td>Hỏi ngay tại câu, AI trả lời bằng chính câu đó + dòng quanh + đoạn vừa nghe</td><td><code>understand_ai_context.dart</code>: 3 cửa sổ văn bản, cắt theo ngân sách ký tự, <b>quy tắc riêng tư</b> ghi rõ “chỉ văn bản”; <code>openUnderstandAiCoach</code> <span class="mono">:68</span></td><td><span class="pill g">SẴN SÀNG</span> AI là <i>hành động</i>, không phải mode thứ 3</td></tr>
+    <tr><td><b>③ Chứng cứ</b><br><span class="mono">nhại + chấm</span></td><td>Nói lại câu đó và <b>thấy điểm</b>; viết lại câu đó và thấy chỗ lệch</td><td>Nói: <code>phoneme_models.dart:161–175</code> — 4 trục cao độ/năng lượng/nhịp/phổ, tổng = trung bình; UI <code>speak_mode_screen.dart:1109/1113/1121/1125</code>. Viết: <code>write_scorer.dart:26–40</code> — 2 trục (LCS · Levenshtein), đạt khi ≥ 0,8</td><td><span class="pill y">ĐỦ 1 NỬA</span> có điểm, <b>chưa buộc</b> “phải đạt mới qua cổng”</td></tr>
+    <tr><td><b>④ Kết tinh</b><br><span class="mono">gieo thẻ</span></td><td>Chốt câu đã hiểu thành thẻ có <b>câu ngữ cảnh + mốc thời gian</b>, để Nhớ ôn lại đúng ngữ cảnh</td><td><code>sm2_algorithm.dart</code> 93 dòng (lịch ôn); “Chạm để lưu từ kèm câu ngữ cảnh” <span class="mono">:649</span>; clip: <code>hasAudioClip</code> <span class="mono">:375</span></td><td><span class="pill y">ĐỦ 1 NỬA</span> gieo được, <b>chưa</b> gắn mốc audio</td></tr>
+  </tbody>
+</table>
+<div class="note"><b>Vì sao phải có mục ④ mới đủ “hiểu”:</b> ba mục đầu đều có thể xong mà <b>không để lại gì</b>. Người học đọc xong, gật đầu, rồi mai quên. Mục ④ là mục duy nhất biến một lần hiểu thành một lần <i>được nhắc lại</i> — và nó là cầu nối tự nhiên sang tab Nhớ, nên không phải phá gì ở Nhớ.</div>
+
+<h2 class="h2"><span class="n">5</span> Năm cổng “đã hiểu” — cổng nào đo được, cổng nào còn thiếu</h2>
+<p class="lead">“Hiểu” mà không có cổng thì chỉ là cảm giác. Năm cổng dưới đây xếp theo thứ tự <b>không thể nhảy cóc</b>: nhận ra → hiểu cấu trúc → nói lại được → dịch lại được → nhớ được sau một quãng. Cột phải là chỗ tôi phải trung thực: <b>3 cổng đã có máy đo, 2 cổng phải xây</b>.</p>
+<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)">
+  <figure>
+    <div class="phone"><div class="screen" style="--tabc:var(--remember)">
+      <div class="notch"></div>
+      <div class="sb"><span>9:41</span><span>▮▮ ⚡ 84%</span></div>
+      <div class="hdr"><span class="dot" style="background:var(--remember)"></span><h1>Cổng của câu 12</h1><span style="margin-left:auto"></span><button class="ico">⚙</button></div>
+      <div class="body">
+        <div class="gsum"><b id="gcount">2/5</b><span id="gstate">Chưa đủ bằng chứng</span></div>
+        <div class="gbar"><i id="gbar" style="width:40%"></i></div>
+        <div id="gates">
+          <div class="gate pass"><span class="ck">✓</span><span><span class="g">G1 · Nhận diện</span><span class="d">Đọc được câu, không vấp từ nào</span></span></div>
+          <div class="gate pass"><span class="ck">✓</span><span><span class="g">G2 · Ngữ pháp</span><span class="d">Chỉ đúng chủ ngữ ẩn + thì của động từ</span></span></div>
+          <div class="gate"><span class="ck">✓</span><span><span class="g">G3 · Nói lại</span><span class="d">Nhại ≥ 80% tổng 4 trục</span></span></div>
+          <div class="gate"><span class="ck">✓</span><span><span class="g">G4 · Dịch lại</span><span class="d">Viết lại nghĩa, chấm ≥ 80%</span></span></div>
+          <div class="gate"><span class="ck">✓</span><span><span class="g">G5 · Nhớ</span><span class="d">Ôn lại đúng hạn SM-2, không xem đáp án</span></span></div>
+        </div>
+        <p style="font-size:8.5px;color:#7b8ca3;line-height:1.5;margin:9px 0 0">Bấm thử một cổng để thấy trạng thái. Cổng xong hết mới mở ④ Kết tinh.</p>
+      </div>
+      <div class="nav"><div><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></svg>Đọc</div><div><svg viewBox="0 0 24 24"><path d="M4 14V9a2 2 0 0 1 2-2h2l5-4v18l-5-4H6a2 2 0 0 1-2-2z"/></svg>Nghe</div><div><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6z"/></svg>Hiểu</div><div class="on"><svg viewBox="0 0 24 24"><path d="M12 6v13M6 12h12"/></svg>Nhớ</div></div>
+    </div></div>
+    <figcaption><b>Bấm được.</b> Đếm cổng đạt, thanh tiến độ, câu “Chưa đủ bằng chứng” thay vì khen suông.</figcaption>
+  </figure>
+  <div style="grid-column:span 2">
+    <table>
+      <thead><tr><th style="width:15%">Cổng</th><th style="width:27%">Bằng chứng phải có</th><th>Máy đo hiện tại</th><th style="width:16%">Phải xây</th></tr></thead>
+      <tbody>
+        <tr><td><b>G1</b> Nhận diện</td><td>Chạm đúng từ trong câu, không mở nhầm</td><td>Ngăn “Từ &amp; Cụm” chạm-từ-tức-thì <span class="mono">inspector:403–430</span>; IPA có sẵn</td><td><span class="pill g">ĐỦ</span> chỉ cần ghi nhận</td></tr>
+        <tr><td><b>G2</b> Ngữ pháp</td><td>Trả lời đúng 1 câu hỏi cấu trúc của <i>chính câu đó</i></td><td>Ngăn “Ngữ pháp” = <code>StructureSection</code> + <code>GrammarAnalysisService</code></td><td><span class="pill y">CẦN</span> 1 câu hỏi/câu + đáp án</td></tr>
+        <tr><td><b>G3</b> Nói lại</td><td>Nhại và đạt ngưỡng, không phải chỉ nghe lại</td><td>4 trục <span class="mono">phoneme_models.dart:175</span>, UI <span class="mono">speak_mode_screen.dart:1109–1125</span>. <b>Lưu ý trung thực:</b> repo đã ghi rõ “không được trình bày điểm khớp như điểm âm vị” <span class="mono">review_speech_practice.dart:9</span></td><td><span class="pill y">CẦN</span> ngưỡng + ghi cổng</td></tr>
+        <tr><td><b>G4</b> Dịch lại</td><td>Viết lại nghĩa bằng lời mình, chấm được</td><td><code>WriteScorer</code>: thứ tự từ (LCS) × 0,7 + chính tả (Levenshtein) × 0,3, đạt ≥ 0,8 <span class="mono">write_scorer.dart:7,26–40</span></td><td><span class="pill y">CẦN</span> cặp câu gốc–bản dịch mẫu</td></tr>
+        <tr><td><b>G5</b> Nhớ</td><td>Quay lại đúng hạn, vẫn nhớ</td><td><code>Sm2Algorithm</code> <span class="mono">sm2_algorithm.dart</span> 93 dòng; thẻ đã có câu ngữ cảnh</td><td><span class="pill g">ĐỦ</span> nối vào ④</td></tr>
+      </tbody>
+    </table>
+    <div class="note bad"><b>Đính chính một chỗ tôi đã nói sai lượt trước:</b> tôi ghi “chấm 4 trục” cho <i>cả</i> nói và viết. Sai. <b>Nói</b> mới có 4 trục (cao độ · năng lượng · nhịp · phổ, trung bình ở <span class="mono">phoneme_models.dart:175</span>); <b>viết</b> chỉ có <b>2 trục</b> (thứ tự từ · chính tả). Đây là lý do G3 và G4 phải là hai cổng riêng, không gộp.</div>
+  </div>
+</div>
+
+<h2 class="h2"><span class="n">6</span> Chuyên sâu phải giữ nguyên — bảng kiểm không được rút gọn</h2>
+<p class="lead">Bạn đã cấm đơn giản hoá chức năng chuyên sâu. Nên Hiểu phải thừa hưởng <b>nguyên</b> bộ điều khiển phát, không phải bản rút gọn. Bảng này là hợp đồng khi tôi viết code:</p>
+<table>
+  <thead><tr><th>Chức năng</th><th>Dải / số lượng</th><th>Nguồn</th><th>Trong màn Hiểu</th></tr></thead>
+  <tbody>
+    <tr><td>Tốc độ phát</td><td><b>0.05× → 10.0×</b> · 25 preset / 5 nhóm · slider log · 2 chữ thập phân</td><td class="mono">speed_control.dart:207–224 / :230 / :74</td><td><span class="pill g">GIỮ</span> qua <code>SpeedChip</code> → <code>showSpeedControlSheet</code> <span class="mono">understand_mode_screen.dart:1665–1669</span></td></tr>
+    <tr><td>Lặp A–B</td><td>6 luật (có lời → câu kế; chưa lời → dịch cửa sổ đúng B−A) · sàn 400ms · trần 10 phút · dung sai 50ms</td><td class="mono">ab_loop_controls.dart (1.216 dòng) · loop_advance.dart:51/55/59</td><td><span class="pill g">GIỮ</span> — slot 4 thanh đáy <span class="mono">:1575</span></td></tr>
+    <tr><td>Lặp số lần</td><td>Tắt / 1× / 3× / 5× / ∞</td><td class="mono">listen_mode_screen.dart:1991–1996</td><td><span class="pill g">GIỮ</span></td></tr>
+    <tr><td>Hẹn giờ</td><td>5′ → 120′ · 23 nấc</td><td class="mono">listen_mode_screen.dart:2042–2075</td><td><span class="pill g">GIỮ</span></td></tr>
+    <tr><td>Thanh đáy 5 điểm chạm</td><td>≥ 44pt mỗi vùng · không cuộn ngang</td><td class="mono">understand_mode_screen.dart:1517/1522/1537/1556/1575/1665</td><td><span class="pill g">NGUYÊN VẸN</span> — 4 mục nằm <i>trên</i> thanh này, không thay nó</td></tr>
+  </tbody>
+</table>
+
+<h2 class="h2"><span class="n">7</span> Chừa chỗ cho “chương trình học”</h2>
+<p class="lead">Bạn nói tab Hiểu có thể lớn thành một chương trình học. Kiến trúc phải chịu được điều đó <b>mà không phải đập 4 mục</b>. Cách duy nhất tôi thấy đúng: coi 4 mục là <b>hợp đồng ổn định</b>, còn “lộ trình” là một tầng <i>chọn bài</i> bọc bên ngoài, không phải mục thứ 5.</p>
+<table>
+  <thead><tr><th>Tầng</th><th>Hôm nay</th><th>Khi thành khoá học</th><th>Vì sao không vỡ</th></tr></thead>
+  <tbody>
+    <tr><td>Tầng chọn</td><td>Header: “Đồng bộ ▾” + 2 chấm mode (<span class="mono">:134/:263</span>)</td><td>“<b>Lộ trình · Câu · Nhại</b>” — Đồng bộ/Shadowing tụt xuống thành <i>công cụ trong bài</i></td><td>Đây đã là hàng chọn mode 1 hàng, đổi nhãn chứ không đổi cơ chế (<span class="mono">PageView</span> snap)</td></tr>
+    <tr><td>Tầng việc</td><td><b>4 mục</b>: Câu · Ngữ cảnh · Chứng cứ · Kết tinh</td><td>Giữ nguyên 4 mục, mỗi bài = một câu + 5 cổng</td><td>Cổng là dữ liệu theo câu, không theo mode</td></tr>
+    <tr><td>Tầng ra</td><td>Neo 1 chạm từ Đọc · gieo thẻ sang Nhớ</td><td>“Bài tiếp theo” tự chọn câu kế chưa đạt cổng</td><td>Phụ thuộc <code>focusLineIndex</code> + trạng thái cổng, cả hai đã có chỗ</td></tr>
+  </tbody>
+</table>
+<div class="note"><b>Ranh giới phải giữ:</b> 4 mục là chỗ <i>người học đứng</i>, không phải chỗ <i>chương trình đứng</i>. Nếu sau này thấy cần mục thứ 5 thì đó là dấu hiệu đã nhét lộ trình vào sai tầng.</div>
+
+<h2 class="h2"><span class="n">8</span> Còn treo — tôi không tự quyết</h2>
+<table>
+  <thead><tr><th>Việc</th><th>Trạng thái</th><th>Ai chốt</th></tr></thead>
+  <tbody>
+    <tr><td>Sang màn <b>Nghe</b></td><td><span class="pill y">CHỜ</span> A–B đã xong (<code>ab-modes.html</code>), tab phụ đã xong (<code>modes.html</code>) — nhưng đang ưu tiên Hiểu</td><td>bạn</td></tr>
+    <tr><td>PR <b>#357</b></td><td>OPEN · MERGEABLE · 24 tệp · head <code>dd8657c1</code> · CI 12 pass / 2 fail (chỉ <code>readme_stats_fix.yml</code>)</td><td>bạn — tôi còn đúng <b>1</b> bình luận được phép</td></tr>
+    <tr><td>5 tệp prototype</td><td><span class="pill b">CHƯA COMMIT</span> index · parity · library · modes · ab-modes (và trang này)</td><td>bạn</td></tr>
+    <tr><td>Sửa <code>main_shell.dart</code> thêm Từ điển vào Hiểu</td><td><span class="pill r">CHƯA LÀM</span> — chờ bạn duyệt cùng lúc với neo</td><td>bạn</td></tr>
+  </tbody>
+</table>
+
+<div class="foot">
+  Trang thiết kế, chưa sửa code. Số đo lấy trực tiếp từ cây làm việc <code>c94fdfe</code> (1.40.0+45). Mọi con số đếm được bằng cách đọc 3 khối <code>switch (_currentTab)</code> trong <code>main_shell.dart:1594–1717</code>.
+</div>
+</div>
+
+<script>
+(function(){
+  // 4 mục: đổi ngăn
+  document.querySelectorAll('.chips').forEach(function(row){
+    row.addEventListener('click', function(e){
+      var b = e.target.closest('.chip');
+      if(!b) return;
+      row.querySelectorAll('.chip').forEach(function(c){ c.classList.remove('on'); });
+      b.classList.add('on');
+      var host = row.closest('.screen');
+      host.querySelectorAll('.panel > section').forEach(function(s){
+        s.classList.toggle('on', s.dataset.p === b.dataset.p);
+      });
+    });
+  });
+
+  // sấm sét: mở/đóng bảng Công Cụ
+  document.querySelectorAll('[data-sheet]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var sh = document.getElementById(btn.dataset.sheet);
+      if(sh) sh.classList.toggle('open');
+    });
+  });
+
+  // 5 cổng: bật/tắt, đếm
+  var gp = document.getElementById('gates');
+  if(gp){
+    gp.addEventListener('click', function(e){
+      var g = e.target.closest('.gate');
+      if(!g) return;
+      g.classList.toggle('pass');
+      render();
+    });
+  }
+  function render(){
+    var all = Array.prototype.slice.call(gp.querySelectorAll('.gate'));
+    var n = all.filter(function(g){ return g.classList.contains('pass'); }).length;
+    document.getElementById('gcount').textContent = n + '/5';
+    document.getElementById('gbar').style.width = (n * 20) + '%';
+    var state = document.getElementById('gstate');
+    if(n >= 5){ state.textContent = 'Đã hiểu — mở ④ Kết tinh'; state.style.color = '#8BE2A6'; }
+    else if(n >= 3){ state.textContent = 'Gần đủ — còn ' + (5 - n) + ' cổng'; state.style.color = '#F0C46B'; }
+    else { state.textContent = 'Chưa đủ bằng chứng'; state.style.color = ''; }
+  }
+  if(gp) render();
+})();
+</script>
+</body>
+</html>

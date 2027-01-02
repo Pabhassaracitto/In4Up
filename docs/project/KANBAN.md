@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**356 card** — 🔨 **125** đang làm · 📋 **69** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**357 card** — 🔨 **125** đang làm · 📋 **70** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -247,8 +247,9 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (69)
+### 📋 Đề xuất (chưa nhận) (70)
 
+- **DICT-MULTI-AUDIT-001** — Khảo sát tra từ đa ngữ, importer và dung lượng
 - **AI-API-GUIDE-001** — Sổ thu gọn hướng dẫn tự lấy API AI
 - **PDF-DOCENGINE-QA-001** — QA đóng băng Document Engine, Mindmap và XFDF
 - **WEB-THUA-TU-PHAP-001** — Tích hợp Thừa Tự Pháp vào Web Reader
@@ -341,6 +342,7 @@ SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-0
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| DICT-MULTI-AUDIT-001 | Khảo sát tra từ đa ngữ, importer và dung lượng | 📋 proposed — chờ nhận THU-61, chỉ khảo sát | [THU-61](../Bangiao/THU-61-DICT-MULTI-AUDIT-001.md) |
 | AI-API-GUIDE-001 | Sổ thu gọn hướng dẫn tự lấy API AI | 📋 proposed — chờ nhận THU-60, sau lỗi | [THU-60](../Bangiao/THU-60-AI-API-GUIDE-001.md) |
 | PDF-DOCENGINE-QA-001 | QA đóng băng Document Engine, Mindmap và XFDF | 📋 proposed — THƯ-59 · mã nhập beta chung; chờ CI cây hợp và QA beta | [THU-59](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) |
 | WEB-THUA-TU-PHAP-001 | Tích hợp Thừa Tự Pháp vào Web Reader | 📋 proposed — THU-58 · mã nhập beta chung; chờ CI cây hợp và QA | [THU-58](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) |
@@ -12469,3 +12471,9 @@ rename class công khai vì private identifier là library-scoped:
 - **Nội dung:** Mở rộng hướng dẫn BYOK hiện có, sổ mặc định thu gọn, thông tin API/free/privacy có nguồn; không thay routing/provider của người dùng.
 - **Lịch sử:**
   - 2026-08-21 | created | HUB theo yêu cầu owner; xem THƯ 60.
+
+### DICT-MULTI-AUDIT-001 — Khảo sát kiến trúc tra từ đa ngữ
+- **Trạng thái:** proposed — chờ nhận THƯ 61; chỉ khảo sát và đề xuất.
+- **Nội dung:** Đối chiếu luồng Anh → native, index, importer, lưu từ và quản lý dung lượng với hiện trạng; không đổi production hay xóa nguồn.
+- **Lịch sử:**
+  - 2026-08-21 | created | HUB theo yêu cầu owner; xem THƯ 61.

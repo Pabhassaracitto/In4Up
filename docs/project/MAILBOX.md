@@ -116,6 +116,7 @@ và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-61 | `DICT-MULTI-AUDIT-001` | [Khảo sát từ điển đa ngữ và dung lượng](../Bangiao/THU-61-DICT-MULTI-AUDIT-001.md) | 📬 CHỜ NHẬN · 0% · khảo sát, không đổi production |
 | THU-60 | `AI-API-GUIDE-001` | [Sổ thu gọn hướng dẫn tự lấy API AI](../Bangiao/THU-60-AI-API-GUIDE-001.md) | 📬 CHỜ NHẬN · 0% · bổ sung hướng dẫn có nguồn, không đổi provider |
 | THU-59 | `PDF-DOCENGINE-QA-001` | [QA đóng băng Document Engine, Mindmap và XFDF](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) | 📬 BETA · mã nhập cổng, chờ CI cây hợp và QA beta chung |
 | THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 BETA · PR #421 nhập cổng; chờ CI cây hợp và QA chung |

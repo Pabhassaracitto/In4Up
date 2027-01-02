@@ -9,7 +9,7 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **356** dòng; **155** xong, **125** đang làm, **69** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
+- Kanban: **357** dòng; **155** xong, **125** đang làm, **70** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
 - **1208** file Dart; **498.238** dòng trong `lib/`; **663** file `*_test.dart`.
 - **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **33** module nghiệp vụ; **715 file** trong features; **7.822** dòng native; 36 workflow.

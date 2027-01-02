@@ -23,6 +23,7 @@ import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/screens/settings/ai_api_guide_data.dart';
 import 'package:in4up/services/ai_settings_cloud_sync.dart';
 import 'package:in4up/services/ai_shared_key_pool.dart';
 import 'package:in4up/widgets/sync_account_notice.dart';
@@ -427,8 +428,17 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
 // AI-BYOK-001 — "Lấy API key miễn phí": dẫn đường 3 bước, không cần mò web
 // ═══════════════════════════════════════════════════════════════════════════
 
+/// AI-API-GUIDE-001 (THƯ 60) — dựng đúng khối BYOK + sổ hướng dẫn thu gọn
+/// cho widget test, không phải khởi tạo toàn bộ màn hình (store/sync/Firebase).
+@visibleForTesting
+Widget buildQuickStartForTest({
+  required ValueChanged<AiProviderPreset> onUsePreset,
+}) =>
+    _QuickStartSection(onUsePreset: onUsePreset);
+
 /// Khối "dẫn đường lấy key" — 3 hãng dễ lấy key nhất, mỗi hãng kèm:
-/// nút mở thẳng trang tạo key + hướng dẫn 3 bước ngắn + nút điền sẵn form.
+/// nút mở thẳng trang tạo key + hướng dẫn 3 bước ngắn + nút điền sẵn form,
+/// rồi tới sổ "Hướng dẫn lấy API" mặc định thu gọn (THƯ 60).
 class _QuickStartSection extends StatelessWidget {
   final ValueChanged<AiProviderPreset> onUsePreset;
 
@@ -472,7 +482,7 @@ class _QuickStartSection extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       context.uiText(
-                          'Mỗi provider dưới đây có key miễn phí, không cần thẻ tín dụng. Key chỉ lưu trên máy bạn.'),
+                          '3 preset bên dưới có thể bắt đầu miễn phí theo điều kiện từng hãng (xem Hướng dẫn lấy API); không cam kết quota. Key lưu trên máy qua SharedPreferences; khi đăng nhập, cấu hình và apiKey được đồng bộ lên Firebase tài khoản của bạn.'),
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 11.5,
@@ -487,6 +497,279 @@ class _QuickStartSection extends StatelessWidget {
           const SizedBox(height: 10),
           for (final preset in aiProviderPresets)
             _PresetTile(preset: preset, onUse: () => onUsePreset(preset)),
+          const Divider(height: 16, color: AppColors.borderSubtle),
+          _ApiGuideSection(onUsePreset: onUsePreset),
+        ],
+      ),
+    );
+  }
+}
+
+/// THƯ 60 — sổ thu gọn "Hướng dẫn lấy API": mặc định ĐÓNG, bốn nhóm cũng
+/// mặc định đóng. Chỉ đọc link/điều kiện; mở mục không gọi mạng, không sửa
+/// provider/key/routing/sync. Ba preset tiếp tục dùng chung luồng form cũ.
+class _ApiGuideSection extends StatefulWidget {
+  final ValueChanged<AiProviderPreset> onUsePreset;
+
+  const _ApiGuideSection({required this.onUsePreset});
+
+  @override
+  State<_ApiGuideSection> createState() => _ApiGuideSectionState();
+}
+
+class _ApiGuideSectionState extends State<_ApiGuideSection> {
+  final Set<AiApiGuideGroupKind> _openGroups = {};
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      key: const Key('ai-api-guide-main'),
+      initiallyExpanded: false,
+      maintainState: false,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: EdgeInsets.zero,
+      expandedAlignment: Alignment.topLeft,
+      backgroundColor: Colors.transparent,
+      collapsedBackgroundColor: Colors.transparent,
+      iconColor: AppColors.accentRead,
+      collapsedIconColor: AppColors.textMuted,
+      shape: const Border(),
+      title: Row(
+        children: [
+          Icon(
+            Icons.menu_book_rounded,
+            size: 18,
+            color: AppColors.accentRead,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.uiText(kAiApiGuideTitle),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(left: 28, top: 3),
+        child: Text(
+          context.uiText(kAiApiGuideSubtitle),
+          style: const TextStyle(
+            color: AppColors.textMuted,
+            fontSize: 11.5,
+            height: 1.4,
+          ),
+        ),
+      ),
+      onExpansionChanged: (open) {
+        if (!open && _openGroups.isNotEmpty) {
+          setState(_openGroups.clear);
+        }
+      },
+      children: [
+        const Divider(height: 1, color: AppColors.borderSubtle),
+        const SizedBox(height: 6),
+        for (final group in aiApiGuideGroups)
+          ExpansionTile(
+            key: Key('ai-api-guide-group-${group.kind.name}'),
+            initiallyExpanded: false,
+            maintainState: false,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 2),
+            childrenPadding: const EdgeInsets.only(left: 10, right: 2, bottom: 6),
+            expandedAlignment: Alignment.topLeft,
+            backgroundColor: Colors.transparent,
+            collapsedBackgroundColor: Colors.transparent,
+            iconColor: AppColors.accentRead,
+            collapsedIconColor: AppColors.textMuted,
+            shape: const Border(),
+            title: Text(
+              context.uiText(group.title),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onExpansionChanged: (open) => setState(() {
+              if (open) {
+                _openGroups.add(group.kind);
+              } else {
+                _openGroups.remove(group.kind);
+              }
+            }),
+            children: [
+              for (final entry in group.entries)
+                _ApiGuideEntryTile(
+                  entry: entry,
+                  onUsePreset: widget.onUsePreset,
+                ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        const Divider(height: 1, color: AppColors.borderSubtle),
+        const SizedBox(height: 8),
+        _ApiGuideNote(text: kAiApiGuideBillingCaveat),
+        _ApiGuideNote(text: kAiApiGuidePrivacyCaveat),
+        _ApiGuideNote(text: kAiApiGuideFailoverCaveat),
+      ],
+    );
+  }
+}
+
+/// Một nguồn trong nhóm: giới thiệu + điều kiện + link chính thức + (với 3
+/// preset) nút tái dùng luồng BYOK hiện có.
+class _ApiGuideEntryTile extends StatelessWidget {
+  final AiApiGuideEntry entry;
+  final ValueChanged<AiProviderPreset> onUsePreset;
+
+  const _ApiGuideEntryTile({
+    required this.entry,
+    required this.onUsePreset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final preset = entry.presetId == null
+        ? null
+        : aiProviderPresets.cast<AiProviderPreset?>().firstWhere(
+              (p) => p?.id == entry.presetId,
+              orElse: () => null,
+            );
+
+    return Padding(
+      key: Key('ai-api-guide-entry-${entry.name}'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            entry.name,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.uiText(entry.summary),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11.5,
+              height: 1.45,
+            ),
+          ),
+          if (preset == null) ...[
+            const SizedBox(height: 4),
+            Text(
+              context.uiText(kAiApiGuideReferenceOnly),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                height: 1.35,
+              ),
+            ),
+          ] else if (entry.steps != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              context.uiText(entry.steps!),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 11.5,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (entry.hasFormBaseUrlHint) ...[
+            const SizedBox(height: 4),
+            Text(
+              context.uiText('Form hiện có gợi ý base URL LAN, chưa xác minh đầy đủ endpoint/auth/capability.'),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                height: 1.35,
+              ),
+            ),
+          ],
+          Wrap(
+            spacing: 4,
+            runSpacing: 2,
+            children: [
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  foregroundColor: AppColors.accentRead,
+                ),
+                onPressed: () => openAiSignupPage(
+                  context,
+                  preset?.signupUrl ?? entry.url,
+                ),
+                icon: const Icon(Icons.open_in_new, size: 15),
+                label: Text(context.uiText(
+                  preset != null ? 'Mở trang lấy API key' : kAiApiGuideOpenLink,
+                )),
+              ),
+              if (entry.docUrl != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    foregroundColor: AppColors.accentRead,
+                  ),
+                  onPressed: () =>
+                      openAiSignupPage(context, entry.docUrl!),
+                  icon: const Icon(Icons.description_outlined, size: 15),
+                  label: Text(context.uiText('Tài liệu chính thức')),
+                ),
+              if (preset != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    foregroundColor: AppColors.accentPrimary,
+                  ),
+                  onPressed: () => onUsePreset(preset),
+                  icon: const Icon(Icons.add_circle_outline, size: 15),
+                  label: Text(context.uiText('Dùng nhà cung cấp này')),
+                ),
+            ],
+          ),
+          const Divider(height: 12, color: AppColors.borderSubtle),
+        ],
+      ),
+    );
+  }
+}
+
+class _ApiGuideNote extends StatelessWidget {
+  final String text;
+  const _ApiGuideNote({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: 14,
+            color: AppColors.textMuted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              context.uiText(text),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                height: 1.4,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2637,7 +2920,7 @@ class _CloudSyncSection extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   context.uiText(
-                    'Đăng nhập là có sẵn cấu hình (provider, key, chế độ định tuyến) ở máy khác — không phải nhập lại. Chỉ lưu trong tài khoản của bạn.',
+                    'Khi đăng nhập, cấu hình (provider, thứ tự ưu tiên, routing) và apiKey được đồng bộ lên Firebase trong tài khoản của bạn; chưa đăng nhập thì chỉ lưu trên máy (SharedPreferences). Không cam kết mã hóa đầu-cuối.',
                   ),
                   style: const TextStyle(
                     color: AppColors.textSecondary,

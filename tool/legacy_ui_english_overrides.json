@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "Slide trước": "Previous slide",
   "Slide sau": "Next slide",
   "Slide {value0} / {value1}": "Slide {value0} / {value1}",
@@ -9,6 +10,22 @@
   "Ẩn chữ trên slide": "Hide slide text",
   "Hiện chữ trên slide": "Show slide text",
   "Chưa có chữ để đọc trên slide này.": "There is no text to read on this slide.",
+=======
+  "Chọn bảng tính": "Select worksheet",
+  "Chỉ đọc": "Read-only",
+  "Trích bảng thành văn bản": "Extract the table as text",
+  "Chép ô đang chọn": "Copy the selected cell",
+  "Tìm trong lưới": "Search the grid",
+  "Chưa chọn ô nào": "No cell selected",
+  "Ô đang chọn": "Selected cell",
+  "Công thức": "Formula",
+  "Đã chép nội dung ô.": "Cell contents copied.",
+  "Kết quả {value0} / {value1}": "Match {value0} / {value1}",
+  "Bảng {value0}": "Sheet {value0}",
+  "Lưới chỉ hiển thị tối đa {value0} hàng × {value1} cột": "The grid shows at most {value0} rows × {value1} columns",
+  "Không đọc được file bảng tính này.": "This spreadsheet could not be read.",
+  "Bảng tính trống.": "The spreadsheet is empty.",
+>>>>>>> refs/remotes/review/c298eada
   "Chỉnh sửa trang hiện tại": "Edit current page",
   "Công cụ tài liệu": "Document tools",
   "Công cụ tài liệu (Document Engine)": "Document tools (Document Engine)",
@@ -4813,6 +4830,7 @@
   "Nội dung trả lời": "Reply text",
   "Đã gửi trả lời": "Reply posted",
   "Trả lời": "Reply",
+<<<<<<< HEAD
   "Biểu mẫu": "Form",
   "Bắt buộc": "Required",
   "Chưa điền": "Not filled",
@@ -4908,4 +4926,7 @@
   "Mục danh sách nằm đúng trong danh sách": "List items are inside a list",
   "Nhãn và nội dung mục nằm trong mục danh sách": "List labels and bodies are inside list items",
   "Cấp tiêu đề không bỏ qua cấp trung gian": "Heading levels do not skip a level"
+=======
+  "Đã chép bảng tính vào clipboard.": "Table copied to the clipboard."
+>>>>>>> refs/remotes/review/c298eada
 }

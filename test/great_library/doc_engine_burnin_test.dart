@@ -22,6 +22,7 @@
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
 //   B20 ghi chú hai chiều: comment_add + comment_reply rồi lưu, đọc lại.
+<<<<<<< HEAD
 //   B26 che vùng nhạy cảm (Phase 3 S3): redact một vùng rồi lưu — đo BA
 //      lớp trên file đích (text_extract sạch, bytes thô sạch, doc_info/
 //      comment không lộ), kèm undo-trước-lưu; chuỗi nhạy cảm chỉ nằm
@@ -32,6 +33,12 @@
 //      slide 960x540, text từng slide chứa marker riêng, render từng
 //      slide ra RGBA đúng khổ theo scale và có mực. Đo qua SlidesAdapter
 //      (đường UI sẽ dùng) chứ không qua shim trần.
+=======
+//   B23 (Phase 2 lát S4): fixture .xlsx — engine mở kind=sheets theo sheet;
+//      đường chữ của shim rỗng với workbook nên Dart (XlsxDocument) là đường
+//      đọc ô: giá trị công thức = cache, kích thước lưới, marker trong text
+//      trích bảng. (B21/B22 dành cho S2/S3 song song.)
+>>>>>>> refs/remotes/review/c298eada
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -46,8 +53,14 @@ import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
+<<<<<<< HEAD
 import 'package:in4up/features/slides/services/slides_adapter.dart';
+=======
+import 'package:in4up/features/sheets/services/xlsx_document.dart';
+>>>>>>> refs/remotes/review/c298eada
 import 'package:in4up_docs/in4up_docs.dart';
+
+import 'fixtures/b23_xlsx_fixture.dart';
 
 const _marker = 'IN4UPMARKER';
 
@@ -1253,6 +1266,7 @@ void main() {
         );
       });
 
+<<<<<<< HEAD
       test('B21 spike DOCX: mở, render có mực, trích 3 ngôn ngữ và tách hàng bảng', () {
         final file = File('${Directory.systemTemp.path}/in4up_burnin_s2.docx')
           ..writeAsBytesSync(_buildDocxSpikeFixture());
@@ -1810,6 +1824,87 @@ void main() {
           );
         }
       });
+=======
+      // ——— PLAN-065 Phase 2 lát S4 (`.xlsx` lưới chỉ-đọc). B21/B22 dành cho
+      // S2/S3 chạy song song, nên lát này lấy số B23 theo kế hoạch.
+      test(
+          'B23 xlsx: engine mở kind=sheets; Dart đọc ô công thức + marker trong bảng',
+          () async {
+        final file = File('${Directory.systemTemp.path}/in4up_burnin_b23.xlsx')
+          ..writeAsBytesSync(buildB23XlsxFixture());
+        final path = file.absolute.path;
+
+        final session = engine.createSession();
+        addTearDown(session.dispose);
+        final info = session.open(path);
+
+        expect(
+          info.kind,
+          DocKind.sheets,
+          reason: 'B23 engine nhận workbook bằng bytes (không do đuôi file)',
+        );
+        expect(info.pageCount, 2, reason: 'B23 mỗi sheet là một "trang"');
+        expect(
+          info.pages.map((page) => page.label).toList(),
+          <String>['Numbers', 'Notes'],
+          reason: 'B23 label trang = tên sheet',
+        );
+        for (final page in info.pages) {
+          expect(
+            page.width,
+            greaterThan(0.0),
+            reason: 'B23 khổ lưới tính bằng point > 0',
+          );
+          expect(page.height, greaterThan(0.0));
+          expect(page.rotation, 0);
+        }
+
+        // Spike §2.3 (docs/plans/PLAN-065-S4-spike-xlsx.md): với workbook,
+        // `SheetBook::page_text()` trả `PageText::default()` ⇒ đường chữ thuần
+        // của shim RỖNG, `render_page` chỉ là thumbnail. Đây là bằng chứng
+        // định kỳ cho quyết định đọc ô bằng `XlsxDocument` (Dart). Nếu một
+        // ngày shim lộ chữ của lưới, assert này đỏ CÓ CHỦ ĐÍCH để mở lại câu
+        // chuyện gộp đường đọc — lúc đó mới cân nhắc sửa shim (INV-1).
+        expect(
+          session.pagePlainText(info.id, 0).trim(),
+          isEmpty,
+          reason: 'B23 shim không có chữ workbook ⇒ Dart là đường đọc ô',
+        );
+
+        final doc = XlsxDocument.decode(file.readAsBytesSync(), path: path);
+        expect(doc, isNotNull, reason: 'B23 reader Dart phải mở cùng fixture');
+        final numbers = doc!.sheets.first;
+        expect(numbers.rows, 4, reason: 'B23 kích thước lưới 4 hàng');
+        expect(numbers.cols, 3, reason: 'B23 kích thước lưới 3 cột');
+        expect(numbers.textAt(1, 2), '0.4', reason: 'B23 cache của B2/100');
+        expect(
+          numbers.textAt(3, 1),
+          '100',
+          reason: 'B23 giá trị ô công thức = cache của SUM(B2:B3)',
+        );
+        expect(numbers.textAt(3, 2), '1', reason: 'B23 SUM(C2:C3)');
+        expect(
+          numbers.cellAt(3, 1)!.formula,
+          'SUM(B2:B3)',
+          reason: 'B23 đọc được công thức (không dấu =) để hiển thị',
+        );
+        expect(
+          numbers.qualifiedAddress(3, 0),
+          'Numbers!A4',
+          reason: 'B23 định vị ô theo sheet + địa chỉ A1',
+        );
+        expect(
+          numbers.tableText(),
+          kB23NumbersTsv,
+          reason: 'B23 văn bản trích bảng đúng khuôn hàng-một-dòng, ô nối TAB',
+        );
+        expect(
+          numbers.tableText(),
+          contains(kB23Marker),
+          reason: 'B23 marker có trong text trích bảng',
+        );
+      });
+>>>>>>> refs/remotes/review/c298eada
     },
   );
 }

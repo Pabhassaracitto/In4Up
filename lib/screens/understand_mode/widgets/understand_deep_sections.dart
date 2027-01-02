@@ -42,6 +42,11 @@ class UnderstandDeepSections extends StatelessWidget {
       sourceRef: sentence.sourceRef,
       sourceLineIndex: sentence.sourceLineIndex,
     );
+    // Số đo THẬT của phiên này cho từng cổng (khác `meter` = tên máy đo).
+    final readings = <UnderstandGate, UnderstandGateReading>{
+      for (final reading in buildGateReadings(sentenceText: sentence.text))
+        reading.gate: reading,
+    };
     return Column(
       key: const Key('understand-deep-sections'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,7 +71,8 @@ class UnderstandDeepSections extends StatelessWidget {
           style: TextStyle(color: Colors.grey[400], fontSize: 11.5),
         ),
         const SizedBox(height: 8),
-        for (final gate in kUnderstandGates) _GateTile(info: gate),
+        for (final gate in kUnderstandGates)
+          _GateTile(info: gate, reading: readings[gate.gate]),
         // Cổng «Nhận diện» — máy đo thật, chấm ngay tại chỗ.
         _RecognitionGateCard(sentence: sentence.text),
         _RecallGateCard(sentence: sentence.text),
@@ -395,9 +401,12 @@ class _EvidenceTile extends StatelessWidget {
 }
 
 class _GateTile extends StatelessWidget {
-  const _GateTile({required this.info});
+  const _GateTile({required this.info, this.reading});
 
   final UnderstandGateInfo info;
+
+  /// Số đo của phiên này — `null` khi chưa đọc được (không có nghĩa là 0.0).
+  final UnderstandGateReading? reading;
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +446,22 @@ class _GateTile extends StatelessWidget {
                     color: Colors.grey[600],
                   ),
                 ),
+                if (reading != null)
+                  Text(
+                    reading!.hasValue
+                        ? '${context.uiText('số đo phiên này')}: '
+                            '${reading!.value!.toStringAsFixed(2)} · '
+                            '${reading!.note}'
+                        : '${context.uiText('chưa có số')}: ${reading!.note}',
+                    key: Key('understand-gate-number-${info.gate.name}'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      color: reading!.hasValue
+                          ? AppColors.success
+                          : Colors.grey[600],
+                    ),
+                  ),
               ],
             ),
           ),

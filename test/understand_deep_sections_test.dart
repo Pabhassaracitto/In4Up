@@ -193,4 +193,73 @@ void main() {
       expect(line, contains('5 chưa có'));
     });
   });
+
+  group('Số đo của phiên (khác tên máy đo)', () {
+    UnderstandGateReading read(List<UnderstandGateReading> all, UnderstandGate gate) =>
+        all.firstWhere((r) => r.gate == gate);
+
+    test('đủ 5 dòng, đúng thứ tự cổng, dòng nào cũng có chữ giải thích', () {
+      final readings = buildGateReadings(sentenceText: 'The old man gave his son');
+      expect(readings.length, 5);
+      expect(
+        readings.map((r) => r.gate).toList(),
+        kUnderstandGates.map((g) => g.gate).toList(),
+      );
+      for (final r in readings) {
+        expect(r.note.trim(), isNotEmpty, reason: '${r.gate} phải nói vì sao');
+      }
+    });
+
+    test('chưa đo thì KHÔNG được hiện 0.0 (0.0 = đã đo và trượt)', () {
+      final readings = buildGateReadings(sentenceText: 'The old man gave his son');
+      for (final gate in <UnderstandGate>[
+        UnderstandGate.recognise,
+        UnderstandGate.paraphrase,
+        UnderstandGate.retranslate,
+        UnderstandGate.remember,
+      ]) {
+        final r = read(readings, gate);
+        expect(r.value, isNull, reason: '$gate chưa có số trong phiên Hiểu');
+        expect(r.value, isNot(0.0));
+        expect(r.hasValue, isFalse);
+      }
+    });
+
+    test('nói lại / dịch lại: chỉ rõ đo ở màn nào', () {
+      final readings = buildGateReadings(sentenceText: 'x y z');
+      expect(read(readings, UnderstandGate.paraphrase).note, contains('Nói lại'));
+      expect(read(readings, UnderstandGate.retranslate).note, contains('Viết'));
+    });
+
+    test('ngữ pháp: câu rỗng ⇒ chưa có số, nói rõ vì sao', () {
+      final grammar = read(
+        buildGateReadings(sentenceText: '   '),
+        UnderstandGate.grammar,
+      );
+      expect(grammar.value, isNull);
+      expect(grammar.note, contains('rỗng'));
+    });
+
+    test('ngữ pháp: ngôn ngữ chưa hỗ trợ ⇒ nói thẳng, không bịa số', () {
+      final grammar = read(
+        buildGateReadings(sentenceText: 'Chúng tôi học tiếng Anh mỗi ngày.'),
+        UnderstandGate.grammar,
+      );
+      expect(grammar.value, isNull);
+      expect(grammar.note, contains('precision-first'));
+    });
+
+    test('ngữ pháp: số đo luôn trong 0..1 và kèm nguồn khi có số', () {
+      final grammar = read(
+        buildGateReadings(sentenceText: 'The old man gave his son'),
+        UnderstandGate.grammar,
+      );
+      if (grammar.value == null) {
+        expect(grammar.note, contains('chưa nhận ra'));
+      } else {
+        expect(grammar.value, inInclusiveRange(0.0, 1.0));
+        expect(grammar.note, contains('độ tin'));
+      }
+    });
+  });
 }

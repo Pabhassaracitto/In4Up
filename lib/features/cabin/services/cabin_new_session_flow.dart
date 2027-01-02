@@ -22,7 +22,9 @@ enum CabinSaveOutcome {
   /// Đã lưu xác nhận (`CabinSessionStore.save` trả về session).
   saved,
 
-  /// Người dùng bấm «Bỏ phiên» — mất nội dung là Ý của họ, không phải tai nạn.
+  /// Người dùng bấm «Bỏ phiên» trong sheet, **có chứng cứ theo đúng session id**
+  /// (round 4, HUB mục 2: không được suy ra discarded chỉ vì đĩa không có record —
+  /// thiếu record có thể là phiên chưa kịp ghi hoặc lỗi bị tầng dưới che).
   discarded,
 
   /// Sheet đóng mà không lưu (quay lại vật lý, host không còn sống): phiên vẫn
@@ -39,7 +41,7 @@ enum CabinNewSessionAction {
   abort,
 
   /// Dọn vùng hiển thị + bắt đầu phiên mới: còn BẢN TRÊN ĐĨA (đã lưu, còn
-  /// `unsaved` trong Thư viện, hoặc user vừa Bỏ phiên).
+  /// `unsaved` trong Thư viện, hoặc user Bỏ phiên có chứng cứ).
   proceed,
 
   /// KHÔNG xóa, KHÔNG bắt đầu — nội dung trên màn hình đang là bản duy nhất.
@@ -66,9 +68,15 @@ class CabinNewSessionFlow {
     if (choice == CabinNewSessionChoice.cancel) return CabinNewSessionAction.abort;
     if (!hasVisibleContent) return CabinNewSessionAction.proceed;
     return switch (outcome) {
-      // Đã lưu chính thức, hoặc user vừa Bỏ phiên (ý của họ) ⇒ an toàn dọn.
-      CabinSaveOutcome.saved || CabinSaveOutcome.discarded =>
-          CabinNewSessionAction.proceed,
+      // Đã lưu chính thức ⇒ an toàn dọn.
+      CabinSaveOutcome.saved => CabinNewSessionAction.proceed,
+      // "Bỏ phiên" CÓ CHỨNG CỨ theo đúng session (round 4, HUB mục 2): user bấm
+      // Bỏ ngay trong sheet ⇒ ý của họ, dọn được. Nhưng nếu user chọn «Lưu trước»
+      // mà kết cục là Bỏ ⇒ hai ý định mâu thuẫn, chọn đường an toàn: giữ chữ.
+      CabinSaveOutcome.discarded =>
+          choice == CabinNewSessionChoice.saveFirst
+              ? CabinNewSessionAction.keepContent
+              : CabinNewSessionAction.proceed,
       // Lưu hỏng ⇒ màn hình đang là bản duy nhất.
       CabinSaveOutcome.failed => CabinNewSessionAction.keepContent,
       // Còn trên đĩa (Thư viện, trạng thái `unsaved`) ⇒ "Bắt đầu ngay" an toàn;
@@ -81,6 +89,159 @@ class CabinNewSessionFlow {
           ? CabinNewSessionAction.proceed
           : CabinNewSessionAction.keepContent,
     };
+  }
+}
+
+/// Trạng thái của phiên vừa đóng **trên đĩa**, đọc từ `CabinSessionStore.list()`
+/// (không có import Flutter ⇒ test được chính sách bằng chứng mà không cần plugin).
+enum CabinDiskRecord {
+  /// Không tìm thấy record nào mang id của phiên.
+  absent,
+
+  /// Có record, trạng thái đã lưu chính thức.
+  saved,
+
+  /// Có record, còn `unsaved` (mở lại được từ Thư viện).
+  stillUnsaved,
+
+  /// Có record nhưng phiên chưa đóng thật.
+  notClosed,
+
+  /// Không đọc được đĩa (lỗi I/O) ⇒ coi như không có bằng chứng.
+  unreadable,
+}
+
+/// Dựng kết quả **có chứng cứ** cho [CabinNewSessionFlow.decide] — round 4,
+/// HUB mục 2: "việc không tìm thấy không tự chứng minh có thao tác Bỏ".
+class CabinSaveEvidence {
+  const CabinSaveEvidence._();
+
+  /// `provenPerSession` = kết quả luồng lưu ghi **theo đúng session id**
+  /// (`discarded`/`failed`…); `null` = không có kết quả nào cho phiên này.
+  /// `flowOutcome` = kết quả tổng của lượt chạy save flow (có thể thuộc phiên
+  /// khác vì listener cạnh tranh) ⇒ chỉ dùng để thiên về an toàn (`failed`).
+  static CabinSaveOutcome from({
+    required bool hasClosingSession,
+    required CabinDiskRecord disk,
+    required CabinSaveOutcome? provenPerSession,
+    required CabinSaveOutcome flowOutcome,
+    required bool captionsBackedOnDisk,
+  }) {
+    if (!hasClosingSession) {
+      // Chưa từng mở recorder: chỉ còn chữ trên màn hình ⇒ phải có journal thật.
+      return captionsBackedOnDisk
+          ? CabinSaveOutcome.keptUnsaved
+          : CabinSaveOutcome.none;
+    }
+    // Không có bằng chứng riêng cho phiên này: nếu save flow báo lỗi thì càng
+    // phải giữ nội dung, còn lại coi như chưa lưu.
+    final fallback = flowOutcome == CabinSaveOutcome.failed
+        ? CabinSaveOutcome.failed
+        : CabinSaveOutcome.none;
+    return switch (disk) {
+      CabinDiskRecord.saved => CabinSaveOutcome.saved,
+      CabinDiskRecord.stillUnsaved => CabinSaveOutcome.keptUnsaved,
+      CabinDiskRecord.notClosed ||
+      CabinDiskRecord.unreadable =>
+        provenPerSession ?? fallback,
+      // ĐĨA KHÔNG CÓ RECORD: chỉ được là `discarded` khi chính user bấm «Bỏ
+      // phiên» cho ĐÚNG id này (có chứng cứ). Không thì = chưa lưu ⇒ giữ chữ.
+      CabinDiskRecord.absent => switch (provenPerSession) {
+          CabinSaveOutcome.discarded => CabinSaveOutcome.discarded,
+          CabinSaveOutcome.failed => CabinSaveOutcome.failed,
+          _ => fallback,
+        },
+    };
+  }
+}
+
+/// Kết cục của một lượt chạy luồng «Phiên mới» (để UI biết đường báo về).
+enum CabinNewSessionResult {
+  /// User Hủy / đóng dialog, hoặc state không còn hợp lệ ⇒ **không dừng, không
+  /// lưu, không xin quyền, không start, không xóa** (round 4, HUB mục 1).
+  aborted,
+
+  /// Có bước chặn giữa đường (mất `mounted` sau khi đã dừng) ⇒ dừng ở đây,
+  /// không start, không dọn.
+  stoppedHalfway,
+
+  /// Chưa có bằng chứng lưu ⇒ giữ nguyên nội dung trên màn hình.
+  keptContent,
+
+  /// Start thất bại (thiếu quyền, lỗi engine, thiếu model) ⇒ service KHÔNG dọn
+  /// vùng hiển thị, chữ cũ còn nguyên; `lastError` giải thích bằng banner.
+  startFailed,
+
+  /// Phiên mới đã mở và service dọn vùng hiển thị lúc đó.
+  started,
+}
+
+/// Toàn bộ thứ tự thao tác của nút «Phiên mới», tách khỏi Widget để **test hành
+/// vi được thật** (round 4, HUB mục 1: "test hành vi luồng màn hình/service fake
+/// … không chỉ test `decide` thuần").
+///
+/// Sandbox không pump được `LiveCabinScreen` (permission/record/path_provider),
+/// nên thay vì chỉ quét chuỗi nguồn, UI chỉ còn là adapter mỏng gọi [run] và test
+/// truyền fake ghi lại ĐÚNG danh sách lời gọi — nhờ đó chứng minh được:
+///   Hủy ⇒ `stop` / `saveFlow` / `readEvidence` / `ensurePermission` / `start`
+///   đều KHÔNG được gọi, và state của service fake giữ nguyên.
+///
+/// File này vẫn KHÔNG import Flutter.
+class CabinNewSessionRunner {
+  const CabinNewSessionRunner._();
+
+  static Future<CabinNewSessionResult> run({
+    required bool live,
+    required bool hasVisibleContent,
+    required Future<CabinNewSessionChoice?> Function() askChoice,
+    required Future<void> Function() stopRecording,
+    required Future<CabinSaveOutcome> Function() runSaveFlow,
+    required Future<CabinSaveOutcome> Function(CabinSaveOutcome flowOutcome)
+        readEvidence,
+    required bool Function() captionsBackedOnDisk,
+    required bool Function() stillMounted,
+    required Future<bool> Function() ensurePermission,
+    required Future<bool> Function() startNewSession,
+    required void Function() onKeepContent,
+    required void Function() onStarted,
+  }) async {
+    var choice = CabinNewSessionChoice.startNow;
+    if (live || hasVisibleContent) {
+      // Đóng dialog bằng back ⇒ coi như Hủy, không phải "Bắt đầu ngay".
+      choice = await askChoice() ?? CabinNewSessionChoice.cancel;
+    }
+    // Round 4 (HUB mục 1): HỦY phải return TRƯỚC mọi stop/lưu/quyền/start.
+    if (choice == CabinNewSessionChoice.cancel) {
+      return CabinNewSessionResult.aborted;
+    }
+    var flow = CabinSaveOutcome.none;
+    if (live) {
+      await stopRecording();
+      if (!stillMounted()) return CabinNewSessionResult.stoppedHalfway;
+    }
+    if (choice == CabinNewSessionChoice.saveFirst) {
+      flow = await runSaveFlow();
+      if (!stillMounted()) return CabinNewSessionResult.stoppedHalfway;
+    }
+    final outcome = await readEvidence(flow);
+    switch (CabinNewSessionFlow.decide(
+      choice: choice,
+      hasVisibleContent: hasVisibleContent,
+      outcome: outcome,
+      captionsBackedOnDisk: captionsBackedOnDisk(),
+    )) {
+      case CabinNewSessionAction.abort:
+        return CabinNewSessionResult.aborted;
+      case CabinNewSessionAction.keepContent:
+        onKeepContent();
+        return CabinNewSessionResult.keptContent;
+      case CabinNewSessionAction.proceed:
+        break;
+    }
+    if (!await ensurePermission()) return CabinNewSessionResult.aborted;
+    if (!await startNewSession()) return CabinNewSessionResult.startFailed;
+    onStarted();
+    return CabinNewSessionResult.started;
   }
 }
 

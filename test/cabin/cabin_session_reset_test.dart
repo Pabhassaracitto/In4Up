@@ -156,24 +156,57 @@ void main() {
       );
     });
 
-    test('đã lưu / vừa Bỏ phiên (ý người dùng) ⇒ proceed', () {
-      for (final outcome in [
-        CabinSaveOutcome.saved,
-        CabinSaveOutcome.discarded,
-      ]) {
-        for (final choice in CabinNewSessionChoice.values) {
-          if (choice == CabinNewSessionChoice.cancel) continue;
+    test('đã lưu xác nhận ⇒ proceed với mọi lựa chọn trừ Hủy', () {
+      for (final choice in CabinNewSessionChoice.values) {
+        if (choice == CabinNewSessionChoice.cancel) {
           expect(
             CabinNewSessionFlow.decide(
               choice: choice,
               hasVisibleContent: true,
-              outcome: outcome,
+              outcome: CabinSaveOutcome.saved,
               captionsBackedOnDisk: backed,
             ),
-            CabinNewSessionAction.proceed,
-            reason: '$choice/$outcome',
+            CabinNewSessionAction.abort,
           );
+          continue;
         }
+        expect(
+          CabinNewSessionFlow.decide(
+            choice: choice,
+            hasVisibleContent: true,
+            outcome: CabinSaveOutcome.saved,
+            captionsBackedOnDisk: backed,
+          ),
+          CabinNewSessionAction.proceed,
+          reason: '$choice',
+        );
+      }
+    });
+
+    test('Bỏ phiên có chứng cứ: «Bắt đầu ngay» ⇒ proceed, «Lưu trước» ⇒ giữ chữ',
+        () {
+      // Round 4 (HUB mục 2): user chọn Lưu trước rồi lại Bỏ trong sheet là hai ý
+      // định mâu thuẫn ⇒ chọn đường không mất dữ liệu.
+      expect(
+        CabinNewSessionFlow.decide(
+          choice: CabinNewSessionChoice.startNow,
+          hasVisibleContent: true,
+          outcome: CabinSaveOutcome.discarded,
+          captionsBackedOnDisk: backed,
+        ),
+        CabinNewSessionAction.proceed,
+      );
+      for (final backed in [true, false]) {
+        expect(
+          CabinNewSessionFlow.decide(
+            choice: CabinNewSessionChoice.saveFirst,
+            hasVisibleContent: true,
+            outcome: CabinSaveOutcome.discarded,
+            captionsBackedOnDisk: backed,
+          ),
+          CabinNewSessionAction.keepContent,
+          reason: 'captionsBackedOnDisk: $backed',
+        );
       }
     });
 
@@ -243,6 +276,250 @@ void main() {
       expect(task.isRunning, isFalse,
           reason: 'future lỗi mà còn kẹt ⇒ nút «Phiên mới» chết hẳn');
       expect(await task.runOnce(() async => 7), 7);
+    });
+  });
+
+  group('CabinSaveEvidence — Bỏ phải CÓ CHỨNG CỨ theo đúng session '
+      '(HUB round 4 mục 2)', () {
+    CabinSaveOutcome ev({
+      bool closing = true,
+      required CabinDiskRecord disk,
+      CabinSaveOutcome? proven,
+      CabinSaveOutcome flow = CabinSaveOutcome.none,
+      bool backed = false,
+    }) =>
+        CabinSaveEvidence.from(
+          hasClosingSession: closing,
+          disk: disk,
+          provenPerSession: proven,
+          flowOutcome: flow,
+          captionsBackedOnDisk: backed,
+        );
+
+    test('đĩa KHÔNG có record + không có xác nhận Bỏ ⇒ none (bản cũ suy ra '
+        'discarded là lỗi mất dữ liệu)', () {
+      expect(
+        ev(disk: CabinDiskRecord.absent),
+        CabinSaveOutcome.none,
+        reason: 'thiếu record có thể là chưa kịp ghi / save trả null / listener '
+            'chạy sheet cho phiên khác',
+      );
+      // Và none + chưaBacking ⇒ decide GIỮ nội dung, kể cả «Lưu trước».
+      expect(
+        CabinNewSessionFlow.decide(
+          choice: CabinNewSessionChoice.saveFirst,
+          hasVisibleContent: true,
+          outcome: ev(disk: CabinDiskRecord.absent),
+          captionsBackedOnDisk: false,
+        ),
+        CabinNewSessionAction.keepContent,
+      );
+    });
+
+    test('chỉ discarded/failed theo ĐÚNG id mới được tin', () {
+      expect(
+        ev(disk: CabinDiskRecord.absent, proven: CabinSaveOutcome.discarded),
+        CabinSaveOutcome.discarded,
+      );
+      expect(
+        ev(disk: CabinDiskRecord.absent, proven: CabinSaveOutcome.failed),
+        CabinSaveOutcome.failed,
+      );
+      expect(
+        ev(disk: CabinDiskRecord.absent, proven: CabinSaveOutcome.keptUnsaved),
+        CabinSaveOutcome.none,
+        reason: 'keptUnsaved không phải bằng chứng đã Bỏ',
+      );
+    });
+
+    test('listener cạnh tranh: flow báo discarded cho PHIÊN KHÁC ⇒ không tin', () {
+      expect(
+        ev(
+          disk: CabinDiskRecord.absent,
+          proven: null, // _saveOutcomes không có id của phiên này
+          flow: CabinSaveOutcome.discarded,
+        ),
+        CabinSaveOutcome.none,
+        reason: 'chỉ fallback failed mới được mượn từ flow, discarded thì không',
+      );
+      expect(
+        ev(disk: CabinDiskRecord.absent, flow: CabinSaveOutcome.failed),
+        CabinSaveOutcome.failed,
+        reason: 'lưu lỗi ⇒ thiên về giữ nội dung',
+      );
+    });
+
+    test('không đọc được đĩa ⇒ không có bằng chứng', () {
+      expect(
+        ev(disk: CabinDiskRecord.unreadable),
+        CabinSaveOutcome.none,
+      );
+      expect(
+        ev(disk: CabinDiskRecord.unreadable,
+            proven: CabinSaveOutcome.discarded),
+        CabinSaveOutcome.discarded,
+      );
+      expect(
+        ev(disk: CabinDiskRecord.notClosed),
+        CabinSaveOutcome.none,
+      );
+    });
+
+    test('record thật trên đĩa thắng', () {
+      expect(ev(disk: CabinDiskRecord.saved, proven: CabinSaveOutcome.discarded),
+          CabinSaveOutcome.saved);
+      expect(ev(disk: CabinDiskRecord.stillUnsaved),
+          CabinSaveOutcome.keptUnsaved);
+    });
+
+    test('chưa từng mở phiên ⇒ chỉ dọn khi caption đã nằm trên journal', () {
+      expect(
+          ev(closing: false, disk: CabinDiskRecord.absent, backed: true),
+          CabinSaveOutcome.keptUnsaved);
+      expect(
+          ev(closing: false, disk: CabinDiskRecord.absent, backed: false),
+          CabinSaveOutcome.none);
+    });
+  });
+
+  group('CabinNewSessionRunner — hành vi luồng bằng service fake '
+      '(HUB round 4 mục 1)', () {
+    test('đang listening + HỦY ⇒ không stop, không lưu, không xin quyền, '
+        'không start, state giữ nguyên', () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.cancel;
+      expect(await fake.run(), CabinNewSessionResult.aborted);
+      expect(fake.calls, ['ask'],
+          reason: 'bấm Hủy mà vẫn stopCabin() là giết phiên đang thu âm — '
+              'chính là lỗi HUB chỉ ra ở round 4');
+      expect(fake.state, 'listening', reason: 'state fake phải không đổi');
+    });
+
+    test('đóng dialog bằng back (null) ⇒ xử lý y hệt Hủy', () async {
+      final fake = _FlowFake(live: true, hasContent: true)..choice = null;
+      expect(await fake.run(), CabinNewSessionResult.aborted);
+      expect(fake.calls, ['ask']);
+      expect(fake.state, 'listening');
+    });
+
+    test('«Bắt đầu ngay» + đã lưu ⇒ đúng thứ tự stop → bằng chứng → quyền → start',
+        () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.startNow
+        ..evidence = CabinSaveOutcome.saved;
+      expect(await fake.run(), CabinNewSessionResult.started);
+      expect(fake.calls, [
+        'ask',
+        'stop',
+        'evidence:none',
+        'permission',
+        'start',
+        'startedNotice',
+      ]);
+      expect(fake.state, 'new-session');
+    });
+
+    test('«Lưu trước» ⇒ chạy đúng luồng lưu hiện hữu TRƯỚC khi đọc bằng chứng',
+        () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.saveFirst
+        ..flow = CabinSaveOutcome.saved
+        ..evidence = CabinSaveOutcome.saved;
+      expect(await fake.run(), CabinNewSessionResult.started);
+      expect(fake.calls, [
+        'ask',
+        'stop',
+        'saveFlow',
+        'evidence:saved',
+        'permission',
+        'start',
+        'startedNotice',
+      ]);
+    });
+
+    test('«Lưu trước» mà đĩa không có record ⇒ giữ chữ, KHÔNG start', () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.saveFirst
+        ..flow = CabinSaveOutcome.none
+        ..evidence = CabinSaveOutcome.none
+        ..backed = false;
+      expect(await fake.run(), CabinNewSessionResult.keptContent);
+      expect(fake.calls,
+          ['ask', 'stop', 'saveFlow', 'evidence:none', 'keepNotice']);
+      expect(fake.calls, isNot(contains('start')),
+          reason: 'không được dọn màn hình khi chưa có bản lưu');
+    });
+
+    test('Bỏ có chứng cứ + «Bắt đầu ngay» ⇒ start; + «Lưu trước» ⇒ giữ chữ',
+        () async {
+      final now = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.startNow
+        ..evidence = CabinSaveOutcome.discarded
+        ..backed = true;
+      expect(await now.run(), CabinNewSessionResult.started);
+
+      final first = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.saveFirst
+        ..flow = CabinSaveOutcome.discarded
+        ..evidence = CabinSaveOutcome.discarded
+        ..backed = true;
+      expect(
+          await first.run(), CabinNewSessionResult.keptContent,
+          reason: 'user chọn Lưu trước ⇒ hai ý định mâu thuẫn, chọn an toàn');
+      expect(first.calls,
+          ['ask', 'stop', 'saveFlow', 'evidence:discarded', 'keepNotice']);
+    });
+
+    test('mất mounted sau khi dừng ⇒ dừng giữa đường, không đọc bằng chứng',
+        () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.startNow
+        ..evidence = CabinSaveOutcome.saved
+        ..mountedAfterStop = false;
+      expect(await fake.run(), CabinNewSessionResult.stoppedHalfway);
+      expect(fake.calls, ['ask', 'stop']);
+    });
+
+    test('thiếu quyền overlay ⇒ abort, không start', () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.startNow
+        ..evidence = CabinSaveOutcome.saved
+        ..permission = false;
+      expect(await fake.run(), CabinNewSessionResult.aborted);
+      expect(fake.calls, ['ask', 'stop', 'evidence:none', 'permission']);
+    });
+
+    test('start thất bại ⇒ startFailed, không báo "đã bắt đầu" (chữ còn nguyên '
+        'vì service dọn muộn)', () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.startNow
+        ..evidence = CabinSaveOutcome.saved
+        ..startOk = false;
+      expect(await fake.run(), CabinNewSessionResult.startFailed);
+      expect(fake.calls,
+          ['ask', 'stop', 'evidence:none', 'permission', 'start']);
+      expect(fake.calls, isNot(contains('startedNotice')));
+    });
+
+    test('màn hình trống ⇒ không hỏi dialog, không dừng gì, start thẳng',
+        () async {
+      final fake = _FlowFake(live: false, hasContent: false)
+        ..evidence = CabinSaveOutcome.none;
+      expect(await fake.run(), CabinNewSessionResult.started);
+      expect(fake.calls, ['evidence:none', 'permission', 'start', 'startedNotice']);
+      expect(fake.calls, isNot(contains('ask')),
+          reason: 'không có gì để dọn ⇒ không hỏi, không làm phiền');
+      expect(fake.calls, isNot(contains('stop')));
+    });
+
+    test('lưu lỗi (failed) ⇒ keepContent dù caption đã ra đĩa', () async {
+      final fake = _FlowFake(live: true, hasContent: true)
+        ..choice = CabinNewSessionChoice.saveFirst
+        ..flow = CabinSaveOutcome.failed
+        ..evidence = CabinSaveOutcome.failed
+        ..backed = true;
+      expect(await fake.run(), CabinNewSessionResult.keptContent);
+      expect(fake.calls, isNot(contains('start')));
     });
   });
 
@@ -455,33 +732,70 @@ void main() {
       expect(_screen, isNot(contains('bool _handlingPending')));
     });
 
-    test('quyết định đi qua flow thuần, bằng chứng đọc từ đĩa', () {
+    test('UI chỉ là adapter mỏng của CabinNewSessionRunner (round 4)', () {
       final body = _body(_screen, 'Future<bool> _confirmStartNewSession()',
           '  Future<CabinSaveOutcome> _saveEvidenceFor(');
+      expect(body, contains('CabinNewSessionRunner.run('));
       expect(body, contains('final closing = _service.sessionRecorder?.session;'),
           reason: 'chụp định danh phiên TRƯỚC khi dừng');
-      expect(body, contains('await _service.stopCabin();'));
-      expect(body, contains('choice == CabinNewSessionChoice.saveFirst'));
-      expect(body, contains('await _checkPendingSession();'));
-      expect(body, contains('CabinNewSessionFlow.decide('));
-      expect(body, contains('outcome: await _saveEvidenceFor(closing)'));
-      expect(body, contains('if (decision == CabinNewSessionAction.abort) return false;'));
-      expect(body, contains('if (decision == CabinNewSessionAction.keepContent) {'));
-      expect(body, contains('final started = await _service.startCabin();'));
+      expect(body, contains('askChoice: _askNewSessionChoice'));
+      expect(body, contains('await _service.stopCabin();'),
+          reason: 'dừng đi qua stopCabin ⇒ giữ CABIN-FLUSH-001');
+      expect(body, contains('runSaveFlow: () async => await _checkPendingSession(),'),
+          reason: '«Lưu trước» dùng đúng luồng lưu hiện hữu');
+      expect(body, contains('await _saveEvidenceFor(closing, flowOutcome)'));
+      expect(body, contains('startNewSession: () async => await _service.startCabin()'));
+      expect(body, contains('return result == CabinNewSessionResult.started;'));
+      // Không còn quyết định rải rác trong Widget ⇒ hết đường "stop trước, abort sau".
+      expect(body, isNot(contains('CabinNewSessionFlow.decide(')),
+          reason: 'toàn bộ thứ tự nằm trong runner thuần, test được bằng fake');
       expect(body, isNot(contains('_service.clearHistory();')),
           reason: 'service dọn sau khi phiên mở được — UI không xóa trước');
       expect(body, isNot(contains('CabinSessionStore.instance.delete')));
     });
 
-    test('bằng chứng là store.list(), không phải lời hứa', () {
+    test('HỦY return TRƯỚC mọi stop/lưu/quyền/start (runner, round 4 mục 1)', () {
+      final head = _body(_flow,
+          'static Future<CabinNewSessionResult> run({',
+          '    var flow = CabinSaveOutcome.none;');
+      expect(head, contains('choice = await askChoice() ?? CabinNewSessionChoice.cancel'),
+          reason: 'đóng dialog bằng back ⇒ coi như Hủy');
+      expect(head,
+          contains('if (choice == CabinNewSessionChoice.cancel) {'));
+      expect(head.indexOf('CabinNewSessionResult.abort'),
+          greaterThanOrEqualTo(0));
+      expect(head, isNot(contains('stopRecording()')),
+          reason: 'vùng trước nhánh abort KHÔNG được chứa lời gọi stop');
+      // Stop chỉ xuất hiện SAU nhánh abort ⇒ Hủy không giết phiên đang thu.
+      final tail = _body(_flow, '    var flow = CabinSaveOutcome.none;',
+          '    final outcome = await readEvidence(flow);');
+      expect(tail, contains('await stopRecording();'));
+      expect(tail, contains('if (choice == CabinNewSessionChoice.saveFirst)'));
+    });
+
+    test('bằng chứng discarded phải ghi theo đúng session id (round 4 mục 2)', () {
+      expect(_screen, contains('_saveOutcomes[session.id] = sessionOutcome;'),
+          reason: 'kết quả sheet gắn với id, listener cạnh tranh không gán nhầm');
+      expect(_screen, contains('final proven = _saveOutcomes[closing.id];'));
+      expect(_screen, contains('provenPerSession: proven'));
+      expect(_screen, isNot(contains('return CabinSaveOutcome.discarded; // user vừa')),
+          reason: 'bản cũ suy "đĩa không có record" = đã Bỏ phiên');
+      expect(_flow, contains('CabinDiskRecord.absent => switch (provenPerSession)'));
+    });
+
+    test('bằng chứng là store.list() + policy thuần, không phải lời hứa', () {
       final body = _body(_screen, 'Future<CabinSaveOutcome> _saveEvidenceFor(',
           '  Future<CabinNewSessionChoice?> _askNewSessionChoice()');
       expect(body, contains('CabinSessionStore.instance.list()'));
       expect(body, contains('CabinSessionStatus.saved'));
       expect(body, contains('CabinSessionStatus.unsaved'));
-      expect(body, contains('CabinSaveOutcome.discarded'));
-      expect(body, contains('CabinSaveOutcome.none'),
-          reason: 'không đọc được đĩa ⇒ coi như chưa có bản lưu');
+      expect(body, contains('CabinDiskRecord.absent'),
+          reason: 'không thấy record ⇒ absent, KHÔNG phải discarded');
+      expect(body, contains('disk = CabinDiskRecord.unreadable;'),
+          reason: 'đọc đĩa lỗi ⇒ không có bằng chứng');
+      expect(body, contains('CabinSaveEvidence.from('));
+      expect(body, isNot(contains('CabinSaveOutcome.discarded')),
+          reason: 'UI không còn tự tạo discarded');
     });
 
     test('save sheet trả kết quả thật cho caller (HUB mục 1)', () {
@@ -559,6 +873,67 @@ void main() {
       expect(english.containsKey(stale), isFalse);
     });
   });
+}
+
+/// Fake "màn hình + service" cho [CabinNewSessionRunner]: ghi lại ĐÚNG danh sách
+/// lời gọi theo thứ tự, để chứng minh HỦY không đụng vào phiên đang chạy.
+class _FlowFake {
+  _FlowFake({required this.live, required this.hasContent});
+
+  final bool live;
+  final bool hasContent;
+
+  final List<String> calls = [];
+
+  CabinNewSessionChoice? choice = CabinNewSessionChoice.startNow;
+  CabinSaveOutcome flow = CabinSaveOutcome.none;
+  CabinSaveOutcome evidence = CabinSaveOutcome.none;
+  bool backed = true;
+  bool mounted = true;
+  bool? mountedAfterStop;
+  bool permission = true;
+  bool startOk = true;
+
+  /// state của service fake: chứng minh Hủy không làm thay đổi gì.
+  String state = 'listening';
+
+  Future<CabinNewSessionResult> run() async {
+    final result = await CabinNewSessionRunner.run(
+      live: live,
+      hasVisibleContent: hasContent,
+      askChoice: () async {
+        calls.add('ask');
+        return choice;
+      },
+      stopRecording: () async {
+        calls.add('stop');
+        state = 'stopped';
+        if (mountedAfterStop != null) mounted = mountedAfterStop!;
+      },
+      runSaveFlow: () async {
+        calls.add('saveFlow');
+        return flow;
+      },
+      readEvidence: (flowOutcome) async {
+        calls.add('evidence:$flowOutcome');
+        return evidence;
+      },
+      captionsBackedOnDisk: () => backed,
+      stillMounted: () => mounted,
+      ensurePermission: () async {
+        calls.add('permission');
+        return permission;
+      },
+      startNewSession: () async {
+        calls.add('start');
+        if (startOk) state = 'new-session';
+        return startOk;
+      },
+      onKeepContent: () => calls.add('keepNotice'),
+      onStarted: () => calls.add('startedNotice'),
+    );
+    return result;
+  }
 }
 
 /// Cầu nối để test kiểm soát đúng lúc operation kết thúc.

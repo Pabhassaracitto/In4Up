@@ -359,6 +359,14 @@ class _MindMapScreenState extends State<MindMapScreen> {
     return Rect.fromLTWH(rect.left + 4, rect.top + 4, 20, 20);
   }
 
+  /// Trục hit-test giãn ra theo 4 phía (vùng chạm rộng hơn visual 20x20).
+  Rect _hitMargin(Rect rect, double margin) => Rect.fromLTWH(
+        rect.left - margin,
+        rect.top - margin,
+        rect.width + margin * 2,
+        rect.height + margin * 2,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -462,12 +470,12 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
                 // dừng; chạm thân nút ⇒ gập/mở (khuôn cũ).
                 final thumb = _thumbnailHitRect(node, layout);
-                if (thumb != null && thumb.inflate(6, 6).contains(local)) {
+                if (thumb != null && _hitMargin(thumb, 6).contains(local)) {
                   _openImage(node);
                   return;
                 }
                 final speaker = _speakerHitRect(node, layout);
-                if (speaker != null && speaker.inflate(6, 6).contains(local)) {
+                if (speaker != null && _hitMargin(speaker, 6).contains(local)) {
                   _toggleNodeAudio(node);
                   return;
                 }
@@ -873,10 +881,10 @@ class _MindMapPainter extends CustomPainter {
         rrect,
         Paint()..color = AppColors.surfaceModal,
       );
-      IconPainter(icon: Icons.image)
+      ui.IconPainter(icon: Icons.image)
           .paint(canvas, Offset(thumb.left + 2, thumb.top + 2),
               const Size(16, 16),
-              IconStyle(color: AppColors.textMuted));
+              ui.IconStyle(color: AppColors.textMuted));
     }
     canvas.restore();
     canvas.drawRRect(
@@ -893,9 +901,9 @@ class _MindMapPainter extends CustomPainter {
   /// volume_up + ivory.
   void _drawSpeaker(Canvas canvas, Rect rect, {required bool playing}) {
     final box = Rect.fromLTWH(rect.left + 4, rect.top + 4, 20, 20);
-    IconPainter(icon: playing ? Icons.pause : Icons.volume_up)
+    ui.IconPainter(icon: playing ? Icons.pause : Icons.volume_up)
         .paint(canvas, Offset(box.left + 2, box.top + 2), const Size(16, 16),
-            IconStyle(
+            ui.IconStyle(
               color: playing ? AppColors.accentListen : AppColors.ivory,
             ));
   }

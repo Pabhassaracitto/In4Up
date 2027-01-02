@@ -147,7 +147,7 @@ void main() {
     });
   });
 
-  group('PLAN-065 S1 — DocumentKind trên Evidence.locator', () {
+  group('PLAN-065 S1 — kind trên Evidence.locator (chuỗi wire + enum)', () {
     const producer = ProducerVersion(
       splitterVersion: 'split-1',
       extractorVersion: 'ext-1',
@@ -170,14 +170,15 @@ void main() {
       expect(() => DocumentKind.parse(''), throwsFormatException);
     });
 
-    test('locator PDF mặc định có kind = pdf và JSON không đổi', () {
+    test('locator PDF không có kind: JSON không đổi, docKind = pdf', () {
       const locator = EvidenceLocator(
         page: 12,
         rect: LocatorRect(x: 0.1, y: 0.2, width: 0.3, height: 0.05),
         offset: 1520,
       );
-      expect(locator.kind, DocumentKind.pdf);
-      // JSON PDF cũ giữ nguyên: không có key 'kind'.
+      expect(locator.kind, isNull);
+      expect(locator.docKind, 'pdf');
+      expect(locator.documentKind, DocumentKind.pdf);
       expect(locator.toJson(), {
         'page': 12,
         'rect': {'x': 0.1, 'y': 0.2, 'width': 0.3, 'height': 0.05},
@@ -185,11 +186,12 @@ void main() {
       });
     });
 
-    test('locator legacy JSON thiếu kind ⇒ parse thành pdf và round-trip', () {
+    test('locator legacy JSON thiếu kind ⇒ parse, docKind pdf, round-trip nguyên', () {
       final legacy = <String, dynamic>{'page': 3, 'offset': 42};
       final parsed = EvidenceLocator.fromJson(legacy);
 
-      expect(parsed.kind, DocumentKind.pdf);
+      expect(parsed.kind, isNull);
+      expect(parsed.docKind, 'pdf');
       expect(parsed, equals(const EvidenceLocator(page: 3, offset: 42)));
       expect(parsed.toJson(), equals(legacy));
     });
@@ -208,43 +210,50 @@ void main() {
         'producerVersion': producer.toJson(),
       };
       final e = Evidence.fromJson(json);
-      expect(e.locator.kind, DocumentKind.pdf);
+      expect(e.locator.docKind, 'pdf');
       expect(e.toJson(), equals(json));
     });
 
     test('round-trip đủ bốn kind, giữ nguyên các trường khác', () {
       for (final kind in DocumentKind.values) {
-        final locator = EvidenceLocator(kind: kind, page: 2, offset: 7);
+        final locator = EvidenceLocator(kind: kind.wire, page: 2, offset: 7);
         final clone = EvidenceLocator.fromJson(locator.toJson());
         expect(clone, equals(locator), reason: kind.name);
-        expect(clone.kind, kind, reason: kind.name);
+        expect(clone.docKind, kind.wire, reason: kind.name);
+        expect(clone.documentKind, kind, reason: kind.name);
+        expect(clone.toJson()['kind'], kind.wire, reason: kind.name);
       }
     });
 
-    test('kind không-pdf được ghi vào JSON; pdf thì không', () {
+    test('kind được ghi vào JSON khi khác null', () {
       expect(
-        const EvidenceLocator(kind: DocumentKind.word, page: 1).toJson(),
+        const EvidenceLocator(kind: 'word', page: 1).toJson(),
         {'kind': 'word', 'page': 1},
       );
       expect(
-        const EvidenceLocator(kind: DocumentKind.sheets).toJson(),
+        const EvidenceLocator(kind: 'sheets').toJson(),
         {'kind': 'sheets'},
       );
-      expect(const EvidenceLocator(kind: DocumentKind.pdf).toJson(), isEmpty);
+    });
+
+    test('slides: page là số slide 1-based', () {
+      const locator = EvidenceLocator(kind: 'slides', page: 5);
+      final clone = EvidenceLocator.fromJson(locator.toJson());
+      expect(clone.docKind, 'slides');
+      expect(clone.page, 5);
     });
 
     test('kind khác nhau ⇒ locator khác nhau (equality và hashCode)', () {
       const pdf = EvidenceLocator(page: 1);
-      const word = EvidenceLocator(kind: DocumentKind.word, page: 1);
+      const word = EvidenceLocator(kind: 'word', page: 1);
       expect(word, isNot(equals(pdf)));
       expect(word.hashCode, isNot(pdf.hashCode));
     });
 
-    test('kind lạ trong JSON locator ⇒ FormatException (fail-closed)', () {
-      expect(
-        () => EvidenceLocator.fromJson(<String, dynamic>{'kind': 'epub'}),
-        throwsFormatException,
-      );
+    test('kind lạ trong JSON: đọc được nguyên chuỗi, documentKind ⇒ FormatException', () {
+      final locator = EvidenceLocator.fromJson(<String, dynamic>{'kind': 'epub'});
+      expect(locator.kind, 'epub');
+      expect(() => locator.documentKind, throwsFormatException);
     });
   });
 }

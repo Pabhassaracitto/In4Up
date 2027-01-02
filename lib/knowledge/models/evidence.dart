@@ -89,12 +89,23 @@ class LocatorRect {
 ///  * PDF: `page`, `rect`, `offset`
 ///  * Web: `url`, `scrollPercent`
 ///  * Audio: `timestampStart`, `timestampEnd` (giây)
+///  * Office nguyên bản (PLAN-065 Phase 2): `kind` = 'word' / 'slides' /
+///    'sheets'; với slides `page` là số slide 1-based.
 ///
-/// `kind` (PLAN-065 S1) là loại tài liệu gốc, OPTIONAL, mặc định `pdf`.
-/// Để giữ nguyên hành vi locator PDF cũ, `toJson` CHỈ ghi `kind` khi nó
-/// KHÁC `pdf`; JSON cũ không có `kind` đọc ra `pdf`.
+/// `kind` là trục OPTIONAL, lưu dạng chuỗi wire (xem [DocumentKind]).
+/// null ⇒ PDF, nên JSON locator PDF cũ không đổi và không có khóa `kind`.
 class EvidenceLocator {
-  /// PDF — số trang hiển thị cho người dùng (1-based).
+  /// Loại tài liệu gốc dạng wire: 'pdf' | 'word' | 'slides' | 'sheets'.
+  /// null = PDF (locator cũ). Chỉ ghi xuống JSON khi khác null.
+  final String? kind;
+
+  /// Loại hiệu lực dạng wire — locator thiếu [kind] là 'pdf'.
+  String get docKind => kind ?? 'pdf';
+
+  /// Loại hiệu lực dạng enum. Ném FormatException nếu [kind] không hợp lệ.
+  DocumentKind get documentKind => DocumentKind.parse(docKind);
+
+  /// PDF — số trang hiển thị cho người dùng (1-based). Với slides: số slide.
   final int? page;
 
   /// PDF — vùng chữ trên trang.
@@ -115,10 +126,8 @@ class EvidenceLocator {
   /// Audio — kết thúc khoảng gặp (giây).
   final double? timestampEnd;
 
-  /// Loại tài liệu gốc; mặc định `pdf` (locator cũ không có trường này).
-  final DocumentKind kind;
-
   const EvidenceLocator({
+    this.kind,
     this.page,
     this.rect,
     this.offset,
@@ -126,14 +135,12 @@ class EvidenceLocator {
     this.scrollPercent,
     this.timestampStart,
     this.timestampEnd,
-    this.kind = DocumentKind.pdf,
   });
 
   /// Chỉ xuất các key khác null — JSON gọn, dễ diff giữa các loại nguồn.
-  /// `kind` chỉ xuất khi khác mặc định `pdf` (JSON PDF không đổi).
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (kind != DocumentKind.pdf) map['kind'] = kind.wire;
+    if (kind != null) map['kind'] = kind;
     if (page != null) map['page'] = page;
     if (rect != null) map['rect'] = rect!.toJson();
     if (offset != null) map['offset'] = offset;
@@ -146,11 +153,8 @@ class EvidenceLocator {
 
   factory EvidenceLocator.fromJson(Map<String, dynamic> json) {
     final rectJson = json['rect'];
-    final kindRaw = json['kind'];
     return EvidenceLocator(
-      kind: kindRaw == null
-          ? DocumentKind.pdf
-          : DocumentKind.parse(kindRaw as String),
+      kind: json['kind'] as String?,
       page: json['page'] as int?,
       rect: rectJson == null
           ? null

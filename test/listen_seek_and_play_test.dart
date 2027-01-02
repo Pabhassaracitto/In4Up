@@ -16,6 +16,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/models/audio_queue_item.dart';
+import 'package:in4up/models/playback_state.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 import 'package:in4up/screens/listen_mode/services/recent_audio_service.dart';
@@ -126,6 +127,70 @@ void main() {
       isEmpty,
       reason: 'seekAndPlay của bài cũ không được phát bài mới',
     );
+  });
+
+  test('SEEK KHÁC chen giữa lúc đang chờ ⇒ lệnh cũ không phát, mốc mới thắng',
+      () async {
+    await startOneTrack();
+    final playsBefore = audio.plays.length;
+
+    final gate = Completer<void>();
+    audio.seekGate = gate;
+    final pending = player.seekAndPlay(s(40));
+    await Future<void>.delayed(Duration.zero);
+
+    // Người dùng kéo thanh/sóng sang mốc khác (seek thường, KHÔNG đổi
+    // `_intentGeneration`): chỉ bộ đếm seek riêng mới phát hiện được.
+    await player.seek(s(7));
+
+    gate.complete();
+    await gate.future;
+
+    expect(await pending, isFalse);
+    expect(audio.plays.length, playsBefore);
+    expect(audio.seeks.last, s(7), reason: 'mốc người dùng chọn phải thắng');
+  });
+
+  test('PAUSE chen ĐÚNG lúc `play` đang chờ ⇒ trả false; nói thật: lời gọi '
+      'native đã gửi thì không rút lại được', () async {
+    await startOneTrack();
+    final playsBefore = audio.plays.length;
+
+    final gate = Completer<void>();
+    audio.playGate = gate;
+    final pending = player.seekAndPlay(s(9));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    await player.pause();
+    gate.complete();
+    await gate.future;
+
+    expect(await pending, isFalse);
+    // GHI CHÚ: play() đã được gọi trước khi pause ⇒ tác dụng phụ native đã
+    // xảy ra. Guard chỉ ngăn state/lời gọi phía sau, KHÔNG rút lại được thiết
+    // bị đã phát — đây là giới hạn đã nêu trong doc của `seekAndPlay`.
+    expect(audio.plays.length, playsBefore + 1);
+  });
+
+  test('seek lỗi ⇒ trả false, không ném, không phát', () async {
+    await startOneTrack();
+    final playsBefore = audio.plays.length;
+    audio.seekThrows = true;
+
+    expect(await player.seekAndPlay(s(5)), isFalse);
+    expect(audio.plays.length, playsBefore);
+  });
+
+  test('bài đã hoàn tất ⇒ seekAndPlay phát lại được từ mốc mới', () async {
+    await startOneTrack();
+    audio.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.currentState.status, PlaybackStatus.completed);
+
+    expect(await player.seekAndPlay(Duration.zero), isTrue);
+    expect(audio.currentState.status, PlaybackStatus.playing);
+    expect(audio.seeks.last, Duration.zero);
   });
 
   test('không có nguồn ⇒ không seek bừa', () async {

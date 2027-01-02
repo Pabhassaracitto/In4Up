@@ -316,3 +316,50 @@ HUB (bình luận tổng hợp + bảng theo dõi beta, mốc `dcd816c4` = 50 %)
 Hai job còn đỏ **vẫn là "bom ngày" cabin** đã báo ở §11.5 (`cabin_vocab_bridge_test.dart:58` so `DateTime(2027)` = 01/01 với `DateTime.now()`): `analyze-and-locale-test → Cabin Save test (CABIN-SAVE-001)` và `vocabulary-form-regressions → Confirmed forms, phrase classification and save UI`. **Không liên quan nhánh này** (`git diff` vùng `test/cabin`, `lib/models/vocab_context.dart` rỗng).
 
 **Vẫn chưa có chứng cứ THI HÀNH cho 7 tệp test hành vi** (tất cả mới ở mức *biên dịch* nhờ `flutter analyze` quét `test/`). Cần HUB bật lại máy dò hoặc thêm vào matrix — đó là điểm chặn duy nhất còn lại của phần bổ sung này.
+
+## 13. Sửa 5 cạnh tranh chấp HUB nêu khi quét `3f965c11`
+
+HUB nối CI tạm **7 tệp test** trên đúng `3f965c11969ece1391ee4f2bfc233faad7761318` và rà độc lập, nêu 5 cạnh chưa được bảo vệ. Từng điểm sửa ở TẦNG SẢN PHẨM, test chỉ khoá lại hành vi (không nới kỳ vọng để che lỗi).
+
+### 13.1 `WaveformProvider` — đua theo SỐ HIỆU YÊU CẦU
+
+- Thêm `_requestGeneration` (tăng mỗi `loadWaveform`/`reset`/`dispose`) + `_disposed`.
+- `_isCurrentRequest(generation, path)` kiểm **cả ba**: chưa dispose, đúng số hiệu, đúng path — ghi state chỉ khi yêu cầu còn hiệu lực. Trình tự **A₁ → B → A₂** (A₂ cùng path A₁) giờ không còn ghi đè/sai `_isLoading`: A₁ và B về muộn đều bị loại.
+- `dispose()` tăng số hiệu ⇒ callback về sau **không** `notifyListeners()` trên object đã dispose.
+- `reset()` tăng số hiệu + đặt `_isLoading = false`, `_source = none` ⇒ yêu cầu đang treo không ghi vào state mới.
+- Mỗi yêu cầu MỚI bắt đầu ở `_source = none`, `_waveformData = []` ⇒ **không gắn nhãn real/placeholder của dữ liệu cũ khi đang tải**.
+
+### 13.2 `_cap` → `_resample`: giảm mẫu ĐỀU trên toàn file
+
+- Bỏ `sublist(0, 4000)` (cắt cụt chỉ giữ phần đầu rồi trải trên **toàn** duration ⇒ lệch thời gian, mất đoạn cuối).
+- `_resample(samples, limit)`: chia cả file thành `limit` khoảng đều, giữ **peak** mỗi khoảng ⇒ xung ở ĐẦU/GIỮA/CUỐI đều sống.
+- Hợp đồng dữ liệu: bỏ mẫu **không hữu hạn** (NaN/∞), kẹp `0..1`; nếu không còn mẫu dùng được ⇒ `placeholder` (không giả là thật); nguồn `real` chỉ khi có mẫu thật dùng được.
+
+### 13.3 `seekTargetFor` — `[00:00.00]` là mốc HỢP LỆ
+
+- Trước: từ chối mọi `Duration.zero` ⇒ **chặn seek về đầu bài** (sai). Sau: chỉ từ chối mốc **âm**.
+- `LrcLine.timestamp` là **non-nullable** ⇒ model hiện **không phân biệt** được "dòng không có mốc" với "mốc 0 thật". Chọn tôn trọng mốc 0 thật (không bịa mốc). Muốn phân biệt triệt để phải thêm **provenance** vào `LrcLine` (gói `in4up_stt`) — đổi hợp đồng dùng chung nên **cần HUB duyệt**, chưa làm.
+
+### 13.4 `seekAndPlay` — lệnh mới nhất thắng ở tầng player
+
+- Thêm `_seekEpoch`, tăng ở **mọi** `seek()` (kể cả kéo thanh/sóng) và ở chính `seekAndPlay`.
+- `seekAndPlay` kiểm `_seekEpoch` sau **từng** `await` ⇒ một `seek()` khác chen giữa (kéo thanh) huỷ lệnh cũ, không phát sai mốc.
+- Cố ý **không** tăng `_intentGeneration` trong `seek()`: seek bị gọi liên tục khi kéo, tăng generation ở đó sẽ vô hiệu hoá cả nạp bài/loop/lưu vị trí ⇒ đổi hành vi seek thường.
+- Bọc `seek`/`play` trong `try/catch` ⇒ lỗi native trả `false`, không ném ra UI.
+- **Giới hạn nói thật:** guard sau `await` chỉ chặn được tác dụng phụ **tầng Dart**. Nếu `play()` đã gọi và đang chờ, tác dụng phụ **native** (thiết bị đã phát) **không rút lại được**; test ghi nhận đúng điều đó.
+
+### 13.5 Nút giữa — kéo bắt đầu TRÊN hitbox 44×44
+
+- Sửa thật: phần VẼ của nút (icon + khung) nằm trong `IgnorePointer`. Trước đây icon tự ăn hit test ⇒ `HitTestBehavior.translucent` **không** chuyển được cử chỉ xuống danh sách (đúng nghi ngờ của HUB).
+- Test mới dùng `tester.startGesture(tâm nút)` + `moveBy` ⇒ phải **cuộn được** và **không** phát dòng giữa; bấm (tap) vẫn thắng arena (nút ở trên, add trước) nên **không** kích hoạt tap của dòng lời bên dưới.
+
+### 13.6 Test thêm cho 5 cạnh (tổng +15 ca)
+
+| Tệp | Ca mới |
+|---|---|
+| `listen_waveform_source_test.dart` (13 ca) | xung ĐẦU/GIỮA/CUỐI sống qua giảm mẫu; NaN/∞ bị loại + kẹp 0..1; toàn NaN ⇒ placeholder; nguồn `none` khi đang tải bài khác; **A₁→B→A₂ cùng path**; `reset()` giữa lúc chờ; `dispose()` giữa lúc chờ |
+| `listen_seek_and_play_test.dart` (11 ca) | `seek()` khác chen giữa ⇒ không phát + mốc mới thắng; pause chen ĐÚNG lúc `play` đang chờ (ghi nhận native đã gửi); seek ném lỗi ⇒ `false`; bài đã hoàn tất ⇒ phát lại được |
+| `karaoke_center_seek_widget_test.dart` (8 ca) | **kéo bắt đầu trên hitbox nút** ⇒ cuộn được, không phát; mốc 0 ms bấm ⇒ **có** phát (mốc hợp lệ) |
+| `listen_lyrics_center_seek_test.dart` (13 ca) | mốc 0 hợp lệ ⇒ trả `Duration.zero`; mốc âm ⇒ `null` |
+
+**Vẫn chưa có chứng cứ THI HÀNH** cho bất kỳ tệp nào ở trên (sandbox không có Flutter SDK; workflows là nam châm, máy dò do HUB bật). Không claim xanh.

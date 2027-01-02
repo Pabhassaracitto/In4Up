@@ -140,11 +140,46 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  testWidgets('dòng giữa có mốc 0 ms ⇒ bấm không seek (không đoán mốc)', (
-    tester,
-  ) async {
+  testWidgets('KÉO BẮT ĐẦU TRÊN HITBOX nút (44×44) vẫn cuộn danh sách và '
+      'không phát gì', (tester) async {
+    // HUB rà 2027-01-02 (lần 3): kéo list ở chỗ khác KHÔNG chứng minh được
+    // Stack chuyển cử chỉ cuộn qua nút. Phải bắt đầu đúng TÂM nút rồi kéo.
     final calls = <LrcLine>[];
-    // Mọi dòng đều 0 ms ⇒ không dòng nào có mốc thật để phát.
+    await tester.pumpWidget(
+      host(
+        lines: lyrics(),
+        centerSeekEnabled: true,
+        onCenterSeek: calls.add,
+      ),
+    );
+    await settle(tester);
+
+    final button = find.byKey(_centerButtonKey);
+    final before = tester.getTopLeft(find.byKey(const ValueKey('karaoke-line-0')));
+
+    final gesture = await tester.startGesture(tester.getCenter(button));
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, -160));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+
+    final after = find.byKey(const ValueKey('karaoke-line-0'));
+    final scrolled = after.evaluate().isEmpty ||
+        tester.getTopLeft(after).dy < before.dy;
+    expect(scrolled, isTrue, reason: 'kéo từ tâm nút phải cuộn được danh sách');
+    expect(calls, isEmpty, reason: 'kéo KHÔNG được kích hoạt phát dòng giữa');
+    expect(button, findsOneWidget);
+  });
+
+  testWidgets('dòng giữa có mốc 0 ms ⇒ bấm VẪN phát (mốc `[00:00.00]` hợp lệ)',
+      (tester) async {
+    // HUB rà 2027-01-02 (lần 3): mốc 0 ms là timestamp LRC hợp lệ, không được
+    // cấm seek về đầu bài.
+    final calls = <LrcLine>[];
     final lines = List.generate(
       6,
       (index) => LrcLine(timestamp: Duration.zero, text: 'Dòng $index'),
@@ -161,7 +196,8 @@ void main() {
     await tester.tap(find.byKey(_centerButtonKey));
     await tester.pump();
 
-    expect(calls, isEmpty);
+    expect(calls, hasLength(1));
+    expect(calls.single.timestamp, Duration.zero);
   });
 
   testWidgets('tắt bám dòng ⇒ có nút về dòng đang phát, bấm thì hiện lại dòng '

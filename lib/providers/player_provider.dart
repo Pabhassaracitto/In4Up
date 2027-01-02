@@ -984,8 +984,19 @@ class PlayerProvider extends ChangeNotifier
     await _audioService.stop();
   }
 
+  /// Số hiệu seek: TĂNG ở MỌI lần seek (kể cả seek thường do người dùng kéo
+  /// thanh/ sóng). `seekAndPlay` đang chờ mà thấy số hiệu đổi ⇒ đã có lệnh
+  /// seek mới hơn ⇒ không được phát tiếp.
+  ///
+  /// Vì sao không tăng `_intentGeneration` trong [seek]: seek bị gọi rất nhiều
+  /// lần khi kéo (mỗi bước là một intent mới), tăng generation ở đó sẽ vô hiệu
+  /// hoá cả những luồng khác đang chờ (nạp bài, loop, lưu vị trí) — đổi hành
+  /// vi seek thường. Một bộ đếm riêng chỉ ảnh hưởng `seekAndPlay`.
+  int _seekEpoch = 0;
+
   @override
   Future<void> seek(Duration position) async {
+    _seekEpoch++;
     await _audioService.seek(position);
   }
 
@@ -1003,6 +1014,12 @@ class PlayerProvider extends ChangeNotifier
   ///
   /// Trả `true` khi mốc đã được seek VÀ đã phát; `false` khi không có nguồn,
   /// không có mốc dùng được, hoặc một ý định mới hơn đã chen vào.
+  ///
+  /// GIỚI HẠN NÓI THẬT (HUB rà 2027-01-02 lần 3): các guard sau `await` chỉ
+  /// ngăn được **tác dụng phụ ở tầng Dart** (không gọi `play()` tiếp, không
+  /// báo "đang phát"). Nếu `_audioService.play()` đã được gọi và đang chờ, tác
+  /// dụng phụ NATIVE của nó (thiết bị đã phát) **không thể rút lại** — guard
+  /// chỉ đảm bảo state/lời gọi phía sau không đi tiếp.
   Future<bool> seekAndPlay(Duration position, {String? expectedSource}) async {
     if (_disposed) return false;
     final path = _currentSongPath;
@@ -1014,6 +1031,7 @@ class PlayerProvider extends ChangeNotifier
     if (expectedSource != null && expectedSource != path) return false;
 
     final intent = ++_intentGeneration;
+    final epoch = ++_seekEpoch;
     _errorWrapLap = 0;
     _wantsPlayback = true;
 
@@ -1023,16 +1041,29 @@ class PlayerProvider extends ChangeNotifier
       target = _state.duration;
     }
 
-    await _audioService.seek(target);
+    try {
+      await _audioService.seek(target);
+    } catch (error) {
+      debugPrint('seekAndPlay: seek lỗi — $error');
+      return false;
+    }
     if (_disposed || intent != _intentGeneration || !_wantsPlayback) {
       return false;
     }
+    // Có seek khác (người dùng kéo thanh/sóng) chen ngang ⇒ lệnh này cũ.
+    if (epoch != _seekEpoch) return false;
     if (_currentSongPath != path) return false;
 
-    await _audioService.play();
+    try {
+      await _audioService.play();
+    } catch (error) {
+      debugPrint('seekAndPlay: play lỗi — $error');
+      return false;
+    }
     if (_disposed || intent != _intentGeneration || !_wantsPlayback) {
       return false;
     }
+    if (epoch != _seekEpoch) return false;
     if (_currentSongPath != path) return false;
     notifyListeners();
     return true;

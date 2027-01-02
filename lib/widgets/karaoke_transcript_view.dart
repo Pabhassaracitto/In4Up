@@ -448,19 +448,25 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
             child: SizedBox(
               width: AppSpacing.minTouchTarget,
               height: AppSpacing.minTouchTarget,
-              child: Center(
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceModal.withValues(alpha: .78),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.borderJade),
-                  ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    size: 18,
-                    color: AppColors.jadeSoft,
+              // Phần VẼ nằm trong `IgnorePointer`: nếu icon/khung tự ăn hit
+              // test thì Stack dừng lại ở nút và cử chỉ KÉO không bao giờ tới
+              // danh sách bên dưới (HUB rà 2027-01-02 lần 3). Bỏ hit test của
+              // con ⇒ `translucent` mới thật sự chuyển tiếp pointer xuống list.
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceModal.withValues(alpha: .78),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.borderJade),
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      size: 18,
+                      color: AppColors.jadeSoft,
+                    ),
                   ),
                 ),
               ),
@@ -488,19 +494,21 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
           child: SizedBox(
             width: AppSpacing.minTouchTarget,
             height: AppSpacing.minTouchTarget,
-            child: Center(
-              child: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceModal.withValues(alpha: .78),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.borderJade),
-                ),
-                child: const Icon(
-                  Icons.my_location_rounded,
-                  size: 16,
-                  color: AppColors.jadeSoft,
+            child: IgnorePointer(
+              child: Center(
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceModal.withValues(alpha: .78),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.borderJade),
+                  ),
+                  child: const Icon(
+                    Icons.my_location_rounded,
+                    size: 16,
+                    color: AppColors.jadeSoft,
+                  ),
                 ),
               ),
             ),

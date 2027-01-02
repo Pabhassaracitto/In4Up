@@ -85,9 +85,19 @@ void main() {
       );
     });
 
-    test('mốc 0 ms (chưa có mốc thật) ⇒ KHÔNG seek', () {
+    test('mốc 0 ms (`[00:00.00]`) là mốc HỢP LỆ ⇒ seek về đầu bài', () {
+      // HUB rà 2027-01-02 (lần 3): cấm mọi mốc 0 là sai — nó chặn seek về
+      // đầu bài, trong khi `[00:00.00]` là timestamp LRC hợp lệ.
       final lines = [
         LrcLine(timestamp: Duration.zero, text: 'a'),
+        ...linesAt([5]),
+      ];
+      expect(LyricsCenterSeek.seekTargetFor(lines, 0), Duration.zero);
+    });
+
+    test('mốc ÂM (dữ liệu hỏng) ⇒ KHÔNG seek', () {
+      final lines = [
+        LrcLine(timestamp: const Duration(milliseconds: -250), text: 'a'),
         ...linesAt([5]),
       ];
       expect(LyricsCenterSeek.seekTargetFor(lines, 0), isNull);

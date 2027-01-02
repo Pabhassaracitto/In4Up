@@ -90,15 +90,23 @@ class LyricsCenterSeek {
     return valid.first.index;
   }
 
-  /// Mốc phát cho dòng [index], hoặc `null` nếu KHÔNG được seek:
-  /// dòng ngoài phạm vi, mốc rỗng/âm (0 ms = chưa có mốc thật), hoặc lời rỗng.
+  /// Mốc phát cho dòng [index], hoặc `null` nếu KHÔNG được seek.
+  ///
+  /// `Duration.zero` là mốc **HỢP LỆ**: LRC `[00:00.00]` nghĩa là bài bắt đầu
+  /// ngay — HUB rà 2027-01-02 (lần 3) chỉ ra việc cấm mọi mốc 0 là sai, vì nó
+  /// chặn seek về đầu bài.
+  ///
+  /// `LrcLine.timestamp` là **non-nullable** nên model hiện KHÔNG phân biệt
+  /// được "dòng không có mốc" với "mốc 0 thật". Chọn tôn trọng mốc 0 thật
+  /// (không bịa mốc) và chỉ từ chối mốc **âm** — dấu hiệu dữ liệu hỏng.
+  /// Muốn phân biệt triệt để phải thêm provenance vào `LrcLine` (gói
+  /// `in4up_stt`), việc đó cần HUB duyệt vì đổi hợp đồng dùng chung.
   ///
   /// Mốc trùng: trả mốc của dòng ĐẦU trong cụm trùng — seek tất định.
   static Duration? seekTargetFor(List<LrcLine> lines, int? index) {
     if (index == null || index < 0 || index >= lines.length) return null;
     final timestamp = lines[_runStart(lines, index)].timestamp;
-    // 0 ms = chưa có mốc thật (dòng đầu chưa hát) ⇒ không seek, không đoán.
-    if (timestamp <= Duration.zero) return null;
+    if (timestamp < Duration.zero) return null;
     return timestamp;
   }
 

@@ -44,6 +44,27 @@ class WaveformProvider extends ChangeNotifier {
   Duration _audioDuration = Duration.zero;
   WaveformSource _source = WaveformSource.none;
 
+  /// Số hiệu yêu cầu tải hiện tại — TĂNG mỗi lần `loadWaveform`/`reset`/dispose.
+  ///
+  /// HUB rà 2027-01-02 (lần 3): so **đường dẫn** thôi là không đủ. Trình tự
+  /// `A₁ → B → A₂` (A₂ cùng path với A₁) làm A₁ về muộn trùng path ⇒ ghi đè
+  /// dữ liệu của A₂ và trả `_isLoading` sai. Mỗi yêu cầu phải có số hiệu riêng
+  /// và chỉ yêu cầu MỚI NHẤT được ghi vào state.
+  int _requestGeneration = 0;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _requestGeneration++; // vô hiệu hoá mọi yêu cầu đang treo
+    super.dispose();
+  }
+
+  /// Yêu cầu có còn hiệu lực để ghi state không (đúng số hiệu, đúng path,
+  /// chưa dispose, chưa `reset`).
+  bool _isCurrentRequest(int generation, String path) =>
+      !_disposed && generation == _requestGeneration && _currentFilePath == path;
+
   double _zoomLevel = 1.0;
   double _scrollOffset = 0.0;
   static const double minZoom = 1.0;
@@ -95,6 +116,7 @@ class WaveformProvider extends ChangeNotifier {
 
   /// ★ FIX: Load waveform từ file audio — sửa guard condition
   Future<void> loadWaveform(String filePath, Duration duration) async {
+    if (_disposed) return;
     final normalizedPath = filePath.replaceAll("\\", "/");
 
     // ★ FIX: Guard chặt hơn — chỉ skip khi CÓ data VÀ duration khớp VÀ path khớp
@@ -114,15 +136,16 @@ class WaveformProvider extends ChangeNotifier {
       return;
     }
 
-    // Đổi bài ⇒ xoá sạch dữ liệu của bài CŨ trước khi tải bài mới: nếu giữ
-    // lại, người dùng thấy sóng của bài trước gắn vào bài đang phát (đúng lỗi
-    // "waveform không phân biệt nguồn" HUB nêu). Đổi bài là đổi nguồn.
+    // MỖI lần gọi = MỘT yêu cầu mới; mọi yêu cầu cũ mất hiệu lực ngay đây.
+    final generation = ++_requestGeneration;
     final changedTrack = _currentFilePath != normalizedPath;
-    if (changedTrack) {
-      _waveformData = [];
-      _source = WaveformSource.none;
-      _audioDuration = Duration.zero;
-    }
+
+    // Bắt đầu yêu cầu mới ⇒ state về `none`: không giữ nhãn real/placeholder
+    // của dữ liệu cũ trong lúc đang tải dữ liệu khác (HUB: "đừng gắn sai
+    // nguồn khi đang tải").
+    _waveformData = [];
+    _source = WaveformSource.none;
+    if (changedTrack) _audioDuration = Duration.zero;
 
     _isLoading = true;
     _currentFilePath = normalizedPath;
@@ -131,35 +154,66 @@ class WaveformProvider extends ChangeNotifier {
 
     debugPrint('🔄 Loading waveform: $normalizedPath (duration: $duration)');
 
+    WaveformExtraction? extraction;
     try {
-      final extraction = await _extract(normalizedPath);
-      // Guard: tránh race condition khi user đổi bài nhanh
-      if (_currentFilePath == normalizedPath) {
-        _waveformData = _cap(extraction.samples);
-        _source =
-            extraction.real ? WaveformSource.real : WaveformSource.placeholder;
-        debugPrint('✅ Waveform loaded: ${_waveformData.length} samples '
-            '(${_source.debugLabel})');
-      }
+      extraction = await _extract(normalizedPath);
     } catch (e) {
       debugPrint('❌ Waveform load error: $e');
-      if (_currentFilePath == normalizedPath) {
-        _waveformData = _cap(_generateFakeWaveform(1000));
-        _source = WaveformSource.placeholder;
-      }
+      extraction = null;
     }
 
-    if (_currentFilePath == normalizedPath) {
-      _isLoading = false;
-      notifyListeners();
+    // Yêu cầu đã bị vượt (yêu cầu mới hơn / reset / dispose) ⇒ KHÔNG ghi.
+    if (!_isCurrentRequest(generation, normalizedPath)) return;
+
+    final realSamples = extraction == null
+        ? const <double>[]
+        : _resample(extraction.samples, maxSamples);
+    if (realSamples.isEmpty) {
+      // Không có mẫu dùng được ⇒ sóng ước lượng, nói thật nguồn.
+      _waveformData = _resample(_generateFakeWaveform(1000), maxSamples);
+      _source = WaveformSource.placeholder;
+    } else {
+      _waveformData = realSamples;
+      _source =
+          extraction!.real ? WaveformSource.real : WaveformSource.placeholder;
     }
+    _isLoading = false;
+    notifyListeners();
+    debugPrint('✅ Waveform loaded: ${_waveformData.length} samples '
+        '(${_source.debugLabel})');
   }
 
-  /// Cắt về trần [maxSamples] (giữ nguyên thứ tự — không lấy mẫu lại, để sóng
-  /// vẫn thẳng hàng với thời gian khi chia đều theo `duration`).
-  static List<double> _cap(List<double> samples) {
-    if (samples.length <= maxSamples) return samples;
-    return samples.sublist(0, maxSamples);
+  /// Giảm mẫu về ≤ [limit] khoảng ĐỀU NHAU trên toàn bộ file, giữ PEAK mỗi
+  /// khoảng.
+  ///
+  /// Vì sao không `sublist(0, 4000)`: cắt cụt chỉ giữ phần ĐẦU file rồi trải
+  /// phần đó trên TOÀN bộ `duration` ⇒ sóng lệch thời gian và mất đoạn cuối
+  /// (HUB rà 2027-01-02 lần 3). Lấy mẫu đều giữ được xung ở đầu/giữa/cuối.
+  ///
+  /// Hợp đồng: bỏ mẫu KHÔNG hữu hạn (NaN/∞), kẹp `0..1`; trả `[]` khi không
+  /// còn mẫu dùng được (caller tự quyết placeholder).
+  static List<double> _resample(List<double> samples, int limit) {
+    if (limit <= 0) return const <double>[];
+    final clean = <double>[];
+    for (final value in samples) {
+      if (!value.isFinite) continue;
+      clean.add(value.clamp(0.0, 1.0).toDouble());
+    }
+    if (clean.isEmpty) return const <double>[];
+    if (clean.length <= limit) return List<double>.unmodifiable(clean);
+
+    final reduced = List<double>.filled(limit, 0);
+    for (var bucket = 0; bucket < limit; bucket++) {
+      final from = (bucket * clean.length / limit).floor();
+      var to = ((bucket + 1) * clean.length / limit).floor();
+      if (to <= from) to = from + 1;
+      var peak = 0.0;
+      for (var index = from; index < to; index++) {
+        if (clean[index] > peak) peak = clean[index];
+      }
+      reduced[bucket] = peak;
+    }
+    return List<double>.unmodifiable(reduced);
   }
 
   // ═══════════════ PHẦN CÒN LẠI GIỮ NGUYÊN 100% ═══════════════
@@ -169,7 +223,8 @@ class WaveformProvider extends ChangeNotifier {
     try {
       final file = File(filePath);
       if (!await file.exists()) {
-        return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
+        return (samples: _resample(_generateFakeWaveformStatic(1000), maxSamples),
+                  real: false);
       }
 
       final waveformFile = File('$filePath.waveform');
@@ -192,7 +247,8 @@ class WaveformProvider extends ChangeNotifier {
       } catch (_) {}
 
       if (waveform == null || waveform.data.isEmpty) {
-        return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
+        return (samples: _resample(_generateFakeWaveformStatic(1000), maxSamples),
+                  real: false);
       }
 
       const targetSamples = 2000;
@@ -220,9 +276,10 @@ class WaveformProvider extends ChangeNotifier {
       }
 
       // Mẫu THẬT từ chính file đang phát.
-      return (samples: _cap(samples), real: true);
+      return (samples: _resample(samples, maxSamples), real: true);
     } catch (e) {
-      return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
+      return (samples: _resample(_generateFakeWaveformStatic(1000), maxSamples),
+                  real: false);
     }
   }
 
@@ -515,6 +572,10 @@ class WaveformProvider extends ChangeNotifier {
 
   // ==================== CLEANUP ====================
   void reset() {
+    // Yêu cầu đang treo KHÔNG được ghi vào state sau khi reset.
+    _requestGeneration++;
+    _isLoading = false;
+    _source = WaveformSource.none;
     _waveformData = [];
     _currentFilePath = null;
     _audioDuration = Duration.zero;

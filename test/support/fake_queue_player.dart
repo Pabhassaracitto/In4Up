@@ -66,6 +66,11 @@ class FakeQueueAudio implements AudioPlaybackPort {
   // tests): arm it, trigger a seek that must hang, then complete it later
   // (possibly after a newer seek) to control completion order deterministically.
   Completer<void>? seekGate;
+  // Cổng cho `play()`: bật để giữ lời gọi play ở trạng thái CHỜ (kiểm pause /
+  // đổi nguồn chen vào ĐÚNG lúc play đang chờ — HUB rà 2027-01-02 lần 3).
+  Completer<void>? playGate;
+  // seek() ném lỗi (kiểm đường lỗi của `seekAndPlay`).
+  bool seekThrows = false;
   String? currentPath;
   bool disposed = false;
   int stops = 0;
@@ -114,6 +119,9 @@ class FakeQueueAudio implements AudioPlaybackPort {
   @override
   Future<void> play() async {
     plays.add(currentPath);
+    final gate = playGate;
+    playGate = null;
+    if (gate != null) await gate.future;
     emit(_state.copyWith(status: PlaybackStatus.playing));
   }
   @override
@@ -129,6 +137,7 @@ class FakeQueueAudio implements AudioPlaybackPort {
     final gate = seekGate;
     seekGate = null;
     if (gate != null) await gate.future;
+    if (seekThrows) throw StateError('seek hỏng (máy kiểm)');
     emit(_state.copyWith(position: position));
   }
   @override

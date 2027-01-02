@@ -229,3 +229,24 @@ HUB **không nghiệm thu** bản `6bcea9f`. Máy dò tạm của HUB (`.github/
 - **Chưa chạy lại 3 test trên SHA mới.** Sandbox không có Flutter SDK; workflow dò của HUB đã tự xoá nên 3 tệp chỉ được **biên dịch** (analyze) cho tới khi HUB bật lại máy dò **hoặc** thêm 3 dòng vào matrix `listen_queue_tests.yml`. **Không ca nào bị skip.**
 - **Chưa đo** jank/fps/RAM trên máy thật (mục tiêu 60 fps vẫn là mục tiêu, không phải kết quả).
 - Ba việc HUB nêu ở bình luận thứ hai (**toggle Thường ↔ preset + lyrics "sóng", waveform thật-vs-giả, đường seek giữa + gộp seek+play**) **chưa làm** trong commit này: chúng sửa cùng widget và cùng `PlayerProvider` nên theo đúng chỉ đạo "một nhánh, bàn ở #419" — đề xuất cắt thành 3 PR nhỏ nối tiếp trên chính nhánh này, thứ tự: (1) toggle có semantics + dừng ticker khi ẩn/pause (đã có sẵn tín hiệu phát), (2) đường seek giữa + chọn dòng bằng phím/trình đọc (chỉ UI, không auto-seek), (3) gộp `seek()`+`play()` thành một hành động có `_intentGeneration`/định danh nguồn, (4) waveform thật-vs-giả. Chờ HUB chốt thứ tự trước khi mở việc.
+
+### 11.5 Bằng chứng CI sau khi sửa (số THẬT, head mới)
+
+| Head | Run | Kết quả | Ghi chú |
+|---|---|---|---|
+| `4576523` | **53244635670** | ❌ **1 lỗi biên dịch của chính nhánh này**, lan ra ~15 job | `lyrics_effect_overlay.dart:249`: `Method 'sameAs' cannot be called on 'LyricsEffectFrame?'` — `LyricsEffectFrame.at()` trả `null` khi vị trí thật ra ngoài cửa sổ dòng. Đã sửa (`frame != null && …`, và cập nhật sang `null` để bầy hạt biến mất). Lỗi này không thể thấy trước trong sandbox vì **không có Flutter SDK**; CI là oracle và bắt được ngay lần biên dịch đầu. |
+| `15b5b37` | **53245440127** | ✅ `Analyze full app (chỉ ERROR là fatal)` · ✅ `Rule 5` · ✅ `PLAN-039 — listen queue, playback races, data and controls` · ✅ `BETA-1.29.0 / L6` · ✅ `L9` · ✅ tất cả bộ test còn lại | 2 job còn đỏ (`Cabin Save test`, `Confirmed forms…`) **cùng một ca**: `test/cabin/cabin_vocab_bridge_test.dart:58` |
+
+**Hai job đỏ còn lại KHÔNG liên quan nhánh này** — đây là "bom ngày" có sẵn trong kho:
+
+- Ca kiểm kỳ vọng `merged.encounteredAt == DateTime(2027)` (tức `2027-01-01 00:00`), nhưng `VocabContext.mergeWith` lấy mốc **muộn hơn** và `context` được tạo bằng `DateTime.now()`. Ngày 2027-01-01 ca này **đỗ do trùng ngày**; từ 2027-01-02 nó **đỏ trên mọi nhánh**, không riêng nhánh này.
+- Bằng chứng: `git diff 3b26520 HEAD -- test/cabin lib/models/vocab_context.dart` **rỗng**; ca kiểm đó vào kho từ `389ae9d` (2026-12-24).
+- Đề nghị HUB sửa bằng **nguồn sự thật**, không nới kỳ vọng: dùng mốc cố định (ví dụ `DateTime.utc(2023, 5, 1)`) hoặc tiêm đồng hồ, để ca kiểm không phụ thuộc ngày chạy. Agent con **không sửa** vì ngoài phạm vi thư 53 và `test/cabin/**` không thuộc phần này.
+
+**Vẫn CHƯA thi hành 3 tệp test mới** (không có workflow nào quét cả thư mục `test/`, mỗi matrix liệt kê từng tệp; `.github/workflows/*` là nam châm nên agent con không thêm được). Cần HUB **bật lại máy dò tạm** hoặc thêm 3 dòng dưới đây vào matrix `listen_queue_tests.yml`:
+
+```yaml
+- test/listen_lyrics_effect_timing_test.dart      # THUẦN, nên là GATE
+- test/listen_lyrics_effect_sampler_test.dart
+- test/listen_lyrics_effect_overlay_test.dart     # 24 ca, có ca pause/nền/seek
+```

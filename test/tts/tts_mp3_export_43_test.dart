@@ -580,6 +580,57 @@ void main() {
       expect(r.lrc.readAsStringSync(), contains('Xin chào'));
       _expectSentinelsIntact();
     });
+
+    // Tương tác thật giữa các mảnh đã nhập (THƯ-43 vòng 6, Hub yêu cầu test
+    // hành vi thay vì chỉ kiểm nguồn): đặt chỗ bộ ba bằng
+    // `reserveRenderOutputs` → phát hành bằng `publishAudioToReserved` →
+    // bọc bởi `runWithReservedOutputs`. Thành công giữ trọn bộ; ném lỗi
+    // SAU khi đã phát hành audio cũng thu hồi cả bộ, sentinel nguyên vẹn
+    // và không sót placeholder nào khác ngoài file của người dùng.
+    test('tương tác reserve→publish→guard: thành công giữ bộ, ném lỗi thu hồi',
+        () async {
+      for (final shouldThrow in [false, true]) {
+        final sub = Directory('${dir.path}/case_$shouldThrow')..createSync();
+        File('${sub.path}/bai.mp3').writeAsStringSync('GIU NGUYEN');
+        final r = await VieneuRenderService.reserveRenderOutputs(
+            dir: sub, stem: 'bai', audioExt: 'mp3');
+        final work = Directory('${sub.path}/work')..createSync();
+        final tempAudio = File('${work.path}/encoded.mp3')
+          ..writeAsBytesSync(_id3OnlyBytes());
+        Future<void> body() async {
+          expect(await publishAudioToReserved(
+              reserved: r.audio, tempPath: tempAudio.path), isTrue);
+          if (shouldThrow) {
+            throw StateError('mô phỏng lỗi sau khi phát hành audio');
+          }
+          await r.lrc.writeAsString('[00:00.00]Xin chào', flush: true);
+          await r.srt.writeAsString(
+              '1\n00:00:00,000 --> 00:00:01,000\nXin chào',
+              flush: true);
+        }
+
+        if (shouldThrow) {
+          await expectLater(runWithReservedOutputs<void>(
+              reservedFiles: [r.audio, r.lrc, r.srt],
+              workDir: work,
+              body: body), throwsStateError);
+          expect(r.audio.existsSync(), isFalse);
+          expect(r.lrc.existsSync(), isFalse);
+          expect(r.srt.existsSync(), isFalse);
+          expect(work.existsSync(), isFalse);
+        } else {
+          await runWithReservedOutputs<void>(
+              reservedFiles: [r.audio, r.lrc, r.srt],
+              workDir: work,
+              body: body);
+          expect(r.audio.readAsBytesSync(), _id3OnlyBytes());
+          expect(r.lrc.readAsStringSync(), contains('Xin chào'));
+          expect(r.srt.readAsStringSync(), contains('Xin chào'));
+        }
+        // Sentinel của người dùng không bao giờ bị chạm ở cả hai nhánh.
+        expect(File('${sub.path}/bai.mp3').readAsStringSync(), 'GIU NGUYEN');
+      }
+    });
   });
 
   group('THƯ-43v4 — RenderRunLock dùng chung mọi instance', () {

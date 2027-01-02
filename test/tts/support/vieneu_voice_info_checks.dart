@@ -553,7 +553,7 @@ void registerVieneuVoiceInfoChecks() {
       expect(turbo.byName('Mỹ Duyên')!.storageId.startsWith('preset_'), isTrue);
       // Giọng mặc định: Turbo giữ ID cũ, Nano theo luật chung `nano__<tên>`.
       expect(turbo.defaultVoice!.storageId, kVieneuDefaultVoiceId);
-      expect(nano.defaultVoice!.storageId, '$kVieneuNanoDiskPrefixAdam');
+      expect(nano.defaultVoice!.storageId, '${kVieneuNanoDiskPrefix}Adam');
       expect(nano.defaultVoice!.storageId,
           isNot(turbo.defaultVoice!.storageId));
     });

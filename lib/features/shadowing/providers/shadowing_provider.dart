@@ -14,6 +14,7 @@ import '../../../models/learning_activity.dart';
 import '../../../services/learning_activity_service.dart';
 import '../models/shadowing_preset.dart';
 import '../models/shadowing_result.dart';
+import '../../../screens/understand_mode/models/understand_result_store.dart';
 import '../services/offline_stt_service.dart';
 import '../services/phoneme_analyzer.dart';
 import '../services/pronunciation_service.dart';
@@ -634,6 +635,10 @@ class ShadowingProvider extends ChangeNotifier {
       );
       _currentResult = result;
       _similarityScore = result.overallScore;
+      // Ghi vào kho kết quả THEO CÂU (khoá = câu đã đọc) để tab Hiểu hiện được
+      // số của cổng «Nói lại» (xem `understand_result_store.dart`).
+      UnderstandResultStore.instance
+          .recordParaphrase(result.originalText, result.overallScore);
       _history.add(result);
       await _storage.saveShadowingResult(result);
       final savedEntry = ShadowingHistoryEntry.fromJson(result.toJson());

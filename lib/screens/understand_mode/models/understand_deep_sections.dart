@@ -173,14 +173,17 @@ const List<UnderstandGateInfo> kUnderstandGates = <UnderstandGateInfo>[
   UnderstandGateInfo(
     gate: UnderstandGate.paraphrase,
     label: 'Nói lại',
-    meter: 'PhonemeScore.score 0..1 — '
-        'lib/features/shadowing/models/phoneme_models.dart:101',
+    meter: 'ShadowingResult.overallScore (từ PhonemeScore) — '
+        'lib/features/shadowing/models/shadowing_result.dart:47',
   ),
   UnderstandGateInfo(
     gate: UnderstandGate.retranslate,
     label: 'Dịch lại',
-    meter: 'WriteScoreResult.isCorrect = score >= 0.8 — '
-        'lib/knowledge/engine/adapters/write_scorer.dart:27',
+    // ĐÍNH CHÍNH: `WriteScoreResult` chấm **một từ** (`six_skill_output_practice_sheet.dart:261`),
+    // không chấm câu dịch. Máy đo đúng của cổng này là `TranslationExerciseResult.overlap`
+    // — tỉ lệ từ của bản máy có trong bài dịch của người học.
+    meter: 'TranslationExerciseResult.overlap (Viết › Luyện dịch) — '
+        'lib/screens/read_mode/write_studio_widgets.dart:1218',
   ),
   UnderstandGateInfo(
     gate: UnderstandGate.remember,
@@ -232,7 +235,11 @@ class UnderstandGateReading {
 /// * «Nhận diện» / «Nhớ»: số hiện ngay trong hai thẻ đo bên dưới.
 /// * «Nói lại» / «Dịch lại»: máy đo nằm ở màn khác ⇒ ở đây **chưa có số**, ghi rõ
 ///   đo ở đâu. Không bịa số.
-List<UnderstandGateReading> buildGateReadings({required String sentenceText}) {
+List<UnderstandGateReading> buildGateReadings({
+  required String sentenceText,
+  double? paraphraseScore,
+  double? retranslateScore,
+}) {
   final text = sentenceText.trim();
 
   double? grammarValue;
@@ -284,15 +291,21 @@ List<UnderstandGateReading> buildGateReadings({required String sentenceText}) {
       value: grammarValue,
       note: grammarNote,
     ),
-    const UnderstandGateReading(
+    UnderstandGateReading(
       gate: UnderstandGate.paraphrase,
-      value: null,
-      note: 'chưa có số trong phiên Hiểu — máy đo ở màn Nói lại (PhonemeScore)',
+      value: paraphraseScore,
+      note: paraphraseScore == null
+          ? 'chưa có số — đo ở màn Nói lại (shadowing câu này)'
+          : 'khớp âm vị cả câu = ${paraphraseScore.toStringAsFixed(2)} '
+              '(Shadowing › Nói lại)',
     ),
-    const UnderstandGateReading(
+    UnderstandGateReading(
       gate: UnderstandGate.retranslate,
-      value: null,
-      note: 'chưa có số trong phiên Hiểu — máy đo ở màn Viết (WriteScoreResult)',
+      value: retranslateScore,
+      note: retranslateScore == null
+          ? 'chưa có số — đo ở Viết › Luyện dịch câu này'
+          : 'khớp bản máy = ${retranslateScore.toStringAsFixed(2)} '
+              '(Viết › Luyện dịch)',
     ),
     const UnderstandGateReading(
       gate: UnderstandGate.remember,

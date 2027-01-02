@@ -38,9 +38,10 @@ void main() {
         for (final g in kUnderstandGates) g.gate: g.meter,
       };
       expect(byGate[UnderstandGate.paraphrase],
-          contains('phoneme_models.dart:101'));
+          contains('shadowing_result.dart:47'));
+      // ĐÍNH CHÍNH: `WriteScoreResult` chấm MỘT TỪ, không chấm câu dịch.
       expect(byGate[UnderstandGate.retranslate],
-          contains('write_scorer.dart:27'));
+          contains('write_studio_widgets.dart:1218'));
       expect(byGate[UnderstandGate.grammar], contains('SentenceStructureService'));
       expect(
         byGate[UnderstandGate.recognise],

@@ -19,6 +19,7 @@ import '../../features/writing/services/writing_draft_store.dart';
 import '../../models/text_item.dart';
 import '../../models/word_analysis.dart';
 import '../../providers/text_provider.dart';
+import '../../screens/understand_mode/models/understand_result_store.dart';
 import '../../core/theme/tab_palette.dart';
 enum _WriteExerciseType {
   dictation,
@@ -618,11 +619,15 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
       for (final token in machineSet) {
         if (mineSet.contains(token)) hits++;
       }
+      final overlap = machineSet.isEmpty ? 0.0 : hits / machineSet.length;
+      // Ghi vào kho kết quả THEO CÂU để tab Hiểu hiện được số của cổng
+      // «Dịch lại» cho đúng câu này (xem `understand_result_store.dart`).
+      UnderstandResultStore.instance.recordRetranslate(sourceText, overlap);
       setState(() {
         _translateBusy = false;
         _translateResult = TranslationExerciseResult(
           machineTranslation: result.translatedText.trim(),
-          overlap: machineSet.isEmpty ? 0 : hits / machineSet.length,
+          overlap: overlap,
           missingWords: _subtractMultiset(machine, mine),
           extraWords: _subtractMultiset(mine, machine),
         );

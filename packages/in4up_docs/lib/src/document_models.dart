@@ -163,6 +163,43 @@ class DocInfo {
   }
 }
 
+/// Thông tin certificate trong file `.p12`/`.pfx`, trả từ shim S4a.
+/// `validFrom`/`validTo` là giây Unix (UTC), khớp `DigitalIdInfo` của engine.
+class DigitalIdInfo {
+  const DigitalIdInfo({
+    required this.name,
+    required this.issuer,
+    required this.validFrom,
+    required this.validTo,
+    required this.selfSigned,
+    required this.sha256,
+    this.email,
+    this.problem,
+  });
+
+  final String name;
+  final String issuer;
+  final String? email;
+  final int validFrom;
+  final int validTo;
+  final bool selfSigned;
+  final String sha256;
+
+  /// Lý do engine không cho ký, nếu certificate không đủ key usage.
+  final String? problem;
+
+  factory DigitalIdInfo.fromJson(Map<String, dynamic> json) => DigitalIdInfo(
+        name: _stringOf(json['name']),
+        issuer: _stringOf(json['issuer']),
+        email: _nullableStringOf(json['email']),
+        validFrom: _intOf(json['validFrom']),
+        validTo: _intOf(json['validTo']),
+        selfSigned: _boolOf(json['selfSigned']),
+        sha256: _stringOf(json['sha256']),
+        problem: _nullableStringOf(json['problem']),
+      );
+}
+
 /// Một mục bookmark, phẳng theo thứ tự đọc.
 class DocOutlineEntry {
   const DocOutlineEntry({

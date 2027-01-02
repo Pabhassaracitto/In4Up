@@ -430,4 +430,64 @@ void main() {
       expect(tool.inputSchema, isA<Map<String, dynamic>>());
     });
   });
+
+  group('S4a digital ID model and gates', () {
+    test('DigitalIdInfo.fromJson giữ certificate và hạn Unix', () {
+      final info = DigitalIdInfo.fromJson({
+        'name': 'Nguyễn Văn A',
+        'issuer': 'In4Up Test CA',
+        'email': 'signer@example.com',
+        'validFrom': 1700000000,
+        'validTo': 1800000000,
+        'selfSigned': true,
+        'sha256': 'AA:BB',
+        'problem': null,
+      });
+      expect(info.name, 'Nguyễn Văn A');
+      expect(info.issuer, 'In4Up Test CA');
+      expect(info.email, 'signer@example.com');
+      expect(info.validFrom, 1700000000);
+      expect(info.validTo, 1800000000);
+      expect(info.selfSigned, isTrue);
+      expect(info.sha256, 'AA:BB');
+      expect(info.problem, isNull);
+    });
+
+    test('chỉ sign_document được thêm ở write; sign_list giữ read-only', () {
+      expect(kDocEngineWriteTools, contains('sign_document'));
+      expect(kDocEngineReadOnlyTools, contains('sign_list'));
+      for (final name in [
+        'sign_id_create',
+        'sign_trust',
+        'sign_windows_ids',
+        'sign_keychain_ids',
+      ]) {
+        expect(kDocEngineWriteTools, isNot(contains(name)), reason: name);
+      }
+      expect(
+        docToolMayRunReadOnly(
+          name: 'sign_list',
+          runtimeReadOnly: const {'sign_list'},
+        ),
+        isTrue,
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'sign_document',
+          runtimeKnown: const {'sign_document'},
+          runtimeReadOnly: const <String>{},
+        ),
+        isTrue,
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'sign_document',
+          runtimeKnown: const {'sign_document'},
+          runtimeReadOnly: const {'sign_document'},
+        ),
+        isFalse,
+        reason: 'runtime khai readOnly phải fail-closed',
+      );
+    });
+  });
 }

@@ -118,6 +118,7 @@ jobs:
             test/sheets/xlsx_document_test.dart \
             test/sheets/sheets_grid_screen_test.dart \
             test/i18n/sheets_grid_i18n_test.dart \
+            test/pdf_reader/pdf_reader_i18n_coverage_test.dart \
             --concurrency=1 -r expanded > plan065_test.log 2>&1
           code=$?
           cat plan065_test.log

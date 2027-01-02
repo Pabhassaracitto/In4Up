@@ -27,6 +27,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up_docs/in4up_docs.dart';
+import 'package:path/path.dart' as p;
 
 import 'doc_engine_info_service.dart';
 import 'document_engine_gate.dart';
@@ -40,6 +41,10 @@ abstract interface class DocWriteSession {
   String executeReadOnly(String name, Map<String, Object?> args);
 
   String executeWrite(String name, Map<String, Object?> args);
+
+  /// Đọc certificate `.p12`/`.pfx` qua phiên engine. Trả `null` khi native
+  /// symbol S4a vắng mặt; sai mật khẩu ném [DocEngineErrorKind.wrongPassword].
+  DigitalIdInfo? digitalIdInfo(String path, String password);
 
   /// Đường render trực tiếp của shim: RGBA thô của trang [page]
   /// (0-based) ở [scale] (pixel/point).
@@ -70,6 +75,10 @@ class _LiveDocWriteSession implements DocWriteSession {
       _session.executeWrite(name, args);
 
   @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) =>
+      _session.digitalIdInfo(path, password);
+
+  @override
   RenderedDocPage renderPage(int doc, int page, double scale) =>
       _session.renderPage(doc, page, scale: scale);
 
@@ -83,6 +92,25 @@ class _LiveDocWriteSession implements DocWriteSession {
 
 /// Nhà cung cấp phiên ghi: null = engine vắng mặt (chưa cài/không hỗ trợ).
 typedef DocWriteSessionOpener = Future<DocWriteSession?> Function();
+
+void _requireAbsoluteEnginePath(String value, String label) {
+  if (!p.isAbsolute(value)) {
+    throw ArgumentError.value(
+      value,
+      label,
+      'Document Engine requires an absolute path',
+    );
+  }
+}
+
+/// Tên đích mặc định của S4a: `<tên-gốc>-da-ky.pdf` cùng thư mục nguồn.
+String defaultDigitalSignaturePath(String sourcePath) {
+  _requireAbsoluteEnginePath(sourcePath, 'sourcePath');
+  return p.join(
+    p.dirname(sourcePath),
+    '${p.basenameWithoutExtension(sourcePath)}-da-ky.pdf',
+  );
+}
 
 /// Tay cầm một tài liệu đang mở ở chế độ ghi trong một phiên engine.
 /// Mọi phương thức ném [DocEngineException] nguyên vẹn từ engine.
@@ -417,6 +445,84 @@ class DocEngineWriteService {
     } on Object {
       session.dispose();
       rethrow;
+    }
+  }
+
+  /// Đọc certificate tại [absolutePath] trong một phiên riêng. Trả null khi
+  /// engine vắng mặt hoặc native symbol S4a chưa hỗ trợ. Password chỉ đi qua
+  /// lần gọi này; không lưu vào handle, log hay kết quả.
+  Future<DigitalIdInfo?> readDigitalId(
+    String absolutePath,
+    String password,
+  ) async {
+    _requireAbsoluteEnginePath(absolutePath, 'absolutePath');
+    final session = await _opener();
+    if (session == null) return null;
+    try {
+      return session.digitalIdInfo(absolutePath, password);
+    } finally {
+      session.dispose();
+    }
+  }
+
+  /// Ký file nguồn thành một bản sao tại [outPath] bằng `sign_document`.
+  /// Phiên này luôn mở [sourcePath] riêng và đóng với `discardChanges: true`;
+  /// không dùng handle/undo của tài liệu đang mở ở sheet. [outPath] phải khác
+  /// cả file nguồn lẫn file certificate để không thể ghi đè nguồn một cách
+  /// vô tình. Trả null khi engine vắng mặt.
+  Future<Object?> signDocumentCopy({
+    required String sourcePath,
+    required String digitalIdPath,
+    required String outPath,
+    required String password,
+    String? sourcePassword,
+  }) async {
+    _requireAbsoluteEnginePath(sourcePath, 'sourcePath');
+    _requireAbsoluteEnginePath(digitalIdPath, 'digitalIdPath');
+    _requireAbsoluteEnginePath(outPath, 'outPath');
+    if (p.equals(sourcePath, outPath) || p.equals(digitalIdPath, outPath)) {
+      throw ArgumentError.value(
+        outPath,
+        'outPath',
+        'Signed copy must not overwrite the source or digital ID',
+      );
+    }
+    final session = await _opener();
+    if (session == null) return null;
+    int? docId;
+    try {
+      final openedDoc = session.open(sourcePath, password: sourcePassword);
+      docId = openedDoc;
+      try {
+        return jsonDecode(
+          session.executeWrite('sign_document', {
+            'doc': openedDoc,
+            'id': digitalIdPath,
+            'out': outPath,
+            'password': password,
+          }),
+        );
+      } on DocEngineException catch (error) {
+        // `sign_document` mở P12 qua tool layer: sai mật khẩu đến đây là
+        // Command/InvalidArgs, không phải MobileError::WrongPassword.
+        if (error.kind == DocEngineErrorKind.engine &&
+            error.engineMessage.contains(
+              'the digital ID password is incorrect',
+            )) {
+          throw DocEngineException(
+            kind: DocEngineErrorKind.wrongPassword,
+            engineMessage: error.engineMessage,
+          );
+        }
+        rethrow;
+      }
+    } finally {
+      try {
+        final id = docId;
+        if (id != null) session.close(id, discardChanges: true);
+      } finally {
+        session.dispose();
+      }
     }
   }
 

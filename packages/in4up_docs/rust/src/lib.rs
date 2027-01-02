@@ -226,6 +226,56 @@ pub extern "C" fn in4up_doc_engine_version(out: *mut *mut c_char) -> c_int {
     guard(|| write_string(out, &artefact::engine_version()))
 }
 
+/// Đọc certificate của một file `.p12`/`.pfx` qua đúng API mobile của engine.
+/// Không mở thư viện hay tra symbol UniFFI: đây là lời gọi Rust trực tiếp tới
+/// `artefact::digital_id_info`. Password chỉ nằm trong biến tạm của lần gọi và
+/// không được đưa vào `LAST_ERROR` hay JSON kết quả.
+///
+/// Symbol này là phần mở rộng tương thích ngược của ABI 1: Dart tra nó tùy
+/// chọn để gói shim cũ vẫn dùng được các chức năng hiện có.
+#[no_mangle]
+pub extern "C" fn in4up_doc_digital_id_info(
+    path: *const c_char,
+    password: *const c_char,
+    out: *mut *mut c_char,
+) -> c_int {
+    guard(|| {
+        if out.is_null() {
+            set_last_error("null string out-parameter");
+            return IN4UP_DOC_ERR_INVALID_ARG;
+        }
+        // Không để lại pointer cũ nếu lần gọi thất bại.
+        unsafe {
+            *out = std::ptr::null_mut();
+        }
+        let path = match require_string(path, "digital ID path") {
+            Ok(value) => value,
+            Err(code) => return code,
+        };
+        let password = match require_string(password, "digital ID password") {
+            Ok(value) => value,
+            Err(code) => return code,
+        };
+        let info = match artefact::digital_id_info(path, password) {
+            Ok(info) => info,
+            Err(error) => return status_from_mobile_error(error),
+        };
+        write_json(
+            out,
+            &serde_json::json!({
+                "name": info.name,
+                "issuer": info.issuer,
+                "email": info.email,
+                "validFrom": info.valid_from,
+                "validTo": info.valid_to,
+                "selfSigned": info.self_signed,
+                "sha256": info.sha256,
+                "problem": info.problem,
+            }),
+        )
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn in4up_doc_last_error() -> *const c_char {
     LAST_ERROR.with(|cell| cell.borrow().as_ptr())
@@ -756,6 +806,216 @@ mod tests {
             .to_str()
             .unwrap();
         assert!(!message.is_empty());
+        in4up_doc_destroy_session(handle);
+    }
+
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use serde_json::{json, Value};
+
+    const TEST_ID_PASSWORD: &str = "shim-test-only-password";
+
+    fn scratch() -> PathBuf {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "in4up-doc-ffi-s4a-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn c_path(path: &Path) -> CString {
+        CString::new(path.to_string_lossy().into_owned()).unwrap()
+    }
+
+    fn execute(session: &MobileSession, name: &str, args: Value) -> Value {
+        let raw = session
+            .execute(name.to_owned(), args.to_string())
+            .unwrap();
+        serde_json::from_str(&raw).unwrap()
+    }
+
+    fn mint_test_id(session: &MobileSession, path: &Path) {
+        execute(
+            session,
+            "sign_id_create",
+            json!({
+                "name": "Shim Test Signer",
+                "email": "shim@example.com",
+                "password": TEST_ID_PASSWORD,
+                "path": path.to_string_lossy(),
+                "key": "p256",
+            }),
+        );
+    }
+
+    fn take_json(out: *mut c_char) -> Value {
+        assert!(!out.is_null());
+        let text = unsafe { CStr::from_ptr(out) }.to_str().unwrap();
+        let value = serde_json::from_str(text).unwrap();
+        in4up_doc_free_string(out);
+        value
+    }
+
+    #[test]
+    fn digital_id_info_reads_certificate_and_maps_wrong_password() {
+        let dir = scratch();
+        let id = dir.join("me.p12");
+        let session = MobileSession::new();
+        mint_test_id(&session, &id);
+        let before = std::fs::read(&id).unwrap();
+
+        let path = c_path(&id);
+        let password = CString::new(TEST_ID_PASSWORD).unwrap();
+        let mut out = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_digital_id_info(path.as_ptr(), password.as_ptr(), &mut out),
+            IN4UP_DOC_OK
+        );
+        let info = take_json(out);
+        assert_eq!(info["name"], "Shim Test Signer");
+        assert!(!info["issuer"].as_str().unwrap().is_empty());
+        assert_eq!(info["email"], "shim@example.com");
+        assert!(info["selfSigned"].as_bool().unwrap());
+        assert!(info["validTo"].as_i64().unwrap() > info["validFrom"].as_i64().unwrap());
+        assert!(info["problem"].is_null());
+        assert_eq!(info["sha256"].as_str().unwrap().replace(' ', "").len(), 64);
+
+        let wrong = CString::new("definitely-wrong").unwrap();
+        let mut wrong_out = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_digital_id_info(path.as_ptr(), wrong.as_ptr(), &mut wrong_out),
+            IN4UP_DOC_ERR_WRONG_PASSWORD
+        );
+        assert!(wrong_out.is_null());
+        let message = unsafe { CStr::from_ptr(in4up_doc_last_error()) }
+            .to_str()
+            .unwrap();
+        assert!(message.contains("password"));
+        assert!(!message.contains("definitely-wrong"));
+        assert_eq!(std::fs::read(&id).unwrap(), before);
+    }
+
+    #[test]
+    fn sign_document_writes_a_copy_and_preserves_the_source() {
+        let dir = scratch();
+        let source = dir.join("original.pdf");
+        let signed = dir.join("original-da-ky.pdf");
+        let fixture = MobileSession::new();
+        let created = execute(&fixture, "doc_create", json!({"from": "blank", "pages": 1}));
+        let created_id = created["doc"].as_u64().unwrap();
+        execute(
+            &fixture,
+            "doc_save",
+            json!({"doc": created_id, "path": source.to_string_lossy()}),
+        );
+        fixture.close(created_id, false).unwrap();
+        let original = std::fs::read(&source).unwrap();
+        let id = dir.join("me.p12");
+        mint_test_id(&fixture, &id);
+
+        let mut handle = ptr::null_mut();
+        assert_eq!(in4up_doc_create_session(&mut handle), IN4UP_DOC_OK);
+        let source_c = c_path(&source);
+        let mut doc = 0;
+        let mut open_json = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_open(handle, source_c.as_ptr(), ptr::null(), &mut doc, &mut open_json),
+            IN4UP_DOC_OK
+        );
+        in4up_doc_free_string(open_json);
+
+        let sign_name = CString::new("sign_document").unwrap();
+        let wrong_args = CString::new(
+            json!({
+                "doc": doc,
+                "id": id.to_string_lossy(),
+                "out": signed.to_string_lossy(),
+                "password": "definitely-wrong",
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut wrong_out = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_execute(
+                handle,
+                sign_name.as_ptr(),
+                wrong_args.as_ptr(),
+                &mut wrong_out,
+            ),
+            IN4UP_DOC_ERR_ENGINE
+        );
+        assert!(wrong_out.is_null());
+        assert!(!signed.exists());
+        assert_eq!(std::fs::read(&source).unwrap(), original);
+        let wrong_message = unsafe { CStr::from_ptr(in4up_doc_last_error()) }
+            .to_str()
+            .unwrap();
+        assert!(wrong_message.contains("password"));
+
+        let args = CString::new(
+            json!({
+                "doc": doc,
+                "id": id.to_string_lossy(),
+                "out": signed.to_string_lossy(),
+                "password": TEST_ID_PASSWORD,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut sign_out = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_execute(handle, sign_name.as_ptr(), args.as_ptr(), &mut sign_out),
+            IN4UP_DOC_OK
+        );
+        let signed_result = take_json(sign_out);
+        assert!(signed.exists());
+        assert_eq!(
+            std::fs::read(&signed).unwrap().len() as u64,
+            signed_result["bytes"].as_u64().unwrap()
+        );
+        assert_eq!(std::fs::read(&source).unwrap(), original);
+        assert_eq!(in4up_doc_close(handle, doc, 1), IN4UP_DOC_OK);
+
+        // Đọc lại từ file đích, không dựa vào trạng thái mark_signed trong phiên cũ.
+        let signed_c = c_path(&signed);
+        let mut signed_doc = 0;
+        let mut signed_open_json = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_open(
+                handle,
+                signed_c.as_ptr(),
+                ptr::null(),
+                &mut signed_doc,
+                &mut signed_open_json,
+            ),
+            IN4UP_DOC_OK
+        );
+        in4up_doc_free_string(signed_open_json);
+        let list_name = CString::new("sign_list").unwrap();
+        let list_args = CString::new(json!({"doc": signed_doc}).to_string()).unwrap();
+        let mut list_out = ptr::null_mut();
+        assert_eq!(
+            in4up_doc_execute(
+                handle,
+                list_name.as_ptr(),
+                list_args.as_ptr(),
+                &mut list_out,
+            ),
+            IN4UP_DOC_OK
+        );
+        let list = take_json(list_out);
+        assert_eq!(list["signed"].as_u64(), Some(1));
+        assert_eq!(list["signatures"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            list["signatures"][0]["certificate"]["name"],
+            "Shim Test Signer"
+        );
+        assert_eq!(std::fs::read(&source).unwrap(), original);
+        assert_eq!(in4up_doc_close(handle, signed_doc, 1), IN4UP_DOC_OK);
         in4up_doc_destroy_session(handle);
     }
 }

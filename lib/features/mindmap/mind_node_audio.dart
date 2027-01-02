@@ -91,18 +91,21 @@ class _JustAudioNodeAudio implements MindNodeAudioPort {
 /// để UI đổi icon khi trạng thái thay đổi (kể cả khi clip phát xong tự dừng).
 class MindNodeAudioController extends ChangeNotifier {
   /// Private constructor: nhận port đã có, subscribe playingStream một lần.
-  MindNodeAudioController._(this._port)
-      : _sub = _port.playingStream.listen((playing) {
-          _isPlaying = playing;
-          notifyListeners();
-        });
+  MindNodeAudioController._(this._port) {
+    // Subscribe ở thân constructor (không phải field initializer) — field
+    // initializer chạy trước khi `this` sẵn, không gọi notifyListeners.
+    _sub = _port.playingStream.listen((playing) {
+      _isPlaying = playing;
+      notifyListeners();
+    });
+  }
 
   /// Public constructor: port mặc định là just_audio; test cung cấp fake.
   MindNodeAudioController({MindNodeAudioPort? port})
       : this._(port ?? _JustAudioNodeAudio());
 
   final MindNodeAudioPort _port;
-  final StreamSubscription<bool> _sub;
+  late final StreamSubscription<bool> _sub;
 
   String? _activeRef;
   bool _isPlaying = false;

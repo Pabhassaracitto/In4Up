@@ -300,7 +300,7 @@ void main() {
       // stop (clip cũ) được gọi trước khi setSource ref mới.
       final stopIdx = port.calls.indexOf('stop');
       final setIdx = port.calls.indexOf('setSource:media/b.mp3');
-      expect(stopIdx, isLessThan(setIdx));
+      expect(stopIdx, lessThan(setIdx));
     });
 
     test('stop không clear activeRef (chạm lại phát tiếp)', () async {

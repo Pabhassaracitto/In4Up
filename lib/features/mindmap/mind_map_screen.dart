@@ -9,7 +9,7 @@
 //
 // Phase 4b (S1) — gắn ảnh + âm thanh vào nút:
 //  * Ảnh: chọn qua seam file_picker chung (mind_media_picker) → imageRef;
-//    nút hiện thumbnail nhỏ ở cả Map (painter vẽ từ cache UiImage) lẫn
+//    nút hiện thumbnail nhỏ ở cả Map (painter vẽ từ cache ui.Image) lẫn
 //    Outline (Image.file); chạm thumbnail mở xem toàn màn hình (dialog +
 //    InteractiveViewer, cùng khuôn openOcrPageSource).
 //  * Âm thanh: chọn file qua seam chung → audioRef; nút có biểu tượng loa,
@@ -18,7 +18,8 @@
 //  * Không đụng engine/Rust (S5); round-trip ref qua JSON + dàn ý (@img/
 //    @aud — xem mind_outline.dart).
 import 'dart:io';
-import 'dart:ui' show Offset, Size, Image as UiImage, decodeImageFromList;
+import 'dart:ui' as ui;
+import 'dart:ui' show Offset, Size, decodeImageFromList;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
@@ -63,10 +64,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
   /// [MindMapScreen.audioPort] cho test bắn fake player; null = thật.
   late final MindNodeAudioController _audio;
 
-  /// Cache ảnh đã nạp (UiImage) theo imageRef — painter Map vẽ thumbnail
+  /// Cache ảnh đã nạp (ui.Image) theo imageRef — painter Map vẽ thumbnail
   /// từ cache này. Ảnh mất/hỏng không vào cache (painter vẽ badge
   /// placeholder).
-  final Map<String, UiImage> _nodeImages = <String, UiImage>{};
+  final Map<String, ui.Image> _nodeImages = <String, ui.Image>{};
 
   @override
   void initState() {
@@ -90,7 +91,7 @@ class _MindMapScreenState extends State<MindMapScreen> {
     super.dispose();
   }
 
-  /// Nạp UiImage cho các nút có imageRef (trần 32 ảnh để khỏi quá tải
+  /// Nạp ui.Image cho các nút có imageRef (trần 32 ảnh để khỏi quá tải
   /// memory trên cây lớn). Ảnh mất/hỏng bị bỏ qua — painter vẽ badge.
   Future<void> _preloadNodeImages() async {
     final refs = <String>[];
@@ -755,9 +756,9 @@ class _MindMapPainter extends CustomPainter {
   final MindLayoutResult layout;
   final double padding;
 
-  /// Cache ảnh đã nạp (imageRef → UiImage) để vẽ thumbnail nhỏ trên nút
+  /// Cache ảnh đã nạp (imageRef → ui.Image) để vẽ thumbnail nhỏ trên nút
   /// (Phase 4b). Ảnh chưa nạp/mất ⇒ vẽ badge placeholder.
-  final Map<String, UiImage> images;
+  final Map<String, ui.Image> images;
 
   /// Ref âm thanh đang phát + trạng thái — để đổi icon loa (pause ⇄
   /// volume_up) trên nút có audioRef (Phase 4b).
@@ -860,7 +861,7 @@ class _MindMapPainter extends CustomPainter {
   /// Vẽ thumbnail nhỏ (20x20, top-right) — cùng tọa độ với
   /// _thumbnailHitRect. Ảnh có sẵn ⇒ drawImage (clip bo góc); mất/hỏng ⇒
   /// badge placeholder + icon.
-  void _drawThumbnail(Canvas canvas, Rect rect, UiImage? image) {
+  void _drawThumbnail(Canvas canvas, Rect rect, ui.Image? image) {
     final thumb = Rect.fromLTWH(rect.right - 24, rect.top + 4, 20, 20);
     final rrect = RRect.fromRectAndRadius(thumb, const Radius.circular(5));
     canvas.save();

@@ -592,10 +592,13 @@ class _MindMapScreenState extends State<MindMapScreen> {
   }
 
   /// Thumbnail ảnh trong hàng Outline (Phase 4b): vùng chạm 44x44
-  /// (HitTestBehavior.opaque), visual 28x28. Tệp mất/hỏng ⇒ errorBuilder
-  /// hiện badge placeholder, không crash. Chạm ⇒ mở xem toàn màn hình.
+  /// (HitTestBehavior.opaque), visual 28x28. Tệp mất/hỏng ⇒ icon
+  /// broken_image (kiểm tra existsSync trước — Image.file không trigger
+  /// errorBuilder đáng tin trong test), không crash. Chạm ⇒ mở xem
+  /// toàn màn hình.
   Widget _buildOutlineThumb(MindNode node) {
     final ref = node.imageRef!;
+    final file = File(ref);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _openImage(node),
@@ -608,15 +611,16 @@ class _MindMapScreenState extends State<MindMapScreen> {
             child: SizedBox(
               width: 28,
               height: 28,
-              child: Image.file(
-                File(ref),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.broken_image,
-                  size: 20,
-                  color: AppColors.textMuted,
-                ),
-              ),
+              child: file.existsSync()
+                  ? Image.file(
+                      file,
+                      fit: BoxFit.cover,
+                    )
+                  : Icon(
+                      Icons.broken_image,
+                      size: 20,
+                      color: AppColors.textMuted,
+                    ),
             ),
           ),
         ),

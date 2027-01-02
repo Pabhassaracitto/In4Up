@@ -232,13 +232,19 @@ void main() {
       addTearDown(port.dispose);
       await pumpOutline(tester, audioPort: port);
 
+      // Gắn ảnh: mở sheet, chọn Gắn ảnh (sheet tự đóng sau action).
       await tester.tap(find.byIcon(Icons.more_vert).at(1));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Gắn ảnh'));
       await tester.pumpAndSettle();
+
+      // Gắn âm thanh: mở lại sheet, chọn Gắn âm thanh.
+      await tester.tap(find.byIcon(Icons.more_vert).at(1));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Gắn âm thanh'));
       await tester.pumpAndSettle();
 
+      // Mở lại sheet ⇒ cả hai nút gắn đã ⇒ «Bỏ ảnh»/«Bỏ âm thanh».
       await tester.tap(find.byIcon(Icons.more_vert).at(1));
       await tester.pumpAndSettle();
       expect(find.text('Bỏ ảnh'), findsOneWidget);

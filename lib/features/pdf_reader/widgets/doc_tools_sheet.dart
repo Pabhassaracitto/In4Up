@@ -1282,7 +1282,16 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                '${dialogContext.uiText('Kiểm tra PDF/A')} ${pdfa.level}: '
+                dialogContext.uiText('Kiểm tra PDF/A'),
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${pdfa.level}: '
                 '${dialogContext.uiText(pdfa.compliant ? 'Đạt chuẩn PDF/A' : 'Không đạt chuẩn PDF/A')}',
                 style: const TextStyle(
                   color: Colors.white,

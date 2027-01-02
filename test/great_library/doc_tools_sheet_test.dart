@@ -849,8 +849,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Đạt · Có tiêu đề tài liệu rõ ràng'), findsOneWidget);
-    expect(find.textContaining('Kiểm tra PDF/A 2b: Không đạt chuẩn PDF/A'),
-        findsOneWidget);
+    expect(find.text('Kiểm tra PDF/A'), findsOneWidget);
+    expect(find.text('PDF/A-2b: Không đạt chuẩn PDF/A'), findsOneWidget);
     expect(find.textContaining('Điều khoản 6.7.2'), findsOneWidget);
 
     await tester.tap(find.text('Đóng'));

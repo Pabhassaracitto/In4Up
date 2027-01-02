@@ -52,6 +52,11 @@ ERROR_LINE = (
     # Gradle/Kotlin
     r"|^e: "
     r"|What went wrong"
+    # Chẩn đoán rustc: "error[E0308]: ..." + dòng vị trí "  --> file:line:col"
+    r"|error\[E\d+\]:"
+    r"| --> "
+    # Dòng issue của `flutter analyze`: "  error • msg • path:line:col • lint"
+    r"|^[ ]{0,3}(?:info|warning|error) •"
     # `flutter test` không nạp được file test (lỗi biên dịch) — dòng này là
     # thứ DUY NHẤT phân biệt "test hỏng" với "test không compile được".
     r"|Failed to load"
@@ -158,7 +163,8 @@ def main(argv: list[str]) -> int:
 
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
-            lines = [line.rstrip("\n") for line in handle]
+            lines = [re.sub(r"\x1b\[[0-9;]*m", "", line).rstrip("\n")
+                     for line in handle]
     except OSError as exc:
         print(f"::error title={title}::không đọc được log {path}: {exc}")
         return 0

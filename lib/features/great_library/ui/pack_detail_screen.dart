@@ -167,6 +167,7 @@ class PackDetailScreen extends StatelessWidget {
                       PackType.vocab => l10n.glImportWhereVocab,
                       PackType.audio => l10n.glImportWhereAudio,
                       PackType.image => l10n.glImportWhereImage,
+                      PackType.nativeEngine => '',
                       null => '',
                     },
                     style: const TextStyle(fontSize: 12, color: Colors.grey),

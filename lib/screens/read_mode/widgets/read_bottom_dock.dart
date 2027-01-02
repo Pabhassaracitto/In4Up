@@ -41,6 +41,8 @@ import '../../../models/ipa_display_mode.dart';
 import '../../../models/read_chrome_layout.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
+import '../models/read_dock_doors.dart';
+import '../models/read_dock_rail.dart';
 import '../services/playback_controller.dart';
 import '../services/read_text_action_runner.dart';
 import '../sheets/auto_split_sheet.dart';
@@ -155,7 +157,7 @@ class ReadBottomDock extends StatelessWidget {
               child: Row(
                 children: [
                   // 1) Cụm Phát + Mở ngăn Âm thanh & Giọng đọc (Split Pill)
-                  Flexible(
+                  Expanded(
                     child: _PlaySplitPill(
                       playing: playing,
                       layout: layout,
@@ -179,7 +181,7 @@ class ReadBottomDock extends StatelessWidget {
                       },
                     ),
                   ),
-                  const Spacer(),
+                  SizedBox(width: compactWidth ? 2 : 6),
 
                   // 2) Bản dịch song ngữ — MỘT nút, BA trạng thái (READ-TRANSLATE-003):
                   //    • chưa có bản dịch  → bấm: dịch ngay + hiện (1 chạm = 2 việc)
@@ -413,7 +415,7 @@ class _PlaySplitPill extends StatelessWidget {
                       ),
                       if (!compact) ...[
                         const SizedBox(width: 5),
-                        Container(
+                        Flexible(child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 5,
                             vertical: 1,
@@ -424,13 +426,13 @@ class _PlaySplitPill extends StatelessWidget {
                           ),
                           child: Text(
                             scopeTag,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFB8B5FF),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ),
+                          ))),
                       ],
                     ],
                   ),
@@ -564,34 +566,89 @@ class _PanelTabs extends StatelessWidget {
   final ValueChanged<ReadChromeLayout> onLayoutChanged;
 
   @override
-  Widget build(BuildContext context) {
-    const entries = <ReadDockPanel, String>{
-      ReadDockPanel.audio: 'Đọc',
-      ReadDockPanel.tools: 'Công cụ đọc',
-      // PSRC-235: «Hiển thị» → «Tùy biến» (hết trùng tên với sheet/popup).
-      ReadDockPanel.display: 'Tùy biến',
-    };
-    final tabs = entries.entries
-        .where((entry) =>
-            entry.key != ReadDockPanel.display || !layout.displayHidden)
-        .toList(growable: false);
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: ReadDockRail.instance,
+        builder: (context, _) => _buildTabs(context),
+      );
+
+  Widget _buildTabs(BuildContext context) {
+    // Cửa là DỮ LIỆU (`read_dock_doors.dart`): nhãn, luật ẩn nằm ở một chỗ;
+    // THỨ TỰ thì do rail của tab Đọc nhớ (`read_dock_rail.dart`). Ở đây chỉ vẽ.
+    final doors = ReadDockRail.instance.orderedDoors(layout);
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
       child: Row(
         children: [
-          for (final entry in tabs) ...[
-            if (entry.key != ReadDockPanel.audio) const SizedBox(width: 6),
+          for (var i = 0; i < doors.length; i++) ...[
+            // Khe cách tính theo VỊ TRÍ, không theo tên cửa: thứ tự nay đổi
+            // được nên cửa đầu hàng có thể không còn là «Đọc».
+            if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: _PanelTab(
-                label: context.uiText(entry.value),
-                selected: layout.lastPanel == entry.key,
+                label: context.uiText(doors[i].label),
+                selected: layout.lastPanel == doors[i].panel,
                 onTap: () => onLayoutChanged(
-                  layout.copyWith(lastPanel: entry.key),
+                  layout.copyWith(lastPanel: doors[i].panel),
                 ),
               ),
             ),
           ],
           const SizedBox(width: 4),
+          // «Sửa thanh đọc»: dời thứ tự 3 cửa + về mặc định.
+          //
+          // KHÔNG có cây bút riêng, KHÔNG cho ẩn cửa: mỗi cửa ở đây là một
+          // panel nội dung, ẩn là mất nội dung (xem `read_dock_rail.dart`).
+          PopupMenuButton<String>(
+            tooltip: context.uiText('Sửa thanh đọc'),
+            padding: EdgeInsets.zero,
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              size: 16,
+              color: Colors.white54,
+            ),
+            onSelected: (value) {
+              if (value == 'reset') {
+                SafeHaptics.selectionClick();
+                onLayoutChanged(resetReadDockLayout(layout));
+                return;
+              }
+              final parts = value.split(':');
+              if (parts.length == 3 && parts.first == 'move') {
+                SafeHaptics.selectionClick();
+                ReadDockRail.instance
+                    .moveDoor(parts[1], int.tryParse(parts[2]) ?? 0);
+              }
+            },
+            itemBuilder: (context) {
+              final items = <PopupMenuEntry<String>>[];
+              for (var i = 0; i < doors.length; i++) {
+                final door = doors[i];
+                if (i > 0) {
+                  items.add(PopupMenuItem<String>(
+                    value: 'move:${door.id}:-1',
+                    child: Text(
+                      context.uiText('Dời «${door.label}» sang trái'),
+                    ),
+                  ));
+                }
+                if (i < doors.length - 1) {
+                  items.add(PopupMenuItem<String>(
+                    value: 'move:${door.id}:1',
+                    child: Text(
+                      context.uiText('Dời «${door.label}» sang phải'),
+                    ),
+                  ));
+                }
+              }
+              items.add(const PopupMenuDivider());
+              items.add(PopupMenuItem<String>(
+                value: 'reset',
+                enabled: !isReadDockAtDefaults(layout),
+                child: Text(context.uiText('Về mặc định thanh đọc')),
+              ));
+              return items;
+            },
+          ),
           Tooltip(
             message: context.uiText('Thu gọn'),
             child: InkWell(

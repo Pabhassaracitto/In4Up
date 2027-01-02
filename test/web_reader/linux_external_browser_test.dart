@@ -53,4 +53,24 @@ void main() {
     expect(attempts, 1);
     expect(find.textContaining('Could not open the browser'), findsOneWidget);
   });
+
+  // WEB-THUA-TU-PHAP-001 (THƯ-58): Linux không có WebView nhúng — lối vào
+  // Thừa Tự Pháp mở trang chủ bằng trình duyệt ngoài như URL nhập tay.
+  testWidgets('Thừa Tự Pháp shortcut opens the site home in external browser',
+      (tester) async {
+    final opened = <Uri>[];
+    await tester.pumpWidget(MaterialApp(
+      home: LinuxExternalBrowserScreen(
+        normalizeInput: WebReaderController.normalizeUrl,
+        launch: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      ),
+    ));
+    expect(find.text('Thừa Tự Pháp'), findsOneWidget);
+    await tester.tap(find.byType(OutlinedButton));
+    await tester.pump();
+    expect(opened.single.toString(), 'https://thuatuphap-edu.org/');
+  });
 }

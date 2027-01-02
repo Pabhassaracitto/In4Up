@@ -12,9 +12,11 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
+import '../../models/review_topic_scope.dart';
 import '../../models/word_entry.dart';
 import '../../models/sm2_algorithm.dart';
 import '../../providers/vocabulary_provider.dart';
+import '../../widgets/review_topic_picker.dart';
 import '../../widgets/skill_triangle.dart';
 import '../../features/tts/tts_service.dart';
 import '../../features/word_lookup/widgets/word_pronunciation_row.dart';
@@ -37,7 +39,7 @@ class _ReviewTabState extends State<ReviewTab>
   bool _isComplete = false;
   Map<Skill, int> _reviewed = {};
   Map<Skill, int> _correct = {};
-  List<_ReviewItem> _queue = [];
+  List<ReviewQueueItem> _queue = [];
 
   @override
   void initState() {
@@ -62,26 +64,17 @@ class _ReviewTabState extends State<ReviewTab>
 
   void _loadQueue() {
     final prov = context.read<VocabularyProvider>();
-    final items = <_ReviewItem>[];
-    for (final word in prov.allWords) {
-      if (_currentSkill != null) {
-        if (word.isSkillDue(_currentSkill!)) {
-          items.add(_ReviewItem(word: word, skill: _currentSkill!));
-        }
-      } else {
-        for (final skill in word.dueSkills) {
-          items.add(_ReviewItem(word: word, skill: skill));
-        }
-      }
-    }
-    items.sort((a, b) => a.word
-        .skillDaysUntilDue(a.skill)
-        .compareTo(b.word.skillDaysUntilDue(b.skill)));
+    final items = buildReviewQueue(
+      prov.allWords,
+      skill: _currentSkill,
+      scope: prov.reviewTopicScope,
+    );
     setState(() {
-      _queue = items.take(20).toList();
+      _queue = items;
       _currentIndex = 0;
       _showAnswer = false;
-      _isComplete = _queue.isEmpty;
+      // Hàng rỗng KHÔNG phải «hoàn thành»: để `_buildReview` nói rõ vì sao rỗng.
+      _isComplete = false;
       _reviewed = {for (final s in Skill.values) s: 0};
       _correct = {for (final s in Skill.values) s: 0};
     });
@@ -116,6 +109,11 @@ class _ReviewTabState extends State<ReviewTab>
                 Tab(child: _tabLabel('Đọc', _countDue(prov, Skill.read))),
               ],
             ),
+            ReviewTopicScopeButton(
+              scope: prov.reviewTopicScope,
+              topicCounts: prov.topicWordCounts,
+              onChanged: (scope) => _changeScope(prov, scope),
+            ),
             Expanded(
               child: _isComplete ? _buildComplete(prov) : _buildReview(prov),
             ),
@@ -123,6 +121,11 @@ class _ReviewTabState extends State<ReviewTab>
         );
       },
     );
+  }
+
+  void _changeScope(VocabularyProvider prov, ReviewTopicScope scope) {
+    prov.setReviewTopicScope(scope);
+    _loadQueue();
   }
 
   Widget _tabLabel(String name, int count) {
@@ -145,24 +148,31 @@ class _ReviewTabState extends State<ReviewTab>
   }
 
   int _countDue(VocabularyProvider prov, Skill? skill) {
-    if (skill == null) {
-      return prov.allWords.fold(0, (sum, w) => sum + w.dueSkills.length);
-    }
-    return prov.allWords.where((w) => w.isSkillDue(skill)).length;
+    return countDueReviews(
+      prov.allWords,
+      skill: skill,
+      scope: prov.reviewTopicScope,
+    );
   }
 
-  Widget _buildReview(VocabularyProvider prov) {
-    if (_queue.isEmpty) {
-      return Center(
+  Widget _buildEmpty(VocabularyProvider prov) {
+    final scoped = !prov.reviewTopicScope.isAll;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.celebration, size: 64, color: Colors.green),
+            Icon(scoped ? Icons.folder_off_outlined : Icons.celebration,
+                size: 64, color: AppColors.success),
             const SizedBox(height: 16),
             Text(
-              context.uiText(_currentSkill == null
-                  ? '🎉 Không có từ nào cần ôn tập!'
-                  : 'Không có từ nào cần ôn ${context.uiText(_skillName(_currentSkill!))}!'),
+              context.uiText(scoped
+                  ? 'Không có từ nào đến hạn trong chủ đề đã chọn.'
+                  : _currentSkill == null
+                      ? '🎉 Không có từ nào cần ôn tập!'
+                      : 'Không có từ nào cần ôn ${context.uiText(_skillName(_currentSkill!))}!'),
+              key: const Key('review-empty'),
               style: const TextStyle(fontSize: 16),
               textAlign: TextAlign.center,
             ),
@@ -170,15 +180,28 @@ class _ReviewTabState extends State<ReviewTab>
             Text('Quay lại sau nhé!',
                 style: TextStyle(color: Colors.grey.shade600)),
             const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: _loadQueue,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Kiểm tra lại'),
-            ),
+            if (scoped)
+              OutlinedButton.icon(
+                key: const Key('review-all-topics'),
+                onPressed: () =>
+                    _changeScope(prov, const ReviewTopicScope.all()),
+                icon: const Icon(Icons.folder_outlined),
+                label: const Text('Ôn tất cả chủ đề'),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _loadQueue,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Kiểm tra lại'),
+              ),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
+
+  Widget _buildReview(VocabularyProvider prov) {
+    if (_queue.isEmpty) return _buildEmpty(prov);
 
     final item = _queue[_currentIndex];
     final word = item.word;
@@ -327,7 +350,7 @@ class _ReviewTabState extends State<ReviewTab>
     );
   }
 
-  void _reviewWithSM2(VocabularyProvider prov, _ReviewItem item, int quality) {
+  void _reviewWithSM2(VocabularyProvider prov, ReviewQueueItem item, int quality) {
     prov.reviewWordSkill(item.word.id, item.skill, quality);
     final skill = item.skill;
     setState(() {
@@ -566,10 +589,4 @@ class _ReviewTabState extends State<ReviewTab>
         return 'Đọc';
     }
   }
-}
-
-class _ReviewItem {
-  final WordEntry word;
-  final Skill skill;
-  const _ReviewItem({required this.word, required this.skill});
 }

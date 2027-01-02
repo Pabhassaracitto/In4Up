@@ -112,9 +112,23 @@ jobs:
       - name: gen_design_preview --check
         run: python3 tool/gen_design_preview.py --check
 
+      - name: Kiểm chính sách README chỉ ghi trên HUB
+        run: python3 tool/test_readme_branch_policy.py
+
       # ── Cổng 4: số liệu README phải khớp ──────────────────────────────────
       - name: README stats --check
-        run: python3 tool/refresh_readme_stats.py --check
+        env:
+          IS_HUB_PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/arena/01a0251e-in4up' }}
+        run: |
+          set -e
+          if [ "$IS_HUB_PUSH" = "true" ]; then
+            python3 tool/refresh_readme_stats.py --check
+          else
+            # Chỉ đo và cập nhật bản checkout tạm của CI, KHÔNG commit/push.
+            # Nam châm vẫn kiểm riêng mọi thay đổi README do agent tạo.
+            trap 'git restore --worktree README.md README.vi.md' EXIT
+            python3 -c 'import sys; from tool import readme_stats_fix as r; r.ghi(r.measure()); sys.exit(r.chay_check())'
+          fi
 
       # ── Cổng 5: chạy thẳng hai test hoà sắc (không cần Flutter) ────────────
       # Hai test này là Dart, chạy được bằng flutter test; ở đây ta kiểm tra
@@ -191,3 +205,91 @@ jobs:
             exit "$code"
           fi
           echo "✓ Cả ba bộ test hoà sắc xanh"
+  beta-release-audit:
+    name: Audit downloaded beta release assets
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download and verify all release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/beta" && cd "$RUNNER_TEMP/beta"
+          gh release download 1.41.1-beta.2 --repo "$GITHUB_REPOSITORY"
+          sha256sum --check SHA256SUMS.txt | tee "$RUNNER_TEMP/verify.txt"
+          python3 - <<'PY'
+          import glob, os, plistlib, tarfile, zipfile
+          from pathlib import Path
+          kinds = {'android': 'in4up-Android-*.apk', 'linux': 'in4up-Linux-*.tar.gz',
+                   'windows': 'in4up-Windows-*.zip', 'ios': 'in4up-iOS-*.ipa'}
+          files = {}
+          for name, pattern in kinds.items():
+              matches = glob.glob(pattern)
+              assert len(matches) == 1, (name, matches)
+              files[name] = matches[0]
+          checks = [line.split(maxsplit=1)[1].lstrip('*') for line in Path('SHA256SUMS.txt').read_text().splitlines() if line and not line.startswith('#')]
+          assert sorted(checks) == sorted(files.values()), (checks, files)
+          assert set(os.listdir('.')) == set(files.values()) | {'SHA256SUMS.txt'}
+          with tarfile.open(files['linux'], 'r:gz') as archive:
+              names = archive.getnames()
+              assert any(Path(n).name == 'in4up' for n in names), 'Linux executable missing'
+              for item in archive:
+                  if item.isfile():
+                      f=archive.extractfile(item)
+                      while f.read(1024*1024): pass
+          for kind in ('windows', 'ios'):
+              with zipfile.ZipFile(files[kind]) as archive:
+                  assert archive.testzip() is None, f'{kind} corrupt zip'
+                  names = archive.namelist()
+                  if kind == 'windows':
+                      assert any(n.lower().endswith('/in4up.exe') or n.lower() == 'in4up.exe' for n in names), 'Windows executable missing'
+                  else:
+                      plists = [n for n in names if n.startswith('Payload/') and n.endswith('.app/Info.plist') and n.count('/') == 2]
+                      assert len(plists) == 1, plists
+                      info = plistlib.loads(archive.read(plists[0]))
+                      assert str(info.get('CFBundleShortVersionString')) == '1.41.1', info.get('CFBundleShortVersionString')
+                      assert str(info.get('CFBundleVersion')) == '55', info.get('CFBundleVersion')
+                      assert not any(n.startswith('Payload/') and n.endswith('.app/embedded.mobileprovision') for n in names), 'Unexpected embedded iOS profile'
+          print('Verified exactly four archives, SHA256SUMS, archive integrity and iOS version 1.41.1+55.')
+          PY
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=(in4up-Android-*.apk)
+          "$tools/aapt" dump badging "${apk[0]}" > "$RUNNER_TEMP/apk-badging-all"
+          head -1 "$RUNNER_TEMP/apk-badging-all" | tee "$RUNNER_TEMP/apk-badge"
+          grep -q "name='com.in4up'" "$RUNNER_TEMP/apk-badge"
+          grep -q "versionCode='55'" "$RUNNER_TEMP/apk-badge"
+          grep -q "versionName='1.41.1'" "$RUNNER_TEMP/apk-badge"
+          "$tools/apksigner" verify --print-certs "${apk[0]}" | tee "$RUNNER_TEMP/apk-cert"
+          grep -qi '9899c73b7af8955e5e6ccb52863b0a0c6de96e363027ed324483b075f0ed5b6e' "$RUNNER_TEMP/apk-cert"
+          python3 - "${apk[0]}" <<'PYAPK'
+          import sys, zipfile
+          from collections import Counter
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None, 'APK ZIP CRC failure'
+              abis = Counter(x.filename.split('/')[1] for x in z.infolist() if x.filename.startswith('lib/') and len(x.filename.split('/')) >= 3)
+              assert abis.get('arm64-v8a', 0) > 0, 'Missing arm64 native libs'
+              print('APK native ABIs:', dict(abis), '(không khẳng định chỉ có arm64)')
+              text = ', '.join(f'{k}:{v}' for k,v in sorted(abis.items()))
+              print('::notice title=Beta APK ABIs::' + text)
+          PYAPK
+          summary=$(cat "$RUNNER_TEMP/verify.txt" "$RUNNER_TEMP/apk-badge"; grep 'certificate SHA-256 digest' "$RUNNER_TEMP/apk-cert")
+          summary=${summary//'%'/'%25'}; summary=${summary//$'\n'/'%0A'}; summary=${summary//$'\r'/'%0D'}
+          echo "::notice title=Beta asset audit::$summary"
+      - name: Pin verified beta tag without starting another build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag='1.41.1-beta.2'
+          sha='5be83a64f3e1bb68cc3538a7a48c04975aee9586'
+          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq '.isDraft and .isPrerelease and (.targetCommitish == "5be83a64f3e1bb68cc3538a7a48c04975aee9586")' | grep -qx true
+          if current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            [ "$current" = "$sha" ] || { echo '::error::Beta tag exists at a different commit'; exit 1; }
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" --jq .object.sha | grep -qx "$sha"
+          fi
+          echo 'Verified beta tag points to the audited build commit.'

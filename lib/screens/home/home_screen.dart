@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/surface_tone.dart';
 import '../../core/theme/app_glass.dart';
 import '../../core/theme/design_tokens.dart';
+import '../settings/engine_pack_screen.dart';
 import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
@@ -355,6 +356,19 @@ class _HomeScreenState extends State<HomeScreen> {
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const SttModelSettingsScreen()),
+        ),
+      ),
+      // PLAN-065 §13 Tier 2: quản lý gói Document Engine (nhập cục bộ/gỡ).
+      IconButton(
+        key: const Key('home-doc-engine'),
+        icon: const Icon(
+          Icons.description_outlined,
+          size: 24,
+        ),
+        tooltip: context.uiText('Document Engine (gói mở rộng)'),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EnginePackScreen()),
         ),
       ),
       _FirebaseAuthButton(),

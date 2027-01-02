@@ -28,6 +28,7 @@ import 'package:in4up/services/line_ipa_service.dart';
 import 'package:in4up/services/syntax_highlighter_service.dart';
 
 import '../translation/support/translation_fakes.dart';
+import 'read_edge_audit_001_test.dart' as read_edge_audit;
 
 const _lines = <String>[
   'First sentence gives the reader a little context.',
@@ -730,7 +731,14 @@ void registerReadFocusPlaybackRegressionTests() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('READ-FOCUS-FIX-001 playback regression', () {
     registerReadFocusPlaybackRegressionTests();
+  });
+  // Tiền tố giống group Focus để --plain-name vẫn chọn audit, nhưng KHÔNG nằm
+  // trong group có setUp/tearDown của playback suite. Hai group riêng giúp
+  // translation service và Hive của mỗi suite không ảnh hưởng lẫn nhau.
+  group('READ-FOCUS-FIX-001 playback regression / READ-EDGE-AUDIT-001', () {
+    read_edge_audit.registerReadEdgeAudit001Tests();
   });
 }

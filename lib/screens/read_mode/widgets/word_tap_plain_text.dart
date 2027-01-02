@@ -31,6 +31,12 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:provider/provider.dart';
 
+import '../../../features/iconize/data/iconize_binary.dart';
+import '../../../features/iconize/models/iconize_span.dart';
+import '../../../features/iconize/widgets/iconize_span_icon.dart';
+// Người dùng widget này truyền override builder cho test — khỏi import lẻ.
+export '../../../features/iconize/widgets/iconize_span_icon.dart'
+    show IconizeIconBuilder;
 import '../../../models/read_background.dart';
 import '../../../models/word_analysis.dart';
 import '../../../providers/text_provider.dart';
@@ -63,6 +69,9 @@ class WordTapPlainText extends StatefulWidget {
     this.readingSurface,
     this.textAlign = TextAlign.left,
     this.lineStartOffset,
+    this.iconizeResult,
+    this.iconizeBundle,
+    this.iconizeIconBuilderOverride,
   });
 
   /// Nội dung dòng (nguồn duy nhất để đổi toạ độ chạm → chỉ số ký tự).
@@ -94,6 +103,19 @@ class WordTapPlainText extends StatefulWidget {
   /// (`ReadModeController.getLineStartOffset`). `null` thì tự tính đúng công
   /// thức đó — để vùng chọn vẫn có offset đúng khi widget dựng độc lập.
   final int? lineStartOffset;
+
+  /// READ-ICONIZE-002 — kết quả Iconize cho [content] (null = toggle tắt /
+  /// engine chưa sẵn sàng → dòng vẽ y như cũ). Từ nào có span icon trùng
+  /// KHỚP offset từ thì vẽ icon thay chữ; chạm icon vẫn là chạm TỪ (phát âm
+  /// + pop tra nhanh — WidgetSpan đi qua đúng toán offset của tầng IPA),
+  /// giữ-kéo chọn từ vẫn chạy. Mọi lỗi icon → giữ chữ (keep-text).
+  final IconizeResult? iconizeResult;
+
+  /// Bundle Twemoji để tra "bundle:<tên>" → bytes SVG.
+  final IconsBundle? iconizeBundle;
+
+  /// Test-only: thay icon thật bằng widget giả (không decode SVG).
+  final IconizeIconBuilder? iconizeIconBuilderOverride;
 
   @override
   State<WordTapPlainText> createState() => _WordTapPlainTextState();
@@ -241,7 +263,37 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
       final style = widget.wordStyle(index, range?.contains(index) ?? false);
       final ipa = widget.wordIpa[index];
       final displayStart = span.start - removed;
-      if (ipa == null) {
+      // READ-ICONIZE-002: từ có icon → WidgetSpan icon thay chữ. Semantics
+      // label = từ gốc (screen reader đọc ĐÚNG TỪ — blueprint nguyên tắc
+      // #6); KHÔNG gắn gesture riêng để chạm rơi xuống RenderParagraph →
+      // vẫn là chạm từ (phát âm + pop). Có IPA thì icon đứng trên tầng IPA
+      // như chữ thường.
+      final iconWidget = _iconFor(context, span, baseStyle.merge(style));
+      if (iconWidget != null) {
+        children.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Semantics(
+            label: text,
+            image: true,
+            child: ipa == null
+                ? iconWidget
+                : Column(
+                    key: _ipaWordKeys.putIfAbsent(index, () => GlobalKey()),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      iconWidget,
+                      ReadWordIpa(
+                        span: ipa,
+                        inline: true,
+                        palette: widget.readingPalette,
+                        surface: widget.readingSurface,
+                      ),
+                    ],
+                  ),
+          ),
+        ));
+        removed += span.length - 1;
+      } else if (ipa == null) {
         children.add(TextSpan(text: text, style: style));
       } else {
         // A single placeholder keeps the source word and IPA on the same
@@ -283,6 +335,29 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
     }
     _displaySpans = displaySpans;
     return children;
+  }
+
+  /// Span icon trùng KHỚP offset của từ [span] (start và end đều khớp) —
+  /// lệch một ký tự là giữ chữ, không đoán.
+  Widget? _iconFor(
+      BuildContext context, LineWordSpan span, TextStyle fallbackStyle) {
+    final result = widget.iconizeResult;
+    if (result == null) return null;
+    if (result.plainText != widget.content) return null; // kết quả dòng khác
+    for (final ic in result.spans) {
+      if (ic.start == span.start && ic.end == span.end) {
+        return buildIconizeSpanIcon(
+          context,
+          ic,
+          widget.fontSize * 1.3,
+          iconsBundle: widget.iconizeBundle,
+          fallbackStyle: fallbackStyle,
+          override: widget.iconizeIconBuilderOverride,
+        );
+      }
+      if (ic.start > span.start) break; // spans đã sort theo start
+    }
+    return null;
   }
 
   // ── Đổi toạ độ → từ ─────────────────────────────────────────────────────

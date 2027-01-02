@@ -14,6 +14,8 @@ import 'package:flutter/material.dart' as material;
 // hide RepeatMode: Flutter widgets cũng export `RepeatMode`
 // (repeating_animation_builder.dart) — model lặp của task dùng tên đó.
 import 'package:in4up/core/language/localized_material.dart' hide RepeatMode;
+import 'package:in4up/core/ui/utility_rail/utility_rail.dart';
+import 'package:in4up/core/ui/utility_rail/utility_rail_store.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,8 @@ import 'package:in4up_stt/sherpa_model_manager.dart';
 import 'package:in4up_stt/stt_engine_sherpa.dart' show SherpaModelPaths;
 // AUDIT-1.21.0 #7 — preflight model offline trước khi cho «Tạo lời thoại».
 import '../../services/offline_model_gate.dart';
+import 'models/listen_rail.dart';
+import 'models/listen_utility.dart';
 import 'package:in4up_stt/models/content_id.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
@@ -2439,12 +2443,20 @@ class _SmartActionBarState extends State<_SmartActionBar>
   void initState() {
     super.initState();
     widget.player.addListener(_onPlayerStateChange);
+    // Ghim/gỡ/dời ô tiện ích ở ngăn tổng ⇒ hàng ngoài phải vẽ lại ngay.
+    ListenRail.instance.addListener(_onRailChanged);
   }
 
   @override
   void dispose() {
     widget.player.removeListener(_onPlayerStateChange);
+    ListenRail.instance.removeListener(_onRailChanged);
     super.dispose();
+  }
+
+  void _onRailChanged() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   void _onPlayerStateChange() {
@@ -2492,6 +2504,9 @@ class _SmartActionBarState extends State<_SmartActionBar>
             player.maxLoopCount != 0 ||
             _openPanel == _InlinePanel.ab ||
             _openPanel == _InlinePanel.repeat;
+        // Hàng ngoài: ô nào có mặt và xếp thứ nào là do `ListenRail` (ghim +
+        // thứ tự, nhớ theo id). Ở đây chỉ dựng dữ liệu rồi vẽ.
+        final tiles = _utilityTiles(player, loopActive: loopActive);
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -2514,114 +2529,23 @@ class _SmartActionBarState extends State<_SmartActionBar>
               ),
               child: Row(
                 children: [
-                  // 1) Tốc độ nghe
-                  Expanded(
-                    flex: 9,
-                    child: _ActionTile(
-                      widgetKey: const Key('listen-studio-speed'),
-                      icon: Icons.speed_rounded,
-                      label: player.state.speed == 1.0
-                          ? '1×'
-                          : '${player.state.speed}×',
-                      color: Colors.orange,
-                      isActive: player.state.speed != 1.0 ||
-                          _openPanel == _InlinePanel.speed,
-                      onTap: () => _togglePanel(_InlinePanel.speed),
-                    ),
-                  ),
-                  SizedBox(width: gap),
-
-                  // 2) Vòng lặp thông minh A–B / Lặp bài
-                  Expanded(
-                    flex: 10,
-                    child: _ActionTile(
-                      widgetKey: const Key('listen-studio-loop'),
-                      icon: (player.hasCompletedLoop ||
-                              player.pendingLoopA != null)
-                          ? Icons.straighten_rounded
-                          : Icons.repeat_rounded,
-                      label: _smartLoopLabel(player),
-                      color: TabPalette.listen.color,
-                      isActive: loopActive,
-                      badge: player.pendingLoopA != null &&
-                              !player.hasCompletedLoop
-                          ? 'A…'
-                          : null,
-                      onTap: () => _handleAbTap(player),
-                      onLongPress: () => _togglePanel(
-                        (player.hasCompletedLoop ||
-                                player.pendingLoopA != null)
-                            ? _InlinePanel.ab
-                            : _InlinePanel.repeat,
+                  // 5 ô, thứ tự do rail quyết định
+                  for (var i = 0; i < tiles.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    Expanded(
+                      flex: tiles[i].flex,
+                      child: _ActionTile(
+                        widgetKey: tiles[i].widgetKey,
+                        icon: tiles[i].icon,
+                        label: tiles[i].label,
+                        color: tiles[i].color,
+                        isActive: tiles[i].isActive,
+                        badge: tiles[i].badge,
+                        onTap: tiles[i].onTap,
+                        onLongPress: tiles[i].onLongPress,
                       ),
                     ),
-                  ),
-                  SizedBox(width: gap),
-
-                  // 3) Lời thoại thông minh (chưa có lời -> Tạo lời; đã có lời -> bật/ẩn rèm)
-                  Expanded(
-                    flex: 12,
-                    child: widget.hasLyrics
-                        ? _ActionTile(
-                            widgetKey: const Key('listen-studio-lyrics'),
-                            icon: Icons.lyrics_outlined,
-                            label: 'Lời thoại',
-                            color: TabPalette.listen.color,
-                            isActive:
-                                widget.lyricsVisible || widget.aiPanelOpen,
-                            onTap: widget.onToggleLyricsVisibility,
-                            onLongPress: _toggleAiPanel,
-                          )
-                        : _ActionTile(
-                            widgetKey: const Key('listen-studio-lyrics'),
-                            icon: Icons.subtitles_outlined,
-                            label: 'Tạo lời',
-                            color: TabPalette.listen.color,
-                            isActive: widget.aiPanelOpen ||
-                                player.isGeneratingLrc,
-                            onTap: _toggleAiPanel,
-                          ),
-                  ),
-                  SizedBox(width: gap),
-
-                  // 4) Âm mục & Dấu (chạm mở Âm mục; nhấn giữ cắm mốc tức thì)
-                  Expanded(
-                    flex: 10,
-                    child: _ActionTile(
-                      widgetKey: const Key('listen-studio-soundlist'),
-                      icon: Icons.bookmarks_outlined,
-                      label: 'Âm mục',
-                      color: TabPalette.listen.color,
-                      isActive: false,
-                      onTap: () => showSoundlistPanel(context),
-                      onLongPress: () => _saveMark(player),
-                    ),
-                  ),
-                  SizedBox(width: gap),
-
-                  // 5) ••• Tiện ích phòng nghe (Hẹn giờ ngủ, Cắm dấu, Lặp bài, AI…)
-                  Expanded(
-                    flex: 9,
-                    child: _ActionTile(
-                      widgetKey: const Key('listen-studio-more'),
-                      icon: player.hasSleepTimer
-                          ? Icons.bedtime_rounded
-                          : Icons.more_horiz_rounded,
-                      label: 'Thêm',
-                      color: TabPalette.listen.color,
-                      isActive: player.hasSleepTimer ||
-                          _openPanel == _InlinePanel.sleep,
-                      onTap: () {
-                        if (widget.aiPanelOpen) {
-                          widget.onAiPanelChanged(false);
-                        }
-                        setState(() => _openPanel = null);
-                        widget.onPanelChanged?.call(false);
-                        widget.onOpenSheet();
-                      },
-                      onLongPress: () => _togglePanel(_InlinePanel.sleep),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -2629,6 +2553,105 @@ class _SmartActionBarState extends State<_SmartActionBar>
         );
       },
     );
+  }
+
+  /// Năm ô tiện ích của phòng nghe, dựng thành **đối tượng** rồi xếp theo
+  /// rail. Ô nào bị gỡ khỏi hàng ngoài thì không có trong danh sách này —
+  /// nó chỉ còn trong ngăn «Tiện ích phòng nghe», không mất chức năng.
+  List<ListenUtilityTile> _utilityTiles(
+    PlayerProvider player, {
+    required bool loopActive,
+  }) {
+    final byId = <String, ListenUtilityTile>{
+      ListenUtilityId.speed: ListenUtilityTile(
+        id: ListenUtilityId.speed,
+        widgetKey: const Key('listen-studio-speed'),
+        icon: Icons.speed_rounded,
+        label: player.state.speed == 1.0 ? '1×' : '${player.state.speed}×',
+        color: Colors.orange,
+        isActive:
+            player.state.speed != 1.0 || _openPanel == _InlinePanel.speed,
+        onTap: () => _togglePanel(_InlinePanel.speed),
+        flex: 9,
+      ),
+      ListenUtilityId.loop: ListenUtilityTile(
+        id: ListenUtilityId.loop,
+        widgetKey: const Key('listen-studio-loop'),
+        icon: (player.hasCompletedLoop || player.pendingLoopA != null)
+            ? Icons.straighten_rounded
+            : Icons.repeat_rounded,
+        label: _smartLoopLabel(player),
+        color: TabPalette.listen.color,
+        isActive: loopActive,
+        badge: player.pendingLoopA != null && !player.hasCompletedLoop
+            ? 'A…'
+            : null,
+        onTap: () => _handleAbTap(player),
+        onLongPress: () => _togglePanel(
+          (player.hasCompletedLoop || player.pendingLoopA != null)
+              ? _InlinePanel.ab
+              : _InlinePanel.repeat,
+        ),
+        flex: 10,
+      ),
+      ListenUtilityId.lyrics: widget.hasLyrics
+          ? ListenUtilityTile(
+              id: ListenUtilityId.lyrics,
+              widgetKey: const Key('listen-studio-lyrics'),
+              icon: Icons.lyrics_outlined,
+              label: 'Lời thoại',
+              color: TabPalette.listen.color,
+              isActive: widget.lyricsVisible || widget.aiPanelOpen,
+              onTap: widget.onToggleLyricsVisibility,
+              onLongPress: _toggleAiPanel,
+              flex: 12,
+            )
+          : ListenUtilityTile(
+              id: ListenUtilityId.lyrics,
+              widgetKey: const Key('listen-studio-lyrics'),
+              icon: Icons.subtitles_outlined,
+              label: 'Tạo lời',
+              color: TabPalette.listen.color,
+              isActive: widget.aiPanelOpen || player.isGeneratingLrc,
+              onTap: _toggleAiPanel,
+              flex: 12,
+            ),
+      ListenUtilityId.soundlist: ListenUtilityTile(
+        id: ListenUtilityId.soundlist,
+        widgetKey: const Key('listen-studio-soundlist'),
+        icon: Icons.bookmarks_outlined,
+        label: 'Âm mục',
+        color: TabPalette.listen.color,
+        isActive: false,
+        onTap: () => showSoundlistPanel(context),
+        onLongPress: () => _saveMark(player),
+        flex: 10,
+      ),
+      ListenUtilityId.more: ListenUtilityTile(
+        id: ListenUtilityId.more,
+        widgetKey: const Key('listen-studio-more'),
+        icon: player.hasSleepTimer
+            ? Icons.bedtime_rounded
+            : Icons.more_horiz_rounded,
+        label: 'Thêm',
+        color: TabPalette.listen.color,
+        isActive: player.hasSleepTimer || _openPanel == _InlinePanel.sleep,
+        onTap: () {
+          if (widget.aiPanelOpen) {
+            widget.onAiPanelChanged(false);
+          }
+          setState(() => _openPanel = null);
+          widget.onPanelChanged?.call(false);
+          widget.onOpenSheet();
+        },
+        onLongPress: () => _togglePanel(_InlinePanel.sleep),
+        flex: 9,
+      ),
+    };
+    return ListenRail.instance.outside
+        .map((item) => byId[item.id])
+        .whereType<ListenUtilityTile>()
+        .toList(growable: false);
   }
 
   Widget _buildInlinePanel(PlayerProvider player) {
@@ -3604,6 +3627,21 @@ class _AdvancedSheet extends StatelessWidget {
                           label: Text(context.uiText('Tạo & sửa lời AI')),
                           onPressed: onOpenAiSheet,
                         ),
+                        // Điều khiển TƯƠNG ĐƯƠNG cho ô «Âm mục» ở hàng ngoài:
+                        // có mục này thì gỡ ô khỏi hàng ngoài không mất chức năng.
+                        ActionChip(
+                          key: const Key('listen-more-open-soundlist'),
+                          avatar: Icon(
+                            Icons.bookmarks_outlined,
+                            size: 15,
+                            color: TabPalette.listen.color,
+                          ),
+                          label: Text(context.uiText('Mở Âm mục')),
+                          onPressed: () {
+                            onClose();
+                            showSoundlistPanel(context);
+                          },
+                        ),
                         ActionChip(
                           avatar: const Icon(
                             Icons.queue_music_rounded,
@@ -3617,6 +3655,33 @@ class _AdvancedSheet extends StatelessWidget {
                           },
                         ),
                       ],
+                    ),
+                  ),
+                  const _SheetDivider(),
+
+                  // 0) NGĂN TỔNG của thanh tiện ích: ghim/gỡ/dời ô ở hàng
+                  // ngoài + về mặc định. Đây là **cửa duy nhất** để sửa hàng
+                  // ngoài (không có cây bút riêng, không có menu thứ hai).
+                  _SheetSection(
+                    title: context.uiText('Thanh tiện ích'),
+                    icon: Icons.tune_rounded,
+                    iconColor: TabPalette.listen.color,
+                    child: UtilityRailPanel(
+                      store: ListenRail.instance,
+                      title: 'Hàng ngoài',
+                    ),
+                  ),
+                  const _SheetDivider(),
+
+                  // 1b) Tốc độ nghe — TƯƠNG ĐƯƠNG với ô «Tốc độ» ở hàng ngoài
+                  // và với ngăn bung `_InlinePanel.speed`. Có mục này thì gỡ ô
+                  // khỏi hàng ngoài không mất chức năng (0.05×–10.0× vẫn đủ).
+                  _SheetSection(
+                    title: context.uiText('Tốc độ nghe'),
+                    icon: Icons.speed_rounded,
+                    iconColor: Colors.orange,
+                    child: Consumer<PlayerProvider>(
+                      builder: (_, p, __) => _SpeedPanel(player: p),
                     ),
                   ),
                   const _SheetDivider(),

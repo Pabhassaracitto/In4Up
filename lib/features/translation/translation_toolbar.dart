@@ -22,6 +22,7 @@ import 'mixed_language_8020.dart';
 import 'mlkit_pack_catalog.dart';
 import 'mlkit_pack_downloads.dart';
 import 'role_swap_controls.dart';
+import '../iconize/widgets/iconize_toggle_button.dart';
 import 'translation_display_mode.dart';
 import 'translation_language_picker.dart';
 import 'translation_service.dart';
@@ -182,6 +183,10 @@ class TranslationToolbar extends StatelessWidget {
                               const SizedBox(width: 8),
                               languageButton,
                               const Spacer(),
+                              // READ-ICONIZE-002: toggle Icon hóa cho Tab
+                              // Đọc — cùng widget với panel dịch PDF.
+                              const IconizeToggleButton(),
+                              const SizedBox(width: 4),
                               settingsButton,
                             ],
                           ),
@@ -231,6 +236,9 @@ class TranslationToolbar extends StatelessWidget {
                           roleSwapButton,
                         ] else
                           const Spacer(),
+                        const SizedBox(width: 4),
+                        // READ-ICONIZE-002: toggle Icon hóa cho Tab Đọc.
+                        const IconizeToggleButton(),
                         const SizedBox(width: 4),
                         settingsButton,
                       ],
@@ -881,7 +889,9 @@ class _TranslationEngineSettingsSheetState
           style: TextStyle(color: Colors.grey[600], fontSize: 11),
         ),
         value: _offlineOnly ?? false,
-        activeColor: widget.accentColor,
+        // I4U-SWITCH-TONE-001: bỏ `activeColor` — nó đổi THUMB chứ không đổi
+        // track; thumb accent trên track jade của `SwitchThemeData` chỉ
+        // đạt 1.64:1. Để theme lo: thumb `glassDeep` trên jade = 10.53:1.
         onChanged: (v) {
           setState(() => _offlineOnly = v);
           widget.service.offlineOnly = v;

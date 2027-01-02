@@ -7,3 +7,6 @@
 [submodule "third_party/sea-g2p"]
 	path = third_party/sea-g2p
 	url = https://github.com/pnnbao97/sea-g2p
+[submodule "third_party/artefact"]
+	path = third_party/artefact
+	url = https://github.com/ArtefactApp/Artefact.git

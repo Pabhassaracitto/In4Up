@@ -531,6 +531,14 @@ class MemoryController extends ChangeNotifier {
 
   // ==================== REVIEW SESSION ====================
 
+  /// Số thẻ một phiên [mode] sẽ có trước khi cắt theo số thẻ tối đa.
+  int countReviewCards(
+    ReviewMode mode, {
+    bool Function(MemoryItem)? where,
+  }) =>
+      _queueFor(mode, where: where).length;
+
+  /// [where] thu hẹp hàng ôn (vd. theo chủ đề) TRƯỚC khi cắt [maxCards].
   void startReview({
     ReviewMode mode = ReviewMode.spaced,
     int? maxCards,
@@ -538,6 +546,7 @@ class MemoryController extends ChangeNotifier {
     bool shuffle = false,
     bool? showMeaningFirst,
     bool? allowRateBeforeFlip,
+    bool Function(MemoryItem)? where,
   }) {
     if (showMeaningFirst != null) {
       _showMeaningFirst = showMeaningFirst;
@@ -546,6 +555,41 @@ class MemoryController extends ChangeNotifier {
       _allowRateBeforeFlip = allowRateBeforeFlip;
     }
 
+    var queue = _queueFor(mode, stageFilter: stageFilter, where: where);
+
+    if (shuffle && mode != ReviewMode.cram && mode != ReviewMode.random) {
+      queue = List.from(queue)..shuffle();
+    }
+
+    if (maxCards != null && queue.length > maxCards) {
+      queue = queue.sublist(0, maxCards);
+    }
+
+    if (queue.isEmpty) {
+      debugPrint('🧠 No cards to review');
+      return;
+    }
+
+    _reviewQueue = queue;
+    _currentCardIndex = 0;
+    _isCardFlipped = false;
+    _isReviewing = true;
+
+    _currentSession = ReviewSession(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      startedAt: DateTime.now(),
+      mode: mode,
+    );
+
+    HapticFeedback.mediumImpact();
+    notifyListeners();
+  }
+
+  List<MemoryItem> _queueFor(
+    ReviewMode mode, {
+    MemoryStage? stageFilter,
+    bool Function(MemoryItem)? where,
+  }) {
     List<MemoryItem> queue;
 
     switch (mode) {
@@ -584,32 +628,7 @@ class MemoryController extends ChangeNotifier {
       queue = queue.where((i) => i.stage == stageFilter).toList();
     }
 
-    if (shuffle && mode != ReviewMode.cram && mode != ReviewMode.random) {
-      queue = List.from(queue)..shuffle();
-    }
-
-    if (maxCards != null && queue.length > maxCards) {
-      queue = queue.sublist(0, maxCards);
-    }
-
-    if (queue.isEmpty) {
-      debugPrint('🧠 No cards to review');
-      return;
-    }
-
-    _reviewQueue = queue;
-    _currentCardIndex = 0;
-    _isCardFlipped = false;
-    _isReviewing = true;
-
-    _currentSession = ReviewSession(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      startedAt: DateTime.now(),
-      mode: mode,
-    );
-
-    HapticFeedback.mediumImpact();
-    notifyListeners();
+    return where == null ? queue : queue.where(where).toList();
   }
 
   /// Rate a garden item without starting or advancing a review session.

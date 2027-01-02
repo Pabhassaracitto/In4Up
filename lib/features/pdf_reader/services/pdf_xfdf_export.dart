@@ -1,7 +1,8 @@
 // B1 (Wave 2) — XFDF: định dạng trung lập để người dùng mở highlight/ghi chú
 // bằng app PDF khác (Acrobat, xodo, pdfium viewer...). Định dạng vòng-tròn-riêng
-// của In4Up là `.in4up.json` (xem pdf_annotation_sidecar.dart); XFDF chỉ là chiều
-// XUẤT, ta không nhập lại nó — và nói rõ điều đó thay vì hứa hão.
+// của In4Up là `.in4up.json` (xem pdf_annotation_sidecar.dart).
+// PLAN-065 Phase A: XFDF nay nhập lại được (pdf_xfdf_import.dart) — chiều
+// xuất này giữ nguyên hợp đồng để hai chiều gặp nhau đúng toạ độ.
 //
 // Ba điều phải giữ đúng:
 //  * `page` trong XFDF là **0-based** — trùng với `PdfAnnotation.pageIndex`, nên
@@ -85,8 +86,10 @@ List<Rect> _rectsForXfdf(PdfAnnotation a) {
   return rects.where((r) => _isUsable(r)).toList(growable: false);
 }
 
+/// Cùng phép kiểm tra với `PdfAnnotation.hasValidBounds`: rect PDF y-up có
+/// `top > bottom` (height âm) nên KHÔNG dựa vào `Rect.isEmpty`.
 bool _isUsable(Rect r) =>
-    !r.isEmpty && r.right > r.left && (r.top - r.bottom).abs() > 0;
+    r != Rect.zero && r.width > 0 && (r.top - r.bottom).abs() > 0;
 
 String _highlightMarkup(PdfAnnotation a, Rect rect) {
   final attrs = <String>[

@@ -12,6 +12,10 @@
 // chỗ (mind_map_screen) và round-trip qua JSON (`img`/`aud`) lẫn dàn
 // ý chữ (`@img`/`@aud` — xem mind_outline.dart). Cùng kỷ luật additive:
 // JSON cũ thiếu khóa ⇒ null; khóa lạ bị bỏ qua, không migrate dữ liệu.
+//
+// Phase 4b S2: `wordId` là khoá ĐÃ CÓ của hệ (`WordEntry.id`) — nút chỉ
+// tham chiếu tới mục học sẵn có, TUYỆT ĐỐI không sinh identity từ vựng
+// mới. JSON `wid` / dàn ý `@word <id>` additive như `img`/`aud`.
 
 /// Trần số nút của một cây — chống file dàn ý khổng lồ làm layout treo.
 const int kMindMaxNodes = 5000;
@@ -26,6 +30,7 @@ class MindNode {
     this.collapsed = false,
     this.imageRef,
     this.audioRef,
+    this.wordId,
   }) : children = children ?? <MindNode>[];
 
   final String id;
@@ -46,6 +51,10 @@ class MindNode {
   /// Bước sau (Phase 4b): âm thanh gắn vào nút (đọc từ/ghi âm) — tham
   /// chiếu đường dẫn, mutable như [imageRef].
   String? audioRef;
+
+  /// Phase 4b S2: khoá `WordEntry.id` của mục học sẵn có. Null = nút
+  /// chưa gắn mục học (giữ nguyên hành vi chạm cũ). Không tự chế ID mới.
+  String? wordId;
 
   bool get hasChildren => children.isNotEmpty;
 
@@ -91,8 +100,21 @@ class MindNode {
   /// Bỏ âm thanh đã gắn.
   void detachAudio() => audioRef = null;
 
+  /// Gắn mục học sẵn có theo đúng khoá `WordEntry.id`. Ref rỗng bị từ chối.
+  void attachWord(String wordEntryId) {
+    final trimmed = wordEntryId.trim();
+    if (trimmed.isEmpty) return;
+    wordId = trimmed;
+  }
+
+  /// Bỏ liên kết tới mục học (không xoá WordEntry).
+  void detachWord() => wordId = null;
+
   /// Có gắn ảnh hoặc âm thanh — dùng để hiện badge trên nút (Map/Outline).
   bool get hasMedia => imageRef != null || audioRef != null;
+
+  /// Có gắn mục học sẵn có (Phase 4b S2).
+  bool get hasWordLink => wordId != null && wordId!.isNotEmpty;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         't': text,
@@ -100,6 +122,7 @@ class MindNode {
         if (collapsed) 'f': true,
         if (imageRef != null && imageRef!.isNotEmpty) 'img': imageRef,
         if (audioRef != null && audioRef!.isNotEmpty) 'aud': audioRef,
+        if (hasWordLink) 'wid': wordId,
         if (children.isNotEmpty)
           'k': children.map((c) => c.toJson()).toList(growable: false),
       };
@@ -119,6 +142,7 @@ class MindNode {
       collapsed: raw['f'] == true,
       imageRef: _nonEmptyString(raw['img']),
       audioRef: _nonEmptyString(raw['aud']),
+      wordId: _nonEmptyString(raw['wid']),
     );
     final kids = raw['k'];
     if (kids is List) {

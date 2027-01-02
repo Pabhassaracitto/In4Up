@@ -17,6 +17,15 @@
 //    (pause), chạm lại dừng. Tệp mất/hỏng ⇒ báo lỗi nhẹ, không crash.
 //  * Không đụng engine/Rust (S5); round-trip ref qua JSON + dàn ý (@img/
 //    @aud — xem mind_outline.dart).
+//
+// Phase 4b (S2) — ôn tập (SM-2/Anki) ngay trên nút:
+//  * Nút gắn `WordEntry.id` qua `@word`/JSON `wid` (khoá sẵn có, không
+//    identity mới); nền/viền đổi theo trạng thái nhớ bằng token AppColors.
+//  * Chế độ «Ôn tập» (tự ẩn khi không có nút gắn mục học): chạm nút đã
+//    gắn ⇒ lật mặt chữ/mặt nghĩa rồi chấm Lại/Khó/Tốt/Dễ qua
+//    `VocabularyProvider.reviewWordSkill` (không scheduler mới); màu cập
+//    nhật ngay trong phiên.
+//  * Nút chưa gắn mục học giữ nguyên gập/mở nhánh và sheet giữ lâu.
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:ui' show Offset, Size, decodeImageFromList;
@@ -24,12 +33,14 @@ import 'dart:ui' show Offset, Size, decodeImageFromList;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
+import '../../models/word_entry.dart';
 import 'mind_edit.dart';
 import 'mind_layout.dart';
 import 'mind_media_picker.dart';
 import 'mind_node.dart';
 import 'mind_node_audio.dart';
 import 'mind_outline.dart';
+import 'mind_word_review.dart';
 
 class MindMapScreen extends StatefulWidget {
   const MindMapScreen({
@@ -37,6 +48,7 @@ class MindMapScreen extends StatefulWidget {
     required this.title,
     required this.body,
     this.audioPort,
+    this.wordReviewPort,
   });
 
   /// Tên tài liệu — nút gốc của cây. Nội dung người dùng, giữ nguyên
@@ -50,6 +62,10 @@ class MindMapScreen extends StatefulWidget {
   /// bắn fake player; null (mặc định) = just_audio thật.
   final MindNodeAudioPort? audioPort;
 
+  /// Lớp nối WordEntry (Phase 4b S2). Chỉ dùng để test bắn fake
+  /// WordEntry; null (mặc định) = VocabularyBridge/VocabularyProvider thật.
+  final MindWordReviewPort? wordReviewPort;
+
   @override
   State<MindMapScreen> createState() => _MindMapScreenState();
 }
@@ -57,7 +73,11 @@ class MindMapScreen extends StatefulWidget {
 class _MindMapScreenState extends State<MindMapScreen> {
   late final MindNode _root;
   bool _outlineMode = false;
+  bool _reviewMode = false;
   MindLayoutKind _layoutKind = MindLayoutKind.balanced;
+
+  /// Lớp nối WordEntry sẵn có (mặc định) hoặc fake cho widget test.
+  late final MindWordReviewPort _wordPort;
 
   /// Player cho clip âm thanh gắn vào nút (Phase 4b). dispose trong
   /// dispose() của state để ngắt subscription + giải phóng player.
@@ -74,8 +94,11 @@ class _MindMapScreenState extends State<MindMapScreen> {
     super.initState();
     _root = parseMindOutline(widget.title, widget.body);
     _audio = MindNodeAudioController(port: widget.audioPort);
+    _wordPort = widget.wordReviewPort ?? VocabularyMindWordReviewPort();
     // UI đổi icon loa khi trạng thái phát thay đổi (kể cả tự dừng).
     _audio.addListener(_onAudioChanged);
+    // Đổi điểm từ nơi khác ⇒ màu nút cập nhật ngay trong phiên.
+    _wordPort.changes?.addListener(_onWordReviewChanged);
     // Nạp ảnh đã gắn (nếu dàn ý chứa @img) để thumbnail hiện ngay.
     _preloadNodeImages();
   }
@@ -84,8 +107,13 @@ class _MindMapScreenState extends State<MindMapScreen> {
     if (mounted) setState(() {});
   }
 
+  void _onWordReviewChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _wordPort.changes?.removeListener(_onWordReviewChanged);
     _audio.removeListener(_onAudioChanged);
     _audio.dispose();
     super.dispose();
@@ -122,6 +150,119 @@ class _MindMapScreenState extends State<MindMapScreen> {
     setState(() => node.collapsed = !node.collapsed);
   }
 
+  // ——— Phase 4b S2: nối WordEntry theo đúng khoá `WordEntry.id`.
+  /// Mục học của nút; null nếu chưa gắn hoặc mục đã không còn ⇒ nút
+  /// hiển thị/hành xử như cũ.
+  WordEntry? _linkedEntry(MindNode node) =>
+      node.hasWordLink ? _wordPort.entryFor(node.wordId!) : null;
+
+  /// Bảng màu nền/viền theo trạng thái nhớ cho MỌI nút đã gắn mục học.
+  Map<String, MindReviewTokens> _reviewTokens() {
+    final out = <String, MindReviewTokens>{};
+    void walk(MindNode n) {
+      final tokens = mindReviewTokensForEntry(_linkedEntry(n));
+      if (tokens != null) out[n.id] = tokens;
+      for (final c in n.children) {
+        walk(c);
+      }
+    }
+
+    walk(_root);
+    return out;
+  }
+
+  /// Chỉ hiện chế độ «Ôn tập» khi có ít nhất một nút gắn được mục học
+  /// thật (INV số 2: không nút bấm chết).
+  bool _hasReviewableNodes() {
+    var found = false;
+    void walk(MindNode n) {
+      if (found) return;
+      if (_linkedEntry(n) != null) {
+        found = true;
+        return;
+      }
+      for (final c in n.children) {
+        walk(c);
+      }
+    }
+
+    walk(_root);
+    return found;
+  }
+
+  bool get _canReview => _wordPort.isAvailable && _hasReviewableNodes();
+
+  /// Gắn mục học sẵn có vào nút theo `WordEntry.id` (chọn từ gợi ý
+  /// khớp nhãn nút — không tự tạo từ mới).
+  Future<void> _linkWord(MindNode node) async {
+    final candidates = _wordPort.candidatesFor(node.text);
+    if (!mounted) return;
+    if (candidates.isEmpty) {
+      _showLightError(context.uiText('Không tìm thấy mục học phù hợp'));
+      return;
+    }
+    final selectedId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Gắn từ vựng')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: candidates.length,
+            itemBuilder: (ctx, index) {
+              final entry = candidates[index];
+              return ListTile(
+                title: Text(entry.word),
+                subtitle:
+                    entry.meaning.trim().isEmpty ? null : Text(entry.meaning),
+                onTap: () => Navigator.of(ctx).pop(entry.id),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+        ],
+      ),
+    );
+    if (selectedId == null || !mounted) return;
+    setState(() => node.attachWord(selectedId));
+  }
+
+  void _unlinkWord(MindNode node) {
+    setState(() {
+      node.detachWord();
+      if (!_canReview) _reviewMode = false;
+    });
+  }
+
+  /// Chạm nút đã gắn ở chế độ ôn tập: lật mặt chữ → mặt nghĩa rồi chấm
+  /// điểm qua scheduler sẵn có; màu nút cập nhật ngay sau khi chấm.
+  Future<void> _openNodeReview(MindNode node) async {
+    final entry = _linkedEntry(node);
+    if (entry == null || !mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: MindNodeReviewCard(
+          entry: entry,
+          onRate: (rating) {
+            final id = node.wordId;
+            if (id == null) return;
+            _wordPort.review(id, rating);
+            if (mounted) setState(() {});
+            Navigator.of(sheetContext).pop();
+          },
+        ),
+      ),
+    );
+  }
+
   // ——— Sửa cây (THƯ-59): đổi nhãn / thêm nút con / xoá nút ở cả hai
   // chế độ. Thay đổi chỉ nằm trong phiên như trạng thái gập/mở: màn
   // này dựng cây từ dàn ý của tài liệu và chưa ghi ngược lại tài liệu
@@ -142,6 +283,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
         await _attachAudio(node);
       case 'audio-remove':
         await _removeAudio(node);
+      case 'word-attach':
+        await _linkWord(node);
+      case 'word-remove':
+        _unlinkWord(node);
     }
   }
 
@@ -322,6 +467,18 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 title: Text(sheetContext.uiText('Bỏ âm thanh')),
                 onTap: () => Navigator.of(sheetContext).pop('audio-remove'),
               ),
+            // Phase 4b S2 — gắn/bỏ mục học sẵn có (kho tự ẩn khi kho
+            // từ vựng chưa sẵn sàng: không hiện tile chết, INV số 2).
+            if (_wordPort.isAvailable)
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(sheetContext.uiText(
+                  node.wordId == null ? 'Gắn từ vựng' : 'Bỏ gắn từ vựng',
+                )),
+                onTap: () => Navigator.of(sheetContext).pop(
+                  node.wordId == null ? 'word-attach' : 'word-remove',
+                ),
+              ),
             if (node.id != _root.id)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
@@ -407,7 +564,16 @@ class _MindMapScreenState extends State<MindMapScreen> {
         children: [
           _MindModeToggle(
             outlineMode: _outlineMode,
-            onChanged: (outline) => setState(() => _outlineMode = outline),
+            reviewMode: _reviewMode,
+            canReview: _canReview,
+            onChanged: (outline) => setState(() {
+              _outlineMode = outline;
+              _reviewMode = false;
+            }),
+            onReviewChanged: () => setState(() {
+              _reviewMode = true;
+              _outlineMode = false;
+            }),
           ),
           Expanded(
               child: _root.hasChildren
@@ -447,6 +613,7 @@ class _MindMapScreenState extends State<MindMapScreen> {
 
   Widget _buildMap() {
     final layout = layoutMindTree(_root, kind: _layoutKind);
+    final reviewTokens = _reviewTokens();
     const padding = 48.0;
     final canvasSize = Size(
       layout.size.width + padding * 2,
@@ -468,7 +635,8 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 final node = _nodeAt(layout, local);
                 if (node == null) return;
                 // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
-                // dừng; chạm thân nút ⇒ gập/mở (khuôn cũ).
+                // dừng; chế độ ôn tập + nút đã gắn ⇒ lật/chấm điểm;
+                // mọi trường hợp khác ⇒ gập/mở nhánh (khuôn cũ).
                 final thumb = _thumbnailHitRect(node, layout);
                 if (thumb != null && _hitMargin(thumb, 6).contains(local)) {
                   _openImage(node);
@@ -477,6 +645,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 final speaker = _speakerHitRect(node, layout);
                 if (speaker != null && _hitMargin(speaker, 6).contains(local)) {
                   _toggleNodeAudio(node);
+                  return;
+                }
+                if (_reviewMode && _linkedEntry(node) != null) {
+                  _openNodeReview(node);
                   return;
                 }
                 _toggleCollapsed(node);
@@ -495,6 +667,7 @@ class _MindMapScreenState extends State<MindMapScreen> {
                   images: _nodeImages,
                   activeAudioRef: _audio.activeRef,
                   isPlaying: _audio.isPlaying,
+                  reviewTokens: reviewTokens,
                 ),
               ),
             ),
@@ -513,10 +686,28 @@ class _MindMapScreenState extends State<MindMapScreen> {
         final row = rows[index];
         final node = row.node;
         final isRoot = row.depth == 0;
+        // Phase 4b S2: nút gắn mục học tô nền/viền theo trạng thái nhớ
+        // bằng cùng token với Map painter; nút chưa gắn giữ nguyên.
+        final tokens = mindReviewTokensForEntry(_linkedEntry(node));
         return InkWell(
-          onTap: node.hasChildren ? () => _toggleCollapsed(node) : null,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(12 + row.depth * 18, 10, 12, 10),
+          onTap: () {
+            if (_reviewMode && _linkedEntry(node) != null) {
+              _openNodeReview(node);
+            } else if (node.hasChildren) {
+              _toggleCollapsed(node);
+            }
+          },
+          child: Container(
+            decoration: tokens == null
+                ? null
+                : BoxDecoration(
+                    color: tokens.fill,
+                    border: Border(
+                      left: BorderSide(color: tokens.border, width: 3),
+                    ),
+                  ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(12 + row.depth * 18, 10, 12, 10),
             child: Row(
               children: [
                 SizedBox(
@@ -546,6 +737,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
                     ),
                   ),
                 ),
+                if (tokens != null) ...[
+                  const SizedBox(width: 6),
+                  MindNodeReviewBadge(tokens: tokens),
+                ],
                 if (node.collapsed && node.hasChildren)
                   Text(
                     '+${node.hiddenDescendantCount}',
@@ -584,6 +779,7 @@ class _MindMapScreenState extends State<MindMapScreen> {
                   onPressed: () => _showNodeActions(node),
                 ),
               ],
+            ),
             ),
           ),
         );
@@ -682,12 +878,22 @@ class _NodeLabelDialogState extends State<_NodeLabelDialog> {
   }
 }
 
-/// Thanh chuyển hai chế độ Sơ đồ ⇄ Dàn ý (vùng chạm ≥ 40dp).
+/// Thanh chuyển chế độ Sơ đồ ⇄ Dàn ý (+ Ôn tập khi có nút gắn mục học,
+/// vùng chạm ≥ 44dp). «Ôn tập» tự ẩn khi không có mục học để ôn (INV số 2).
 class _MindModeToggle extends StatelessWidget {
-  const _MindModeToggle({required this.outlineMode, required this.onChanged});
+  const _MindModeToggle({
+    required this.outlineMode,
+    required this.reviewMode,
+    required this.canReview,
+    required this.onChanged,
+    required this.onReviewChanged,
+  });
 
   final bool outlineMode;
+  final bool reviewMode;
+  final bool canReview;
   final ValueChanged<bool> onChanged;
+  final VoidCallback onReviewChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -701,8 +907,10 @@ class _MindModeToggle extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _chip(context, label: 'Sơ đồ', selected: !outlineMode, onTap: () => onChanged(false)),
+            _chip(context, label: 'Sơ đồ', selected: !outlineMode && !reviewMode, onTap: () => onChanged(false)),
             _chip(context, label: 'Dàn ý', selected: outlineMode, onTap: () => onChanged(true)),
+            if (canReview)
+              _chip(context, label: 'Ôn tập', selected: reviewMode, onTap: onReviewChanged),
           ],
         ),
       ),
@@ -762,6 +970,7 @@ class _MindMapPainter extends CustomPainter {
     required this.images,
     required this.activeAudioRef,
     required this.isPlaying,
+    required this.reviewTokens,
   });
 
   final MindNode root;
@@ -776,6 +985,10 @@ class _MindMapPainter extends CustomPainter {
   /// volume_up) trên nút có audioRef (Phase 4b).
   final String? activeAudioRef;
   final bool isPlaying;
+
+  /// Trạng thái nhớ theo node id (Phase 4b S2). Null với node chưa gắn
+  /// ⇒ giữ nguyên màu nền/viền cũ của cây.
+  final Map<String, MindReviewTokens> reviewTokens;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -823,16 +1036,19 @@ class _MindMapPainter extends CustomPainter {
     final rect = layout.rects[node.id];
     if (rect == null) return;
     final isRoot = depth == 0;
+    final review = reviewTokens[node.id];
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(10));
     final fill = Paint()
-      ..color = isRoot ? _depthColor(0) : AppColors.surfaceElevated
+      ..color = review?.fill ??
+          (isRoot ? _depthColor(0) : AppColors.surfaceElevated)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rrect, fill);
     final border = Paint()
-      ..color = _depthColor(depth).withValues(alpha: isRoot ? 0 : 0.55)
+      ..color = review?.border ??
+          _depthColor(depth).withValues(alpha: isRoot ? 0 : 0.55)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    if (!isRoot) canvas.drawRRect(rrect, border);
+      ..strokeWidth = review == null ? 1.4 : 2;
+    if (!isRoot || review != null) canvas.drawRRect(rrect, border);
 
     final label = node.collapsed && node.hasChildren
         ? '${node.text} (+${node.hiddenDescendantCount})'
@@ -982,5 +1198,6 @@ class _MindMapPainter extends CustomPainter {
       oldDelegate.padding != padding ||
       oldDelegate.images != images ||
       oldDelegate.activeAudioRef != activeAudioRef ||
-      oldDelegate.isPlaying != isPlaying;
+      oldDelegate.isPlaying != isPlaying ||
+      oldDelegate.reviewTokens != reviewTokens;
 }

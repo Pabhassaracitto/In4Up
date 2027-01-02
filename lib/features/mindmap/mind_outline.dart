@@ -21,6 +21,10 @@
 //  * Dàn ý cũ KHÔNG có dòng `@img`/`@aud` ⇒ parser không đụng tới,
 //    cấu trúc giữ nguyên (tương thích ngược). Cú pháp đã chọn: dòng
 //    phụ thụt sâu hơn, tiền tố `@img ` / `@aud ` + đường dẫn/ref.
+//
+// Phase 4b S2 — liên kết mục học (WordEntry.id) theo cùng khuôn dòng phụ:
+//  * `@word <wordEntryId>` gắn khoá `WordEntry.id` sẵn có vào nút vừa
+//    thêm (không tạo identity từ vựng mới, không dựng nút con).
 import 'mind_node.dart';
 
 final RegExp _headingPattern = RegExp(r'^(#{1,6})\s+(.*)$');
@@ -31,6 +35,9 @@ final RegExp _imageRefPattern = RegExp(r'^@img\s+(.*)$');
 
 /// Dòng phụ gắn âm thanh vào nút vừa thêm (Phase 4b). Không là nút con.
 final RegExp _audioRefPattern = RegExp(r'^@aud\s+(.*)$');
+
+/// Dòng phụ gắn `WordEntry.id` vào nút vừa thêm (Phase 4b S2). Không là nút con.
+final RegExp _wordRefPattern = RegExp(r'^@word\s+(.*)$');
 
 /// Dựng cây từ [title] (nút gốc) + thân [body] dạng dàn ý.
 /// Trần [kMindMaxNodes] nút: quá trần thì dừng lặng phần còn lại.
@@ -62,6 +69,12 @@ MindNode parseMindOutline(String title, String body) {
     if (audRef != null) {
       final ref = audRef.group(1)!.trim();
       if (ref.isNotEmpty) stack.last.$1.attachAudio(ref);
+      continue;
+    }
+    final wordRef = _wordRefPattern.firstMatch(trimmed);
+    if (wordRef != null) {
+      final id = wordRef.group(1)!.trim();
+      if (id.isNotEmpty) stack.last.$1.attachWord(id);
       continue;
     }
 
@@ -114,6 +127,7 @@ String mindOutlineText(MindNode root) {
   // Ref của gốc: đứng đầu body, không thụt.
   if (root.imageRef != null) lines.add('@img ${root.imageRef}');
   if (root.audioRef != null) lines.add('@aud ${root.audioRef}');
+  if (root.hasWordLink) lines.add('@word ${root.wordId}');
   void walk(MindNode node, int depth) {
     for (final child in node.children) {
       lines.add('${'  ' * depth}${child.text.replaceAll('\n', ' ').trim()}');
@@ -124,6 +138,9 @@ String mindOutlineText(MindNode root) {
       }
       if (child.audioRef != null) {
         lines.add('${'  ' * (depth + 1)}@aud ${child.audioRef}');
+      }
+      if (child.hasWordLink) {
+        lines.add('${'  ' * (depth + 1)}@word ${child.wordId}');
       }
       walk(child, depth + 1);
     }

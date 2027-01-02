@@ -168,6 +168,19 @@ typedef DartExecute = int Function(
   Pointer<Pointer<Char>>,
 );
 
+/// (path, password, outJson) — S4a đọc certificate qua API mobile trực tiếp.
+/// Không có handle session vì certificate là file, không phải tài liệu mở.
+typedef NativeDigitalIdInfo = Int32 Function(
+  Pointer<Char>,
+  Pointer<Char>,
+  Pointer<Pointer<Char>>,
+);
+typedef DartDigitalIdInfo = int Function(
+  Pointer<Char>,
+  Pointer<Char>,
+  Pointer<Pointer<Char>>,
+);
+
 typedef NativeExportOffice = Int32 Function(
   Pointer<Void>,
   Uint64,
@@ -236,6 +249,14 @@ class In4UpDocNative {
     saveOffice = library
         .lookupFunction<NativeSaveOffice, DartSaveOffice>(
             'in4up_doc_save_office');
+    // S4a là capability additive của ABI 1. Gói shim cũ chưa có symbol này
+    // vẫn phải nạp được cho các tool cũ; digitalIdInfo trả null khi vắng.
+    try {
+      digitalIdInfo = library.lookupFunction<
+          NativeDigitalIdInfo, DartDigitalIdInfo>('in4up_doc_digital_id_info');
+    } on ArgumentError {
+      digitalIdInfo = null;
+    }
   }
 
   final DynamicLibrary library;
@@ -258,6 +279,10 @@ class In4UpDocNative {
   late final DartFindInPage findInPage;
   late final DartSessionJson tools;
   late final DartExecute execute;
+
+  /// Null trên gói shim cũ chưa có S4a; không làm hỏng đường load chung.
+  late final DartDigitalIdInfo? digitalIdInfo;
+
   late final DartDocJson exportFormats;
   late final DartExportOffice exportOffice;
   late final DartSaveOffice saveOffice;

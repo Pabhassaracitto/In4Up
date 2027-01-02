@@ -87,6 +87,34 @@ void main() {
       expect(kDocEngineReadOnlyTools, contains('text_extract'));
       expect(kDocEngineReadOnlyTools, contains('doc_info'));
     });
+
+    test('S5: ba tool kiểm tra/so sánh có thật được duyệt, tool ghi bị chặn', () {
+      const s5 = {'accessibility_check', 'pdfa_verify', 'doc_compare'};
+      for (final tool in s5) {
+        expect(
+          docToolMayRunReadOnly(name: tool, runtimeReadOnly: s5),
+          isTrue,
+          reason: tool,
+        );
+      }
+      // Các tool cùng nhóm nhưng GHI FILE / ĐỔI TÀI LIỆU không được lọt.
+      for (final writeTool in {
+        'accessibility_report',
+        'accessibility_fix',
+        'accessibility_set_alt',
+        'pdfa_convert',
+        'doc_compare_report',
+        'doc_compare_mark',
+      }) {
+        expect(
+          docToolMayRunReadOnly(
+              name: writeTool, runtimeReadOnly: {...s5, writeTool}),
+          isFalse,
+          reason: writeTool,
+        );
+        expect(kDocEngineWriteTools, isNot(contains(writeTool)));
+      }
+    });
   });
 
   group('whitelist ghi tường minh', () {
@@ -157,6 +185,10 @@ void main() {
           'doc_unprotect',
           'comment_add',
           'comment_reply',
+          'form_fill',
+          'redact_mark',
+          'redact_apply',
+          'text_edit'
         ]),
       );
       expect(
@@ -179,6 +211,10 @@ void main() {
         'doc_unprotect',
         'comment_add',
         'comment_reply',
+        'form_fill',
+        'redact_mark',
+        'redact_apply',
+        'text_edit'
       ]) {
         expect(
           docToolMayRunWrite(
@@ -190,6 +226,73 @@ void main() {
           reason: name,
         );
       }
+    });
+
+    // PLAN-065 Phase 3 S2: lát điền biểu mẫu chỉ ĐẶT GIÁ TRỊ. Các tool
+    // form dựng/xoá/đổi cấu trúc field (form_reset là destructive, kể cả
+    // xoá biểu mẫu) KHÔNG được nới vào danh sách ghi ở lát này.
+    test('lát S2: tool form đổi cấu trúc field bị chặn (chỉ form_fill được duyệt)', () {
+      const structural = <String>[
+        'form_reset',
+        'form_add_field',
+        'form_add_field_table',
+        'form_delete_field',
+        'form_set_props',
+        'form_set_actions',
+        'form_set_script',
+        'form_set_image',
+        'form_tab_order',
+        'form_calculation_order',
+        'form_detect_fields',
+        'xfa_to_static',
+      ];
+      for (final name in structural) {
+        expect(
+          kDocEngineWriteTools,
+          isNot(contains(name)),
+          reason: '$name sửa cấu trúc field — ngoài phạm vi lát S2',
+        );
+        expect(
+          docToolMayRunWrite(
+            name: name,
+            runtimeKnown: {name},
+            runtimeReadOnly: const <String>{},
+          ),
+          isFalse,
+          reason: name,
+        );
+      }
+      // form_fields chỉ-đọc: đã duyệt đường đọc, không lọt đường ghi.
+      expect(kDocEngineReadOnlyTools, contains('form_fields'));
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fields',
+          runtimeKnown: const {'form_fields'},
+          runtimeReadOnly: const <String>{},
+        ),
+        isFalse,
+      );
+    });
+
+    test('form_fill fail-closed: thiếu runtime hoặc runtime khai readOnly', () {
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fill',
+          runtimeKnown: const <String>{},
+          runtimeReadOnly: const <String>{},
+        ),
+        isFalse,
+        reason: 'engine không có tool ⇒ chặn',
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fill',
+          runtimeKnown: const {'form_fill'},
+          runtimeReadOnly: const {'form_fill'},
+        ),
+        isFalse,
+        reason: 'runtime khai readOnly ⇒ chặn (fail-closed hai chiều)',
+      );
     });
   });
 
@@ -325,6 +428,66 @@ void main() {
       });
       expect(tool.readOnly, isTrue);
       expect(tool.inputSchema, isA<Map<String, dynamic>>());
+    });
+  });
+
+  group('S4a digital ID model and gates', () {
+    test('DigitalIdInfo.fromJson giữ certificate và hạn Unix', () {
+      final info = DigitalIdInfo.fromJson({
+        'name': 'Nguyễn Văn A',
+        'issuer': 'In4Up Test CA',
+        'email': 'signer@example.com',
+        'validFrom': 1700000000,
+        'validTo': 1800000000,
+        'selfSigned': true,
+        'sha256': 'AA:BB',
+        'problem': null,
+      });
+      expect(info.name, 'Nguyễn Văn A');
+      expect(info.issuer, 'In4Up Test CA');
+      expect(info.email, 'signer@example.com');
+      expect(info.validFrom, 1700000000);
+      expect(info.validTo, 1800000000);
+      expect(info.selfSigned, isTrue);
+      expect(info.sha256, 'AA:BB');
+      expect(info.problem, isNull);
+    });
+
+    test('chỉ sign_document được thêm ở write; sign_list giữ read-only', () {
+      expect(kDocEngineWriteTools, contains('sign_document'));
+      expect(kDocEngineReadOnlyTools, contains('sign_list'));
+      for (final name in [
+        'sign_id_create',
+        'sign_trust',
+        'sign_windows_ids',
+        'sign_keychain_ids',
+      ]) {
+        expect(kDocEngineWriteTools, isNot(contains(name)), reason: name);
+      }
+      expect(
+        docToolMayRunReadOnly(
+          name: 'sign_list',
+          runtimeReadOnly: const {'sign_list'},
+        ),
+        isTrue,
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'sign_document',
+          runtimeKnown: const {'sign_document'},
+          runtimeReadOnly: const <String>{},
+        ),
+        isTrue,
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'sign_document',
+          runtimeKnown: const {'sign_document'},
+          runtimeReadOnly: const {'sign_document'},
+        ),
+        isFalse,
+        reason: 'runtime khai readOnly phải fail-closed',
+      );
     });
   });
 }

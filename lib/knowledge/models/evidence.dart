@@ -19,6 +19,30 @@ import 'package:uuid/uuid.dart';
 /// Nguồn nơi gặp unit.
 enum EvidenceSourceType { pdf, web, audio, youtube, text, clipboard }
 
+/// Loại tài liệu gốc (PLAN-065 Phase 2 · S1). Tên wire khớp đúng
+/// `DocumentKind` phía engine (`doc_info.kind` trong shim Rust: "pdf",
+/// "word", "slides", "sheets"). Định nghĩa ở đây — KHÔNG import
+/// `package:in4up_docs` — vì barrel của package kéo theo FFI, không được
+/// đi vào tầng model dùng chung (web cũng biên dịch tầng này).
+enum DocumentKind {
+  pdf,
+  word,
+  slides,
+  sheets;
+
+  /// Tên wire (chính là `name`), dùng trong JSON locator.
+  String get wire => name;
+
+  /// Parse tên wire; giá trị lạ ⇒ FormatException (fail-closed, không
+  /// đoán kiểu).
+  static DocumentKind parse(String raw) {
+    for (final k in DocumentKind.values) {
+      if (k.wire == raw) return k;
+    }
+    throw FormatException('DocumentKind không hợp lệ: $raw');
+  }
+}
+
 /// Hình chữ nhật tọa độ chuẩn hóa [0..1] trên trang PDF
 /// (để reopen highlight đúng vị trí độc lập kích thước render).
 class LocatorRect {
@@ -65,8 +89,23 @@ class LocatorRect {
 ///  * PDF: `page`, `rect`, `offset`
 ///  * Web: `url`, `scrollPercent`
 ///  * Audio: `timestampStart`, `timestampEnd` (giây)
+///  * Office nguyên bản (PLAN-065 Phase 2): `kind` = 'word' / 'slides' /
+///    'sheets'; với slides `page` là số slide 1-based.
+///
+/// `kind` là trục OPTIONAL, lưu dạng chuỗi wire (xem [DocumentKind]).
+/// null ⇒ PDF, nên JSON locator PDF cũ không đổi và không có khóa `kind`.
 class EvidenceLocator {
-  /// PDF — số trang hiển thị cho người dùng (1-based).
+  /// Loại tài liệu gốc dạng wire: 'pdf' | 'word' | 'slides' | 'sheets'.
+  /// null = PDF (locator cũ). Chỉ ghi xuống JSON khi khác null.
+  final String? kind;
+
+  /// Loại hiệu lực dạng wire — locator thiếu [kind] là 'pdf'.
+  String get docKind => kind ?? 'pdf';
+
+  /// Loại hiệu lực dạng enum. Ném FormatException nếu [kind] không hợp lệ.
+  DocumentKind get documentKind => DocumentKind.parse(docKind);
+
+  /// PDF — số trang hiển thị cho người dùng (1-based). Với slides: số slide.
   final int? page;
 
   /// PDF — vùng chữ trên trang.
@@ -88,6 +127,7 @@ class EvidenceLocator {
   final double? timestampEnd;
 
   const EvidenceLocator({
+    this.kind,
     this.page,
     this.rect,
     this.offset,
@@ -100,6 +140,7 @@ class EvidenceLocator {
   /// Chỉ xuất các key khác null — JSON gọn, dễ diff giữa các loại nguồn.
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
+    if (kind != null) map['kind'] = kind;
     if (page != null) map['page'] = page;
     if (rect != null) map['rect'] = rect!.toJson();
     if (offset != null) map['offset'] = offset;
@@ -113,6 +154,7 @@ class EvidenceLocator {
   factory EvidenceLocator.fromJson(Map<String, dynamic> json) {
     final rectJson = json['rect'];
     return EvidenceLocator(
+      kind: json['kind'] as String?,
       page: json['page'] as int?,
       rect: rectJson == null
           ? null
@@ -128,6 +170,7 @@ class EvidenceLocator {
   @override
   bool operator ==(Object other) {
     return other is EvidenceLocator &&
+        other.kind == kind &&
         other.page == page &&
         other.rect == rect &&
         other.offset == offset &&
@@ -139,6 +182,7 @@ class EvidenceLocator {
 
   @override
   int get hashCode => Object.hash(
+        kind,
         page,
         rect,
         offset,

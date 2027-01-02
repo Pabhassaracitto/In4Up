@@ -60,6 +60,12 @@ abstract class IncomingFileOpenHost {
     required String displayName,
   });
 
+  /// PLAN-065 S3 — bản trình chiếu đã bền hoá trong `in4up_slides/`.
+  Future<void> openSlides({
+    required String localPath,
+    required String displayName,
+  });
+
   void showUnsupportedMessage({
     required IncomingUnsupportedReason reason,
     required String displayName,
@@ -323,6 +329,11 @@ class IncomingFileRouter {
           );
         case IncomingFileCategory.webBundle:
           await host.openWebBundle(
+            localPath: persistentPath,
+            displayName: normalizedDisplayName,
+          );
+        case IncomingFileCategory.slides:
+          await host.openSlides(
             localPath: persistentPath,
             displayName: normalizedDisplayName,
           );

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
 
 import 'doc_engine_error.dart';
 import 'document_engine_bindings.dart';
@@ -85,12 +86,23 @@ bool docToolMayRunReadOnly({
 /// ghi chú vào trang; lát 10 thêm nén tối ưu doc_reduce — ghi bản
 /// nhỏ hơn ra file đích, tài liệu đang mở không đổi; lát 11 thêm bỏ
 /// mật khẩu doc_unprotect; lát 12 thêm ghi chú hai chiều tối thiểu
-/// — thêm ghi chú và trả lời). Mỗi tên ở đây
-/// là một quyết
+/// — thêm ghi chú và trả lời. Phase 3 lát S2 thêm **điền biểu mẫu**
+/// `form_fill`: đặt giá trị các field AcroForm (nhiều field một lượt =
+/// một bước hoàn tác), CHỈ đặt giá trị — không đụng cấu trúc field);
+/// Phase 3 S3 thêm che vùng nhạy cảm `redact_mark`/`redact_apply`.
+/// Mỗi tên ở đây là một quyết
 /// định có chủ đích — chỉ thêm khi có lát cắt UI tương ứng đi qua xác
 /// nhận của người dùng và burn-in trên host. Điều kiện đủ kèm theo:
 /// tool phải tồn tại trong bảng runtime của engine và KHÔNG được khai
 /// readOnly (fail-closed cả hai chiều) — xem [docToolMayRunWrite].
+///
+/// CỐ Ý KHÔNG có ở đây (lát S2 chỉ đặt giá trị): `form_reset` (xoá biểu
+/// mẫu — destructive), `form_add_field`, `form_add_field_table`,
+/// `form_delete_field`, `form_set_props`, `form_set_actions`,
+/// `form_set_script`, `form_set_image`, `form_tab_order`,
+/// `form_calculation_order`, `form_detect_fields`, `xfa_to_static`.
+/// Tool không có thật trong bảng `crates/automation/src/tools.rs` tại rev
+/// ghim thì không bao giờ được thêm (INV #3).
 const Set<String> kDocEngineWriteTools = <String>{
   'page_rotate',
   'page_delete',
@@ -106,9 +118,14 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_unprotect',
   'comment_add',
   'comment_reply',
+  'form_fill',
+  'redact_mark',
+  'redact_apply',
+  'text_edit',
   'edit_undo',
   'edit_redo',
   'doc_save',
+  'sign_document',
 };
 
 /// Điều kiện chạy một tool ghi: có trong danh sách duyệt của Dart,
@@ -183,6 +200,39 @@ class DocumentSession {
       freeInput(pathPtr);
       if (passwordPtr != nullptr) freeInput(passwordPtr);
       malloc.free(docOut);
+      malloc.free(jsonOut);
+    }
+  }
+
+  /// Đọc certificate `.p12`/`.pfx` qua shim S4a. Trả `null` khi engine hoặc
+  /// symbol S4a vắng mặt (gói ABI 1 cũ); sai mật khẩu ném
+  /// [DocEngineErrorKind.wrongPassword]. Password chỉ dùng cho lần gọi này và
+  /// được giải phóng khỏi bộ nhớ native ngay trong `finally`.
+  DigitalIdInfo? digitalIdInfo(String path, String password) {
+    _requireAlive();
+    if (!p.isAbsolute(path)) {
+      throw ArgumentError.value(
+        path,
+        'path',
+        'Document Engine requires an absolute path',
+      );
+    }
+    final nativeDigitalIdInfo = _native.digitalIdInfo;
+    if (nativeDigitalIdInfo == null) return null;
+    final pathPtr = allocString(path);
+    final passwordPtr = allocString(password);
+    final jsonOut = malloc<Pointer<Char>>();
+    try {
+      checkDocStatus(
+        _native,
+        nativeDigitalIdInfo(pathPtr, passwordPtr, jsonOut),
+      );
+      return DigitalIdInfo.fromJson(
+        decodeDocObject(_native.takeString(jsonOut.value)),
+      );
+    } finally {
+      freeInput(pathPtr);
+      freeInput(passwordPtr);
       malloc.free(jsonOut);
     }
   }

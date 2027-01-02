@@ -115,4 +115,36 @@ class DocEngineToolRunner {
       session.dispose();
     }
   }
+
+  /// Như [runReadOnlyTool] nhưng mở HAI tài liệu trong cùng một phiên để
+  /// chạy tool chỉ-đọc cần cả hai id (hiện tại: `doc_compare` với `doc` là
+  /// bản mới và `other` là bản cũ). Cả [path] và [otherPath] phải TUYỆT
+  /// ĐỐI. Đóng đủ cả hai tài liệu rồi huỷ phiên ngay cả khi mở/chạy lỗi.
+  Future<Object?> runReadOnlyToolWithOther({
+    required String path,
+    String? password,
+    required String otherPath,
+    String? otherPassword,
+    required String tool,
+    required Map<String, Object?> Function(int docId, int otherId) argsFor,
+  }) async {
+    final session = await _opener();
+    if (session == null) return null;
+    try {
+      final docId = session.open(path, password: password);
+      try {
+        final otherId = session.open(otherPath, password: otherPassword);
+        try {
+          final raw = session.executeReadOnly(tool, argsFor(docId, otherId));
+          return jsonDecode(raw);
+        } finally {
+          session.close(otherId);
+        }
+      } finally {
+        session.close(docId);
+      }
+    } finally {
+      session.dispose();
+    }
+  }
 }

@@ -72,6 +72,7 @@ import '../providers/audio_library_provider.dart';
 import '../providers/focus_provider.dart';
 import '../features/cabin/widgets/live_caption_bubble.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
+import '../features/slides/slides_viewer_screen.dart';
 import '../features/web_reader/web_reader_screen.dart';
 import '../features/web_reader/services/web_bundle.dart';
 import '../features/tipitaka/tipitaka.dart';
@@ -896,6 +897,29 @@ class _MainShellState extends State<MainShell> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PdfReaderScreen(pdfPath: persisted),
+      ),
+    );
+  }
+
+  /// PLAN-065 S3 — mở bản trình chiếu đã bền hoá bởi router
+  /// (`in4up_slides/`): push SlidesViewerScreen. KHÔNG qua
+  /// `persistImportedFile` (nó chỉ biết pdf/text và sẽ đổi đuôi lạ
+  /// thành .docx) và không đăng ký RecentFile (chưa có loại recent cho
+  /// slides — lát S5 sẽ nối điểm mở trong thư viện Đọc).
+  Future<void> _openIncomingSlides(String localPath) async {
+    if (!mounted) return;
+    _declareTabIntent(); // SHELL-LANDING-001 — xem `_openIncomingPdf`.
+    _popOverlaysToShellRoot();
+    setState(() {
+      _currentTab = _PrimaryTab.read;
+      _readModeIndex = 0;
+      _readSource = ReadContentSource.document;
+      _syncModeSwitchVisibility();
+    });
+    _persistLandingTab(_PrimaryTab.read);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SlidesViewerScreen(pptxPath: localPath),
       ),
     );
   }
@@ -4142,6 +4166,13 @@ class _MainShellIncomingFileHost implements IncomingFileOpenHost {
     required String displayName,
   }) =>
       _shell._openIncomingWebBundle(localPath, displayName);
+
+  @override
+  Future<void> openSlides({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingSlides(localPath);
 
   @override
   void showUnsupportedMessage({

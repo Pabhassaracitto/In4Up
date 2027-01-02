@@ -27,6 +27,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up_docs/in4up_docs.dart';
+import 'package:path/path.dart' as p;
 
 import 'doc_engine_info_service.dart';
 import 'document_engine_gate.dart';
@@ -40,6 +41,10 @@ abstract interface class DocWriteSession {
   String executeReadOnly(String name, Map<String, Object?> args);
 
   String executeWrite(String name, Map<String, Object?> args);
+
+  /// Đọc certificate `.p12`/`.pfx` qua phiên engine. Trả `null` khi native
+  /// symbol S4a vắng mặt; sai mật khẩu ném [DocEngineErrorKind.wrongPassword].
+  DigitalIdInfo? digitalIdInfo(String path, String password);
 
   /// Đường render trực tiếp của shim: RGBA thô của trang [page]
   /// (0-based) ở [scale] (pixel/point).
@@ -70,6 +75,10 @@ class _LiveDocWriteSession implements DocWriteSession {
       _session.executeWrite(name, args);
 
   @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) =>
+      _session.digitalIdInfo(path, password);
+
+  @override
   RenderedDocPage renderPage(int doc, int page, double scale) =>
       _session.renderPage(doc, page, scale: scale);
 
@@ -83,6 +92,25 @@ class _LiveDocWriteSession implements DocWriteSession {
 
 /// Nhà cung cấp phiên ghi: null = engine vắng mặt (chưa cài/không hỗ trợ).
 typedef DocWriteSessionOpener = Future<DocWriteSession?> Function();
+
+void _requireAbsoluteEnginePath(String value, String label) {
+  if (!p.isAbsolute(value)) {
+    throw ArgumentError.value(
+      value,
+      label,
+      'Document Engine requires an absolute path',
+    );
+  }
+}
+
+/// Tên đích mặc định của S4a: `<tên-gốc>-da-ky.pdf` cùng thư mục nguồn.
+String defaultDigitalSignaturePath(String sourcePath) {
+  _requireAbsoluteEnginePath(sourcePath, 'sourcePath');
+  return p.join(
+    p.dirname(sourcePath),
+    '${p.basenameWithoutExtension(sourcePath)}-da-ky.pdf',
+  );
+}
 
 /// Tay cầm một tài liệu đang mở ở chế độ ghi trong một phiên engine.
 /// Mọi phương thức ném [DocEngineException] nguyên vẹn từ engine.
@@ -212,6 +240,44 @@ class DocEngineWriteHandle {
   /// được tới khi lưu.
   Object? unprotect() => _write('doc_unprotect', {'doc': _docId});
 
+  /// Che một vùng nhạy cảm trên trang [page] (1-based) rồi áp dụng
+  /// ngay (PLAN-065 Phase 3 S3): đánh dấu rect hiển thị — [x], [y] là
+  /// góc trên-trái, [width]×[height] tính bằng pt theo quy ước điểm
+  /// hiển thị của engine — rồi chạy `redact_apply` chỉ trên trang đó.
+  /// Engine xoá hẳn chữ, ảnh, ghi chú và trường biểu mẫu nằm dưới
+  /// vùng, vẽ hộp che thay thế và tự kiểm chứng không còn gì đọc
+  /// được (còn sót ⇒ toàn bộ thao tác hỏng, tài liệu không đổi).
+  ///
+  /// Là edit của phiên ghi: hoàn tác được tới khi lưu; khi lưu engine
+  /// ghi lại toàn bộ file nên nội dung dưới vùng không còn trong bản
+  /// đã lưu (đo ba lớp ở burn-in B26). Args gửi engine chỉ mang số
+  /// trang + toạ độ — không chứa nội dung vùng che (T3). Ép
+  /// [width]/[height] > 0 và [x]/[y] ≥ 0 tại đây: vùng rỗng/ngược là
+  /// lỗi lập trình của tầng gọi, chặn trước khi chạm engine.
+  Object? redactRegion({
+    required int page,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+  }) {
+    _requireOpen();
+    if (page < 1 || width <= 0 || height <= 0 || x < 0 || y < 0) {
+      throw ArgumentError(
+        'Vùng che không hợp lệ: cần trang ≥ 1, x/y ≥ 0, rộng/cao > 0',
+      );
+    }
+    _write('redact_mark', {
+      'doc': _docId,
+      'page': page,
+      'rect': [x, y, x + width, y + height],
+    });
+    return _write('redact_apply', {
+      'doc': _docId,
+      'pages': [page],
+    });
+  }
+
   /// Thêm ghi chú dính (note) vào trang [page] (1-based) với nội dung
   /// [contents] tại điểm [at] theo toạ độ HIỂN THỊ của engine (gốc
   /// trên-trái, y xuống — quy ước của mọi tool comment). Mặc định
@@ -244,6 +310,43 @@ class DocEngineWriteHandle {
     'author': 'In4Up',
   });
 
+  /// Danh sách đoạn văn trên trang [page] (1-based) từ `text_paragraphs`
+  /// (chỉ-đọc): mỗi phần tử có `paragraph`/`number` (1-based), `text`,
+  /// `box` (toạ độ hiển thị gốc trên-trái).
+  List<Map<String, Object?>> listTextParagraphs(int page) {
+    _requireOpen();
+    final raw = _session.executeReadOnly('text_paragraphs', {
+      'doc': _docId,
+      'page': page,
+    });
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) return const [];
+    final items = decoded['paragraphs'];
+    if (items is! List) return const [];
+    return items.whereType<Map<String, Object?>>().toList(growable: false);
+  }
+
+  /// Sửa nội dung chữ của một đoạn ([paragraph], 1-based từ
+  /// `text_paragraphs`) hoặc một dòng ([line], 1-based từ `text_lines`)
+  /// trên trang [page] (1-based) bằng `text_edit`. Hoàn tác được tới khi lưu.
+  Object? editText({
+    required int page,
+    int? paragraph,
+    int? line,
+    required String text,
+  }) {
+    if (paragraph == null && line == null) {
+      throw ArgumentError('Cần chỉ định paragraph hoặc line cho text_edit');
+    }
+    return _write('text_edit', {
+      'doc': _docId,
+      'page': page,
+      if (paragraph != null) 'paragraph': paragraph,
+      if (line != null) 'line': line,
+      'text': text,
+    });
+  }
+
   /// Tạo bản nén của tài liệu đang mở tại [outPath] TUYỆT ĐỐI bằng
   /// `doc_reduce` (kiểu Acrobat Reduce File Size: hạ ảnh thừa ppi,
   /// gộp đối tượng trùng, bỏ đối tượng không dùng, object streams).
@@ -253,12 +356,34 @@ class DocEngineWriteHandle {
   Object? reduceTo(String outPath) =>
       _write('doc_reduce', {'doc': _docId, 'path': outPath});
 
+  /// Điền biểu mẫu AcroForm (PLAN-065 Phase 3 S2): đặt [values] —
+  /// `tên field → giá trị` đúng kiểu engine nhận ở `form_fill` (chuỗi cho
+  /// text/combo/radio, `true`/`false` cho ô kiểm, mảng chuỗi cho list
+  /// nhiều lựa chọn). Nhiều field một lượt là MỘT bước hoàn tác của
+  /// engine ⇒ `undo()` gỡ sạch cả lượt. Chỉ đặt giá trị, không đụng cấu
+  /// trúc field (INV). Trả map kết quả của engine (gồm `filled`,
+  /// `warnings`, `alerts` nếu có) để tầng trên báo trung thực.
+  Object? fillFormFields(Map<String, Object?> values) {
+    if (values.isEmpty) {
+      throw ArgumentError.value(values, 'values', 'cần ít nhất một field');
+    }
+    return _write('form_fill', {'doc': _docId, 'values': values});
+  }
+
   /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
   /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).
   DocEngineInfo refreshInfo() {
     _requireOpen();
     final raw = _session.executeReadOnly('doc_info', {'doc': _docId});
     return parseDocEngineInfo(jsonDecode(raw));
+  }
+
+  /// Danh sách field biểu mẫu của tài liệu ĐANG MỞ trong phiên ghi
+  /// (`form_fields`, chỉ-đọc) — gồm cả giá trị vừa điền chưa lưu.
+  List<DocEngineFormField> refreshFormFields() {
+    _requireOpen();
+    final raw = _session.executeReadOnly('form_fields', {'doc': _docId});
+    return parseDocEngineFormFields(jsonDecode(raw));
   }
 
   /// Đóng tài liệu và huỷ phiên. Engine TỪ CHỐI đóng khi còn thay đổi
@@ -320,6 +445,84 @@ class DocEngineWriteService {
     } on Object {
       session.dispose();
       rethrow;
+    }
+  }
+
+  /// Đọc certificate tại [absolutePath] trong một phiên riêng. Trả null khi
+  /// engine vắng mặt hoặc native symbol S4a chưa hỗ trợ. Password chỉ đi qua
+  /// lần gọi này; không lưu vào handle, log hay kết quả.
+  Future<DigitalIdInfo?> readDigitalId(
+    String absolutePath,
+    String password,
+  ) async {
+    _requireAbsoluteEnginePath(absolutePath, 'absolutePath');
+    final session = await _opener();
+    if (session == null) return null;
+    try {
+      return session.digitalIdInfo(absolutePath, password);
+    } finally {
+      session.dispose();
+    }
+  }
+
+  /// Ký file nguồn thành một bản sao tại [outPath] bằng `sign_document`.
+  /// Phiên này luôn mở [sourcePath] riêng và đóng với `discardChanges: true`;
+  /// không dùng handle/undo của tài liệu đang mở ở sheet. [outPath] phải khác
+  /// cả file nguồn lẫn file certificate để không thể ghi đè nguồn một cách
+  /// vô tình. Trả null khi engine vắng mặt.
+  Future<Object?> signDocumentCopy({
+    required String sourcePath,
+    required String digitalIdPath,
+    required String outPath,
+    required String password,
+    String? sourcePassword,
+  }) async {
+    _requireAbsoluteEnginePath(sourcePath, 'sourcePath');
+    _requireAbsoluteEnginePath(digitalIdPath, 'digitalIdPath');
+    _requireAbsoluteEnginePath(outPath, 'outPath');
+    if (p.equals(sourcePath, outPath) || p.equals(digitalIdPath, outPath)) {
+      throw ArgumentError.value(
+        outPath,
+        'outPath',
+        'Signed copy must not overwrite the source or digital ID',
+      );
+    }
+    final session = await _opener();
+    if (session == null) return null;
+    int? docId;
+    try {
+      final openedDoc = session.open(sourcePath, password: sourcePassword);
+      docId = openedDoc;
+      try {
+        return jsonDecode(
+          session.executeWrite('sign_document', {
+            'doc': openedDoc,
+            'id': digitalIdPath,
+            'out': outPath,
+            'password': password,
+          }),
+        );
+      } on DocEngineException catch (error) {
+        // `sign_document` mở P12 qua tool layer: sai mật khẩu đến đây là
+        // Command/InvalidArgs, không phải MobileError::WrongPassword.
+        if (error.kind == DocEngineErrorKind.engine &&
+            error.engineMessage.contains(
+              'the digital ID password is incorrect',
+            )) {
+          throw DocEngineException(
+            kind: DocEngineErrorKind.wrongPassword,
+            engineMessage: error.engineMessage,
+          );
+        }
+        rethrow;
+      }
+    } finally {
+      try {
+        final id = docId;
+        if (id != null) session.close(id, discardChanges: true);
+      } finally {
+        session.dispose();
+      }
     }
   }
 

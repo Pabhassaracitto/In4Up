@@ -53,6 +53,10 @@ jobs:
         env:
           NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
         run: python3 tools/verify_nano_manifest.py --dir "$NANO_DIR"
+      - name: Dùng Python có wheel ONNX 1.17
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Đọc chữ ký tensor của bốn graph Nano đã kiểm checksum
         env:
           NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified

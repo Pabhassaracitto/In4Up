@@ -365,7 +365,10 @@ class DocEngineWriteService {
     if (session == null) return null;
     try {
       if (session is! DocDigitalIdSession) return null;
-      return session.digitalIdInfo(absolutePath, password);
+      // Giữ cast tường minh cho language version 3.0 của package/app;
+      // một số compiler không promote biến sau await qua interface kép.
+      return (session as DocDigitalIdSession)
+          .digitalIdInfo(absolutePath, password);
     } finally {
       session.dispose();
     }

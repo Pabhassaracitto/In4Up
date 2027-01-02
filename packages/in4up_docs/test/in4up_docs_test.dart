@@ -334,8 +334,8 @@ void main() {
         'name': 'Nguyễn Văn A',
         'issuer': 'In4Up Test CA',
         'email': 'signer@example.com',
-        'validFrom': 1_700_000_000,
-        'validTo': 1_800_000_000,
+        'validFrom': 1700000000,
+        'validTo': 1800000000,
         'selfSigned': true,
         'sha256': 'AA:BB',
         'problem': null,
@@ -343,8 +343,8 @@ void main() {
       expect(info.name, 'Nguyễn Văn A');
       expect(info.issuer, 'In4Up Test CA');
       expect(info.email, 'signer@example.com');
-      expect(info.validFrom, 1_700_000_000);
-      expect(info.validTo, 1_800_000_000);
+      expect(info.validFrom, 1700000000);
+      expect(info.validTo, 1800000000);
       expect(info.selfSigned, isTrue);
       expect(info.sha256, 'AA:BB');
       expect(info.problem, isNull);

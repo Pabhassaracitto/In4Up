@@ -28,7 +28,7 @@ class _FakeWriteSession implements DocWriteSession {
 
   @override
   int open(String path, {String? password}) {
-    calls.add('open:$path:$password');
+    calls.add('open:$path');
     if (openError != null) throw openError!;
     if (requirePassword && password != 'in4up') {
       throw const DocEngineException(

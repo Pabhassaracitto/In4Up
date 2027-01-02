@@ -989,6 +989,55 @@ class PlayerProvider extends ChangeNotifier
     await _audioService.seek(position);
   }
 
+  /// THƯ-53 (HUB rà 2027-01-02): MỘT hành động "nhảy tới mốc + phát".
+  ///
+  /// Vì sao không dùng `await seek(); await play();`: mỗi lời gọi tự tăng
+  /// `_intentGeneration` riêng, nên nếu người dùng bấm pause / đổi bài chen
+  /// giữa hai lời gọi thì lời gọi SAU (play) ghi đè ý định mới hơn ⇒ nhạc tự
+  /// phát lại dù vừa pause. Ở đây cả cặp dùng CHUNG một generation, cộng thêm
+  /// so khớp ĐỊNH DANH NGUỒN ([_currentSongPath]) trước và sau mỗi `await`
+  /// ⇒ ý định mới hơn luôn thắng, đổi bài giữa chừng thì không phát nhầm bài.
+  ///
+  /// Không đụng vùng A–B hay thứ tự hàng đợi: vùng A–B vẫn do bộ theo dõi
+  /// loop hiện có áp; `_wantsPlayback = true` chỉ nói "người dùng muốn nghe".
+  ///
+  /// Trả `true` khi mốc đã được seek VÀ đã phát; `false` khi không có nguồn,
+  /// không có mốc dùng được, hoặc một ý định mới hơn đã chen vào.
+  Future<bool> seekAndPlay(Duration position, {String? expectedSource}) async {
+    if (_disposed) return false;
+    final path = _currentSongPath;
+    if (_queue.isLoading || path == null) {
+      // Không có nguồn để phát: không seek bừa, chỉ cập nhật UI.
+      notifyListeners();
+      return false;
+    }
+    if (expectedSource != null && expectedSource != path) return false;
+
+    final intent = ++_intentGeneration;
+    _errorWrapLap = 0;
+    _wantsPlayback = true;
+
+    var target = position;
+    if (target < Duration.zero) target = Duration.zero;
+    if (_state.duration > Duration.zero && target > _state.duration) {
+      target = _state.duration;
+    }
+
+    await _audioService.seek(target);
+    if (_disposed || intent != _intentGeneration || !_wantsPlayback) {
+      return false;
+    }
+    if (_currentSongPath != path) return false;
+
+    await _audioService.play();
+    if (_disposed || intent != _intentGeneration || !_wantsPlayback) {
+      return false;
+    }
+    if (_currentSongPath != path) return false;
+    notifyListeners();
+    return true;
+  }
+
   Future<void> seekToPercent(double percent) async {
     final duration = _state.duration;
     if (duration == Duration.zero) return;

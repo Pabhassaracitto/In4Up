@@ -1191,6 +1191,20 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                       context.read<PlayerProvider>().seek(line.timestamp);
                                       HapticFeedback.selectionClick();
                                     },
+                                    // THƯ-53 (HUB rà 2027-01-02): "đường seek
+                                    // giữa" + nút phát dòng nằm ngang đường đó.
+                                    // Một hành động DUY NHẤT `seekAndPlay` để
+                                    // pause/đổi bài chen giữa không bị lời gọi
+                                    // `play()` cũ ghi đè. Không tự seek khi
+                                    // cuộn; nút "về dòng đang phát" chỉ hiện
+                                    // khi người dùng đã tắt bám dòng.
+                                    centerSeekEnabled: true,
+                                    showReturnToCurrent: true,
+                                    onCenterSeek: (line) {
+                                      context
+                                          .read<PlayerProvider>()
+                                          .seekAndPlay(line.timestamp);
+                                    },
                                     onLineLongPress: (line) {
                                       Clipboard.setData(ClipboardData(text: line.text));
                                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1518,6 +1532,46 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                 top: 6,
                 right: 16,
                 child: _buildSpeakerLegend(),
+              ),
+            // THƯ-53 (HUB rà 2027-01-02): nói THẬT khi sóng đang hiển thị chỉ
+            // là sóng ƯỚC LƯỢNG (file thiếu/giải mã lỗi) — trước đây UI vẽ y
+            // như sóng thật. Dữ liệu vẫn hiển thị (không đổi mặc định), chỉ
+            // thêm nhãn + giảm độ đậm để không ai nhầm là dữ liệu thật.
+            if (waveform.isPlaceholder)
+              Positioned(
+                top: 6,
+                left: 16,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceModal.withValues(alpha: .8),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.borderSubtle),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.waves_rounded,
+                          size: 12,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          context.uiText('Sóng ước lượng'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
 
             if (_voiceListening)

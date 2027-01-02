@@ -250,3 +250,58 @@ HUB **không nghiệm thu** bản `6bcea9f`. Máy dò tạm của HUB (`.github/
 - test/listen_lyrics_effect_sampler_test.dart
 - test/listen_lyrics_effect_overlay_test.dart     # 24 ca, có ca pause/nền/seek
 ```
+
+## 12. Bổ sung theo HUB rà 2027-01-02 (lần 2) — đường seek giữa, gộp seek+play, sóng thật/ước lượng
+
+HUB (bình luận tổng hợp + bảng theo dõi beta, mốc `dcd816c4` = 50 %) yêu cầu: ba test hiệu ứng phải được **chạy lại trên head mới**; xử lý pause/ticker; bổ sung **center seek + play an toàn** và **sóng thật/placeholder**; kiểm **tương tác** với phần đã có, không chỉ source-scan; và cảnh báo "đừng lặp lại sự cố Sara" ⇒ phải đối chiếu **trước → sau** từng chức năng, cửa vào, mặc định, dữ liệu, cài đặt.
+
+### 12.1 Đối chiếu TRƯỚC → SAU (không vô tình ẩn hay đổi mặc định)
+
+| Chức năng / cửa vào | Trước | Sau | Ai bị ảnh hưởng |
+|---|---|---|---|
+| Hiệu ứng lời (tab Nghe + tab Hiểu) | không có | **mặc định Thường**; 3 chip trong "Tuỳ chỉnh" (`karaoke_lyrics_effect`) | bật là lựa chọn của người dùng, không tự bật |
+| Bấm một dòng lời ở tab Nghe | seek, **không** phát | **y nguyên** | — |
+| Bấm một dòng lời ở tab Hiểu | mở bảng soi câu (+ seek nếu khác dòng đang phát) | **y nguyên** — tab Hiểu **không** nhận đường seek giữa | — |
+| Đường seek giữa (tab Nghe) | không có | **mới**, chỉ hiện khi bật (`centerSeekEnabled: true` ở tab Nghe); **cuộn không bao giờ tự seek** | màn khác không đổi vì mặc định `false` |
+| Nút "về dòng đang phát" | không có | **mới**, chỉ hiện khi người dùng **tắt** bám dòng VÀ màn bật `showReturnToCurrent` (chỉ tab Nghe) | tab Hiểu không đổi |
+| Cuộn lời | tự bám dòng sau 2,5 s (drag/mouse wheel/bàn phím/fling) | **y nguyên** — đếm lại 2,5 s vẫn chỉ sau khi cuộn kết thúc | — |
+| Sóng âm | hiển thị sóng **giả** khi thiếu file/lỗi giải mã, không phân biệt | vẫn hiển thị cùng dữ liệu (**mặc định không đổi**) nhưng có nhãn "Sóng ước lượng" + nguồn `placeholder` phơi ra cho UI/log | không mất dữ liệu nào |
+| Đổi bài | giữ sóng bài CŨ tới khi bài mới trích xong | **xoá ngay** dữ liệu bài cũ khi bắt đầu tải bài mới (`source = none`) | đúng ý "sóng phải thuộc bài đang phát"; nếu trích bài mới lỗi ⇒ nhãn ước lượng |
+| `PlayerProvider.seek()` | chuyển tiếp `_audioService.seek` | **y nguyên** | — |
+| `PlayerProvider.seekAndPlay()` | không có | **mới**: một generation + so khớp định danh nguồn cho cả cặp seek→play | chỉ tab Nghe dùng (nút giữa) |
+| Cài đặt / khoá SharedPreferences | `karaoke_lyrics_effect` | **y nguyên**, không thêm khoá | — |
+| Cờ build / quyền / pubspec | — | **không thêm** | — |
+| A–B, hàng đợi, phát nền | — | `seekAndPlay` **không** xoá vùng A–B, không đổi thứ tự hàng đợi, không đụng `_wantsPlayback` ngoài đúng lượt | có test |
+
+### 12.2 Mã mới
+
+- `lib/models/waveform_source.dart` — `WaveformSource { none, real, placeholder }` + `isReal/isPlaceholder`.
+- `lib/services/lyrics_center_seek.dart` — luật THUẦN: `VisibleLyricEdge`, `nearestIndex` (dòng chứa đường giữa thắng; dòng cao bị cắt vẫn hợp lệ; hoà ⇒ dòng phía sau, tất định), `seekTargetFor` (mốc 0 ms ⇒ `null` — **không đoán**; mốc trùng ⇒ mốc đầu cụm).
+- `WaveformProvider`: `source`/`hasRealData`/`isPlaceholder`, trần cứng `maxSamples = 4000`, xoá dữ liệu khi đổi bài, tiêm `extractor` để test thuần (mặc định vẫn chạy trong `Isolate.run`), mọi nhánh giả dữ liệu giờ trả `real: false`.
+- `PlayerProvider.seekAndPlay(position, {expectedSource})` — chống "play cũ đè pause/đổi bài".
+- `KaraokeTranscriptView`: `centerSeekEnabled` (mặc định **false**), `onCenterSeek`, `showReturnToCurrent` (mặc định **false**), đường giữa `IgnorePointer` + nút 44×44 có `Semantics(button)` + `FocusableActionDetector` (Enter/Space), `HitTestBehavior.translucent` để **không** giành cử chỉ cuộn.
+- Màn Nghe: bật đường giữa + nút về dòng đang phát; nhãn "Sóng ước lượng" khi `waveform.isPlaceholder`; 3 chuỗi mới × 8 locale (`tool/priority_native_pack.json` → 4963 entry).
+
+### 12.3 Test hành vi thêm (không phải source-scan)
+
+| Tệp | Số ca | Nội dung |
+|---|---:|---|
+| `test/listen_lyrics_center_seek_test.dart` | 12 | dòng chứa đường giữa; dòng cao bị cắt; dòng thường thắng dòng cao; gần nhất khi không chứa; **hoà ⇒ tất định** (đảo đầu vào không đổi kết quả); dòng không hợp lệ; rỗng; mốc thật; mốc 0 ms ⇒ không seek; mốc trùng ⇒ mốc đầu cụm; ngoài phạm vi |
+| `test/listen_waveform_source_test.dart` | 7 | mặc định `none` + `displayWaveform` **không đổi**; `real`; `placeholder`; extractor ném lỗi ⇒ `placeholder`; trần `maxSamples`; **đổi bài xoá dữ liệu cũ ngay**; **bài cũ về muộn không ghi đè bài mới** |
+| `test/listen_seek_and_play_test.dart` | 8 | seek+play thật (fake `AudioPlaybackPort`); **pause chen giữa ⇒ không phát**; **đổi bài chen giữa ⇒ không phát nhầm**; không nguồn; kẹp âm/vượt độ dài; `expectedSource` lệch; **không xoá A–B** |
+| `test/karaoke_center_seek_widget_test.dart` | 7 | mặc định tắt ⇒ không đường/nút; bật ⇒ nút 44×44 + bấm gọi **đúng một lần**, không giả làm bấm dòng; **cuộn không seek**; mốc 0 ms ⇒ không gọi; tắt bám dòng ⇒ nút quay về hoạt động; bật bám dòng ⇒ không có nút; **tương tác: Bụi vàng + nút giữa cùng lúc** |
+
+### 12.4 Trung thực: chạy được gì, chưa chạy được gì
+
+- **Chạy được trong sandbox (Python, không cần SDK):** `design_lint` (0 lỗi) · `dart_glass_lint` (1183 file, 0 lỗi) · `ma_viec_guard --check` (0 ĐỎ) · `generate_priority_native_pack --check` (**4963 entry × 8 locale**, khớp file sinh).
+- **KHÔNG chạy được `flutter test`:** sandbox không có Flutter/Dart SDK. `.github/workflows/*` là **nam châm** (agent con không sửa), mỗi job liệt kê từng tệp nên **không tự nhặt** 7 tệp trên. Máy dò tạm của HUB (`thu53-pr419-probe.yml`, run 53243290586) **đã bị xoá** sau khi chạy.
+  ⇒ Cần HUB bật lại máy dò (hoặc thêm 3 dòng vào `matrix` của `listen_queue_tests.yml`). Danh sách đầy đủ để chạy một lượt: `listen_lyrics_effect_timing_test.dart`, `listen_lyrics_effect_sampler_test.dart`, `listen_lyrics_effect_overlay_test.dart`, `listen_lyrics_center_seek_test.dart`, `listen_waveform_source_test.dart`, `listen_seek_and_play_test.dart`, `karaoke_center_seek_widget_test.dart`.
+- **Chưa đo** jank/fps/RAM trên máy thật; QA gom vào **một beta tổng hợp** (HUB điều phối), không yêu cầu Owner thử nhánh riêng.
+
+### 12.5 Rủi ro còn lại (nói trước, không giấu)
+
+1. **Chưa có chứng cứ test chạy** cho 7 tệp trên head này — mới là biên dịch (analyze) nếu CI xanh. Không claim "đã đạt".
+2. **Nút giữa chiếm 44×44 ở mép phải** ngay trên danh sách lời: đã dùng `HitTestBehavior.translucent` để kéo dọc vẫn cuộn được, nhưng một cú bấm vào đúng vùng đó sẽ phát dòng giữa **thay vì** bấm dòng lời. Nếu HUB thấy vướng, có thể đổi sang chỉ-trong-khi-cuộn hoặc đặt nút ra ngoài danh sách.
+3. **Đường seek giữa chỉ ở tab Nghe.** Tab Hiểu giữ tap = soi câu (đúng chỉ đạo) nên hai tab hành xử khác nhau — cố ý, đã ghi ở trên.
+4. **Sóng ước lượng vẫn được vẽ** (chỉ thêm nhãn + nguồn), chưa ẩn hẳn: ẩn hẳn sẽ làm trống vùng sóng ở mọi máy thiếu file, đổi mặc định cũ. Nếu HUB muốn ẩn, đó là một dòng trong `_buildWaveform`.
+5. **`seekAndPlay` chưa thay `seek()` ở các chỗ khác** (thanh tiến trình, kéo sóng, A–B): chúng vẫn `seek()` thuần như trước ⇒ hành vi cũ nguyên vẹn.

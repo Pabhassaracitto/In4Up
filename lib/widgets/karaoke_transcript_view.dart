@@ -4,6 +4,9 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/models/lyrics_effect_mode.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
+import 'package:flutter/services.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
+import 'package:in4up/services/lyrics_center_seek.dart';
 import 'package:in4up/services/lyrics_effect_timing.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -30,6 +33,9 @@ class KaraokeTranscriptView extends StatefulWidget {
     this.playingOf,
     this.playbackSignal,
     this.effectBudget,
+    this.centerSeekEnabled = false,
+    this.onCenterSeek,
+    this.showReturnToCurrent = false,
   });
 
   final List<LrcLine> lines;
@@ -57,6 +63,19 @@ class KaraokeTranscriptView extends StatefulWidget {
 
   /// Ngân sách hạt; `null` ⇒ tự chọn mức nhẹ cho panel compact.
   final LyricsEffectBudget? effectBudget;
+
+  /// THƯ-53 — bật "đường seek giữa": vẽ đường ngang giữa khung nhìn + một nút
+  /// phát dòng nằm ngang đường đó. MẶC ĐỊNH TẮT: bật là quyết định của từng
+  /// màn (tab Nghe bật; tab Hiểu giữ nguyên tap = mở bảng soi câu).
+  final bool centerSeekEnabled;
+
+  /// Gọi khi người dùng bấm nút ở đường giữa (đã tính dòng gần nhất + mốc
+  /// thật). Không được gọi khi cuộn — chỉ khi bấm.
+  final ValueChanged<LrcLine>? onCenterSeek;
+
+  /// Hiện nút "về dòng đang phát" khi người dùng đã tắt tự động bám dòng.
+  /// Mặc định tắt (không đổi màn nào đang dùng).
+  final bool showReturnToCurrent;
 
   @override
   State<KaraokeTranscriptView> createState() => _KaraokeTranscriptViewState();
@@ -142,6 +161,47 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
       setState(() => _sourcePeek = !_sourcePeek);
     }
     widget.onLineTap(line);
+  }
+
+  /// Dòng đang nằm ngang ĐƯỜNG GIỮA khung nhìn (tính từ mép thật do
+  /// `ItemPositionsListener` báo). Không suy từ vị trí phát, không đoán.
+  int? _centeredIndex() {
+    final edges = <VisibleLyricEdge>[
+      for (final position in _positions.itemPositions.value)
+        VisibleLyricEdge(
+          index: position.index,
+          leading: position.itemLeadingEdge,
+          trailing: position.itemTrailingEdge,
+        ),
+    ];
+    return LyricsCenterSeek.nearestIndex(edges);
+  }
+
+  /// Bấm nút ở đường giữa: phát dòng nằm ngang đường đó.
+  ///
+  /// Không bao giờ được gọi từ cuộn (chỉ từ cử chỉ bấm/bàn phím) — cuộn chỉ
+  /// đổi dòng đang nằm giữa, KHÔNG tự seek.
+  void _handleCenterSeek() {
+    final index = _centeredIndex();
+    // Không có mốc thật (dòng mốc 0 ms / lời rỗng) ⇒ KHÔNG seek, KHÔNG đoán.
+    final target = LyricsCenterSeek.seekTargetFor(widget.lines, index);
+    if (index == null || target == null) return;
+    HapticFeedback.selectionClick();
+    widget.onCenterSeek?.call(widget.lines[index]);
+  }
+
+  /// Quay về dòng đang phát khi người dùng đã tắt tự động bám dòng.
+  ///
+  /// Cố ý bỏ qua `widget.autoFollow`: đây là hành động THỦ CÔNG của người
+  /// dùng (một lần), không bật lại chế độ bám dòng.
+  void _jumpToCurrent() {
+    if (!_hasCurrent || _singleLine || !_items.isAttached) return;
+    _resumeTimer?.cancel();
+    _userScrolling = false;
+    _followGeneration++;
+    HapticFeedback.selectionClick();
+    _items.jumpTo(index: widget.currentLineIndex, alignment: .08);
+    _scheduleFollow();
   }
 
   @override
@@ -254,7 +314,7 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
 
       final count = _singleLine ? 1 : widget.lines.length;
       final initialIndex = !_singleLine && _hasCurrent ? widget.currentLineIndex : 0;
-      return NotificationListener<ScrollNotification>(
+      final list = NotificationListener<ScrollNotification>(
         onNotification: _onScrollNotification,
         child: ScrollablePositionedList.builder(
           key: ValueKey(widget.style.displayMode),
@@ -321,6 +381,132 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
           },
         ),
       );
+
+      final overlays = <Widget>[];
+      if (widget.centerSeekEnabled && widget.onCenterSeek != null) {
+        overlays
+          ..add(_centerSeekLine(size))
+          ..add(_centerSeekButton(size));
+      }
+      if (widget.showReturnToCurrent && !widget.autoFollow && _hasCurrent) {
+        overlays.add(_returnToCurrentButton());
+      }
+      if (overlays.isEmpty) return list;
+      return Stack(children: <Widget>[list, ...overlays]);
     });
+  }
+
+  /// Đường ngang giữa khung nhìn: chỉ để MẮT thấy dòng nào sẽ được phát.
+  /// `IgnorePointer` — không chặn cuộn, không chặn bấm vào dòng lời.
+  Widget _centerSeekLine(Size size) {
+    return Positioned(
+      left: AppSpacing.sm,
+      right: AppSpacing.sm,
+      top: size.height / 2,
+      child: const IgnorePointer(
+        child: ExcludeSemantics(
+          child: SizedBox(
+            key: Key('karaoke-center-seek-line'),
+            height: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: AppColors.borderJade),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Nút phát dòng ở đường giữa: 44×44 (chuẩn chạm), có nhãn cho trình đọc
+  /// màn hình, nhận được bàn phím (Enter/Space), KHÔNG giành cử chỉ cuộn
+  /// (`HitTestBehavior.translucent` ⇒ kéo dọc vẫn tới danh sách bên dưới).
+  Widget _centerSeekButton(Size size) {
+    final label = context.uiText('Phát dòng ở giữa');
+    return Positioned(
+      right: AppSpacing.xs,
+      top: (size.height / 2 - AppSpacing.minTouchTarget / 2)
+          .clamp(0.0, double.infinity)
+          .toDouble(),
+      child: FocusableActionDetector(
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _handleCenterSeek();
+              return null;
+            },
+          ),
+        },
+        mouseCursor: SystemMouseCursors.click,
+        child: Semantics(
+          button: true,
+          label: label,
+          onTap: _handleCenterSeek,
+          child: GestureDetector(
+            key: const Key('karaoke-center-seek-button'),
+            behavior: HitTestBehavior.translucent,
+            onTap: _handleCenterSeek,
+            child: SizedBox(
+              width: AppSpacing.minTouchTarget,
+              height: AppSpacing.minTouchTarget,
+              child: Center(
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceModal.withValues(alpha: .78),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.borderJade),
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    size: 18,
+                    color: AppColors.jadeSoft,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Nút "về dòng đang phát" khi đã tắt bám dòng (một lần, không bật lại).
+  Widget _returnToCurrentButton() {
+    final label = context.uiText('Về dòng đang phát');
+    return Positioned(
+      right: AppSpacing.xs,
+      bottom: AppSpacing.sm,
+      child: Semantics(
+        button: true,
+        label: label,
+        onTap: _jumpToCurrent,
+        child: GestureDetector(
+          key: const Key('karaoke-return-to-current'),
+          behavior: HitTestBehavior.translucent,
+          onTap: _jumpToCurrent,
+          child: SizedBox(
+            width: AppSpacing.minTouchTarget,
+            height: AppSpacing.minTouchTarget,
+            child: Center(
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceModal.withValues(alpha: .78),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.borderJade),
+                ),
+                child: const Icon(
+                  Icons.my_location_rounded,
+                  size: 16,
+                  color: AppColors.jadeSoft,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

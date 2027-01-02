@@ -10,12 +10,39 @@ import 'package:flutter/material.dart';
 import 'package:just_waveform/just_waveform.dart' as jw;
 
 import '../models/audio_marker.dart';
+import '../models/waveform_source.dart';
+
+/// Kết quả MỘT lần trích xuất: mẫu + nguồn THẬT hay ước lượng.
+///
+/// Tách khỏi IO để test thuần tiêm được (`WaveformProvider(extractor: ...)`)
+/// mà không cần plugin `just_waveform`, không cần FFmpeg, không cần file.
+typedef WaveformExtraction = ({List<double> samples, bool real});
+
+/// Bộ trích xuất (mặc định: `just_waveform` qua isolate). Trả `real: false`
+/// khi rơi vào sóng ước lượng — KHÔNG được giả vờ là dữ liệu thật.
+typedef WaveformExtractor = Future<WaveformExtraction> Function(String path);
 
 class WaveformProvider extends ChangeNotifier {
+  /// THƯ-53: trần mẫu cứng — mỗi mẫu là 1 `double`; 4000 mẫu ≈ 32 KB và đủ
+  /// mịn cho mọi bề rộng panel của app. Chặn trần để không phình RAM khi file
+  /// dài hoặc khi retry liên tục.
+  static const int maxSamples = 4000;
+
+  WaveformProvider({@visibleForTesting WaveformExtractor? extractor})
+      : _extract = extractor ?? _extractInIsolate;
+
+  final WaveformExtractor _extract;
+
+  /// Mặc định: giải mã ở ISOLATE riêng (không chặn UI). Test thuần tiêm
+  /// [extractor] để không cần plugin/isolate.
+  static Future<WaveformExtraction> _extractInIsolate(String path) =>
+      Isolate.run(() => _extractWaveformSamples(path));
+
   List<double> _waveformData = [];
   bool _isLoading = false;
   String? _currentFilePath;
   Duration _audioDuration = Duration.zero;
+  WaveformSource _source = WaveformSource.none;
 
   double _zoomLevel = 1.0;
   double _scrollOffset = 0.0;
@@ -33,6 +60,19 @@ class WaveformProvider extends ChangeNotifier {
   // Getters
   List<double> get waveformData => _waveformData;
   bool get isLoading => _isLoading;
+
+  /// Nguồn của sóng đang hiển thị (`none` / `real` / `placeholder`).
+  ///
+  /// UI dùng cờ này để **không giả vờ** sóng ước lượng là dữ liệu thật; mặc
+  /// định cũ (`displayWaveform` vẫn trả sóng ước lượng) KHÔNG đổi.
+  WaveformSource get source => _source;
+
+  /// Có dữ liệu THẬT của bài đang phát hay không.
+  bool get hasRealData => _source == WaveformSource.real;
+
+  /// Đang hiển thị sóng ước lượng (sinh giả) — cần gắn nhãn/mờ ở UI.
+  bool get isPlaceholder => _source == WaveformSource.placeholder;
+
   String? get currentFilePath => _currentFilePath;
   Duration get audioDuration => _audioDuration;
   double get zoomLevel => _zoomLevel;
@@ -74,6 +114,16 @@ class WaveformProvider extends ChangeNotifier {
       return;
     }
 
+    // Đổi bài ⇒ xoá sạch dữ liệu của bài CŨ trước khi tải bài mới: nếu giữ
+    // lại, người dùng thấy sóng của bài trước gắn vào bài đang phát (đúng lỗi
+    // "waveform không phân biệt nguồn" HUB nêu). Đổi bài là đổi nguồn.
+    final changedTrack = _currentFilePath != normalizedPath;
+    if (changedTrack) {
+      _waveformData = [];
+      _source = WaveformSource.none;
+      _audioDuration = Duration.zero;
+    }
+
     _isLoading = true;
     _currentFilePath = normalizedPath;
     _audioDuration = duration;
@@ -82,17 +132,20 @@ class WaveformProvider extends ChangeNotifier {
     debugPrint('🔄 Loading waveform: $normalizedPath (duration: $duration)');
 
     try {
-      final samples =
-          await Isolate.run(() => _extractWaveformSamples(normalizedPath));
+      final extraction = await _extract(normalizedPath);
       // Guard: tránh race condition khi user đổi bài nhanh
       if (_currentFilePath == normalizedPath) {
-        _waveformData = samples;
-        debugPrint('✅ Waveform loaded: ${samples.length} samples');
+        _waveformData = _cap(extraction.samples);
+        _source =
+            extraction.real ? WaveformSource.real : WaveformSource.placeholder;
+        debugPrint('✅ Waveform loaded: ${_waveformData.length} samples '
+            '(${_source.debugLabel})');
       }
     } catch (e) {
       debugPrint('❌ Waveform load error: $e');
       if (_currentFilePath == normalizedPath) {
-        _waveformData = _generateFakeWaveform(1000);
+        _waveformData = _cap(_generateFakeWaveform(1000));
+        _source = WaveformSource.placeholder;
       }
     }
 
@@ -102,13 +155,21 @@ class WaveformProvider extends ChangeNotifier {
     }
   }
 
+  /// Cắt về trần [maxSamples] (giữ nguyên thứ tự — không lấy mẫu lại, để sóng
+  /// vẫn thẳng hàng với thời gian khi chia đều theo `duration`).
+  static List<double> _cap(List<double> samples) {
+    if (samples.length <= maxSamples) return samples;
+    return samples.sublist(0, maxSamples);
+  }
+
   // ═══════════════ PHẦN CÒN LẠI GIỮ NGUYÊN 100% ═══════════════
 
-  static Future<List<double>> _extractWaveformSamples(String filePath) async {
+  static Future<WaveformExtraction> _extractWaveformSamples(
+      String filePath) async {
     try {
       final file = File(filePath);
       if (!await file.exists()) {
-        return _generateFakeWaveformStatic(1000);
+        return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
       }
 
       final waveformFile = File('$filePath.waveform');
@@ -131,7 +192,7 @@ class WaveformProvider extends ChangeNotifier {
       } catch (_) {}
 
       if (waveform == null || waveform.data.isEmpty) {
-        return _generateFakeWaveformStatic(1000);
+        return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
       }
 
       const targetSamples = 2000;
@@ -158,9 +219,10 @@ class WaveformProvider extends ChangeNotifier {
         samples[i] = (samples[i - 1] + samples[i] * 2 + samples[i + 1]) / 4;
       }
 
-      return samples;
+      // Mẫu THẬT từ chính file đang phát.
+      return (samples: _cap(samples), real: true);
     } catch (e) {
-      return _generateFakeWaveformStatic(1000);
+      return (samples: _cap(_generateFakeWaveformStatic(1000)), real: false);
     }
   }
 

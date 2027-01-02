@@ -210,6 +210,15 @@ class MainActivity : FlutterActivity() {
         if (savedInstanceState == null && IncomingFileResolver.isIncomingFileIntent(intent)) {
             captureIncomingFileIntent(intent, isInitialLaunch = true)
         }
+        // PLAN-065 S3 — thẻ Quick Preview vừa dựng lại sau khi process chết:
+        // giữ payload chờ Dart (`getInitialIncomingFile` xả qua
+        // pendingIncomingFile như mọi intent lạnh khác), xoá intent để xoay
+        // màn hình không mở lại tệp.
+        val quickPreviewPayload = quickPreviewOpenPayload(intent)
+        if (quickPreviewPayload != null) {
+            pendingIncomingFile = quickPreviewPayload
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
         // Keep an unconsumed selection across activity recreation, but never
         // replay a selection that Dart already consumed.
         // §6 — `selectedProcessText` giờ nhận CẢ `ACTION_SEND` văn bản thuần.
@@ -237,6 +246,15 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // PLAN-065 S3 — người dùng vuốt lên/chạm thẻ Quick Preview đang nổi
+        // trên app khác: mở đúng reader qua PSRC-222 router bằng payload đã
+        // bền hoá ở in4up_incoming (không chép lại từ content:// đã hết hạn).
+        val quickPreviewPayload = quickPreviewOpenPayload(intent)
+        if (quickPreviewPayload != null) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+            deliverIncomingPayload(quickPreviewPayload)
+            return
+        }
         if (IncomingFileResolver.isIncomingFileIntent(intent)) {
             captureIncomingFileIntent(intent, isInitialLaunch = false)
             return

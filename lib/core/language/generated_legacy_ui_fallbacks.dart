@@ -4854,4 +4854,11 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Đạt chuẩn PDF/A': 'Meets PDF/A',
   'Đối tượng đa phương tiện có thẻ': 'Multimedia objects are tagged',
   'Độ tương phản màu chữ đủ rõ': 'Text has sufficient colour contrast',
+  'Sửa chữ…': 'Edit text…',
+  'Sửa chữ': 'Edit text',
+  'Chữ gốc (gợi ý)': 'Original text (suggested)',
+  'Chữ mới': 'New text',
+  'Xác nhận sửa chữ': 'Confirm text edit',
+  'Thay nội dung đoạn văn trên trang hiện tại? Bạn có thể hoàn tác trước khi lưu.': 'Replace the paragraph text on the current page? You can undo before saving.',
+  'Đã sửa chữ': 'Text edited'
 };

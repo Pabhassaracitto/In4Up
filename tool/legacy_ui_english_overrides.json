@@ -4920,5 +4920,12 @@
   "Mục danh sách nằm đúng trong danh sách": "List items are inside a list",
   "Nhãn và nội dung mục nằm trong mục danh sách": "List labels and bodies are inside list items",
   "Cấp tiêu đề không bỏ qua cấp trung gian": "Heading levels do not skip a level",
-  "Đã chép bảng tính vào clipboard.": "Table copied to the clipboard."
+  "Đã chép bảng tính vào clipboard.": "Table copied to the clipboard.",
+  "Sửa chữ…": "Edit text…",
+  "Sửa chữ": "Edit text",
+  "Chữ gốc (gợi ý)": "Original text (suggested)",
+  "Chữ mới": "New text",
+  "Xác nhận sửa chữ": "Confirm text edit",
+  "Thay nội dung đoạn văn trên trang hiện tại? Bạn có thể hoàn tác trước khi lưu.": "Replace the paragraph text on the current page? You can undo before saving.",
+  "Đã sửa chữ": "Text edited"
 }

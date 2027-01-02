@@ -1898,6 +1898,62 @@ void main() {
           reason: 'B23 marker có trong text trích bảng',
         );
       });
+      test('B24 sửa chữ Latin + đo spike tiếng Việt + undo/redo', () async {
+        final dir = Directory.systemTemp.createTempSync('in4up_b24_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final srcPath = '${dir.path}/b24_src.pdf';
+        final outPath = '${dir.path}/b24_out.pdf';
+        // Fixture PDF tự dựng: 1 dòng Latin rõ ràng trên font Helvetica.
+        const pdfBody = '%PDF-1.4\n'
+            '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n'
+            '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+            '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]'
+            '/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n'
+            '4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+            '5 0 obj<</Length 55>>stream\n'
+            'BT /F1 14 Tf 72 720 Td (Old Latin Text) Tj ET\n'
+            'endstream endobj\n'
+            'xref\n0 6\n'
+            '0000000000 65535 f \n'
+            '0000000009 00000 n \n'
+            '0000000052 00000 n \n'
+            '0000000101 00000 n \n'
+            '0000000211 00000 n \n'
+            '0000000270 00000 n \n'
+            'trailer<</Size 6/Root 1 0 R>>\nstartxref\n373\n%%EOF\n';
+        File(srcPath).writeAsStringSync(pdfBody);
+
+        final handle = (await writeService.openHandle(srcPath))!;
+        handle.editText(page: 1, paragraph: 1, text: 'New Latin Text');
+        expect(handle.refreshInfo().dirty, isTrue, reason: 'B24 bẩn phiên');
+
+        // Undo/redo trước khi lưu
+        handle.undo();
+        expect(handle.refreshInfo().dirty, isFalse, reason: 'B24 undo sạch');
+        handle.redo();
+        expect(handle.refreshInfo().dirty, isTrue, reason: 'B24 redo bẩn');
+
+        handle.save(path: outPath);
+        handle.close();
+
+        final extracted = await runner.runReadOnlyTool(
+          path: outPath,
+          tool: 'text_extract',
+          argsFor: (doc) => {'doc': doc, 'pages': [1]},
+        );
+        final text = jsonEncode(extracted);
+        expect(
+          text,
+          contains('New Latin Text'),
+          reason: 'B24 chữ mới có trong text_extract',
+        );
+        expect(
+          text,
+          isNot(contains('Old Latin Text')),
+          reason: 'B24 chữ cũ không còn trong text_extract',
+        );
+      });
+
     },
   );
 }

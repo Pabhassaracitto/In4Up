@@ -168,6 +168,7 @@ class _FakeWriteSession implements DocWriteSession {
         dirty = true;
       case 'comment_add':
       case 'comment_reply':
+      case 'text_edit':
         _pushUndo();
         dirty = true;
       case 'redact_mark':
@@ -473,6 +474,21 @@ void main() {
         throwsArgumentError,
       );
       expect(fake.calls.where((c) => c.contains('redact')), isEmpty);
+      handle.close();
+    });
+
+
+    test('editText đi đúng tool text_edit, làm bẩn phiên và undo được', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.editText(page: 1, paragraph: 1, text: 'Updated text');
+      expect(fake.calls, contains('write:text_edit:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+
+      handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
       handle.close();
     });
 

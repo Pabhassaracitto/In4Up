@@ -107,6 +107,7 @@ class _FakeWriteSession implements DocWriteSession {
   var redactApplyCount = 0;
   var rotations = <int>[0, 90];
   var dirty = false;
+  var rejectTextEdit = false;
   final _undoStack = <({List<int> rotations, bool dirty})>[];
   final _redoStack = <({List<int> rotations, bool dirty})>[];
 
@@ -242,6 +243,10 @@ class _FakeWriteSession implements DocWriteSession {
         dirty = true;
       case 'comment_add':
       case 'comment_reply':
+      case 'text_edit':
+        if (rejectTextEdit) {
+          throw StateError('engine rejected text_edit');
+        }
         _pushUndo();
         dirty = true;
       case 'redact_mark':
@@ -1299,6 +1304,80 @@ void main() {
     await tester.tap(find.text('Đóng'));
     await tester.pumpAndSettle();
     expect(find.text('Thay đổi chưa lưu'), findsNothing);
+  });
+
+  testWidgets(
+    'sửa chữ đi qua hộp thoại nhập + xác nhận phá huỷ và làm bẩn phiên',
+    (tester) async {
+      final writeFake = _FakeWriteSession();
+      final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+      final writeService = DocEngineWriteService(
+        opener: () async => writeFake,
+      );
+      await _openSheet(
+        tester,
+        runner: runner,
+        writeService: writeService,
+        currentPage: 1,
+      );
+
+      final editBtn = find.byKey(const ValueKey('doc_tools_edit_text_btn'));
+      await tester.scrollUntilVisible(editBtn, 150);
+      await tester.ensureVisible(editBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chữ mới'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('doc_tools_edit_text_new_field')),
+        'Updated Latin',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Xác nhận sửa chữ'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Thay đổi chưa lưu'), -150);
+      await tester.ensureVisible(find.text('Thay đổi chưa lưu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thay đổi chưa lưu'), findsOneWidget);
+      expect(find.text('Đã sửa chữ'), findsOneWidget);
+    },
+  );
+
+  testWidgets('sửa chữ báo lỗi khi engine từ chối', (tester) async {
+    final writeFake = _FakeWriteSession()..rejectTextEdit = true;
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    final editBtn = find.byKey(const ValueKey('doc_tools_edit_text_btn'));
+    await tester.scrollUntilVisible(editBtn, 150);
+    await tester.ensureVisible(editBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(editBtn);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('doc_tools_edit_text_new_field')),
+      'Updated Latin',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Không thực hiện được thay đổi.'), findsOneWidget);
   });
 }
 

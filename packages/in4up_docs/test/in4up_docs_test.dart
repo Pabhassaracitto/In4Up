@@ -188,6 +188,7 @@ void main() {
           'form_fill',
           'redact_mark',
           'redact_apply',
+          'text_edit'
         ]),
       );
       expect(
@@ -213,6 +214,7 @@ void main() {
         'form_fill',
         'redact_mark',
         'redact_apply',
+        'text_edit'
       ]) {
         expect(
           docToolMayRunWrite(

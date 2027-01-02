@@ -11,12 +11,12 @@ void main() {
       );
     });
 
-    test('đúng 4/5 cổng có máy đo — chỉ «Nhớ» còn thiếu', () {
-      expect(measuredGateCount, 4);
-      expect(kUnderstandGates.where((g) => g.hasMeter).length, 4);
+    test('đúng 5/5 cổng có máy đo', () {
+      expect(measuredGateCount, 5);
+      expect(kUnderstandGates.where((g) => g.hasMeter).length, 5);
     });
 
-    test('Nhận diện ĐÃ có máy đo; Nhớ thì nói rõ VÌ SAO chưa có', () {
+    test('Nhận diện và Nhớ: mỗi cổng một máy đo KHÁC nhau, có phạm vi', () {
       final recognise = kUnderstandGates
           .firstWhere((g) => g.gate == UnderstandGate.recognise);
       expect(recognise.meter, contains('scoreRecognition'));
@@ -24,9 +24,13 @@ void main() {
 
       final remember = kUnderstandGates
           .firstWhere((g) => g.gate == UnderstandGate.remember);
-      expect(remember.meter, isNull);
-      expect(remember.unmeteredReason, isNotNull);
-      expect(remember.unmeteredReason!.trim(), isNotEmpty);
+      expect(remember.meter, contains('scoreRecall'));
+      expect(remember.unmeteredReason, isNull);
+      // Nhớ là gợi nhớ tự do, không phải trắc nghiệm: hai cổng không dùng chung
+      // một phép đo (nếu dùng chung thì "nhớ" chỉ là "nhận diện" đổi tên).
+      expect(remember.meter, isNot(contains('scoreRecognition')));
+      // Phạm vi phải nói ngay trong nhãn máy đo: nhớ TỨC THỜI, không phải dài hạn.
+      expect(remember.meter, contains('TỨC THỜI'));
     });
 
     test('máy đo trỏ đúng tệp:dòng có thật trong repo', () {
@@ -41,6 +45,10 @@ void main() {
       expect(
         byGate[UnderstandGate.recognise],
         contains('understand_recognition_probe.dart:54'),
+      );
+      expect(
+        byGate[UnderstandGate.remember],
+        contains('understand_recognition_probe.dart:156'),
       );
     });
 
@@ -162,7 +170,7 @@ void main() {
   });
 
   group('Kết tinh — câu tóm tắt', () {
-    test('đầy đủ chứng cứ ⇒ 6/6 và 4/5 cổng', () {
+    test('đầy đủ chứng cứ ⇒ 6/6 và 5/5 cổng', () {
       final rows = buildUnderstandEvidence(
         sentenceText: 'x',
         translation: 'y',
@@ -173,7 +181,7 @@ void main() {
       );
       final line = understandReadinessLine(rows);
       expect(line, contains('6/6 chứng cứ đã kiểm được'));
-      expect(line, contains('4/5 cổng có máy đo'));
+      expect(line, contains('5/5 cổng có máy đo'));
       expect(line, isNot(contains('chưa có')));
     });
 

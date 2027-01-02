@@ -69,6 +69,7 @@ class UnderstandDeepSections extends StatelessWidget {
         for (final gate in kUnderstandGates) _GateTile(info: gate),
         // Cổng «Nhận diện» — máy đo thật, chấm ngay tại chỗ.
         _RecognitionGateCard(sentence: sentence.text),
+        _RecallGateCard(sentence: sentence.text),
       ],
     );
   }
@@ -159,6 +160,115 @@ class _RecognitionGateCardState extends State<_RecognitionGateCard> {
                   : context.uiText(
                       'Sai — nhận diện 0.0/1.0. Đáp án: ${probe.answer}'),
               key: const Key('understand-recognise-score'),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: passed ? AppColors.success : AppColors.warning,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Đề đo cổng «Nhớ»: **gõ lại** từ bị khoét, không có phương án.
+///
+/// Vì sao phải khác cổng «Nhận diện»: trắc nghiệm cho điểm tựa (loại trừ được),
+/// còn nhớ là tự dựng lại. Cùng một câu, hai cổng, hai phép đo khác nhau.
+class _RecallGateCard extends StatefulWidget {
+  const _RecallGateCard({required this.sentence});
+
+  final String sentence;
+
+  @override
+  State<_RecallGateCard> createState() => _RecallGateCardState();
+}
+
+class _RecallGateCardState extends State<_RecallGateCard> {
+  final TextEditingController _controller = TextEditingController();
+  double? _score;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecallGateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sentence != widget.sentence) {
+      // Câu khác ⇒ đề khác: xoá lượt gõ cũ, đừng chấm đề mới bằng đáp án cũ.
+      _controller.clear();
+      _score = null;
+    }
+  }
+
+  void _submit(RecognitionProbe probe) {
+    setState(() => _score = scoreRecall(probe, _controller.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final probe = buildRecognitionProbe(widget.sentence);
+    if (probe == null) return const SizedBox.shrink();
+    final passed = _score != null && _score! >= 1.0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        key: const Key('understand-recall-probe'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText('Cổng nhớ — gõ lại từ còn thiếu (không có phương án)'),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: Colors.grey[400],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            probe.prompt,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: Colors.white70,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('understand-recall-input'),
+                  controller: _controller,
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: context.uiText('Gõ từ còn thiếu…'),
+                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                  onSubmitted: (_) => _submit(probe),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                key: const Key('understand-recall-submit'),
+                onPressed: () => _submit(probe),
+                child: Text(context.uiText('Chấm')),
+              ),
+            ],
+          ),
+          if (_score != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              passed
+                  ? context.uiText('Đúng — nhớ 1.0/1.0 (gõ lại, không phương án)')
+                  : context.uiText('Sai — nhớ 0.0/1.0. Đáp án: ${probe.answer}'),
+              key: const Key('understand-recall-score'),
               style: TextStyle(
                 fontSize: 11.5,
                 color: passed ? AppColors.success : AppColors.warning,

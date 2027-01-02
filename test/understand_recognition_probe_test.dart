@@ -98,4 +98,44 @@ void main() {
       expect(scoreRecognition(probe, probe.correctIndex), isNot(0.0));
     });
   });
+
+  group('cổng «Nhớ» — gợi nhớ TỰ DO (gõ lại, không phương án)', () {
+    test('gõ đúng ⇒ 1.0, gõ sai ⇒ 0.0', () {
+      final probe = buildRecognitionProbe(_sentence)!;
+      expect(scoreRecall(probe, probe.answer), 1.0);
+      expect(scoreRecall(probe, 'sai hoàn toàn'), 0.0);
+    });
+
+    test('chuẩn hoá hoa/thường, khoảng trắng, dấu câu hai đầu', () {
+      final probe = buildRecognitionProbe(_sentence)!;
+      final upper = probe.answer.toUpperCase();
+      expect(scoreRecall(probe, '  $upper. '), 1.0);
+      expect(normalizeRecallAnswer('  Từng   cụm. '), 'từng cụm');
+    });
+
+    test('GIỮ dấu thanh: bỏ dấu thì sai, không được điểm', () {
+      final probe = buildRecognitionProbe(_sentence)!;
+      // 'không' bỏ dấu thành 'khong' — chấp nhận nó là chấm sai nghĩa mà vẫn đúng.
+      const stripped = 'khong';
+      expect(probe.answer.toLowerCase(), isNot(equals(stripped)));
+      expect(scoreRecall(probe, stripped), 0.0);
+    });
+
+    test('chưa gõ gì ⇒ null, KHÔNG phải 0.0', () {
+      final probe = buildRecognitionProbe(_sentence)!;
+      expect(scoreRecall(probe, null), isNull);
+      expect(scoreRecall(probe, ''), isNull);
+      expect(scoreRecall(probe, '   '), isNull);
+    });
+
+    test('đề hỏng ⇒ không chấm được (không có đáp án để so)', () {
+      const broken = RecognitionProbe(
+        prompt: 'Mắt không đọc từng ____.',
+        answer: 'cụm',
+        options: <String>['a', 'b'],
+      );
+      expect(broken.isUsable, isFalse);
+      expect(scoreRecall(broken, 'cụm'), isNull);
+    });
+  });
 }

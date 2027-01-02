@@ -183,14 +183,18 @@ const List<UnderstandGateInfo> kUnderstandGates = <UnderstandGateInfo>[
   UnderstandGateInfo(
     gate: UnderstandGate.remember,
     label: 'Nhớ',
-    meter: null,
-    unmeteredReason:
-        'SM-2 (lib/models/sm2_algorithm.dart:50) nhận `quality` do người học '
-        'tự chấm ⇒ là lịch ôn, không phải máy đo.',
+    // Gợi nhớ TỰ DO: gõ lại từ bị khoét, không có phương án ⇒ không đoán được.
+    // Phạm vi: nhớ tức thời trong phiên. Giữ được bao lâu vẫn là việc của SM-2
+    // (`sm2_algorithm.dart`) — `quality` ở đó do người học tự cho nên là lịch ôn,
+    // KHÔNG phải máy đo. Hai thứ khác nhau.
+    meter: 'scoreRecall (gõ lại từ, không phương án) — '
+        'lib/screens/understand_mode/models/understand_recognition_probe.dart:156'
+        ' — đo nhớ TỨC THỜI trong phiên; lịch ôn dài hạn vẫn là SM-2',
   ),
 ];
 
-/// Số cổng có máy đo — trên cây này là **4/5** (chỉ «Nhớ» còn thiếu).
+/// Số cổng có máy đo — trên cây này là **5/5**; «Nhớ» đo bằng gợi nhớ tự do
+/// (nhớ tức thời trong phiên — xem ghi chú ở cổng đó).
 int get measuredGateCount =>
     kUnderstandGates.where((gate) => gate.hasMeter).length;
 

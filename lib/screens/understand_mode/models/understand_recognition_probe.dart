@@ -118,3 +118,44 @@ RecognitionProbe? buildRecognitionProbe(String sentence, {int optionCount = 4}) 
   );
   return probe.isUsable ? probe : null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Cổng «Nhớ» — gợi nhớ TỰ DO (gõ lại), không có phương án để đoán.
+//
+// Khác cổng «Nhận diện» ở chỗ: nhận diện chỉ cần *thấy rồi chọn* (có phương án
+// làm điểm tựa), còn nhớ là *tự dựng lại*. Nếu chỉ có trắc nghiệm thì người học
+// có thể đúng nhờ loại trừ — đó không phải phép đo của trí nhớ.
+//
+// Giới hạn — nói thẳng: đây là **nhớ tức thời trong phiên** (vừa đọc câu này).
+// Nó KHÔNG đo giữ được bao lâu; việc lên lịch ôn vẫn là SM-2
+// (`lib/models/sm2_algorithm.dart`), nơi `quality` do người học tự cho nên là
+// lịch ôn chứ không phải máy đo. Hai thứ khác nhau, không thay nhau.
+
+/// Chuẩn hoá câu trả lời gõ tay trước khi so.
+///
+/// * gộp khoảng trắng, cắt khoảng trắng hai đầu;
+/// * bỏ dấu câu ở hai đầu từng từ;
+/// * **giữ nguyên dấu thanh**. Với tiếng Việt, bỏ dấu là chấp nhận `ma` cho
+///   `má` — sai nghĩa mà vẫn được điểm, nên không bỏ.
+String normalizeRecallAnswer(String raw) {
+  final words = raw
+      .trim()
+      .split(RegExp(r'\s+'))
+      .map((w) => w.replaceAll(
+            RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true),
+            '',
+          ))
+      .where((w) => w.isNotEmpty);
+  return words.join(' ').toLowerCase();
+}
+
+/// Chấm một lượt gõ lại. `null` = chưa trả lời (không có số đo, không phải 0).
+///
+/// Đúng **1.0** khi khớp sau chuẩn hoá, sai **0.0**. Không có tham số tự chấm và
+/// không có "gần đúng nửa điểm": hoặc dựng lại được từ, hoặc chưa.
+double? scoreRecall(RecognitionProbe probe, String? typed) {
+  final answer = normalizeRecallAnswer(typed ?? '');
+  if (answer.isEmpty) return null;
+  if (!probe.isUsable) return null;
+  return answer == normalizeRecallAnswer(probe.answer) ? 1.0 : 0.0;
+}

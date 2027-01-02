@@ -241,6 +241,75 @@ không khác biệt); widget test hiện báo cáo với fake; hồi quy + corpu
 xanh kèm run-id.
 ```
 
+## S4a (thay thế S4 sau spike NO-GO) — Mở rộng shim + ký cấp file
+
+> Owner chốt **phương án A ngày 2026-12-29** (§10.1 dòng P3-S4). Lát này
+> **được sửa Rust — nhưng CHỈ trong shim của ta**
+> (`packages/in4up_docs/rust`); engine upstream `third_party/artefact`
+> chỉ đọc, diff ở đó phải trống. Đây là ngoại lệ INV tường minh duy
+> nhất của Phase 3; toàn bộ phần còn lại giữ nguyên.
+
+```
+Thi công PLAN-065 Phase 3 lát S4a — đọc chứng chỉ .p12 qua shim mới +
+ký tài liệu ra bản sao (file-level).
+
+Bối cảnh đã đo (spike đóng tại §10.1 dòng P3-S4, integrator đã đối
+chiếu rev da4a929): tool ký sign_* có thật qua execute; digital_id_info
+là hàm UniFFI độc lập (engine/mobile/src/lib.rs:227) chưa lộ qua
+C-ABI; sign_document luôn ghi file ra `out` ngay. Đọc trước: spike
+report; shim hiện tại packages/in4up_docs/rust/src/lib.rs (khuôn
+C-ABI: chuỗi JSON tự do + hàm free, copy-buffer, catch_unwind,
+session map); facade Dart document_session.dart; mẫu file-level
+doc_combine/doc_reduce trong doc_engine_write_service.dart.
+
+BƯỚC 0 — SHIM (host trước): thêm C-ABI trong shim bọc
+`digital_id_info(path, password)` của mobile crate (link trực tiếp
+như các lời gọi MobileSession hiện có — không dlopen symbol mới).
+Trả JSON cùng khuôn các hàm chuỗi hiện có; lỗi sai mật khẩu map về
+kind đọc được phía Dart (không để lỗi lạ không tên). Cargo test host
+trong shim crate: mint chứng chỉ test bằng sign_id_create (qua engine
+trực tiếp trong test Rust) rồi đọc lại bằng hàm mới — đúng
+name/issuer/self_signed/hạn; sai mật khẩu => lỗi đúng kind. Chạy lane
+CI host hiện có của shim và ghi run-id.
+
+BƯỚC 1 — FACADE DART: DocumentSession thêm đường đọc thông tin chứng
+chỉ (đề xuất tên digitalIdInfo(path, password)) trả model thuần đã
+parse; engine vắng mặt => null như mọi đường đọc khác (gate
+fail-closed). Whitelist ghi thêm ĐÚNG MỘT tool: 'sign_document'. Đưa
+'sign_list' vào danh sách chỉ-đọc đã duyệt (UI/burn-in kiểm trạng
+thái ký). CẤM thêm sign_id_create/sign_trust/windows/keychain vào
+whitelist lát này.
+
+BƯỚC 2 — SERVICE + UI (file-level như combine/reduce): service có
+hàm ký bản sao — mở phiên trên file nguồn, gọi sign_document
+{doc, id: đường dẫn .p12 TUYỆT ĐỐI, out: TUYỆT ĐỐI, password}; đích
+mặc định `<tên-gốc>-da-ky.pdf` cùng thư mục, tồn tại thì hỏi xác
+nhận ghi đè. Sheet mục Bảo mật thêm "Ký tài liệu…": chọn .p12 bằng
+file_picker sẵn có -> hộp thoại mật khẩu (khuôn sheet hiện có) ->
+đọc thông tin chứng chỉ bằng digitalIdInfo và HIỆN tên/issuer/hạn để
+xác nhận đúng người ký -> hộp xác nhận cảnh báo tin cậy (bản sao đã
+ký ghi ra file riêng; file gốc nguyên vẹn; chữ ký gắn danh tính
+chứng chỉ) -> ký -> SnackBar báo tên file đích. Mật khẩu chỉ ở RAM
+phiên: cấm log, cấm SnackBar, cấm nằm trong bất kỳ args nào được lưu
+bền (args truyền engine tại thời điểm gọi là đường duy nhất).
+
+Phạm vi: packages/in4up_docs/rust (shim) + facade Dart + service +
+sheet + test. CẤM: sửa engine upstream (diff third_party/artefact
+phải trống), sign_trust/windows/keychain, tạo chứng chỉ trong UI
+(sign_id_create chỉ dùng trong test để mint cert). INV Phase 3 giữ
+nguyên trừ ngoại lệ shim ở trên; khối TIN CẬY áp dụng với T2 thay
+bằng "file gốc nguyên vẹn" (ký không đụng tài liệu đang mở).
+
+Nghiệm thu: shim host cargo test xanh (run-id lane host); burn-in
+B27 (mint cert test -> digitalIdInfo đọc đúng; sai mật khẩu báo lỗi
+rõ; ký ra bản sao -> sign_list báo trạng thái ký và bytes file gốc
+không đổi); test Dart thuần cho parser DigitalIdInfo + gate vắng
+mặt; widget test đủ luồng (đọc cert, huỷ ở xác nhận, ký xong); hồi
+quy + corpus xanh kèm run-id. Lộ mật khẩu ở bất kỳ đâu ngoài args
+lúc gọi = trượt nghiệm thu.
+Branch: phase3/s4a-shim-signing.
+```
+
 ## Checklist nghiệm thu bổ sung riêng Phase 3 (ngoài checklist Phase 2)
 
 - [ ] S3: cả ba lớp đo redact đều có trong burn-in (text + bytes +

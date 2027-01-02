@@ -363,3 +363,12 @@ HUB nối CI tạm **7 tệp test** trên đúng `3f965c11969ece1391ee4f2bfc233f
 | `listen_lyrics_center_seek_test.dart` (13 ca) | mốc 0 hợp lệ ⇒ trả `Duration.zero`; mốc âm ⇒ `null` |
 
 **Vẫn chưa có chứng cứ THI HÀNH** cho bất kỳ tệp nào ở trên (sandbox không có Flutter SDK; workflows là nam châm, máy dò do HUB bật). Không claim xanh.
+
+### 13.7 Bằng chứng CI cho lượt sửa 5 cạnh
+
+| Head | Run | Kết quả |
+|---|---|---|
+| `e0bac00` | **53312803194** | ✅ `Analyze full app (chỉ ERROR là fatal)` · ✅ `Rule 5 test — chrome UI không tiếng Việt` · ✅ `PLAN-039 — listen queue, playback races, data and controls` · ✅ `web-build-validation` · ✅ `vocabulary-tools`, `mlkit-language-regressions`, `review-audio-regressions`, `knowledge-regressions`, `around-me-native` |
+| 〃 | 〃 `analyze-and-locale-test → Cabin Save test (CABIN-SAVE-001)` · `vocabulary-form-regressions` | ❌ **chỉ** "bom ngày" `test/cabin/cabin_vocab_bridge_test.dart:58` (`DateTime(2027)` = 01/01 vs `DateTime.now()`), đã báo từ §11.5 — không liên quan nhánh này |
+
+`flutter analyze` quét cả `test/` ⇒ 4 tệp test của phần này (và 3 tệp hiệu ứng) **biên dịch sạch** trên `e0bac00`. **Chưa thi hành** bất kỳ ca nào (không có SDK trong sandbox; workflows là nam châm). Máy dò tạm HUB dựng cho `3f965c1` **không bao trùm** các commit sau ⇒ cần chạy lại trên `e0bac00` (hoặc SHA mới nhất) với danh sách 7 tệp đã nêu ở §12.4.

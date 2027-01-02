@@ -7,6 +7,8 @@ on:
       - 'test/mascot/**'
       - '.github/workflows/sara_beta_readiness.yml'
       - '.github/workflows/build_final_complete.yml'
+      - 'scripts/ci/sara_beta_flag.py'
+      - 'test/ci/test_sara_beta_flag.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
 permissions:
@@ -22,6 +24,8 @@ jobs:
           flutter-version: '3.44.1'
           channel: stable
           cache: true
+      - name: Test beta build-flag policy
+        run: python3 -m unittest discover -s test/ci -p test_sara_beta_flag.py -v
       - run: flutter pub get
       - name: Test Sara with flag off and on
         run: |
@@ -32,6 +36,7 @@ jobs:
               test/mascot/mascot_face_to_face_layout_test.dart \
               test/mascot/mascot_skin_preference_test.dart \
               test/mascot/lipsync/sara_portrait_mesh_test.dart \
+              test/mascot/lipsync/selected_portrait_assets_test.dart \
               --concurrency=1 > "sara_$flag.log" 2>&1
             code=$?
             cat "sara_$flag.log"

@@ -17,7 +17,7 @@ void main() {
   test('rigged portraits have alpha and opaque face landmarks',
       () async {
     expect(MascotSkin.calibratedValues.length, 6);
-    expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
+    expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.legacyLotusWater);
     expect(MascotSkin.fromId('origin_lotus_boy'), MascotSkin.originLotusBoy);
     expect(MascotSkin.fromId('kalyana_lotus_kid'), MascotSkin.originLotusBoy);
     for (final skin in MascotSkin.values.where((skin) => !skin.isStaticPreview)) {

@@ -36,10 +36,10 @@ on:
         type: boolean
         default: false
       face_to_face_beta:
-        description: 'Bật Sara mặt đối mặt (chỉ cho Android beta thử nghiệm)'
+        description: 'Bật chế độ Sara và diện mạo mở rộng trong beta (mọi nền tảng)'
         required: true
         type: boolean
-        default: false
+        default: true
       build_android:
         description: 'Build Android APK?'
         required: true
@@ -336,17 +336,10 @@ jobs:
       - name: Build APK (arm64-v8a only — IN4-73)
         shell: bash
         env:
-          FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta == true && 'true' || 'false' }}
-          BETA_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
-          # Explicit opt-in only, and never silently enable the experiment on
-          # tag-triggered or non-beta releases. No runtime default is changed.
-          if [ "$FACE_TO_FACE_BETA" = true ]; then
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$BETA_VERSION_NAME" == *beta* ]] || {
-              echo '::error::Sara face-to-face is only available for an explicitly requested beta build.'
-              exit 1
-            }
-          fi
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
           echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           echo "Building arm64-v8a-only APK (IN4-73)..."
           # Provider có sẵn OpenRouter (2026-10-17): key đến từ SECRET CI
@@ -566,7 +559,12 @@ jobs:
 
       - name: Build Linux Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           # Bắt lỗi ra ANNOTATION (đọc được qua API) — log Actions nằm ở blob
           # storage mà sandbox agent bị chặn egress.
           set +e
@@ -576,6 +574,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_linux.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then
@@ -711,7 +710,12 @@ jobs:
 
       - name: Build Windows Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           set +e
           flutter build windows --release --verbose \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
@@ -719,6 +723,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_windows.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then
@@ -888,7 +893,12 @@ jobs:
 
       - name: Build iOS (no codesign) Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           export IPHONEOS_DEPLOYMENT_TARGET=15.0
           set +e
           flutter build ios --release --no-codesign \
@@ -897,6 +907,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_ios.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then

@@ -662,11 +662,12 @@ enum MascotSkin {
       ? 'assets/icons/mascot_in4up_fish_tail.webp'
       : null;
 
-  /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/đã gỡ (`sunny_bodhi_sprout`, `kalyana_lotus_kid`)/rỗng
+  /// Giải mã từ chuỗi lưu trữ; giá trị lạ/đã gỡ/rỗng
   /// đều rơi an toàn về mặc định `originLotusBoy`.
   static MascotSkin fromId(String? raw) {
-    // Both old blue-lotus IDs intentionally resolve to the fused portrait.
-    if (raw == 'water_lotus_boy') return MascotSkin.originLotusBoy;
+    // Preserve the water-lotus choice made in 1.40.0; the matching old
+    // portrait remains available as a legacy variant in the beta picker.
+    if (raw == 'water_lotus_boy') return MascotSkin.legacyLotusWater;
     if (raw == null || raw.isEmpty) return MascotSkin.originLotusBoy;
     for (final candidate in MascotSkin.values) {
       if (candidate.id == raw) return candidate;

@@ -79,7 +79,7 @@ void main() {
         MascotSkin.originLotusBoy,
       );
       expect(MascotSkin.fromId('kalyana_lotus_kid'), MascotSkin.originLotusBoy);
-      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
+      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.legacyLotusWater);
       expect(MascotSkin.fromId('preview_sunny_v1'), MascotSkin.originLotusBoy);
       expect(MascotSkin.fromId('preview_pink_v1'), MascotSkin.originLotusBoy);
       for (final s in MascotSkin.values) {
@@ -351,6 +351,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    test('nâng cấp Sen Nước cũ giữ ID và khôi phục theo cờ build', () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        await box.put(kMascotSkinPrefKey, 'water_lotus_boy');
+        final pref = MascotSkinPreference.instance;
+        pref.debugReset();
+        pref.load();
+        expect(pref.skin, MascotSkin.forBuild(MascotSkin.legacyLotusWater));
+        expect(box.get(kMascotSkinPrefKey), 'water_lotus_boy');
+      } finally {
+        await box.close();
+      }
+    });
+
+    testWidgets('bộ chọn mặc định theo đúng cờ build Sara', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(
+          child: MascotSkinSelectorCard(),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mascot-lotus-variants')),
+          kMascotFaceToFaceBeta ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('mascot-extra-humans')),
+          kMascotFaceToFaceBeta ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('mascot-extra-mascots')),
+          kMascotFaceToFaceBeta ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     test('diện mạo thử nghiệm chỉ phục hồi khi bật beta', () {
       for (final skin in [MascotSkin.legacyLotusJade, MascotSkin.legacyLotusWater,
           MascotSkin.fishHead, MascotSkin.tutorBaoChau]) {
@@ -437,7 +467,7 @@ void main() {
       await tester.tap(find.byKey(const Key('mascot-lotus-legacy-water')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.legacyLotusWater);
-      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.originLotusBoy);
+      expect(MascotSkin.fromId('water_lotus_boy'), MascotSkin.legacyLotusWater);
       expect(tester.takeException(), isNull);
     });
 

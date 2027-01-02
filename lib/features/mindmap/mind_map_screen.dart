@@ -574,12 +574,12 @@ class _MindMapScreenState extends State<MindMapScreen> {
             reviewMode: _reviewMode,
             canReview: _canReview,
             onChanged: (outline) => setState(() {
+              // Map/Dàn ý là layout; giữ chế độ ôn tập để review hoạt động
+              // trên cả hai cách hiển thị cùng một cây.
               _outlineMode = outline;
-              _reviewMode = false;
             }),
             onReviewChanged: () => setState(() {
-              _reviewMode = true;
-              _outlineMode = false;
+              _reviewMode = !_reviewMode;
             }),
           ),
           Expanded(
@@ -891,8 +891,10 @@ class _NodeLabelDialogState extends State<_NodeLabelDialog> {
   }
 }
 
-/// Thanh chuyển chế độ Sơ đồ ⇄ Dàn ý (+ Ôn tập khi có nút gắn mục học,
-/// vùng chạm ≥ 44dp). «Ôn tập» tự ẩn khi không có mục học để ôn (INV số 2).
+/// Thanh chọn layout Sơ đồ ⇄ Dàn ý và bật/tắt Ôn tập độc lập (+ Ôn tập khi
+/// có nút gắn mục học, vùng chạm ≥ 44dp). Nhờ tách hai trạng thái, review
+/// vẫn hoạt động sau khi người dùng đổi sang Dàn ý. «Ôn tập» tự ẩn khi không
+/// có mục học để ôn (INV số 2).
 class _MindModeToggle extends StatelessWidget {
   const _MindModeToggle({
     required this.outlineMode,
@@ -920,7 +922,7 @@ class _MindModeToggle extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _chip(context, label: 'Sơ đồ', selected: !outlineMode && !reviewMode, onTap: () => onChanged(false)),
+            _chip(context, label: 'Sơ đồ', selected: !outlineMode, onTap: () => onChanged(false)),
             _chip(context, label: 'Dàn ý', selected: outlineMode, onTap: () => onChanged(true)),
             if (canReview)
               _chip(context, label: 'Ôn tập', selected: reviewMode, onTap: onReviewChanged),

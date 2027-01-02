@@ -380,6 +380,17 @@ void main() {
       await tester.tap(find.text('Dàn ý'));
       await tester.pumpAndSettle();
       expect(find.text('Đang học'), findsOneWidget);
+
+      // Review mode vẫn active sau khi đổi layout: mở và lật ngay ở Dàn ý.
+      await tester.tap(find.text('A'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mind-review-flip')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mind-review-flip')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('mind-review-meaning')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('nút chưa gắn giữ gập/mở và ẩn chế độ ôn tập', (tester) async {

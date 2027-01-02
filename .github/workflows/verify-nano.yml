@@ -53,54 +53,6 @@ jobs:
         env:
           NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
         run: python3 tools/verify_nano_manifest.py --dir "$NANO_DIR"
-      - name: Dùng Python có wheel ONNX 1.17
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Đọc chữ ký tensor của bốn graph Nano đã kiểm checksum
-        env:
-          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
-        run: |
-          set -euo pipefail
-          on_error() {
-            echo '::error title=Tensor metadata failure::Inspect runner log; last output follows in annotation.'
-            if [[ -f "$RUNNER_TEMP/nano-metadata-error.log" ]]; then
-              printf '::error title=Tensor metadata diagnostic::'
-              tail -c 3500 "$RUNNER_TEMP/nano-metadata-error.log" | tr '\n\r%' '   '
-              printf '\n'
-            fi
-          }
-          trap on_error ERR
-          python3 -m venv "$RUNNER_TEMP/nano-metadata-venv" 2>"$RUNNER_TEMP/nano-metadata-error.log"
-          "$RUNNER_TEMP/nano-metadata-venv/bin/python" -m pip install --disable-pip-version-check 'onnx==1.17.0' 2>"$RUNNER_TEMP/nano-metadata-error.log"
-          "$RUNNER_TEMP/nano-metadata-venv/bin/python" - 2>"$RUNNER_TEMP/nano-metadata-error.log" <<'PY'
-          import json, os
-          from pathlib import Path
-          import onnx
-          from onnx import TensorProto
-          root = Path(os.environ['NANO_DIR'])
-          models = ('text_encoder', 'duration_predictor', 'vector_estimator', 'codec_decoder')
-          def describe(v):
-              t = v.type.tensor_type
-              if not t.elem_type:
-                  return {'name': v.name, 'type': str(v.type)}
-              dims = []
-              for d in t.shape.dim:
-                  kind = d.WhichOneof('value')
-                  dims.append(d.dim_value if kind == 'dim_value' else d.dim_param if kind == 'dim_param' else '?')
-              return {'name': v.name, 'dtype': TensorProto.DataType.Name(t.elem_type), 'shape': dims if t.HasField('shape') else None}
-          for name in models:
-              model = onnx.load(str(root / (name + '.onnx')), load_external_data=False)
-              initializers = {x.name for x in model.graph.initializer}
-              result = {'inputs': [describe(x) for x in model.graph.input if x.name not in initializers],
-                        'outputs': [describe(x) for x in model.graph.output]}
-              text = json.dumps(result, ensure_ascii=True, separators=(',', ':'))
-              print(name + ': ' + text)
-              print('::notice title=Graph I-O ' + name + '::' + text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
-              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
-                  f.write('### ' + name + '\n\n```json\n' + json.dumps(result, indent=2) + '\n```\n')
-          print('Chỉ đọc metadata graph; không chạy inference hoặc đo Android.')
-          PY
       - name: Cầu nối ORT C API — host thử nghiệm (không phải Android)
         run: |
           set -euo pipefail
@@ -149,6 +101,54 @@ jobs:
           PY
           "$RUNNER_TEMP/nano_loader_test" "$RUNNER_TEMP/libonnxruntime.so.1.28.0"
           echo 'Chỉ test loader Linux ORT 1.28.0; chưa chạy graph, Android hay synth.'
+      - name: Dùng Python có wheel ONNX 1.17
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Đọc chữ ký tensor của bốn graph Nano đã kiểm checksum
+        env:
+          NANO_DIR: ${{ runner.temp }}/vieneu-nano-verified
+        run: |
+          set -euo pipefail
+          on_error() {
+            echo '::error title=Tensor metadata failure::Inspect runner log; last output follows in annotation.'
+            if [[ -f "$RUNNER_TEMP/nano-metadata-error.log" ]]; then
+              printf '::error title=Tensor metadata diagnostic::'
+              tail -c 3500 "$RUNNER_TEMP/nano-metadata-error.log" | tr '\n\r%' '   '
+              printf '\n'
+            fi
+          }
+          trap on_error ERR
+          python3 -m venv "$RUNNER_TEMP/nano-metadata-venv" 2>"$RUNNER_TEMP/nano-metadata-error.log"
+          "$RUNNER_TEMP/nano-metadata-venv/bin/python" -m pip install --disable-pip-version-check 'onnx==1.17.0' 2>"$RUNNER_TEMP/nano-metadata-error.log"
+          "$RUNNER_TEMP/nano-metadata-venv/bin/python" - 2>"$RUNNER_TEMP/nano-metadata-error.log" <<'PY'
+          import json, os
+          from pathlib import Path
+          import onnx
+          from onnx import TensorProto
+          root = Path(os.environ['NANO_DIR'])
+          models = ('text_encoder', 'duration_predictor', 'vector_estimator', 'codec_decoder')
+          def describe(v):
+              t = v.type.tensor_type
+              if not t.elem_type:
+                  return {'name': v.name, 'type': str(v.type)}
+              dims = []
+              for d in t.shape.dim:
+                  kind = d.WhichOneof('value')
+                  dims.append(d.dim_value if kind == 'dim_value' else d.dim_param if kind == 'dim_param' else '?')
+              return {'name': v.name, 'dtype': TensorProto.DataType.Name(t.elem_type), 'shape': dims if t.HasField('shape') else None}
+          for name in models:
+              model = onnx.load(str(root / (name + '.onnx')), load_external_data=False)
+              initializers = {x.name for x in model.graph.initializer}
+              result = {'inputs': [describe(x) for x in model.graph.input if x.name not in initializers],
+                        'outputs': [describe(x) for x in model.graph.output]}
+              text = json.dumps(result, ensure_ascii=True, separators=(',', ':'))
+              print(name + ': ' + text)
+              print('::notice title=Graph I-O ' + name + '::' + text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+                  f.write('### ' + name + '\n\n```json\n' + json.dumps(result, indent=2) + '\n```\n')
+          print('Chỉ đọc metadata graph; không chạy inference hoặc đo Android.')
+          PY
       # Không upload model. Log SHA-256 config tính được là số đo của tệp đã
       # qua kiểm Git blob ID, không khẳng định là SHA-256 do nguồn công bố.
 

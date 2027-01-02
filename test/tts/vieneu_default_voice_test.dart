@@ -71,7 +71,12 @@ void main() {
 
     test('engine: preset mặc định → id lưu trữ; tên qua một hàm chung', () {
       final engine = _code('lib/features/tts/engines/vieneu_tts_engine.dart');
-      expect(engine, contains("preset.name == metadata['default_voice']"));
+      // THƯ-45: giọng mặc định nay lấy từ CATALOG (một nguồn sự thật), asset chỉ
+      // còn là đường dự phòng khi catalog hỏng — quy tắc «preset mặc định ⇒ id
+      // lưu trữ» vẫn phải giữ nguyên, nếu không lựa chọn đã lưu biến mất.
+      expect(engine, contains("String? defaultName = catalog.defaultVoiceName;"));
+      expect(engine, contains("preset.name == defaultName"));
+      expect(engine, contains("decoded['default_voice']"));
       expect(engine, contains('vieneuVoiceDisplayName(voiceId, names: names)'));
       expect(engine, contains('Future<TtsVoice> resolveVoice(String? preferred)'));
       expect(engine, contains('(await resolveVoice(preferred)).id'));

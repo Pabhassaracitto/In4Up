@@ -24,6 +24,7 @@ import '../engines/tts_engine.dart';
 import '../reader_voice_preference.dart';
 import '../tts_service.dart';
 import '../tts_settings.dart';
+import '../voice_metadata_display.dart';
 import 'voice_picker_sheet.dart';
 
 const Set<String> _kVoiceSelectableEngines = <String>{
@@ -246,10 +247,13 @@ class _ReadQuickVoiceBarState extends State<ReadQuickVoiceBar> {
         final effectiveEngine = overrideInfo ?? firstEnabled;
         final canPickVoice =
             _kVoiceSelectableEngines.contains(effectiveEngine.id);
-        final activeVoiceLabel =
-            (overrideInfo != null && (pref?.voice?.trim().isNotEmpty ?? false))
-                ? pref!.voice!
-                : context.uiText('Mặc định');
+        // THƯ-45: không hiện ID lưu trữ (`minh_quan_pro`) trên thanh chọn
+        // nhanh — quy đổi về tên hiển thị bằng luật ID của engine.
+        final storedVoice =
+            storedVoiceDisplayName(effectiveEngine.id, pref?.voice);
+        final activeVoiceLabel = (overrideInfo != null && storedVoice.isNotEmpty)
+            ? storedVoice
+            : context.uiText('Mặc định');
 
         return ReadQuickVoiceBarView(
           engines: engines,

@@ -76,7 +76,11 @@ class PiperTtsEngine implements TtsEngine {
             id: v.name,
             name: v.name,
             language: _voiceLanguage(v).isEmpty ? language : _voiceLanguage(v),
-            gender: 'neural',
+            // THƯ-45: Piper KHÔNG công bố giới tính giọng trong catalog
+            // (`PiperVoiceOffer` không có trường này) ⇒ 'unknown'. Bản cũ nhét
+            // 'neural' vào trường giới tính, khiến bottom sheet chọn giọng in
+            // «neural · neural» và mọi UI suy giới tính đều hiểu sai.
+            gender: 'unknown',
             engine: id,
             isNeural: true,
           ),

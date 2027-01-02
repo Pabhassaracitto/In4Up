@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/vieneu_l6_checks.dart';
+import 'support/vieneu_voice_info_checks.dart';
 import 'support/vieneu_v132_checks.dart';
 import 'support/vieneu_voice_folder_checks.dart';
 
@@ -29,6 +30,10 @@ final RegExp _viOnly = RegExp(
 
 void main() {
   registerVieneuV132Checks();
+  // THƯ-45 (VIENEU-VOICE-INFO-001): metadata giới tính/miền/phong cách — nối
+  // vào file test ĐÃ chạy trong CI (`psrc-183-186-tests`) nên không phải sửa
+  // workflow (file của hub).
+  registerVieneuVoiceInfoChecks();
   group('VieNeu direct preview regression', () {
     final service = _codeOnly(_read('lib/features/tts/tts_service.dart'));
     final settings = _codeOnly(_read('lib/features/tts/widgets/tts_settings_section.dart'));

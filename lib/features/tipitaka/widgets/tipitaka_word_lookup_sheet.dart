@@ -63,8 +63,8 @@ class TipitakaWordLookupSheet extends StatelessWidget {
       citation.trim(),
     ].where((part) => part.isNotEmpty).join(' · ');
     final saveLabel = isWholeCluster
-        ? 'Lưu cụm từ vào Worklist'
-        : 'Lưu từ vào Worklist';
+        ? 'Lưu cụm từ vào Wordlist'
+        : 'Lưu từ vào Wordlist';
     final lookupLabel = source == TipitakaLookupSource.dpd
         ? 'Look up in the Pāḷi dictionary'
         : 'Tra từ điển';
@@ -116,7 +116,7 @@ class TipitakaWordLookupSheet extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 10, bottom: 4),
                 child: Text(
                   context.uiText(
-                    'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+                    'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Wordlist.',
                   ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,

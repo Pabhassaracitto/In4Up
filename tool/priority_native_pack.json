@@ -11929,15 +11929,15 @@
     "th": "บันทึกไปยัง Text Library ไม่ได้ (อาจยังไม่ได้เข้าสู่ระบบ)",
     "ja": "Text Library に保存できません（ログインしていない可能性）。"
   },
-  "Không thể lưu vào Worklist: {value0}": {
-    "en": "Could not save to Worklist: {value0}",
-    "hi": "Worklist में सहेजा नहीं जा सका: {value0}",
-    "zh": "无法保存到 Worklist：{value0}",
-    "zh_TW": "無法儲存到 Worklist：{value0}",
-    "si": "Worklist වෙත සුරැකිය නොහැක: {value0}",
-    "my": "Worklist သို့ မသိမ်းနိုင်ပါ: {value0}",
-    "th": "บันทึกไปยัง Worklist ไม่ได้: {value0}",
-    "ja": "Worklist に保存できません: {value0}"
+  "Không thể lưu vào Wordlist: {value0}": {
+    "en": "Could not save to Wordlist: {value0}",
+    "hi": "Wordlist में सहेजा नहीं जा सका: {value0}",
+    "zh": "无法保存到 Wordlist：{value0}",
+    "zh_TW": "無法儲存到 Wordlist：{value0}",
+    "si": "Wordlist වෙත සුරැකිය නොහැක: {value0}",
+    "my": "Wordlist သို့ မသိမ်းနိုင်ပါ: {value0}",
+    "th": "บันทึกไปยัง Wordlist ไม่ได้: {value0}",
+    "ja": "Wordlist に保存できません: {value0}"
   },
   "Không thể lưu ảnh. Vui lòng thử lại.": {
     "en": "Could not save the image. Please try again.",
@@ -13349,15 +13349,15 @@
     "th": "บันทึกการแก้ไข",
     "ja": "編集を保存"
   },
-  "Lưu cụm từ vào Worklist": {
-    "en": "Save phrase to Worklist",
-    "hi": "वाक्यांश Worklist में सहेजें",
-    "zh": "把词组保存到 Worklist",
-    "zh_TW": "把詞組儲存到 Worklist",
-    "si": "වාක්‍ය ඛණ්ඩය Worklist වෙත සුරකින්න",
-    "my": "စကားစုကို Worklist သို့ သိမ်းမည်",
-    "th": "บันทึกวลีลง Worklist",
-    "ja": "フレーズを Worklist に保存"
+  "Lưu cụm từ vào Wordlist": {
+    "en": "Save phrase to Wordlist",
+    "hi": "वाक्यांश Wordlist में सहेजें",
+    "zh": "把词组保存到 Wordlist",
+    "zh_TW": "把詞組儲存到 Wordlist",
+    "si": "වාක්‍ය ඛණ්ඩය Wordlist වෙත සුරකින්න",
+    "my": "စကားစုကို Wordlist သို့ သိမ်းမည်",
+    "th": "บันทึกวลีลง Wordlist",
+    "ja": "フレーズを Wordlist に保存"
   },
   "Lưu cụm/câu đầy đủ": {
     "en": "Save full phrase/sentence",
@@ -13619,15 +13619,15 @@
     "th": "บันทึกคำจากแท็บอ่านเพื่อดูสถิติ",
     "ja": "統計を見るため「読む」タブから単語を保存"
   },
-  "Lưu từ vào Worklist": {
-    "en": "Save word to Worklist",
-    "hi": "शब्द Worklist में सहेजें",
-    "zh": "把单词保存到 Worklist",
-    "zh_TW": "把單字儲存到 Worklist",
-    "si": "වචනය Worklist වෙත සුරකින්න",
-    "my": "စကားလုံးကို Worklist သို့ သိမ်းမည်",
-    "th": "บันทึกคำลง Worklist",
-    "ja": "単語を Worklist に保存"
+  "Lưu từ vào Wordlist": {
+    "en": "Save word to Wordlist",
+    "hi": "शब्द Wordlist में सहेजें",
+    "zh": "把单词保存到 Wordlist",
+    "zh_TW": "把單字儲存到 Wordlist",
+    "si": "වචනය Wordlist වෙත සුරකින්න",
+    "my": "စကားလုံးကို Wordlist သို့ သိမ်းမည်",
+    "th": "บันทึกคำลง Wordlist",
+    "ja": "単語を Wordlist に保存"
   },
   "Lưu từ đầy đủ": {
     "en": "Save full word",
@@ -13749,15 +13749,15 @@
     "th": "บันทึกตอนนี้",
     "ja": "この段落を保存"
   },
-  "Lưu đoạn vào Worklist": {
-    "en": "Save passage to Worklist",
-    "hi": "खंड Worklist में सहेजें",
-    "zh": "把段落保存到 Worklist",
-    "zh_TW": "把段落儲存到 Worklist",
-    "si": "කොටස Worklist වෙත සුරකින්න",
-    "my": "အပိုင်းကို Worklist သို့ သိမ်းမည်",
-    "th": "บันทึกท่อนลง Worklist",
-    "ja": "段落を Worklist に保存"
+  "Lưu đoạn vào Wordlist": {
+    "en": "Save passage to Wordlist",
+    "hi": "खंड Wordlist में सहेजें",
+    "zh": "把段落保存到 Wordlist",
+    "zh_TW": "把段落儲存到 Wordlist",
+    "si": "කොටස Wordlist වෙත සුරකින්න",
+    "my": "အပိုင်းကို Wordlist သို့ သိမ်းမည်",
+    "th": "บันทึกท่อนลง Wordlist",
+    "ja": "段落を Wordlist に保存"
   },
   "Lưu đầy đủ": {
     "en": "Save in full",
@@ -32179,15 +32179,15 @@
     "th": "บันทึกลง WordList แล้ว",
     "ja": "WordListに保存しました"
   },
-  "Đã lưu vào Worklist.": {
-    "en": "Saved to Worklist.",
-    "hi": "Worklist में सहेजा गया।",
-    "zh": "已保存到 Worklist。",
-    "zh_TW": "已儲存到 Worklist。",
-    "si": "Worklist වෙත සුරැකිණි.",
-    "my": "Worklist သို့ သိမ်းပြီး။",
-    "th": "บันทึกลง Worklist แล้ว",
-    "ja": "Worklist に保存しました。"
+  "Đã lưu vào Wordlist.": {
+    "en": "Saved to Wordlist.",
+    "hi": "Wordlist में सहेजा गया।",
+    "zh": "已保存到 Wordlist。",
+    "zh_TW": "已儲存到 Wordlist。",
+    "si": "Wordlist වෙත සුරැකිණි.",
+    "my": "Wordlist သို့ သိမ်းပြီး။",
+    "th": "บันทึกลง Wordlist แล้ว",
+    "ja": "Wordlist に保存しました。"
   },
   "Đã lưu {value0}": {
     "en": "Saved {value0}",
@@ -49529,24 +49529,24 @@
     "th": "🎉 ไม่มีคำที่ต้องทบทวน!",
     "ja": "🎉 復習する単語はありません！"
   },
-  "Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.": {
-    "en": "No dictionary for this language is installed on this device. You can still save the word to your Worklist.",
-    "hi": "इस भाषा के लिए इस डिवाइस पर कोई शब्दकोश स्थापित नहीं है। आप फिर भी शब्द को Worklist में सहेज सकते हैं।",
-    "zh": "本机未安装此语言的词典。你仍然可以把单词保存到 Worklist。",
-    "zh_TW": "本機未安裝此語言的詞典。你仍然可以把單字儲存到 Worklist。",
-    "si": "මෙම භාෂාව සඳහා මෙම උපාංගයේ ශබ්දකෝෂයක් ස්ථාපිත නැත. ඔබට තවමත් වචනය Worklist වෙත සුරකින්න පුළුවන්.",
-    "my": "ဤဘာသာစကားအတွက် ဤစက်ပစ္စည်းတွင် အဘိဓာန် ထည့်သွင်းမထားပါ။ စကားလုံးကို Worklist သို့ သိမ်းနိုင်ပါသည်။",
-    "th": "ยังไม่ได้ติดตั้งพจนานุกรมสำหรับภาษานี้บนเครื่องนี้ คุณยังบันทึกคำลง Worklist ได้",
-    "ja": "この言語の辞書はこの端末にインストールされていません。それでも単語を Worklist に保存できます。"
+  "Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Wordlist.": {
+    "en": "No dictionary for this language is installed on this device. You can still save the word to your Wordlist.",
+    "hi": "इस भाषा के लिए इस डिवाइस पर कोई शब्दकोश स्थापित नहीं है। आप फिर भी शब्द को Wordlist में सहेज सकते हैं।",
+    "zh": "本机未安装此语言的词典。你仍然可以把单词保存到 Wordlist。",
+    "zh_TW": "本機未安裝此語言的詞典。你仍然可以把單字儲存到 Wordlist。",
+    "si": "මෙම භාෂාව සඳහා මෙම උපාංගයේ ශබ්දකෝෂයක් ස්ථාපිත නැත. ඔබට තවමත් වචනය Wordlist වෙත සුරකින්න පුළුවන්.",
+    "my": "ဤဘာသာစကားအတွက် ဤစက်ပစ္စည်းတွင် အဘိဓာန် ထည့်သွင်းမထားပါ။ စကားလုံးကို Wordlist သို့ သိမ်းနိုင်ပါသည်။",
+    "th": "ยังไม่ได้ติดตั้งพจนานุกรมสำหรับภาษานี้บนเครื่องนี้ คุณยังบันทึกคำลง Wordlist ได้",
+    "ja": "この言語の辞書はこの端末にインストールされていません。それでも単語を Wordlist に保存できます。"
   },
-  "Đã lưu “{value0}” vào Worklist.": {
-    "en": "Saved “{value0}” to your Worklist.",
-    "hi": "“{value0}” को Worklist में सहेजा गया।",
-    "zh": "已把“{value0}”保存到 Worklist。",
-    "zh_TW": "已把「{value0}」儲存到 Worklist。",
-    "si": "“{value0}” Worklist වෙත සුරකින ලදි.",
-    "my": "“{value0}” ကို Worklist သို့ သိမ်းပြီးပါပြီ။",
-    "th": "บันทึก “{value0}” ลง Worklist แล้ว",
-    "ja": "「{value0}」を Worklist に保存しました。"
+  "Đã lưu “{value0}” vào Wordlist.": {
+    "en": "Saved “{value0}” to your Wordlist.",
+    "hi": "“{value0}” को Wordlist में सहेजा गया।",
+    "zh": "已把“{value0}”保存到 Wordlist。",
+    "zh_TW": "已把「{value0}」儲存到 Wordlist。",
+    "si": "“{value0}” Wordlist වෙත සුරකින ලදි.",
+    "my": "“{value0}” ကို Wordlist သို့ သိမ်းပြီးပါပြီ။",
+    "th": "บันทึก “{value0}” ลง Wordlist แล้ว",
+    "ja": "「{value0}」を Wordlist に保存しました。"
   }
 }

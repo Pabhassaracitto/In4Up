@@ -1283,7 +1283,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               ListTile(
                 leading: const Icon(Icons.bookmark_add_outlined),
                 title: Text(
-                  context.uiText(isWord ? 'Lưu từ vào Worklist' : 'Lưu cụm từ vào Worklist'),
+                  context.uiText(isWord ? 'Lưu từ vào Wordlist' : 'Lưu cụm từ vào Wordlist'),
                 ),
                 subtitle: Text(selectedText),
                 onTap: () => Navigator.pop(context, 'save'),
@@ -1516,7 +1516,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           SnackBar(
             content: Text(
               context.uiText(
-                'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+                'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Wordlist.',
               ),
             ),
           ),
@@ -1824,7 +1824,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                 // THƯ-52 — nói rõ ĐÃ lưu TỪ NÀO và ở ngôn ngữ nào, để người
                 // dùng tìm lại được đúng thứ mình vừa chọn.
                 : context
-                    .uiText('Đã lưu “{value0}” vào Worklist.')
+                    .uiText('Đã lưu “{value0}” vào Wordlist.')
                     .replaceAll(
                       '{value0}',
                       '${result.selectedText} · '
@@ -1836,7 +1836,13 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Không thể lưu vào Worklist: $error'))),
+        SnackBar(
+          content: Text(
+            context
+                .uiText('Không thể lưu vào Wordlist: {value0}')
+                .replaceAll('{value0}', '$error'),
+          ),
+        ),
       );
     }
   }
@@ -3307,7 +3313,7 @@ class _SegmentMetaBar extends StatelessWidget {
               child: _menuRow(
                 context,
                 Icons.bookmark_add_outlined,
-                context.uiText('Lưu đoạn vào Worklist'),
+                context.uiText('Lưu đoạn vào Wordlist'),
               ),
             ),
           if (onEditHighlight != null)
@@ -3423,7 +3429,7 @@ class _SegmentMetaBar extends StatelessWidget {
             else ...[
               if (onSaveSegment != null)
                 IconButton(
-                  tooltip: context.uiText('Lưu đoạn vào Worklist'),
+                  tooltip: context.uiText('Lưu đoạn vào Wordlist'),
                   visualDensity: VisualDensity.compact,
                   color: scheme.onSurfaceVariant,
                   onPressed: () => onSaveSegment!(segment),

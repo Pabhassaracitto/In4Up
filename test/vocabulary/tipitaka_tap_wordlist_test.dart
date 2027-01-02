@@ -27,7 +27,7 @@ import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _notice =
-    'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.';
+    'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Wordlist.';
 
 const _book = TipitakaBook(
   id: 1,
@@ -312,7 +312,7 @@ void main() {
       )));
 
       expect(
-        find.text(AppUITranslations.translate('Lưu cụm từ vào Worklist', 'en')),
+        find.text(AppUITranslations.translate('Lưu cụm từ vào Wordlist', 'en')),
         findsOneWidget,
       );
       await tester.tap(find.byIcon(Icons.close));

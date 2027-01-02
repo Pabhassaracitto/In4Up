@@ -698,7 +698,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
               const SizedBox(height: 6),
               Text(
                 context.uiText(
-                  'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+                  'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Wordlist.',
                 ),
                 textAlign: TextAlign.center,
                 style: TextStyle(

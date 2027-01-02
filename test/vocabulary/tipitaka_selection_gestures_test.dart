@@ -217,7 +217,7 @@ void main() {
     // Mỗi hành động là một mục CÓ NHÃN CHỮ và bấm được — trình đọc màn hình
     // đọc đúng nhãn đó, không phải icon trần vô nghĩa. Locale của test là `en`
     // (xem `tipitaka_tap_wordlist_test.dart`), nên đối chiếu bản dịch thật.
-    for (final key in <String>['Lưu từ vào Worklist', 'Sao chép kèm trích dẫn']) {
+    for (final key in <String>['Lưu từ vào Wordlist', 'Sao chép kèm trích dẫn']) {
       final label = AppUITranslations.translate(key, 'en');
       final finder = find.widgetWithText(ListTile, label);
       expect(finder, findsOneWidget, reason: 'thiếu hành động "$key"');

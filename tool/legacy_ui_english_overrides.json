@@ -4721,5 +4721,12 @@
   "Không nạp được thư viện Document Engine": "Could not load the Document Engine library",
   "Công cụ này không nằm trong danh sách được phép": "This tool is not on the allowlist",
   "Phiên Document Engine đã đóng": "The Document Engine session is closed",
-  "Lỗi không xác định khi xử lý tài liệu": "Unknown error while processing the document"
+  "Lỗi không xác định khi xử lý tài liệu": "Unknown error while processing the document",
+  "Phiên mới": "New session",
+  "Bắt đầu phiên mới?": "Start a new session?",
+  "Bắt đầu ngay": "Start now",
+  "Lưu trước": "Save first",
+  "Đã bắt đầu phiên mới": "New session started",
+  "Chữ trên màn hình sẽ được dọn. Nội dung đã lưu và bản ghi âm không bị xóa; nếu phiên chưa lưu, hãy chọn \"Lưu trước\".": "Text on screen is cleared. Saved content and recordings are not deleted; if the session is not saved yet, choose \"Save first\".",
+  "Chưa lưu được — giữ nguyên nội dung trên màn hình.": "Not saved yet — the text on screen is kept."
 }

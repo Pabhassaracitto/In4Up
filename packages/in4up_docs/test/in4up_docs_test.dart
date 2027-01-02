@@ -158,6 +158,8 @@ void main() {
           'comment_add',
           'comment_reply',
           'form_fill',
+          'redact_mark',
+          'redact_apply',
         ]),
       );
       expect(
@@ -181,6 +183,8 @@ void main() {
         'comment_add',
         'comment_reply',
         'form_fill',
+        'redact_mark',
+        'redact_apply',
       ]) {
         expect(
           docToolMayRunWrite(

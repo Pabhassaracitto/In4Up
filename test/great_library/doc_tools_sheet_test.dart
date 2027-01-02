@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up/features/pdf_reader/widgets/doc_tools_sheet.dart';
@@ -101,6 +102,8 @@ class _FakeSession implements DocToolSession {
 /// dirty + ngăn xếp undo bằng snapshot, đủ cho luồng xoá → banner →
 /// hoàn tác qua SnackBar.
 class _FakeWriteSession implements DocWriteSession {
+  var redactMarkCount = 0;
+  var redactApplyCount = 0;
   var rotations = <int>[0, 90];
   var dirty = false;
   final _undoStack = <({List<int> rotations, bool dirty})>[];
@@ -240,6 +243,14 @@ class _FakeWriteSession implements DocWriteSession {
       case 'comment_reply':
         _pushUndo();
         dirty = true;
+      case 'redact_mark':
+        _pushUndo();
+        dirty = true;
+        redactMarkCount++;
+      case 'redact_apply':
+        _pushUndo();
+        dirty = true;
+        redactApplyCount++;
       case 'doc_unprotect':
         _pushUndo();
         dirty = true;
@@ -1037,4 +1048,116 @@ class _EmptyFormSession implements DocToolSession {
 
   @override
   void dispose() {}
+  });
+
+  testWidgets('che vùng nhạy cảm: nhập vùng → xác nhận đỏ → báo đã che', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Che vùng nhạy cảm…'), 100);
+    await tester.ensureVisible(find.text('Che vùng nhạy cảm…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Che vùng nhạy cảm…'));
+    await tester.pumpAndSettle();
+    expect(find.text('X (pt)'), findsOneWidget);
+    expect(find.text('Rộng (pt)'), findsOneWidget);
+
+    // Trang điền sẵn trang hiện tại; nhập nốt x/y/rộng/cao (5 ô).
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(5));
+    await tester.enterText(fields.at(1), '60');
+    await tester.enterText(fields.at(2), '120');
+    await tester.enterText(fields.at(3), '320');
+    await tester.enterText(fields.at(4), '48');
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+
+    // Hộp xác nhận tin cậy: nguyên văn cảnh báo + nút xác nhận đỏ.
+    expect(
+      find.text(
+        'Redact xoá hẳn nội dung vùng này khỏi file khi Lưu. Thao tác không hoàn tác được sau khi lưu.',
+      ),
+      findsOneWidget,
+    );
+    final confirm = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Che vùng nhạy cảm'),
+    );
+    expect(
+      confirm.style?.backgroundColor?.resolve(const <WidgetState>{}),
+      AppColors.danger,
+      reason: 'nút xác nhận redact phải đỏ (khuôn unprotect/flatten)',
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Che vùng nhạy cảm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã che vùng nhạy cảm (áp dụng khi lưu)'), findsOneWidget);
+    expect(writeFake.redactMarkCount, 1);
+    expect(writeFake.redactApplyCount, 1);
+  });
+
+  testWidgets('che vùng nhạy cảm: huỷ ở hộp xác nhận = không đổi gì', (
+    tester,
+  ) async {
+    final writeFake = _FakeWriteSession();
+    final runner = DocEngineToolRunner(opener: () async => _FakeSession());
+    final writeService = DocEngineWriteService(
+      opener: () async => writeFake,
+    );
+    await _openSheet(
+      tester,
+      runner: runner,
+      writeService: writeService,
+      currentPage: 1,
+    );
+
+    await tester.scrollUntilVisible(find.text('Che vùng nhạy cảm…'), 100);
+    await tester.ensureVisible(find.text('Che vùng nhạy cảm…'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Che vùng nhạy cảm…'));
+    await tester.pumpAndSettle();
+
+    // Chưa nhập vùng mà tiếp tục: dialog giữ lại và báo lỗi tại chỗ.
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nhập số hợp lệ cho trang và vùng che.'), findsOneWidget);
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(1), '60');
+    await tester.enterText(fields.at(2), '120');
+    await tester.enterText(fields.at(3), '320');
+    await tester.enterText(fields.at(4), '48');
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Redact xoá hẳn nội dung vùng này khỏi file khi Lưu. Thao tác không hoàn tác được sau khi lưu.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Huỷ'));
+    await tester.pumpAndSettle();
+
+    expect(writeFake.redactMarkCount, 0, reason: 'huỷ ⇒ không đánh dấu');
+    expect(writeFake.redactApplyCount, 0, reason: 'huỷ ⇒ không áp dụng');
+    expect(
+      writeFake.dirty,
+      isFalse,
+      reason: 'huỷ ⇒ phiên không bẩn (không có banner thay đổi chưa lưu)',
+    );
+    expect(find.text('Thay đổi chưa lưu'), findsNothing);
+  });
 }

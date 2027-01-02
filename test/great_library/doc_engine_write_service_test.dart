@@ -15,6 +15,9 @@ class _FakeWriteSession implements DocWriteSession {
   bool requirePassword = false;
   var disposeCount = 0;
 
+  Map<String, Object?>? lastRedactMarkArgs;
+  var redactApplyCount = 0;
+
   // Trạng thái tài liệu giả: xoay từng trang + cờ bẩn + ngăn xếp undo.
   var rotations = <int>[0, 0];
   var dirty = false;
@@ -167,6 +170,14 @@ class _FakeWriteSession implements DocWriteSession {
       case 'comment_reply':
         _pushUndo();
         dirty = true;
+      case 'redact_mark':
+        _pushUndo();
+        dirty = true;
+        lastRedactMarkArgs = args;
+      case 'redact_apply':
+        _pushUndo();
+        dirty = true;
+        redactApplyCount++;
       case 'doc_unprotect':
         _pushUndo();
         dirty = true;
@@ -419,6 +430,49 @@ void main() {
 
       handle.replyToComment(page: 2, index: 1, text: 'Đã rõ');
       expect(fake.calls, contains('write:comment_reply:5'));
+      handle.close();
+    });
+
+    test('che vùng nhạy cảm: mark rect hiển thị rồi apply đúng trang', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.redactRegion(page: 2, x: 10, y: 20, width: 100, height: 30);
+      expect(fake.calls, contains('write:redact_mark:5'));
+      expect(fake.calls, contains('write:redact_apply:5'));
+      expect(fake.redactApplyCount, 1);
+      // Rect engine [x0,y0,x1,y1] từ x/y/rộng/cao hiển thị; args chỉ
+      // mang số — tuyệt đối không có nội dung vùng (T3).
+      expect(fake.lastRedactMarkArgs?['page'], 2);
+      expect(fake.lastRedactMarkArgs?['rect'], [10.0, 20.0, 110.0, 50.0]);
+      expect(handle.refreshInfo().dirty, isTrue);
+
+      // Undo hai bước (apply rồi mark) mới về trạng thái sạch.
+      handle.undo();
+      handle.undo();
+      expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
+    });
+
+    test('che vùng nhạy cảm: vùng không hợp lệ bị chặn tại handle', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      expect(
+        () => handle.redactRegion(page: 1, x: 0, y: 0, width: 0, height: 10),
+        throwsArgumentError,
+      );
+      expect(
+        () => handle.redactRegion(page: 0, x: 0, y: 0, width: 10, height: 10),
+        throwsArgumentError,
+      );
+      expect(
+        () => handle.redactRegion(page: 1, x: -1, y: 0, width: 10, height: 10),
+        throwsArgumentError,
+      );
+      expect(fake.calls.where((c) => c.contains('redact')), isEmpty);
       handle.close();
     });
 

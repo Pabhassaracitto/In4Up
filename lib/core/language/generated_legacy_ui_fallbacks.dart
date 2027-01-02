@@ -1328,6 +1328,19 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Trả lời ghi chú': 'Reply to comment',
   'Nội dung trả lời': 'Reply text',
   'Đã gửi trả lời': 'Reply posted',
+  'Che vùng nhạy cảm…': 'Redact sensitive region…',
+  'Che vùng nhạy cảm': 'Redact sensitive region',
+  'Nhập vùng cần che theo toạ độ hiển thị của trang (điểm pt, gốc trên-trái). Chọn vùng bằng chạm trên viewer sẽ có sau.':
+      'Enter the region to redact using page display coordinates (pt, top-left origin). Touch selection in the viewer comes later.',
+  'X (pt)': 'X (pt)',
+  'Y (pt)': 'Y (pt)',
+  'Rộng (pt)': 'Width (pt)',
+  'Cao (pt)': 'Height (pt)',
+  'Nhập số hợp lệ cho trang và vùng che.':
+      'Enter valid numbers for the page and region.',
+  'Redact xoá hẳn nội dung vùng này khỏi file khi Lưu. Thao tác không hoàn tác được sau khi lưu.':
+      'Redact permanently removes the content of this region from the file when you save. It cannot be undone after saving.',
+  'Đã che vùng nhạy cảm (áp dụng khi lưu)': 'Region redacted (applies on save)',
   'Trả lời': 'Reply',
   'Hoàn tất xích kệ ngôn! 🎉': 'Chant chain complete! 🎉',
   'Hoàn tất! {value0} segments trong {value1}s': 'Done! {value0} segments in {value1}s',

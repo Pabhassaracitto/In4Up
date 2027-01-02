@@ -24,6 +24,9 @@
 // hiện tại và trả lời ghi chú (comment_add/reply) qua phiên ghi.
 // Vị trí icon ghi chú mới mặc định góc trên-trái trang — chọn điểm
 // chạm trên viewer là lát sau. Phase 1 theo plan tới đây đủ mục.
+// Phase 3 S3 thêm che vùng nhạy cảm (redact_mark/redact_apply):
+// nhập trang + rect hiển thị bằng số (chọn vùng bằng chạm trên
+// viewer là lát sau), qua hộp xác nhận cảnh báo tin cậy với nút đỏ.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -146,6 +149,141 @@ class _WatermarkDialogState extends State<_WatermarkDialog> {
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_textController.text),
           child: Text(context.uiText('Thêm watermark')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Hộp thoại nhập vùng che nhạy cảm bằng số (PLAN-065 Phase 3 S3):
+/// trang + rect hiển thị x/y/rộng/cao (pt, gốc trên-trái). Chọn vùng
+/// bằng chạm trên viewer là lát sau — ở lát này người dùng nhập số.
+/// Trả vùng đã kiểm tra qua pop; nhập sai giữ dialog và báo lỗi tại
+/// chỗ (không đóng về sheet). Dấu `,` thập phân được chấp nhận như
+/// dấu `.` vì bàn phím số theo locale có thể trả dấu phẩy.
+class _RedactDialog extends StatefulWidget {
+  const _RedactDialog({required this.initialPage});
+
+  /// Trang gợi ý điền sẵn (trang đang xem) — vẫn sửa được.
+  final int initialPage;
+
+  @override
+  State<_RedactDialog> createState() => _RedactDialogState();
+}
+
+class _RedactDialogState extends State<_RedactDialog> {
+  late final TextEditingController _pageController;
+  final _xController = TextEditingController();
+  final _yController = TextEditingController();
+  final _widthController = TextEditingController();
+  final _heightController = TextEditingController();
+  bool _invalid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = TextEditingController(text: '${widget.initialPage}');
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _xController.dispose();
+    _yController.dispose();
+    _widthController.dispose();
+    _heightController.dispose();
+    super.dispose();
+  }
+
+  double? _number(TextEditingController controller) =>
+      double.tryParse(controller.text.trim().replaceAll(',', '.'));
+
+  void _confirm() {
+    final page = int.tryParse(_pageController.text.trim());
+    final x = _number(_xController);
+    final y = _number(_yController);
+    final width = _number(_widthController);
+    final height = _number(_heightController);
+    if (page == null ||
+        page < 1 ||
+        x == null ||
+        y == null ||
+        width == null ||
+        height == null ||
+        x < 0 ||
+        y < 0 ||
+        width <= 0 ||
+        height <= 0) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(
+      (page: page, x: x, y: y, width: width, height: height),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String labelKey, {
+    bool integer = false,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: integer
+          ? TextInputType.number
+          : const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          integer ? RegExp(r'[0-9]') : RegExp(r'[0-9.,]'),
+        ),
+      ],
+      decoration: InputDecoration(labelText: context.uiText(labelKey)),
+      onSubmitted: (_) => _confirm(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Che vùng nhạy cảm')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.uiText(
+                'Nhập vùng cần che theo toạ độ hiển thị của trang (điểm pt, gốc trên-trái). Chọn vùng bằng chạm trên viewer sẽ có sau.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            _field(_pageController, 'Trang', integer: true),
+            const SizedBox(height: 8),
+            _field(_xController, 'X (pt)'),
+            const SizedBox(height: 8),
+            _field(_yController, 'Y (pt)'),
+            const SizedBox(height: 8),
+            _field(_widthController, 'Rộng (pt)'),
+            const SizedBox(height: 8),
+            _field(_heightController, 'Cao (pt)'),
+            if (_invalid) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.uiText('Nhập số hợp lệ cho trang và vùng che.'),
+                style: const TextStyle(color: AppColors.danger, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: Text(context.uiText('Tiếp tục')),
         ),
       ],
     );
@@ -1106,6 +1244,57 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     } on Object {
       // Engine vắng/hỏng: không hiện mục Biểu mẫu.
     }
+  /// Che vùng nhạy cảm (PLAN-065 Phase 3 S3): nhập vùng bằng số ở hộp
+  /// thoại đầu, rồi hộp xác nhận riêng với cảnh báo tin cậy và nút
+  /// đỏ (khuôn unprotect/flatten — T1). Huỷ ở bất kỳ hộp nào thì
+  /// handle không bị gọi lần nào. Sau xác nhận mới là edit của phiên
+  /// ghi (đánh dấu + áp dụng), hoàn tác được tới khi Lưu (T2); args
+  /// gửi engine chỉ mang trang + toạ độ, không có nội dung gốc (T3).
+  Future<void> _confirmRedact() async {
+    if (_writeBusy) return;
+    final region = await showDialog<
+      ({int page, double x, double y, double width, double height})
+    >(
+      context: context,
+      builder: (_) => _RedactDialog(initialPage: _currentPage ?? 1),
+    );
+    if (!mounted) return;
+    if (region == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Che vùng nhạy cảm')),
+        content: Text(
+          dialogContext.uiText(
+            'Redact xoá hẳn nội dung vùng này khỏi file khi Lưu. Thao tác không hoàn tác được sau khi lưu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Che vùng nhạy cảm')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (handle) => handle.redactRegion(
+        page: region.page,
+        x: region.x,
+        y: region.y,
+        width: region.width,
+        height: region.height,
+      ),
+      doneMessageKey: 'Đã che vùng nhạy cảm (áp dụng khi lưu)',
+    );
   }
 
   /// Nạp danh sách ghi chú trong file sau khi sheet sẵn sàng (và
@@ -1962,6 +2151,12 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.lock_open_outlined, size: 18),
           label: Text(context.uiText('Bỏ mật khẩu…')),
           onPressed: _writeBusy ? null : _confirmUnprotect,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.visibility_off_outlined, size: 18),
+          label: Text(context.uiText('Che vùng nhạy cảm…')),
+          onPressed: _writeBusy ? null : _confirmRedact,
         ),
       ],
     );

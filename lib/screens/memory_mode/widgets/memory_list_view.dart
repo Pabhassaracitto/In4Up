@@ -10,6 +10,7 @@ import '../models/memory_stage.dart';
 import '../services/memory_vocab_audio.dart';
 import '../sheets/word_detail_sheet.dart';
 import 'flashcard_presenter.dart' show showEditMemoryCardDialog;
+import 'memory_stage_filter_bar.dart';
 
 class MemoryListView extends StatelessWidget {
   const MemoryListView({super.key});
@@ -19,26 +20,80 @@ class MemoryListView extends StatelessWidget {
     return Consumer<MemoryController>(
       builder: (context, controller, _) {
         final items = controller.filteredItems;
+        final stats = controller.stats;
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final entry = Provider.of<VocabularyProvider?>(
-              context,
-              listen: false,
-            )?.findByWord(item.word);
-            return _MemoryListTile(
-              item: item,
-              onSpeak: () =>
-                  MemoryVocabAudio.instance.speakItem(item, entry: entry),
-              onTap: () => _openDetail(context, controller, item),
-              onDismissed: () => _deleteWithUndo(context, controller, item),
-            );
-          },
+        return Column(
+          children: [
+            // Bộ lọc giai đoạn: bản trước CHỈ có ở Vườn, nên ở Danh sách người
+            // học vẫn bị lọc mà không có chỗ đổi/xoá — tưởng mất từ.
+            MemoryStageFilterBar(
+              selectedStage: controller.filterStage,
+              distribution: stats.stageDistribution,
+              onSelect: controller.setFilterStage,
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? _buildEmpty(context, controller)
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        final entry = Provider.of<VocabularyProvider?>(
+                          context,
+                          listen: false,
+                        )?.findByWord(item.word);
+                        return _MemoryListTile(
+                          item: item,
+                          onSpeak: () => MemoryVocabAudio.instance.speakItem(
+                            item,
+                            entry: entry,
+                          ),
+                          onTap: () => _openDetail(context, controller, item),
+                          onDismissed: () =>
+                              _deleteWithUndo(context, controller, item),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  /// Rỗng vì **bộ lọc**, không phải vì hết từ — phải nói rõ và cho bỏ lọc ngay,
+  /// nếu không người học tưởng dữ liệu mất.
+  Widget _buildEmpty(BuildContext context, MemoryController controller) {
+    final stage = controller.filterStage;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          key: const Key('memory-list-filter-empty'),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              stage == null
+                  ? context.uiText('Chưa có từ nào trong Vườn Nhớ.')
+                  : context.uiText(
+                      'Chưa có từ ở giai đoạn «${stage.label}».',
+                    ),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey[400], fontSize: 13),
+            ),
+            if (stage != null) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                key: const Key('memory-list-clear-filter'),
+                onPressed: () => controller.setFilterStage(null),
+                icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                label: Text(context.uiText('Bỏ lọc — xem tất cả')),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

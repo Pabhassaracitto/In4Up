@@ -32,8 +32,12 @@
 //   * Ghép bằng ghi tuần tự ra đĩa (không giữ cả bài trong RAM), chèn
 //     [kVieneuRenderGapMs] lặng giữa các câu, ghi mốc thời gian ⇒ phụ đề khớp.
 //   * Mã hoá bằng FFmpegKit có sẵn trong app (libmp3lame — cùng bộ mã hoá
-//     tính năng Media đang dùng); MP3 hỏng thì thử AAC/M4A; không có FFmpeg
-//     (desktop chưa cài) thì giữ WAV.
+//     tính năng Media đang dùng). THƯ-43 vòng 2 (TTS-MP3-EXPORT-001, Hub
+//     nghiệm thu): người dùng CHỦ ĐỘNG chọn MP3/M4A/WAV và CHỈ nhận đúng
+//     định dạng đó — mã hoá hỏng/thiếu encoder thì DỪNG, giữ nguyên bản WAV
+//     đã ghép + thư mục job để người dùng chọn định dạng khác/cài FFmpeg
+//     rồi tạo lại, không tự xuất M4A/WAV thay thế. Đầu ra phải qua probe
+//     giải mã thử + đối chiếu thời lượng (`audio_file_convert.dart`).
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -46,6 +50,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../screens/listen_mode/models/recent_audio.dart';
 import '../../../screens/listen_mode/services/recent_audio_service.dart';
+import '../audio_file_convert.dart';
 import '../cache/tts_cache.dart';
 import '../engines/piper_tts_engine.dart';
 import '../engines/tts_engine.dart';
@@ -56,8 +61,9 @@ import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
 import 'vieneu_render_timeline.dart';
 
-/// Định dạng file đầu ra.
-enum VieneuRenderFormat { mp3, m4a }
+/// Định dạng file đầu ra — người dùng chọn chủ động (THƯ-43). `wav` không
+/// cần FFmpeg: giữ nguyên bản WAV đã ghép.
+enum VieneuRenderFormat { mp3, m4a, wav }
 
 /// Phần tối đa của TtsCache mà MỘT lần tạo bản đọc được ghi ngược vào.
 ///
@@ -180,6 +186,9 @@ class VieneuRenderOutput {
     required this.durationMs,
     required this.chunkCount,
     required this.format,
+    this.requestedFormat = '',
+    this.fallbackNotice,
+    this.audioBytes = 0,
   });
 
   final String audioPath;
@@ -191,6 +200,18 @@ class VieneuRenderOutput {
 
   /// Phần mở rộng thực tế ('mp3' / 'm4a' / 'wav').
   final String format;
+
+  /// Định dạng người dùng ĐÃ CHỌN ('mp3' / 'm4a' / 'wav') — để đối chiếu với
+  /// [format] thực tế. Trống khi không xác định (đường gọi cũ).
+  final String requestedFormat;
+
+  /// Từ vòng 2 của THƯ-43: luôn `null` trên đường thành công — không còn
+  /// rơi định dạng thầm (mã hoá hỏng/thiếu encoder thì ném lỗi, giữ bản WAV
+  /// ghép để người dùng chọn tiếp). Giữ trường để màn hình cũ không vỡ.
+  final String? fallbackNotice;
+
+  /// Dung lượng file nghe thực tế (byte) — 0 khi chưa xác định.
+  final int audioBytes;
 }
 
 /// Lỗi có [message] là CHUỖI NGUỒN tiếng Việt (UI dịch qua `uiText`) và
@@ -203,6 +224,39 @@ class VieneuRenderException implements Exception {
 
   @override
   String toString() => detail == null ? message : '$message ($detail)';
+}
+
+/// Khoá chạy chung cho MỌI instance của [VieneuRenderService] trong tiến
+/// trình (THƯ-43 vòng 4).
+///
+/// Thư mục job được đặt tên theo `renderJobKey` (nội dung + giọng + biến
+/// thể) để chạy tiếp được khi gián đoạn — hai lượt CÙNG key dùng chung thư
+/// mục đó. Khoá tĩnh này loại trừ việc hai instance/lượt song song cùng xử
+/// lý một jobDir một lúc (ghi đoạn, ghép, mã hoá). Phần file trung gian do
+/// đó cũng nằm ở thư mục công việc riêng của từng lượt trong jobDir (xem
+/// `runWithReservedOutputs` + `workDir` trong `render`).
+/// Giới hạn còn lại: khoá chỉ có hiệu lực trong một tiến trình — hai tiến
+/// trình app riêng biệt (chỉ xảy ra khi người dùng tự mở hai bản app)
+/// vẫn có thể cùng chạm một jobDir; ghi đoạn dùng `.part` → rename nguyên tử
+/// theo từng đoạn nên hư hại tối đa là phải tạo lại đoạn đó.
+class RenderRunLock {
+  RenderRunLock._();
+
+  static bool _held = false;
+
+  /// Đã có lượt tạo bản đọc nào đang chạy (bất kể instance) không?
+  static bool get isHeld => _held;
+
+  /// Giành khoá. False = đang bận (lớp gọi báo người dùng chờ).
+  static bool tryAcquire() {
+    if (_held) return false;
+    _held = true;
+    return true;
+  }
+
+  static void release() {
+    _held = false;
+  }
 }
 
 class VieneuRenderService {
@@ -229,8 +283,9 @@ class VieneuRenderService {
   final TtsCache _cache;
   final Future<Directory> Function() _documentsDir;
 
-  bool _running = false;
-  bool get isRunning => _running;
+  /// Còn lượt tạo bản đọc nào đang chạy không (khoá chung mọi instance) —
+  /// xem [RenderRunLock].
+  bool get isRunning => RenderRunLock.isHeld;
 
   /// Tạo bản đọc từ [text]. Ném [VieneuRenderException] khi không thể.
   ///
@@ -244,14 +299,15 @@ class VieneuRenderService {
     void Function(VieneuRenderProgress progress)? onProgress,
     FfmpegCancelToken? cancel,
   }) async {
-    if (_running) {
-      throw const VieneuRenderException('Đang tạo một bản đọc khác — chờ xong rồi thử lại.');
-    }
     final source = text.trim();
     if (source.isEmpty) {
       throw const VieneuRenderException('Chưa có văn bản để tạo bản đọc.');
     }
-    _running = true;
+    // Khoá chung mọi instance (không phải cờ của riêng instance này):
+    // hai lượt song song cùng jobDir theo-key sẽ không xảy ra trong tiến trình.
+    if (!RenderRunLock.tryAcquire()) {
+      throw const VieneuRenderException('Đang tạo một bản đọc khác — chờ xong rồi thử lại.');
+    }
     final watch = Stopwatch()..start();
     void report(
       VieneuRenderPhase phase,
@@ -373,52 +429,128 @@ class VieneuRenderService {
             remaining: remaining, reused: reused);
       }
 
-      // ── 2. Ghép thành một WAV + mốc thời gian ─────────────────────────
+      // ── 2. Đặt chỗ bộ đầu ra + thư mục công việc riêng của lượt ───────
+      // THƯ-43 vòng 3+4: đặt chỗ ĐỘC QUYỀN cả bộ audio+.lrc+.srt trước khi
+      // ghi gì ra thư mục đích; file trung gian nằm trong thư mục công việc
+      // RIÊNG của lượt này bên trong jobDir dùng chung-theo-key (khoá tĩnh
+      // RenderRunLock loại trừ lượt song song trong tiến trình). Toàn bộ
+      // vòng đời bộ đã đặt chỗ nằm trong `runWithReservedOutputs`: ném lỗi
+      // ở bất kỳ bước nào (ghép/mã hoá/phát hành, huỷ giữa publish) đều thu
+      // hồi placeholder + thư mục công việc qua finally của guard — không
+      // còn đường sót file rỗng trong thư mục người dùng.
       report(VieneuRenderPhase.assembling, chunks.length, chunks.length, reused: reused);
       await outputDir.create(recursive: true);
-      final baseName = await _uniqueBaseName(outputDir, sanitizeRenderTitle(title));
-      final wavPath = p.join(outputDir.path, '$baseName.wav');
-      final durations = await assembleRenderWav(chunkPaths, wavPath);
-      final cues = buildRenderCues(chunks, durations);
-      final totalMs = durations.fold<int>(0, (a, d) => a + d) +
-          kVieneuRenderGapMs * (durations.length - 1);
-
-      // ── 3. Mã hoá ──────────────────────────────────────────────────────
-      report(VieneuRenderPhase.encoding, chunks.length, chunks.length, reused: reused);
-      final encoded = await _encode(wavPath, outputDir.path, baseName, format, cancel);
-      if (cancel?.isCancelled ?? false) {
-        throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
+      final ({String baseName, File audio, File lrc, File srt}) reserved;
+      try {
+        reserved = await reserveRenderOutputs(
+          dir: outputDir,
+          stem: sanitizeRenderTitle(title),
+          audioExt: format.name,
+        );
+      } on FileSystemException {
+        throw const VieneuRenderException(
+            'Không ghi được file bản đọc — thử lại.');
       }
-      if (encoded != wavPath) {
-        try {
-          await File(wavPath).delete();
-        } catch (_) {}
+      final baseName = reserved.baseName;
+      final workDir = Directory(p.join(
+          jobDir.path,
+          'work-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(this)}'));
+      await workDir.create(recursive: true);
+
+      void throwIfCancelled() {
+        if (cancel?.isCancelled ?? false) {
+          throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
+        }
       }
 
-      // ── 4. Phụ đề cạnh file nghe (tab Nghe tự nhận `.lrc` cùng tên) ────
-      final audioBase = p.join(outputDir.path, p.basenameWithoutExtension(encoded));
-      final lrcPath = '$audioBase.lrc';
-      final srtPath = '$audioBase.srt';
-      await File(lrcPath).writeAsString(buildLrc(cues, title: title), flush: true);
-      await File(srtPath).writeAsString(buildSrt(cues), flush: true);
+      final published = await runWithReservedOutputs<
+          ({String audioPath, String lrcPath, String srtPath, int totalMs})>(
+        reservedFiles: [reserved.audio, reserved.lrc, reserved.srt],
+        workDir: workDir,
+        body: () async {
+          final wavPath = p.join(workDir.path, 'assembled.wav');
+          final durations = await assembleRenderWav(chunkPaths, wavPath);
+          final cues = buildRenderCues(chunks, durations);
+          final totalMs = durations.fold<int>(0, (a, d) => a + d) +
+              kVieneuRenderGapMs * (durations.length - 1);
+          throwIfCancelled();
 
-      // Xong ⇒ dọn thư mục job (đoạn đã nằm trong file nghe).
+          // Mã hoá ĐÚNG định dạng đã chọn (THƯ-43 vòng 2): không có đường
+          // rơi định dạng. File mã hoá nằm trong thư mục công việc của lượt.
+          report(VieneuRenderPhase.encoding, chunks.length, chunks.length, reused: reused);
+          final encoded = await _encode(
+              wavPath, workDir.path, 'encoded', format, cancel, totalMs);
+          if (encoded.cancelled) {
+            throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
+          }
+          if (encoded.failMessage != null) {
+            throw VieneuRenderException(encoded.failMessage!,
+                detail: reserved.audio.path);
+          }
+          throwIfCancelled();
+          final encodedTemp = encoded.path!;
+
+          // Phát hành vào chỗ đã đặt chỗ (tab Nghe tự nhận `.lrc` cùng tên
+          // cạnh file nghe); kiểm huỷ giữa từng bước publish.
+          if (!await publishAudioToReserved(
+              reserved: reserved.audio, tempPath: encodedTemp)) {
+            throw const VieneuRenderException(
+                'Không ghi được file bản đọc — thử lại.');
+          }
+          throwIfCancelled();
+          try {
+            final lrcTemp = File(p.join(workDir.path, 'sidecar.lrc'));
+            final srtTemp = File(p.join(workDir.path, 'sidecar.srt'));
+            await lrcTemp.writeAsString(buildLrc(cues, title: title), flush: true);
+            await srtTemp.writeAsString(buildSrt(cues), flush: true);
+            final lrcOk = await publishAudioToReserved(
+                reserved: reserved.lrc, tempPath: lrcTemp.path);
+            throwIfCancelled();
+            final srtOk = lrcOk &&
+                await publishAudioToReserved(
+                    reserved: reserved.srt, tempPath: srtTemp.path);
+            if (!lrcOk || !srtOk) {
+              throw StateError('publish sidecar failed');
+            }
+          } catch (e) {
+            if (e is VieneuRenderException) rethrow;
+            throw VieneuRenderException('Không ghi được phụ đề cho bản đọc — thử lại.',
+                detail: e.toString());
+          }
+          throwIfCancelled();
+          return (
+            audioPath: reserved.audio.path,
+            lrcPath: reserved.lrc.path,
+            srtPath: reserved.srt.path,
+            totalMs: totalMs,
+          );
+        },
+      );
+
+      // Xong hẳn ⇒ dọn thư mục job (đoạn + thư mục công việc đã nằm trong
+      // bộ đầu ra đã phát hành).
       try {
         await jobDir.delete(recursive: true);
       } catch (_) {}
 
       report(VieneuRenderPhase.done, chunks.length, chunks.length, reused: reused);
+      var audioBytes = 0;
+      try {
+        audioBytes = await File(published.audioPath).length();
+      } catch (_) {}
       return VieneuRenderOutput(
-        audioPath: encoded,
-        lrcPath: lrcPath,
-        srtPath: srtPath,
+        audioPath: published.audioPath,
+        lrcPath: published.lrcPath,
+        srtPath: published.srtPath,
         title: title.trim().isEmpty ? baseName : title.trim(),
-        durationMs: totalMs,
+        durationMs: published.totalMs,
         chunkCount: chunks.length,
-        format: p.extension(encoded).replaceFirst('.', ''),
+        format: p.extension(published.audioPath).replaceFirst('.', ''),
+        requestedFormat: format.name,
+        audioBytes: audioBytes,
       );
     } finally {
-      _running = false;
+      RenderRunLock.release();
     }
   }
 
@@ -649,16 +781,47 @@ class VieneuRenderService {
     }
   }
 
-  static Future<String> _uniqueBaseName(Directory dir, String base) async {
-    var candidate = base;
-    var n = 2;
-    bool taken(String name) => const ['mp3', 'm4a', 'wav']
-        .any((ext) => File(p.join(dir.path, '$name.$ext')).existsSync());
-    while (taken(candidate)) {
-      candidate = '$base ($n)';
-      n++;
+  /// Đặt chỗ ĐỘC QUYỀN toàn bộ đầu ra của một bản đọc (audio + `.lrc` +
+  /// `.srt` cùng stem) trong [dir] (THƯ-43 vòng 3).
+  ///
+  /// Thay cách cũ "kiểm tên trống rồi ghi thẳng": ứng viên stem được thử
+  /// bằng cách TẠO ĐỘC QUYỀN cả ba placeholder (`exclusive: true`); va chạm
+  /// ở bất kỳ file nào ⇒ dọn đúng các placeholder lượt này vừa tạo rồi thử
+  /// stem kế tiếp (`<stem> (2)`, `(3)`…). File người dùng đã có (kể cả chỉ
+  /// một sidecar `.lrc` lạc) không bao giờ bị ghi đè hay xoá. Hết [maxTries]
+  /// stem ⇒ ném [FileSystemException].
+  @visibleForTesting
+  static Future<({String baseName, File audio, File lrc, File srt})>
+      reserveRenderOutputs({
+    required Directory dir,
+    required String stem,
+    required String audioExt,
+    int maxTries = 1000,
+  }) async {
+    for (var n = 1; n <= maxTries; n++) {
+      final base = n == 1 ? stem : '$stem ($n)';
+      final created = <File>[];
+      try {
+        final audio = await File(p.join(dir.path, '$base.$audioExt'))
+            .create(exclusive: true);
+        created.add(audio);
+        final lrc =
+            await File(p.join(dir.path, '$base.lrc')).create(exclusive: true);
+        created.add(lrc);
+        final srt =
+            await File(p.join(dir.path, '$base.srt')).create(exclusive: true);
+        created.add(srt);
+        return (baseName: base, audio: audio, lrc: lrc, srt: srt);
+      } on FileSystemException {
+        for (final f in created) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
     }
-    return candidate;
+    throw FileSystemException(
+        'Không đặt được bộ tên file trống (đã thử $maxTries tên)', dir.path);
   }
 
   /// Ghép các WAV đoạn thành [outPath] (ghi tuần tự, không giữ cả bài trong
@@ -728,40 +891,68 @@ class VieneuRenderService {
     return durations;
   }
 
-  /// Mã hoá [wavPath]; trả đường dẫn file đầu ra (có thể chính là WAV khi
-  /// máy không có FFmpeg hoặc mọi bộ mã hoá đều hỏng).
-  static Future<String> _encode(
+  /// Mã hoá [wavPath] ĐÚNG định dạng người dùng chọn (THƯ-43 vòng 2).
+  ///
+  /// Không còn rơi định dạng: thiếu FFmpeg hay encoder hỏng đều trả
+  /// `failMessage` phân biệt nguyên nhân (chuỗi nguồn — UI dịch qua
+  /// `uiText`) để lớp gọi dừng tại đó, giữ bản WAV ghép cho người dùng
+  /// chọn tiếp. Đầu ra được nhận chỉ khi qua `probeAudioFile` (giải mã thử
+  /// + đối chiếu [expectedDurationMs]) — file đổi đuôi/file cụt/file decode
+  /// không ra thời lượng đều bị từ chối và xoá (file do job sở hữu).
+  static Future<({String? path, bool cancelled, String? failMessage})> _encode(
     String wavPath,
     String dir,
     String baseName,
     VieneuRenderFormat format,
     FfmpegCancelToken? cancel,
+    int expectedDurationMs,
   ) async {
-    if (!await FfmpegRunner.isAvailable()) {
-      debugPrint('ℹ️ Render: không có FFmpeg — giữ WAV');
-      return wavPath;
+    if (format == VieneuRenderFormat.wav) {
+      return (path: wavPath, cancelled: false, failMessage: null);
     }
-    final attempts = <(String, List<String>)>[
-      if (format == VieneuRenderFormat.mp3)
-        ('mp3', ['-c:a', 'libmp3lame', '-q:a', '4']),
-      ('m4a', ['-c:a', 'aac', '-b:a', '96k']),
-    ];
-    for (final (ext, codec) in attempts) {
-      if (cancel?.isCancelled ?? false) return wavPath;
-      final out = p.join(dir, '$baseName.$ext');
-      final result = await FfmpegRunner.run(
-        ['-y', '-hide_banner', '-i', wavPath, '-vn', ...codec, out],
-        token: cancel,
+    if (!await FfmpegRunner.isAvailable()) {
+      debugPrint('ℹ️ Render: không có FFmpeg — dừng, giữ WAV ghép');
+      return (
+        path: null,
+        cancelled: false,
+        failMessage: format == VieneuRenderFormat.mp3
+            ? 'Máy chưa có FFmpeg nên chưa xuất được MP3. Cài FFmpeg ở Công cụ media, hoặc chọn M4A/WAV rồi tạo lại.'
+            : 'Máy chưa có FFmpeg nên chưa xuất được M4A. Cài FFmpeg ở Công cụ media, hoặc chọn WAV rồi tạo lại.',
       );
-      if (result.success && await File(out).exists() && await File(out).length() > 0) {
-        return out;
-      }
-      debugPrint('⚠️ Render: mã hoá $ext thất bại: ${result.output}');
+    }
+    final (ext, codec) = format == VieneuRenderFormat.mp3
+        ? ('mp3', ['-c:a', 'libmp3lame', '-q:a', '4'])
+        : ('m4a', ['-c:a', 'aac', '-b:a', '96k']);
+    if (cancel?.isCancelled ?? false) {
+      return (path: null, cancelled: true, failMessage: null);
+    }
+    final out = p.join(dir, '$baseName.$ext');
+    final result = await FfmpegRunner.run(
+      ['-y', '-hide_banner', '-i', wavPath, '-vn', ...codec, out],
+      token: cancel,
+    );
+    if (result.cancelled || (cancel?.isCancelled ?? false)) {
       try {
         await File(out).delete();
       } catch (_) {}
-      if (result.cancelled) return wavPath;
+      return (path: null, cancelled: true, failMessage: null);
     }
-    return wavPath;
+    final usable = result.success &&
+        await probeAudioFile(out, ext,
+            expectedDurationMs: expectedDurationMs);
+    if (usable) {
+      return (path: out, cancelled: false, failMessage: null);
+    }
+    debugPrint('⚠️ Render: mã hoá $ext thất bại: ${result.output}');
+    try {
+      await File(out).delete();
+    } catch (_) {}
+    return (
+      path: null,
+      cancelled: false,
+      failMessage: format == VieneuRenderFormat.mp3
+          ? 'Máy không mã hóa được MP3 (có thể thiếu bộ mã hóa MP3). Chọn M4A/WAV rồi tạo lại, hoặc kiểm tra ở Công cụ media.'
+          : 'Máy không mã hóa được M4A. Chọn MP3/WAV rồi tạo lại, hoặc kiểm tra ở Công cụ media.',
+    );
   }
 }

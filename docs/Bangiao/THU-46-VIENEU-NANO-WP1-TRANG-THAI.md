@@ -248,3 +248,12 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - **Kết quả host (Linux, ORT 1.28.0 từ PyPI)**: biên dịch với `-Wall -Wextra -Werror` sạch; ĐẠT 0 lỗi. Không phải Android.
 - **Chưa kiểm**: CI trên commit sửa này (chưa có run); giải phóng thật sự của thư viện khi refcount về 0; Android; runtime APK; graph inference; chất lượng.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.
+
+## 27. Trạng thái CI sau 24631739 — 2026-01-01
+
+- Run `53196843911` (VieNeu Nano — kiểm model ghim) trên `24631739`: **failure**. Job `Tải bản chính chủ và đối chiếu checksum` thất bại ở bước `Đọc chữ ký tensor của bốn graph Nano đã kiểm checksum`. Hai job `Probe C API…` và `Kiểm AAR…` ghi success.
+- Log job không tải được từ sandbox (URL blob không kết nối), nên **nguyên nhân chưa xác định**. HUB đã thêm chẩn đoán và sẽ chạy lại.
+- Run trên `254c0074` cũng thất bại ở cùng workflow (`53195656497`).
+- Chưa có tên tensor, kích thước, hay kết quả loader trên CI của commit sửa test (`24631739`) từ job này.
+- Chưa có kết quả Android, graph inference, synth, RTF, chất lượng.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

@@ -667,6 +667,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 if (node != null) _showNodeActions(node);
               },
               child: CustomPaint(
+                // Không có child thì CustomPaint mặc định Size.zero; đặt
+                // đúng canvas để GestureDetector có vùng hit-test bao lấy
+                // toàn bộ nút (không chỉ phần painter vẽ được).
+                size: canvasSize,
                 painter: _MindMapPainter(
                   root: _root,
                   layout: layout,

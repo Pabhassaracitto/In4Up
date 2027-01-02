@@ -46,6 +46,7 @@ import 'widgets/read_top_bar.dart';
 import 'widgets/smart_playback_bar.dart';
 import 'widgets/text_line_widget.dart';
 import 'widgets/word_mini_pop.dart';
+import '../../features/docx_reader/docx_layout_backends.dart';
 import '../../features/docx_reader/docx_layout_settings.dart';
 import '../../features/docx_reader/docx_open_seam.dart';
 import '../../core/theme/tab_palette.dart';
@@ -581,7 +582,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                   // `DOCX_LAYOUT_POC` bật. Cờ tắt ⇒ không có lối thứ hai,
                   // người dùng chỉ đọc ở chế độ văn bản như trước THƯ-42.
                   if (!isFocusMode &&
-                      DocxLayoutSettings.layoutPocEnabled &&
+                      (DocxLayoutBackends.engineAvailable ||
+                          DocxLayoutSettings.layoutPocEnabled) &&
                       (textProvider.docxSourcePath?.isNotEmpty ?? false))
                     Align(
                       alignment: Alignment.centerRight,
@@ -593,8 +595,12 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                         onPressed: () {
                           final path = textProvider.docxSourcePath;
                           if (path == null || path.isEmpty) return;
-                          Navigator.of(context)
-                              .push(DocxOpenSeam.routeFor(path));
+                          // Cùng thứ tự ưu tiên với cổng import: engine đã cài
+                          // → PoC (nếu bật cờ) → không có thì không đẩy route
+                          // nào (nút chỉ hiện khi có ít nhất một backend).
+                          final route = DocxOpenSeam.layoutRouteFor(path);
+                          if (route == null) return;
+                          Navigator.of(context).push(route);
                         },
                         icon: const Icon(Icons.description_outlined),
                         label: Text(context.uiText('Xem gần nguyên bản')),

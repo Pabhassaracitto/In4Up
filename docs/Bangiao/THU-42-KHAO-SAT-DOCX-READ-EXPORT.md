@@ -404,3 +404,39 @@ ra — chứ không chỉ là đo thời gian: sink chỉ giữ tối đa trần
 - **Cột Artefact chưa đo** — chưa có tên gói/phiên bản/API trong repo; không điền số ước lượng.
 - **RAM/tốc độ/APK delta trên máy thật chưa đo**; số duy nhất đo được là `parse_ms` trong CI.
 - QA Android chưa kiểm; tệp xuất chưa mở bằng Word/LibreOffice thật.
+
+## 17. Owner 02/01/2027 — "Artefact" là repo engine Rust, đóng gói riêng và nhập khi cần
+
+### 17.1 Xác định
+- "Artefact" = **`ArtefactApp/Artefact`** (engine Rust: PDF/Word/Excel/PowerPoint ở bố cục gốc,
+  157 tool headless). Không phải một gói pub nào trong `pubspec.yaml` — vì vậy cột "chờ đo"
+  trước đây giờ có địa chỉ cụ thể: PLAN-065 (`docs/plans/PLAN-065-artefact-doc-engine-integration.md`)
+  trên nhánh `arena/97d1779c-in4up` (head đã xem `8b784182`) + các nhánh con lo **Phase 2–4**.
+- Cách dùng: **build engine thành gói riêng** (`.i4upack`, `PackType.nativeEngine`) phát hành ở
+  GitHub Release + SHA256SUMS; người dùng **tải hoặc nhập từ file cục bộ** khi cần ⇒ APK không nặng
+  thêm cho người không dùng (PLAN-065 §13, đã được owner duyệt 2026-12-29/30).
+- Số liệu đã có (nguồn: nhánh PLAN-065): `libartefact.so` arm64 strip **36,8 MB** (run `52663011345`);
+  `.so` của shim ≈41 MB (§10.1); rev ghim `da4a929`; lõi MIT/Apache-2.0, **model OCR rust-ocrs là
+  CC-BY-SA-4.0** phải kiểm trước khi phát hành gói; iOS chốt **không có engine** (tính năng tự ẩn).
+
+### 17.2 Việc nhánh này làm (không trùng PLAN-065)
+- `lib/features/docx_reader/docx_layout_backends.dart`: **thanh ghi** `DocxLayoutBackend(id,
+  isAvailable, open)` + `registerEngine` / `unregisterEngine` / `engineAvailable` / `engineRoute`;
+  mọi lỗi của gói (ném khi tự kiểm, ném khi dựng route, trả `null`) đều **fail-closed**.
+- `DocxOpenSeam.layoutRouteFor()` thứ tự: **engine đã cài → PoC (cờ bật) → đường văn bản**;
+  `hasLayoutBackend()` để cổng import chỉ đi nhánh Word khi có ít nhất một backend.
+  Cổng import chọn route **ngay trước khi mở** (gói có thể vừa bị gỡ / lệch apiVersion) và
+  chữ vẫn được nạp vào `TextProvider` trước đó nên tra từ/đọc to không phụ thuộc backend.
+- Nút `read-docx-open-layout` hiện khi **có engine HOẶC cờ PoC bật**; bấm vào dùng cùng thứ tự.
+- **Không** viết lại installer/loader/`DocumentEngineGate`/Extension Centre (Tầng 2 của PLAN-065).
+- Test: nhóm "Engine pack cắm ngoài (Artefact/PLAN-065)" — 8 ca: mặc định không layout; gói có ⇒
+  engine mở kể cả PoC tắt; engine ưu tiên hơn PoC; `isAvailable=false` ⇒ rơi xuống PoC/văn bản;
+  gói ném lỗi ⇒ fail-closed; dựng route lỗi ⇒ rơi xuống; gỡ gói ⇒ về như trước; không phải `.docx`
+  ⇒ engine **không được gọi**.
+
+### 17.3 Chưa kiểm
+- **Chưa có engine nào chạy thật trong app này**: thanh ghi hiện chưa được gói nào gọi (PLAN-065
+  chưa merge vào nhánh THƯ-42) ⇒ test chỉ chứng minh **hợp đồng**, không chứng minh engine hoạt động.
+- RAM/tốc độ trang đầu/độ giống Word của engine trên máy thật: **chưa đo** (thuộc S5/QA máy thật).
+- Dung lượng ZIP của gói phát hành đầu tiên: **chưa có** (ước 35–50 MB từ `.so` 36,8 MB).
+- iOS: engine không có; bật PoC trên iOS là quyết định riêng, chưa làm.

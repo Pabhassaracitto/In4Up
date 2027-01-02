@@ -377,11 +377,21 @@ class UnifiedReadImportService {
       if (!context.mounted) return false;
     }
 
+    // Chọn backend NGAY TRƯỚC khi mở (engine có thể vừa bị gỡ/gói mới lệch
+    // apiVersion). Không dựng được route ⇒ coi như không có layout: chữ đã nạp
+    // vào `TextProvider` ở trên nên người dùng vẫn đọc được ngay.
+    final route = DocxOpenSeam.layoutRouteFor(persistedPath);
+    if (route == null) {
+      onBeforeNavigateOrLoad?.call();
+      await onCompleted?.call();
+      return true;
+    }
+
     final nav = Navigator.of(context);
     onBeforeNavigateOrLoad?.call();
     await onCompleted?.call();
     if (!context.mounted) return false;
-    unawaited(nav.push(DocxOpenSeam.routeFor(persistedPath)));
+    unawaited(nav.push(route));
     return true;
   }
 
@@ -411,7 +421,9 @@ class UnifiedReadImportService {
     // khi cờ build `DOCX_LAYOUT_POC` bật. Cờ TẮT (mặc định) thì `.docx` rơi
     // xuống nhánh văn bản ngay dưới — đúng hành vi trước THƯ-42 (tra từ / đọc
     // to / chọn câu như mọi tệp chữ), không thêm trình đọc thứ hai.
-    if (DocxOpenSeam.shouldOpenLayoutReader(
+    // Có backend bố cục không: engine pack đã cài (Artefact/PLAN-065) hoặc
+    // PoC Flutter khi cờ bật. Không có ⇒ rơi xuống nhánh văn bản như cũ.
+    if (DocxOpenSeam.hasLayoutBackend(
       persistedPath,
       preferredName: preferredName,
     )) {

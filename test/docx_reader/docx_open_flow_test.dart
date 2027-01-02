@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/files/export_destination.dart';
 import 'package:in4up/features/docx_export/docx_export_document.dart';
 import 'package:in4up/features/docx_export/docx_export_service.dart';
+import 'package:in4up/features/docx_reader/docx_layout_backends.dart';
 import 'package:in4up/features/docx_reader/docx_layout_settings.dart';
 import 'package:in4up/features/docx_reader/docx_open_seam.dart';
 import 'package:in4up/features/docx_reader/docx_reader_screen.dart';
@@ -115,6 +116,110 @@ void main() {
       DocxLayoutSettings.resetToBuildDefault();
       expect(DocxLayoutSettings.layoutPocEnabled,
           DocxLayoutSettings.buildDefault);
+    });
+  });
+
+  group('Engine pack cắm ngoài (Artefact/PLAN-065) — thứ tự ưu tiên + fail-closed',
+      () {
+    // Nhánh THƯ-42 KHÔNG nạp `.so` và KHÔNG tải gói: gói engine (Tầng 2,
+    // `.i4upack`) do PLAN-065 phát hành, người dùng tải/import khi cần. Ở đây
+    // chỉ khoá HỢP ĐỒNG: khi gói đã cắm thì engine mở trước, PoC sau, cuối
+    // cùng là đường văn bản; và mọi lỗi của gói đều rơi xuống mức kế tiếp.
+    tearDown(() {
+      DocxLayoutBackends.resetForTest();
+      DocxLayoutSettings.resetToBuildDefault();
+    });
+
+    Route<void> fakeRoute(String path) => MaterialPageRoute<void>(
+          builder: (_) => const SizedBox.shrink(),
+          settings: RouteSettings(name: 'test:$path'),
+        );
+
+    void register({
+      required bool Function() isAvailable,
+      Route<void> Function(String)? open,
+    }) {
+      DocxLayoutBackends.registerEngine(
+        DocxLayoutBackend(
+          id: 'artefact-test',
+          isAvailable: isAvailable,
+          open: open ?? fakeRoute,
+        ),
+      );
+    }
+
+    test('mặc định: chưa cài gói + cờ PoC tắt ⇒ KHÔNG có layout, đi văn bản', () {
+      expect(DocxLayoutBackends.engineRegistered, isFalse);
+      expect(DocxOpenSeam.hasLayoutBackend('/tmp/a.docx'), isFalse);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNull);
+    });
+
+    test('gói đã cài ⇒ engine mở, KỂ CẢ khi PoC tắt (đường chính của owner)', () {
+      register(isAvailable: () => true);
+      expect(DocxOpenSeam.hasLayoutBackend('/tmp/a.docx'), isTrue);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNotNull);
+    });
+
+    test('engine ưu tiên hơn PoC (PoC chỉ là dự phòng)', () {
+      DocxLayoutSettings.setLayoutPocEnabled(true);
+      var engineOpened = 0;
+      register(
+        isAvailable: () => true,
+        open: (path) {
+          engineOpened++;
+          return fakeRoute(path);
+        },
+      );
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNotNull);
+      expect(engineOpened, 1);
+    });
+
+    test('gói lệch apiVersion (isAvailable=false) ⇒ rơi xuống PoC/văn bản', () {
+      register(isAvailable: () => false);
+      expect(DocxOpenSeam.hasLayoutBackend('/tmp/a.docx'), isFalse);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNull);
+      DocxLayoutSettings.setLayoutPocEnabled(true);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNotNull);
+    });
+
+    test('gói ném lỗi khi tự kiểm ⇒ fail-closed, không làm hỏng việc mở tệp', () {
+      register(isAvailable: () => throw StateError('loader hỏng'));
+      expect(DocxLayoutBackends.engineAvailable, isFalse);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNull);
+      DocxLayoutSettings.setLayoutPocEnabled(true);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNotNull);
+    });
+
+    test('gói dựng route lỗi ⇒ rơi xuống PoC thay vì ném ra', () {
+      register(
+        isAvailable: () => true,
+        open: (_) => throw StateError('không dựng được màn'),
+      );
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNull);
+    });
+
+    test('gỡ gói ⇒ trở lại đúng hành vi trước (không còn lối thứ hai)', () {
+      register(isAvailable: () => true);
+      expect(DocxOpenSeam.hasLayoutBackend('/tmp/a.docx'), isTrue);
+      DocxLayoutBackends.unregisterEngine();
+      expect(DocxLayoutBackends.engineRegistered, isFalse);
+      expect(DocxOpenSeam.hasLayoutBackend('/tmp/a.docx'), isFalse);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.docx'), isNull);
+    });
+
+    test('không phải .docx ⇒ engine KHÔNG bao giờ được gọi', () {
+      var called = 0;
+      register(
+        isAvailable: () => true,
+        open: (path) {
+          called++;
+          return fakeRoute(path);
+        },
+      );
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.txt'), isNull);
+      expect(DocxOpenSeam.layoutRouteFor('/tmp/a.doc'), isNull);
+      expect(DocxOpenSeam.layoutRouteFor(null), isNull);
+      expect(called, 0);
     });
   });
 

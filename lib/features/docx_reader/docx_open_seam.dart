@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart' as material;
 
+import 'docx_layout_backends.dart';
 import 'docx_layout_settings.dart';
 import 'docx_reader_screen.dart';
 
@@ -68,6 +69,38 @@ class DocxOpenSeam {
   static bool shouldOpenLayoutReader(String? path, {String? preferredName}) =>
       isDocxPath(path, preferredName: preferredName) &&
       DocxLayoutSettings.layoutPocEnabled;
+
+  /// Route mở bố cục cho [path] theo **thứ tự ưu tiên của owner 02/01/2027**:
+  ///
+  ///   1. **Engine pack đã cài** (Artefact/PLAN-065) — sát bố cục Word nhất;
+  ///      gói tải riêng, không nằm trong APK.
+  ///   2. **PoC Flutter** — chỉ khi cờ `DOCX_LAYOUT_POC` bật (dự phòng khi
+  ///      người dùng không cài gói, hoặc nền tảng không hỗ trợ `.so` tải về).
+  ///   3. `null` — không có backend nào ⇒ đi **đường văn bản** như trước
+  ///      THƯ-42, không dựng trình đọc thứ hai.
+  ///
+  /// Fail-closed: engine lỗi/không tương thích ⇒ tự rơi xuống mức kế tiếp.
+  static Route<void>? layoutRouteFor(String? path, {String? preferredName}) {
+    if (!isDocxPath(path, preferredName: preferredName)) return null;
+    final target = path;
+    if (target == null || target.trim().isEmpty) return null;
+
+    final engineRoute = DocxLayoutBackends.engineRoute(target);
+    if (engineRoute != null) return engineRoute;
+
+    if (!DocxLayoutSettings.layoutPocEnabled) return null;
+    return routeFor(target);
+  }
+
+  /// Có backend bố cục nào cho tệp này không (engine hoặc PoC)?
+  static bool hasLayoutBackend(String? path, {String? preferredName}) {
+    if (!isDocxPath(path, preferredName: preferredName)) {
+      // `layoutRouteFor` cần đường dẫn thật; ở đây chỉ cần biết "có khả năng".
+      return false;
+    }
+    if (DocxLayoutBackends.engineAvailable) return true;
+    return DocxLayoutSettings.layoutPocEnabled;
+  }
 
   static bool _endsWithDocx(String? value) {
     if (value == null) return false;

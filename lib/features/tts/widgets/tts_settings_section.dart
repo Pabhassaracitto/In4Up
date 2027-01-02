@@ -179,7 +179,11 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
-                activeColor: widget.primaryColor,
+                // I4U-SWITCH-TONE-001: KHÔNG đặt activeColor ở đây.
+                // `activeColor` đổi màu THUMB, còn track vẫn lấy jade từ
+                // `SwitchThemeData`. Đặt activeColor = jade ⇒ thumb jade trên
+                // track jade = tương phản 1.00:1, thumb biến mất. Bỏ đi để
+                // theme áp dụng thumb `glassDeep` (#06121E trên jade = 10.53:1).
                 value: !_ttsService.cleanSpeechText,
                 onChanged: (verbatim) =>
                     _ttsService.setCleanSpeechText(!verbatim),
@@ -497,7 +501,17 @@ class _AppleInsetCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderSubtle),
       ),
-      child: child,
+      // I4U-SWITCH-TONE-001 (vòng 3): thẻ này TÔ NỀN, mà `ListTile`/
+      // `SwitchListTile`/`ExpansionTile` vẽ gợn sóng chạm lên `Material` gần
+      // nhất — nằm NGOÀI nền này ⇒ gợn sóng bị nền che, người dùng chạm mà
+      // không thấy phản hồi. Flutter khẳng định đúng chuyện đó
+      // («ListTile background color or ink splashes may be invisible»).
+      // Widget test mới bắt được; cách sửa theo đúng khuyến nghị của
+      // Flutter: cho nội dung một `Material` trong suốt của riêng nó.
+      child: Material(
+        type: MaterialType.transparency,
+        child: child,
+      ),
     );
   }
 }
@@ -819,7 +833,14 @@ class _AppleDisclosureCard extends StatelessWidget {
             const Divider(color: AppColors.borderSubtle, height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: child,
+              // Cùng lý do như `_AppleInsetCard`: thẻ mở ra TÔ NỀN, nên nội
+              // dung bên trong cần `Material` riêng thì gợn sóng chạm mới
+              // hiện. Ca thật bắt được: danh sách giọng Edge dùng
+              // `ExpansionTile`, chạm vào không có phản hồi nào.
+              child: Material(
+                type: MaterialType.transparency,
+                child: child,
+              ),
             ),
           ],
         ],
@@ -983,16 +1004,25 @@ class _PrioritySelector extends StatelessWidget {
                           color: isSelected ? color : AppColors.textMuted,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          context.uiText(p.label),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isSelected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                        // I4U-SWITCH-TONE-001 (vòng 3): `Wrap` cấp cho con
+                        // đúng bề ngang còn lại, nên nhãn KHÔNG bọc co giãn
+                        // sẽ tràn. Đo được trên màn 320 px: tràn 21 px ở cỡ
+                        // chữ thường, 165 px ở 1.3× và 309 px ở 2×.
+                        // `Flexible` (không đặt maxLines) cho nhãn xuống
+                        // dòng trong chip — giữ đủ chữ, hơn là cắt bằng
+                        // dấu ba chấm ở chế độ chữ lớn.
+                        Flexible(
+                          child: Text(
+                            context.uiText(p.label),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isSelected
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -1030,24 +1060,42 @@ class _EngineOrderSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // I4U-SWITCH-TONE-001 (vòng 3): hàng tiêu đề này tràn ngang trên màn
+        // 320 px — 35 px ở cỡ chữ thường, 127 px ở 1.3× và 343 px ở 2×. Tiêu
+        // đề có `Expanded` nên co được, nhưng câu gợi ý bên phải thì cứng,
+        // và `Expanded` co tới 0 vẫn không đủ chỗ cho nó.
+        //
+        // Dùng `Wrap` chứ không cắt bằng dấu ba chấm: ở cỡ chữ lớn, câu này
+        // là CHỖ DUY NHẤT nói cho người dùng biết có thể kéo đổi thứ tự —
+        // cắt mất là mất luôn tính năng. Đủ chỗ thì vẫn nằm cùng hàng như
+        // cũ, hẹp thì tự xuống dòng.
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            Expanded(
-              child: Text(
-                context.uiText('Thứ tự nguồn phát'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
+            Text(
+              context.uiText('Thứ tự nguồn phát'),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            Icon(Icons.drag_indicator_rounded,
-                size: 14, color: Colors.grey[500]),
-            const SizedBox(width: 3),
-            Text(
-              context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.drag_indicator_rounded,
+                    size: 14, color: Colors.grey[500]),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: Text(
+                    context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textMuted),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1148,22 +1196,32 @@ class _EngineOrderSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        context.uiText(engine.isOnline ? 'Online' : 'Offline'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: engine.isOnline
-                              ? const Color(0xFF90CAF9)
-                              : AppColors.success,
+                    // I4U-SWITCH-TONE-001 (vòng 3): huy hiệu Online/Offline
+                    // trước đây cứng bề ngang. Tên engine co được, nhưng
+                    // huy hiệu thì không ⇒ ở chữ lớn trên màn 320 px hàng
+                    // tiêu đề tràn 10 px. Cho nó co theo, cắt ba chấm nếu
+                    // hết chỗ — mất vài ký tự còn hơn vạch vàng-đen.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          context
+                              .uiText(engine.isOnline ? 'Online' : 'Offline'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: engine.isOnline
+                                ? const Color(0xFF90CAF9)
+                                : AppColors.success,
+                          ),
                         ),
                       ),
                     ),
@@ -1912,7 +1970,8 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
-          activeColor: const Color(0xFF64B5F6),
+          // I4U-SWITCH-TONE-001: bỏ `Color(0xFF64B5F6)` — xanh dương lạc khỏi
+          // bảng màu, lại nằm trên track jade (1.24:1). Theme lo màu.
           value: _pinAll,
           onChanged: (v) => _togglePin(v),
           title: Text(

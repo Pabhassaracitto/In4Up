@@ -45,9 +45,13 @@ Ghi chú phạm vi:
 1. `packages/in4up_stt/lib/tts/vieneu_voice_metadata.dart` (Dart thuần, không
    Flutter, không plugin)
    - `VieneuVoiceProfile` — namespace catalog. `turboV3` giữ đúng ID cũ
-     (`minh_quan_pro`, `preset_<tên>`); `nanoV3` có tiền tố riêng
-     (`preset_nano_…`, `vieneu_v3_nano_default`) ⇒ hai giọng trùng tên không
-     bao giờ ghi đè thư mục của nhau.
+     (`minh_quan_pro`, `preset_<tên>`); `nanoV3` dùng **đúng**
+     `kVieneuNanoDiskPrefix` = `nano__<tên>` của THƯ-46
+     (`vieneu_nano_catalog.dart`), không tự nghĩ namespace thứ hai ⇒ hai giọng
+     trùng tên không bao giờ ghi đè thư mục của nhau. Có test đối chiếu trực
+     tiếp: cùng một asset Nano, `VieneuNanoVoice.diskId` == ID lưu trữ mà
+     metadata tính ra, và ma trận `style[50][256]` **không** bị đọc thành nhãn
+     phong cách.
    - `VieneuVoiceGender` / `VieneuVoiceRegion` / `VieneuVoiceStyle` — chỉ nhận
      giá trị nguồn thật sự khai; giá trị lạ ⇒ `unknown` (không đoán).
    - `VieneuVoiceInfo` — tên, ID lưu trữ, giới tính/miền/phong cách, `featured`,

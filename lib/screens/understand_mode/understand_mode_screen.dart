@@ -108,6 +108,48 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       _understandProvider =
           Provider.of<UnderstandProvider>(context, listen: false);
       _syncLearningModeToProvider();
+      // Màn hình có thể đã được dựng TRƯỚC khi người dùng bấm «Mở ở Hiểu —
+      // câu này» (LazyIndexedStack giữ tab sống), nên phải vừa nghe provider
+      // vừa tiêu thụ yêu cầu neo đang treo.
+      _understandProvider?.addListener(_onUnderstandProviderChanged);
+      _applyPendingAnchor();
+    });
+  }
+
+  /// PLAN-063 (P2.2): có yêu cầu neo mới → mở ngăn «Giải phẫu câu» ở đúng câu.
+  void _onUnderstandProviderChanged() {
+    if (!mounted) return;
+    if (_understandProvider?.pendingInspectorLine == null) return;
+    _applyPendingAnchor();
+  }
+
+  /// Tiêu thụ yêu cầu neo đúng MỘT lần. Chỉ số ngoài dải ⇒ giữ nguyên màn
+  /// hình (không kẹp về 0) để lỗi lộ ra thay vì trỏ sai câu.
+  void _applyPendingAnchor() {
+    final understand = _understandProvider;
+    if (understand == null) return;
+    final requested = understand.takePendingInspectorLine();
+    if (requested == null) return;
+    final anchor = resolveInspectorAnchor(
+      requestedLineIndex: requested,
+      lrcLineCount: understand.lrcLines.length,
+      textLineCount: context.read<TextProvider>().lines.length,
+    );
+    if (!anchor.isResolved) {
+      debugPrint(
+        'UNDERSTAND-ANCHOR-P2: bỏ neo — câu $requested nằm ngoài dải '
+        '(lrc=${understand.lrcLines.length}, '
+        'text=${context.read<TextProvider>().lines.length})',
+      );
+      return;
+    }
+    setState(() {
+      if (anchor.surface == InspectorAnchorSurface.lrc) {
+        _inspectedSyncLineIndex = anchor.lineIndex;
+      } else {
+        _focusedTextLineIndex = anchor.lineIndex;
+      }
+      _inspectorExpanded = true;
     });
   }
 
@@ -133,6 +175,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
 
   @override
   void dispose() {
+    _understandProvider?.removeListener(_onUnderstandProviderChanged);
     _tabController.dispose();
     _waveformController.dispose();
     super.dispose();

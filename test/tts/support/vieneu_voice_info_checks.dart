@@ -32,7 +32,10 @@ import 'package:in4up/features/tts/engines/tts_engine.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/voice_metadata_display.dart';
 import 'package:in4up/features/tts/widgets/voice_picker_sheet.dart';
-import 'package:in4up_stt/tts/vieneu_tts_paths.dart' show kVieneuDefaultVoiceId;
+import 'package:in4up_stt/tts/vieneu_nano_catalog.dart'
+    show kVieneuNanoDiskPrefix, parseVieneuNanoCatalog;
+import 'package:in4up_stt/tts/vieneu_tts_paths.dart'
+    show kVieneuDefaultVoiceId, sanitizeVieneuVoiceId;
 import 'package:in4up_stt/tts/vieneu_voice_metadata.dart';
 
 /// Ký tự chỉ có trong tiếng Việt (không trùng chữ có dấu của fr/es/pt/it).
@@ -542,12 +545,57 @@ void registerVieneuVoiceInfoChecks() {
     test('ID lưu trữ không trùng giữa hai profile', () {
       expect(vieneuStorageIdCollisions(<VieneuVoiceCatalog>[turbo, nano]),
           isEmpty);
-      expect(nano.byName('Mỹ Duyên')!.storageId.startsWith('preset_nano_'),
-          isTrue);
+      // Nano dùng ĐÚNG tiền tố của THƯ-46 (`kVieneuNanoDiskPrefix`), không phải
+      // một namespace thứ hai do THƯ-45 tự nghĩ ra.
+      expect(VieneuVoiceProfile.nanoV3.presetIdPrefix, kVieneuNanoDiskPrefix);
+      expect(nano.byName('Mỹ Duyên')!.storageId,
+          '$kVieneuNanoDiskPrefix${sanitizeVieneuVoiceId('Mỹ Duyên')}');
       expect(turbo.byName('Mỹ Duyên')!.storageId.startsWith('preset_'), isTrue);
-      // Giọng mặc định của hai profile cũng khác ID.
+      // Giọng mặc định: Turbo giữ ID cũ, Nano theo luật chung `nano__<tên>`.
+      expect(turbo.defaultVoice!.storageId, kVieneuDefaultVoiceId);
+      expect(nano.defaultVoice!.storageId, '$kVieneuNanoDiskPrefixAdam');
       expect(nano.defaultVoice!.storageId,
           isNot(turbo.defaultVoice!.storageId));
+    });
+
+    test('tương tác THƯ-46: cùng một asset Nano ⇒ cùng thư mục, không nhãn bịa', () {
+      // Asset Nano THẬT (THƯ-46) có `speaker_emb[192]` và `style[50][256]` là
+      // MA TRẬN âm học, KHÔNG phải nhãn phong cách. Hai điều phải đúng:
+      //   1. thư mục metadata tính ra TRÙNG `VieneuNanoVoice.diskId` của THƯ-46;
+      //   2. ma trận đó KHÔNG bị đọc thành «phong cách» (không nhãn/không gợi ý).
+      final name = 'Mỹ Duyên';
+      final asset = jsonEncode(<String, Object?>{
+        'default_voice': name,
+        'presets': <String, Object?>{
+          name: <String, Object?>{
+            'gender': 'female',
+            'description': 'giọng nữ miền Bắc',
+            'speaker_emb': List<double>.generate(192, (i) => (i % 7) * 0.01),
+            'style': List<List<double>>.generate(
+              50,
+              (r) => List<double>.generate(256, (c) => ((r + c) % 5) * 0.001),
+            ),
+          },
+        },
+      });
+      final real = parseVieneuNanoCatalog(asset);
+      expect(real.voices.length, 1);
+      final mine = VieneuVoiceCatalog.parse(
+        asset,
+        profile: VieneuVoiceProfile.nanoV3,
+      );
+      final info = mine.defaultVoice!;
+      expect(info.storageId, real.voices.first.diskId);
+      expect(info.gender, VieneuVoiceGender.female);
+      // Ma trận style KHÔNG phải nhãn phong cách.
+      expect(info.style, VieneuVoiceStyle.unknown);
+      final voice = _fromInfo(info);
+      expect(voiceUsageHintFor(voice), isNull);
+      expect(voiceSecondaryLineFor(voice), isNot(contains('Gợi ý')));
+      // Miền: asset Nano của THƯ-46 chưa có trường này ⇒ «chưa có thông tin»,
+      // không suy từ tên/description «miền Bắc».
+      expect(info.region, VieneuVoiceRegion.unknown);
+      expect(voiceMetadataLineFor(voice), 'Giọng nữ');
     });
 
     test('rà MAPPING đầy đủ: 25 preset, ID duy nhất, round-trip tên/ID/alias', () {

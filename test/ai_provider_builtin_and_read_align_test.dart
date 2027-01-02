@@ -30,9 +30,14 @@ void main() {
     // bắt đổi theo: vẫn phải (a) không tràn ngang với tên model dài và
     // (b) thật sự có ô lọc — mất một trong hai là hồi quy.
     test('ô chọn model: có tìm kiếm + ellipsis (không tràn ngang)', () {
-      final idx = providersScreen.indexOf('class _ModelPickerField');
+      // AI-MODEL-KIND-001 (2026-12-31): lớp đổi từ `_ModelPickerField` sang
+      // `ModelPickerField` + `@visibleForTesting` để widget test đọc được
+      // `value`/`onChanged` của từng ô (HUB đòi bằng chứng widget thật, xem
+      // test/ai/ai_model_group_widget_test.dart). Chỉ đổi TÊN, không đổi
+      // hành vi — hai điều kiện dưới đây vẫn giữ nguyên hiệu lực.
+      final idx = providersScreen.indexOf('class ModelPickerField');
       expect(idx, greaterThan(0),
-          reason: 'Ô chọn model phải là _ModelPickerField (có ô tìm kiếm) — '
+          reason: 'Ô chọn model phải là ModelPickerField (có ô tìm kiếm) — '
               'quay lại DropdownButton là mất tính năng gõ tìm.');
       final body = providersScreen.substring(idx, providersScreen.length);
       expect(body, contains('_SearchPickerDialog'),

@@ -31,6 +31,7 @@
 
 import 'dart:convert';
 
+import 'vieneu_nano_catalog.dart' show kVieneuNanoDiskPrefix;
 import 'vieneu_tts_paths.dart' show kVieneuDefaultVoiceId, sanitizeVieneuVoiceId;
 
 /// Một profile giọng (một catalog riêng). Turbo và Nano là HAI roster độc lập.
@@ -39,9 +40,11 @@ enum VieneuVoiceProfile {
   /// (`assets/tts/vieneu/voices_v3_turbo.json`).
   turboV3,
 
-  /// VieNeu v3 Nano — THƯ-46 (`VIENEU-NANO-001`) chịu trách nhiệm thẩm định.
-  /// App CHƯA có asset cho profile này; khai báo ở đây chỉ để mọi API đã có
-  /// namespace sẵn, không sinh giọng ảo (xem [assetPath]).
+  /// VieNeu v3 Nano — THƯ-46 (`VIENEU-NANO-001`) đã nhập catalog riêng
+  /// (`vieneu_nano_catalog.dart`: id logic `nano/<tên>`, thư mục `nano__<tên>`).
+  /// Ở đây chỉ khai báo NAMESPACE cho metadata và KHÔNG sinh giọng ảo: app chưa
+  /// đóng gói `voices_v3_nano.json` (xem [assetPath]), và danh sách/âm thanh
+  /// Nano vẫn do THƯ-46 quyết định.
   nanoV3,
 }
 
@@ -56,17 +59,24 @@ extension VieneuVoiceProfileInfo on VieneuVoiceProfile {
   ///
   /// Turbo giữ nguyên `preset_` vì ID này đã nằm trong prefs, khoá cache TTS
   /// và thư mục `_builtin_voices/` của người dùng cũ — đổi là mất giọng đã
-  /// chọn. Profile mới (Nano) dùng tiền tố riêng để `Mỹ Duyên` của Nano không
-  /// bao giờ trỏ vào `preset_Mỹ Duyên` của Turbo.
+  /// chọn. Nano dùng `nano__` — ĐÚNG bằng `kVieneuNanoDiskPrefix` của THƯ-46
+  /// (`vieneu_nano_catalog.dart`), để metadata và thư mục giọng thật của Nano
+  /// không bao giờ lệch namespace (và `Mỹ Duyên` của Nano không trỏ vào
+  /// `preset_Mỹ Duyên` của Turbo).
   String get presetIdPrefix => switch (this) {
         VieneuVoiceProfile.turboV3 => 'preset_',
-        VieneuVoiceProfile.nanoV3 => 'preset_nano_',
+        VieneuVoiceProfile.nanoV3 => kVieneuNanoDiskPrefix,
       };
 
-  /// ID lưu trữ của giọng mặc định trong profile.
-  String get defaultStorageId => switch (this) {
+  /// ID lưu trữ RIÊNG của giọng mặc định, `null` = dùng luật chung
+  /// `presetIdPrefix + tên đã sanitize`.
+  ///
+  /// Turbo phải giữ đúng ID cũ `minh_quan_pro` (nằm trong prefs người dùng),
+  /// còn Nano không có di sản nào để bảo vệ: giọng mặc định Nano dùng chính
+  /// thư mục `nano__<tên>` như THƯ-46 đang tạo (xem `VieneuNanoVoice.diskId`).
+  String? get defaultStorageId => switch (this) {
         VieneuVoiceProfile.turboV3 => kVieneuDefaultVoiceId,
-        VieneuVoiceProfile.nanoV3 => 'vieneu_v3_nano_default',
+        VieneuVoiceProfile.nanoV3 => null,
       };
 
   /// Asset đóng gói của profile, `null` khi app chưa có (Nano).
@@ -368,9 +378,11 @@ class VieneuVoiceCatalog {
       if (name == null || value is! Map) continue;
       if (!seenNames.add(name)) continue;
       final isDefault = defaultName != null && name == defaultName;
-      final storageId = isDefault
-          ? defaultId
-          : '${profile.presetIdPrefix}${sanitizeVieneuVoiceId(name)}';
+      // Luật chung của profile; profile có ID mặc định riêng (Turbo:
+      // `minh_quan_pro`) thì giọng mặc định dùng ID đó để không mất lựa chọn
+      // đã lưu của người dùng cũ.
+      final generalId = '${profile.presetIdPrefix}${sanitizeVieneuVoiceId(name)}';
+      final storageId = isDefault ? (defaultId ?? generalId) : generalId;
       if (storageId.isEmpty) continue;
       // Hai tên khác nhau có thể sanitize về CÙNG một ID (`A/B` và `A:B`).
       // Giữ giọng đầu tiên: không được để giọng sau ghi đè dữ liệu đã cài.

@@ -16,16 +16,13 @@
 // [iconBuilderOverride] cho widget test: thay SvgPicture/Image.file bằng
 // widget giả — test cấu trúc span không cần decode SVG thật.
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/iconize_binary.dart';
 import '../models/iconize_span.dart';
+import 'iconize_span_icon.dart';
 
-typedef IconizeIconBuilder = Widget? Function(
-    BuildContext context, IconizeSpan span, double size);
+export 'iconize_span_icon.dart' show IconizeIconBuilder;
 
 class IconizedRichText extends StatelessWidget {
   final IconizeResult result;
@@ -95,47 +92,16 @@ class IconizedRichText extends StatelessWidget {
     );
   }
 
-  /// Widget icon cho span — null = giữ chữ.
+  /// Widget icon cho span — null = giữ chữ (READ-ICONIZE-002: phần dựng
+  /// icon thật tách ra buildIconizeSpanIcon để Tab Đọc dùng chung).
   Widget? _buildIcon(BuildContext context, IconizeSpan span, double size) {
-    final override = iconBuilderOverride;
-    if (override != null) return override(context, span, size);
-
-    final ref = span.iconAssetRef;
-    if (ref == null) return null;
-
-    if (ref.startsWith('bundle:')) {
-      final bundle = iconsBundle;
-      if (bundle == null) return null;
-      final id = bundle.idForName(ref.substring('bundle:'.length));
-      if (id == null) return null;
-      try {
-        return SvgPicture.memory(
-          bundle.svgBytes(id),
-          width: size,
-          height: size,
-          // SVG hỏng chỉ lộ KHI DECODE (bất đồng bộ) — try/catch quanh
-          // constructor không bắt được. errorBuilder đưa về đúng nguyên
-          // tắc keep-text (nghiệm thu HUB #355 mục 5; có test riêng).
-          errorBuilder: (_, __, ___) =>
-              Text(span.surfaceForm, style: style),
-        );
-      } catch (_) {
-        return null; // TOC hỏng giữa chừng → giữ chữ
-      }
-    }
-
-    if (ref.startsWith('file:')) {
-      final path = ref.substring('file:'.length);
-      return Image.file(
-        File(path),
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        // Ảnh user đã bị xóa sau khi map được dựng → giữ chữ.
-        errorBuilder: (_, __, ___) => Text(span.surfaceForm, style: style),
-      );
-    }
-
-    return null; // ref lạ (CDN tier chưa kích hoạt) → giữ chữ
+    return buildIconizeSpanIcon(
+      context,
+      span,
+      size,
+      iconsBundle: iconsBundle,
+      fallbackStyle: style,
+      override: iconBuilderOverride,
+    );
   }
 }

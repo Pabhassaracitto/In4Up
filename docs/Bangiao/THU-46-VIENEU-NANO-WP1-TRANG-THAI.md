@@ -1,0 +1,78 @@
+# THU-46 / VIENEU-NANO-001 — WP1 trạng thái
+
+Cập nhật: 2026-12-26 (UTC). Nhánh: `arena/2aac3558-in4up`. Cơ sở WP0: `020e581`.
+
+## 1. Quyết định của HUB (nguồn duy nhất)
+Tất cả quyết định dưới đây nằm trong PR #402, không có nguồn nào khác:
+- 06:19 UTC: HUB nêu chưa có quyết định Go/No-Go bằng văn bản cho WP1; yêu cầu sửa câu “HUB đã duyệt” không có nguồn; tạm dừng WP1 và không phân phối model khi license chưa xác minh.
+- 07:06 UTC: HUB chưa cấp Go cho WP1; chưa cho tải trọng số từ nguồn chưa xác minh.
+- 07:11 UTC: HUB đọc model card chính chủ (`pnnbao-ump/VieNeu-TTS-v3-Nano`) và báo có tuyên bố Apache-2.0 cho graph, config, constants và preset.
+- 07:18 UTC: **GO CÓ ĐIỀU KIỆN cho spike WP1** (nghiên cứu/tích hợp thử, không phải nghiệm thu hay duyệt phát hành). Điều kiện: pin revision và chứng cứ license/NOTICE; không commit weights vào Git; không nhúng model trong APK; không tự tải khi mở app; Turbo vẫn mặc định.
+
+Căn cứ: https://github.com/Pabhassaracitto/In4Up/pull/402#issuecomment-8087335952 (07:11) và comment 07:18 trên PR #402.
+
+## 2. Kiểm chứng do agent thực hiện (2026-12-26)
+
+| Mục | Kết quả | Mức xác minh |
+|---|---|---|
+| Model card HF chính chủ | Đọc được qua công cụ fetch: mục “Usage Rights & Licensing FAQ” và phần License ghi Apache-2.0 cho toàn bộ artifact, gồm graph, config, constants và preset. | ✅ Đã đọc trực tiếp nội dung trang. **Chưa đối chiếu revision/commit cụ thể.** |
+| Mâu thuẫn trong model card | Phần giới thiệu ghi “6 built-in preset voices”, bảng ghi 11. Default ghi **Adam**, còn catalog `voices_v3_nano.json` của `pnnbao97/VieNeu-TTS@2e3532fd` ghi default **Minh Quân**. Card ghi `constants.npz`; release mirror có `constants.json` (đã chuyển đổi). | ✅ Đã thấy mâu thuẫn. Chưa xác định bản nào đúng. |
+| Truy cập `huggingface.co` từ sandbox | Không kết nối được (exit 35). Không tải được graph từ HF. | ❌ Chưa xác minh được tệp thật. |
+| Gói mirror `hieuka001/sachnoi-offline` tag `vieneu-nano-v1` | Repo license: **none** (GitHub không nhận diện license; mô tả release ghi Apache-2.0 nhưng đây là lời tự khai). Release có 7 tệp, digest SHA-256 theo API GitHub: `config.json` `3762f171…`, `constants.json` `6f4b9a49…`, `voices_v3_nano.json` `2ca4cbf4…`, các graph đều có digest. | ⚠️ Chỉ đọc được metadata API. Tải tệp bị chặn: redirect tới `objects.githubusercontent.com` không kết nối được. **Chưa tải, chưa kiểm digest thực tế.** |
+| sea-g2p | Repo `pnnbao97/sea-g2p` license **Apache-2.0**; commit `dae5ca8` tồn tại (2026-09-23); PyPI `sea-g2p` 0.13.0 ghi Apache Software License. | ✅ Đã xác minh metadata. Chưa kiểm tương thích với Nano. |
+| Parser catalog Nano (`packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart`) | Đã viết và có test fixture tổng hợp (`test/tts/vieneu_nano_catalog_test.dart`). Không gọi từ app, không đưa vào assets. | ⚠️ **Chưa chạy test** (sandbox không có Flutter/Dart). Chờ CI đúng SHA. Chưa nghiệm thu. |
+
+## 3. Chưa làm được / chưa đo
+- **Spike ONNX 16 bước**: chưa chạy được vì không có graph (HF và objects.githubusercontent.com không truy cập được). Không khẳng định Nano 16 bước hoạt động.
+- **Nano 8 bước + sway −1**: chưa kiểm. Chỉ đổi tham số trên cùng graph theo model card; chưa có bằng chứng từ chạy thật.
+- **Kích thước**: model card ghi ~280 MB khi chạy; mirror metadata cộng ~282 MB cho 4 graph. Chưa xác minh bằng tệp thật.
+- **ORT arm64 AAR, ABI, chi phí tích hợp**: chưa đo.
+- **RTF, chất lượng, WAV 24 kHz, VieneuSpeedStats trên Android**: chưa đo (không có thiết bị và SDK). Số trong model card (RTF 0.22/0.11) là số của tác giả trên một CPU desktop, không phải số của dự án.
+- **Đồng bộ**: lịch sử nhánh đã được fast-forward về `23bccce`; không force-push.
+
+## 4. Việc tiếp theo
+1. Sandbox không kết nối được HF hay objects.githubusercontent.com. Cần Owner/HUB cung cấp tệp hoặc mở đường mạng để agent tải và kiểm digest.
+2. Khi có tệp: xác nhận revision, so sánh `constants.json` với `constants.npz`, và chạy spike Python `onnxruntime` trên Linux (PyPI có thể truy cập) để xác minh graph 16 bước trước khi làm Android.
+3. Chờ CI đúng SHA cho parser; không gộp vào sản phẩm.
+4. Giữ Turbo làm mặc định. Không đổi `kVieneuDefaultVoiceId`.
+
+## 5. Cập nhật 2026-12-31 — phản hồi HUB 2026-12-30 (SHA `2459365`)
+
+Nguồn: comment HUB 2026-12-30T20:08:43Z trên PR #402. HUB xác nhận fixture/parser tách namespace có giá trị; **chưa nghiệm thu WP1**, chưa nối runtime, Turbo vẫn mặc định.
+
+**CI tại `2459365`** (workflow `App Analyze + Locale Test (wide oracle)`, run `52113935658`): thất bại.
+- Nguyên nhân đã truy được: bước `Bản sao agent-kit khớp bản thật` đỏ vì `tool/test_ma_viec_guard.py` khác `tool/agent-kit/test_ma_viec_guard.py`.
+- Lệch này **đã có sẵn ở commit nền `8c60917`**, không do nhánh này gây ra. Mọi nhánh dựa trên nền này sẽ đỏ ở bước đó. Đây là file thuộc cổng; agent không tự sửa. Cách sửa do HUB quyết định.
+- Các bước test Nano chạy sau bước đỏ này, nên chưa có bằng chứng test Nano đã chạy hay đã qua.
+
+**Test cần nối vào lane thực** (HUB xử cổng): `test/tts/vieneu_nano_catalog_test.dart`, phụ thuộc `packages/in4up_stt/lib/tts/vieneu_nano_catalog.dart`.
+
+**Không chạy được trong sandbox:**
+- Flutter/Dart SDK: không có trên PyPI, npm hay host được phép (đã kiểm 2026-12-31).
+- Tải graph: `huggingface.co` và `objects.githubusercontent.com` không kết nối được (đã kiểm 2026-12-31). Không có spike ONNX 16/8 bước, revision/checksum thật, RTF hay Android.
+
+**Kết luận:** WP1 chưa đủ điều kiện nghiệm thu trong đợt beta này nếu chỉ dựa vào nhánh này. Cần: (1) HUB xử lý lệch agent-kit trên nền để cổng không còn đỏ; (2) Owner cung cấp tệp graph Nano hoặc mở đường mạng tới HF/objects; (3) máy/CI có Flutter để chạy test parser và đo Android.
+
+## 6. HUB cập nhật bằng chứng parser sau đồng bộ
+
+Các ghi chú trước về test chưa chạy chỉ phản ánh thời điểm ghi. Head `1fae195862a789d24c699dc7421aaa4c67a64441`, run `53039896972`, job `164236529118`: bước bản sao agent-kit, `VIENEU-NANO-001 — parser catalog regression` và Analyze full app đều success. HUB nhập chọn lọc parser, test và báo cáo để dùng như **contract thử nghiệm độc lập**, không nối runtime. Test dùng fixture tổng hợp; chưa chứng minh tương thích catalog thật đã pin hay quy tắc id trên mọi hệ tệp. Default Adam theo yêu cầu owner phải được giữ khi tích hợp thật, không rút mặc định sản phẩm từ fixture Minh Quân.
+
+Đây không phải nghiệm thu WP1/model, không chứng nhận graph 16/8 bước, license artifact thực, hiệu năng/chất lượng hoặc Android. Turbo vẫn mặc định, không tải/đóng gói weights. WP1 tiếp tục ở PR #402; chỉ hoàn tất khi đủ điều kiện THƯ-46, gồm đo `VieneuSpeedStats` trên thiết bị ≥3 mẫu/profile ≥1s và hồi quy Turbo/clone. Cổng phải chạy lại test trên cây hợp; kết quả trên head nhánh không tự chứng minh cây hợp.
+
+## 7. Onas và spike Nano host — bước tiếp theo cho beta
+
+HUB kiểm [Onas Audio](https://github.com/HoaPham98/Onas-Audio) `a0175b8908f3772159b4bf2495e57b2ddca72005`: README ghi VieNeu Turbo/audio.cpp; tìm `nano`, `vector_estimator` trong mã tracked không tìm thấy tích hợp Nano. GitHub không ghi license repo, không sao chép mã Onas. Điều này chỉ nói về revision đã kiểm, không khẳng định mọi nhánh/bản của Onas.
+
+Đã bổ sung `tool/vieneu_nano/spike.py`, dùng API upstream [pnnbao97/VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) `63aead5deb7b21c1301c6e4dcd6be1edf19a1bbb`, nguồn model đã chuẩn bị cục bộ, 16 bước mặc định và Adam; ghi WAV + metadata/hash, không tự tải. Ba unit test host dùng mock, và có kiểm fail đúng khi thiếu graph: không chứng minh đã synth thật. Chưa có graph trong sandbox, chưa thử ONNX thật, không có Android runtime/đường chọn trong app. Tiếp tục WP1; chất lượng và tốc độ Android gom kiểm trong beta chung, không đòi QA riêng. Giữ Turbo mặc định, không đưa weight vào Git/APK.
+
+## 8. Lõi Kotlin Nano — chuẩn bị Android
+
+Đối chiếu [vinext-voice PR #2](https://github.com/BachDaThan/vinext-voice/pull/2), head `56f596a97958c1b05ca6f55a3862470a543de042`: repo MIT, job [nano-model 51369682718](https://github.com/BachDaThan/vinext-voice/actions/runs/51369682718/job/158712432321) xanh; có parity Kotlin/Python trên model thật trong CI upstream. Đó không chứng minh code In4Up đã chạy.
+
+Nhập phần lõi Kotlin vào `tool/vieneu_nano/android_runtime`, giữ license/NOTICE, thay package và khởi tạo ORT CPU; có test đồ thị giả, workflow JVM độc lập. Model card chính chủ revision `58743fbdfbc6675cfdbe7b6f6d75489660cb16d9` có metadata LFS của bốn graph và constants ở `MODEL-REFERENCE.md`; chưa tải hay xác minh file thực tại sandbox. Chưa gắn lõi vào APK: cần tích hợp Android ORT/ABI, G2P, cấp model theo consent, catalog giọng và routing, test synth thật. Không coi là Nano đã chạy trong beta; Turbo giữ mặc định và QA Android sẽ gom đợt beta chung.
+
+## 9. Kiểm tệp chính chủ trong CI
+
+Nhận manifest năm file từ PR #402 commit `5134e511`: bốn graph và `constants.npz`, ghim URL revision và SHA-256 LFS chính chủ; HUB thêm `tools/verify_nano_manifest.py`, test và workflow `verify-nano.yml`. `config.json` kiểm riêng bằng Git blob ID `28775f73b90821ca586215eedc7c20be83d02ee3` và độ dài 2927 bytes; CI in SHA-256 đo được sau khi blob khớp, không nói nguồn đã công bố SHA-256 đó. Workflow tải vào thư mục tạm, không upload/commit model, chỉ cho phép đúng năm URL và digest đã ghim.
+
+Test verifier cục bộ dùng fixture, không chứng minh download hay inference; chờ kết quả workflow trên đúng SHA cổng. Lõi Android vẫn chưa gắn vào app; test checksum không thay việc nối G2P/installer/routing và kiểm QA beta chung.

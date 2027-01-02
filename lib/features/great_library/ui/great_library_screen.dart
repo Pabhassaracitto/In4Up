@@ -95,6 +95,8 @@ class _GreatLibraryScreenState extends State<GreatLibraryScreen> {
         return Icons.headphones_rounded;
       case PackType.image:
         return Icons.photo_library_rounded;
+      case PackType.nativeEngine:
+        return Icons.build_rounded;
       case null:
         return Icons.inventory_2_rounded;
     }
@@ -425,6 +427,10 @@ String _typeLabel(BuildContext context, PackType? type) {
       return l10n.glFilterAudio;
     case PackType.image:
       return l10n.glFilterImage;
+    case PackType.nativeEngine:
+      // Gói engine không hiện trong thư viện nội dung (cài qua Cài đặt,
+      // PLAN-065 §13 Tier 2) — nhánh này chỉ để switch đủ mọi case.
+      return l10n.glFilterAll;
     case null:
       return l10n.glFilterAll;
   }

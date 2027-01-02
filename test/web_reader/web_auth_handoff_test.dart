@@ -3,7 +3,9 @@
 // thay vì để WebView báo "Unable to process request due to missing initial state".
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/web_reader/services/thua_tu_phap_site.dart';
 import 'package:in4up/features/web_reader/services/web_auth_handoff.dart';
+import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -298,6 +300,139 @@ void main() {
 
       await store.remove('class.vicasa.org');
       expect(await store.contains('class.vicasa.org'), isFalse);
+    });
+  });
+
+  // WEB-THUA-TU-PHAP-001 (THƯ-58): lối vào Thừa Tự Pháp trong Web Reader +
+  // điều hướng các phân miền. Offline — không gọi mạng thật.
+  group('WEB-THUA-TU-PHAP-001 — Thừa Tự Pháp site & phân miền', () {
+    test('lối vào: trang chính trước, mọi link https cùng site, id duy nhất', () {
+      expect(ThuaTuPhapSite.homeUrl, 'https://thuatuphap-edu.org/');
+      expect(ThuaTuPhapSite.collection.id, 'preset-thua-tu-phap');
+      expect(ThuaTuPhapSite.collection.title, 'Thừa Tự Pháp');
+      expect(ThuaTuPhapSite.collection.isPreset, isTrue);
+      expect(ThuaTuPhapSite.collection.links.first.url,
+          ThuaTuPhapSite.homeUrl);
+      expect(ThuaTuPhapSite.links.length,
+          ThuaTuPhapSite.collection.links.length);
+      final ids = ThuaTuPhapSite.links.map((l) => l.id).toSet();
+      expect(ids.length, ThuaTuPhapSite.links.length,
+          reason: 'id link phải duy nhất');
+      for (final link in ThuaTuPhapSite.links) {
+        final uri = Uri.parse(link.url);
+        expect(uri.scheme, 'https', reason: link.url);
+        expect(ThuaTuPhapSite.isSameSite(uri), isTrue, reason: link.url);
+      }
+      // Lĩnh vực site tự công bố ở trang chủ (đã kiểm 2026-12-31).
+      expect(
+        ThuaTuPhapSite.links.map((l) => l.url),
+        containsAll(const [
+          'https://pali.thuatuphap-edu.org/',
+          'https://hanvan.thuatuphap-edu.org/',
+          'https://english.thuatuphap-edu.org/',
+          'https://thai.thuatuphap-edu.org/',
+          'https://myanmar.thuatuphap-edu.org/',
+          'https://giaoly.thuatuphap-edu.org/',
+          'https://sutta.thuatuphap-edu.org/',
+          'https://vinaya.thuatuphap-edu.org/',
+          'https://vdp.thuatuphap-edu.org/',
+          'https://vamsa.thuatuphap-edu.org/',
+          'https://chua.thuatuphap-edu.org/',
+          'https://thuatuphap-edu.org/kinh-nhat-tung',
+        ]),
+      );
+    });
+
+    test('phân loại cùng site / phân miền / tên miền giả mạo', () {
+      expect(
+          ThuaTuPhapSite.isSameSite(
+              Uri.parse('https://thuatuphap-edu.org/')),
+          isTrue);
+      expect(
+          ThuaTuPhapSite.isSameSite(
+              Uri.parse('https://www.thuatuphap-edu.org/')),
+          isTrue);
+      expect(
+          ThuaTuPhapSite.isSameSite(
+              Uri.parse('https://pali.thuatuphap-edu.org/')),
+          isTrue);
+      expect(ThuaTuPhapSite.isApex(Uri.parse('https://thuatuphap-edu.org/')),
+          isTrue);
+      expect(
+          ThuaTuPhapSite.isSubdomain(
+              Uri.parse('https://sutta.thuatuphap-edu.org/mn-1')),
+          isTrue);
+      expect(
+          ThuaTuPhapSite.isSubdomain(
+              Uri.parse('https://thuatuphap-edu.org/')),
+          isFalse);
+      for (final url in const [
+        'https://thuatuphap-edu.org.evil.com/',
+        'https://notthuatuphap-edu.org/',
+        'https://evil-thuatuphap-edu.org/',
+        'https://example.com/',
+        'https://suttacentral.net/',
+      ]) {
+        expect(ThuaTuPhapSite.isSameSite(Uri.parse(url)), isFalse,
+            reason: url);
+      }
+    });
+
+    test('linkFor: phân miền & Kinh nhật tụng khớp đúng, ngoài site là null', () {
+      expect(
+          ThuaTuPhapSite.linkFor(Uri.parse('https://pali.thuatuphap-edu.org/'))
+              ?.title,
+          'Pāḷi');
+      expect(
+          ThuaTuPhapSite.linkFor(Uri.parse(
+                  'https://thuatuphap-edu.org/kinh-nhat-tung#thu-nam'))
+              ?.title,
+          'Kinh nhật tụng');
+      expect(
+          ThuaTuPhapSite.linkFor(
+                  Uri.parse('https://thuatuphap-edu.org/'))
+              ?.url,
+          ThuaTuPhapSite.homeUrl);
+      expect(
+          ThuaTuPhapSite.linkFor(Uri.parse('https://example.com/')), isNull);
+    });
+
+    test('điều hướng reader: trang site không dính luồng đăng nhập, '
+        'chính sách mở-ngoài theo host giữ nguyên', () {
+      // Mọi trang của site là trang đọc thường — reader cho đi tiếp trong
+      // khung (không bị nhận diện nhầm thành bước OAuth để mở trình duyệt).
+      for (final link in ThuaTuPhapSite.links) {
+        expect(WebAuthHandoff.isLoginNavigation(Uri.parse(link.url)), isFalse,
+            reason: link.url);
+        expect(WebAuthHandoff.isSitePage(Uri.parse(link.url)), isTrue,
+            reason: link.url);
+      }
+      // Người dùng đã chọn "luôn mở bằng trình duyệt" cho tên miền gốc thì
+      // phân miền cũng theo (hành vi hostMatches sẵn có — THƯ-58 không đổi).
+      expect(
+          WebAuthHandoff.hostMatches(
+              'pali.thuatuphap-edu.org', {'thuatuphap-edu.org'}),
+          isTrue);
+      expect(
+          WebAuthHandoff.hostMatches(
+              'sutta.thuatuphap-edu.org', {'thuatuphap-edu.org'}),
+          isTrue);
+      // Ngược lại: nhớ MỘT phân miền không đưa cả site ra trình duyệt.
+      expect(
+          WebAuthHandoff.hostMatches(
+              'thuatuphap-edu.org', {'pali.thuatuphap-edu.org'}),
+          isFalse);
+      expect(
+          WebAuthHandoff.hostMatches(
+              'sutta.thuatuphap-edu.org', {'pali.thuatuphap-edu.org'}),
+          isFalse);
+    });
+
+    test('khoá tra từ Unicode giữ dấu Pāḷi/Việt (đường Dart của word-tap)', () {
+      expect(normalizeVocabKey('Dhammadānaṃ'), 'dhammadānaṃ');
+      expect(normalizeVocabKey('PĀḶI'), 'pāḷi');
+      expect(normalizeVocabKey('Phật'), 'phật');
+      expect(normalizeVocabKey('"pacāmi."'), 'pacāmi');
     });
   });
 }

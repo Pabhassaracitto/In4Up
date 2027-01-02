@@ -47,6 +47,21 @@ kiểm có API/sự kiện Arena phù hợp. Chưa bật watcher, chưa cấp ng
 hoàn tất một vòng agent báo → HUB rà/phản hồi → agent xử lý → HUB kiểm lại,
 rồi mới quyết định có mở rộng hoặc khảo sát bộ điều phối hay không.
 
+## HUB nghiệm thu gọn theo một lượt
+
+Trước khi phản hồi thợ, rà cùng lúc phạm vi thư, luồng production, bảo vệ dữ liệu,
+tương tác/đồng thời, test thực thi, i18n, xung đột và CI đúng SHA/cây hợp. Gom
+mọi điểm đã xác minh thành **một phản hồi ưu tiên theo mức rủi ro**, kèm đường
+file, tình huống tái hiện, tiêu chí kiểm và phần chưa kiểm; phân biệt blocker với
+đề xuất. Không đòi thêm thủ tục nếu bằng chứng tương đương đã đủ. Nếu SHA nền
+hoặc card không khớp, HUB nêu chính xác commit và kiểm validator trước khi chuyển
+cho thợ; không bảo thợ nhận từ bản cũ hoặc reset dữ liệu cục bộ chưa rõ.
+
+Không thể hứa tìm hết mọi lỗi trong một lượt: khi có code mới, kiểm lại phần
+thay đổi và ảnh hưởng liên quan, nêu phát hiện mới có bằng chứng thay vì giấu để
+tránh thêm vòng. HUB xử file cổng; test máy gom beta chung, lỗi beta được sửa
+và xác minh trước stable. Không bỏ cổng an toàn vì muốn nhanh.
+
 ## Quy trình 7 bước — NHẬN LIÊN TỤC (một session làm nhiều việc)
 
 1. **ĐỌC HÒM THƯ:** chọn thư 📬 CHỜ NHẬN **cổ nhất** còn trống (hoặc thư
@@ -101,13 +116,20 @@ rồi mới quyết định có mở rộng hoặc khảo sát bộ điều ph�
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-59 | `PDF-DOCENGINE-QA-001` | [QA đóng băng Document Engine, Mindmap và XFDF](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) | 📬 BETA · mã nhập cổng, chờ CI cây hợp và QA beta chung |
+| THU-58 | `WEB-THUA-TU-PHAP-001` | [Thừa Tự Pháp trong Web Reader](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) | 📬 BETA · PR #421 nhập cổng; chờ CI cây hợp và QA chung |
+| THU-57 | `DICT-SKYPEDIA-001` | [Tải từ điển Anh–Việt Skypedia dùng offline](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) | 📬 CHỜ NHẬN · sau lỗi, rà giấy phép |
+| THU-56 | `PODCAST-RSS-001` | [Podcast/RSS P1 clean-room](../Bangiao/THU-56-PODCAST-RSS-001.md) | 📬 CHỜ NHẬN · stream mặc định, sau lỗi · đổi số từ THU-55 để tránh trùng |
+| THU-55 | `STREAM-002-PLAYLIST` | [Bộ phân giải playlist đài phát thanh](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) | 📬 CHỜ NHẬN · chỉ nhánh `arena/7de0348c-in4up` |
+| THU-54 | `VOCAB-TOPIC-MANAGE-001` | [Xóa và gộp chủ đề Wordlist an toàn](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) | 📬 CHỜ NHẬN · sau lỗi, khảo sát bảo toàn dữ liệu |
+| THU-53 | `LISTEN-LYRICS-EFFECTS-001` | [Khảo sát và làm hiệu ứng lời bài hát động](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md) | 📬 CHỜ NHẬN · ý tưởng, sau lỗi |
 | THU-52 | `TIPI-TAP-WORDLIST-001` | [Tipiṭaka: chạm tra từ và thêm vào Wordlist](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md) | 📬 CHỜ NHẬN · sau lỗi |
 | THU-51 | `TIPI-DB-DELETE-AUDIT-001` | [Tipiṭaka: xóa cơ sở dữ liệu không phản ứng](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-50 | `DICT-BUBBLE-AUDIT-001` | [Nâng cấp bong bóng tra từ Android](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) | 📬 CHỜ NHẬN · Owner đã thấy, nâng cấp UX |
 | THU-49 | `WEB-TRANSLATION-TARGET-001` | [Web Reader chọn ngôn ngữ dịch riêng](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-48 | `CABIN-SESSION-RESET-001` | [Cabin bắt đầu phiên mới không lẫn chữ phiên cũ](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
 | THU-47 | `I4U-VIDEO-FLOW-001` | [Video tạo lời không khóa trải nghiệm](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) | 📬 CHỜ NHẬN · ưu tiên lỗi |
-| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
+| THU-46 | `VIENEU-NANO-001` | [Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm](../Bangiao/THU-46-VIENEU-NANO-001.md) | 🔨 ĐÃ NHẬN · PR #402 · WP1 Go có điều kiện; parser thử nghiệm nhập riêng |
 | THU-45 | `VIENEU-VOICE-INFO-001` | [Thông tin giới tính, miền và phong cách để chọn giọng đọc](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) | 📬 CHỜ NHẬN · thử qua beta |
 | THU-44 | `SHERPA-CLONE-001` | [Thẩm định clone giọng sherpa-onnx ZipVoice trên Android](../Bangiao/THU-44-SHERPA-CLONE-001.md) | 📬 CHỜ NHẬN · WP0, chờ HUB Go/No-Go |
 | THU-43 | `TTS-MP3-EXPORT-001` | [Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) | 📬 CHỜ NHẬN · thử qua beta |

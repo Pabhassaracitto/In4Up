@@ -10,6 +10,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import '../pdf_reader_controller.dart';
 import '../services/pdf_annotation_sidecar.dart' show PdfAnnotationSidecar;
 import '../services/pdf_export_service.dart';
+import '../services/pdf_xfdf_import.dart' show PdfXfdfParseResult;
 
 class PdfReaderExportRow extends StatefulWidget {
   const PdfReaderExportRow({super.key, required this.controller});
@@ -81,6 +82,123 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
       _message = '${context.uiText('Đã nhập chú thích')} · +$added';
       _messageIsError = added == 0;
     });
+  }
+
+  /// PLAN-065 Phase A: nhập XFDF làm bằng app khác (Artefact/Acrobat...).
+  /// Merge như nhập JSON — gộp theo vị trí, không ghi đè, không nhân đôi.
+  Future<void> _runXfdfImport() async {
+    if (_busy) return;
+    final controller = widget.controller;
+    final result = await pickAndReadXfdf(
+      dialogTitle: context.uiText('Nhập chú thích'),
+    );
+    if (!mounted) return;
+    if (result.isCancelled) return;
+    if (!result.canImport) {
+      setState(() {
+        _message = context.uiText(result.problemKey!);
+        _messageIsError = true;
+      });
+      return;
+    }
+    final parsed = result.parsed!;
+    final confirmed = await _confirmXfdfImport(parsed);
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    final added = await controller.importAnnotations(parsed.annotations);
+    if (!mounted) return;
+    var message = '${context.uiText('Đã nhập chú thích')} · +$added';
+    if (parsed.skippedCount > 0) {
+      message =
+          '$message (${context.uiText('Bỏ qua một số chú thích không hỗ trợ')})';
+    }
+    setState(() {
+      _busy = false;
+      _message = message;
+      _messageIsError = added == 0;
+    });
+  }
+
+  Future<bool?> _confirmXfdfImport(PdfXfdfParseResult parsed) {
+    final target = parsed.targetFileName;
+    final mismatch = target != null &&
+        target.isNotEmpty &&
+        widget.controller.fileName.isNotEmpty &&
+        target != widget.controller.fileName;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppSurfaceTone.modal,
+          title: Text(
+            dialogContext.uiText('Nhập chú thích từ XFDF'),
+            style: const TextStyle(color: Colors.white, fontSize: 16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      dialogContext.uiText('Số annotation trong tệp'),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    context.uiText('${parsed.annotations.length}'),
+                    style: const TextStyle(
+                      color: Color(0xFF9CCC65),
+                      fontSize: 13,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+              if (mismatch) ...[
+                const SizedBox(height: 6),
+                Text(
+                  dialogContext.uiText(
+                      'Tệp XFDF trỏ tới tài liệu khác — vị trí có thể lệch trang.'),
+                  style: TextStyle(
+                    color: AppColors.warning,
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                dialogContext.uiText('Highlight đang có sẽ được giữ nguyên.'),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(
+                dialogContext.uiText('Huỷ'),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogContext.uiText('Nhập')),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<bool?> _confirmImport(PdfAnnotationSidecar sidecar, String matchKey) {
@@ -198,6 +316,7 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
             _button('XFDF', () => _runExport(PdfExportKind.xfdf)),
             _button('PDF ảnh', () => _runExport(PdfExportKind.snapshotPdf)),
             _button('Nhập JSON', _runImport),
+            _button('Nhập XFDF', _runXfdfImport),
           ],
         ),
         if (_busy) ...[

@@ -129,6 +129,7 @@ import '../widgets/workspace_navigation/workspace_navigation.dart';
 import '../utils/system_insets.dart';
 import 'tools/youglish/youglish_screen.dart';
 import 'understand_mode/services/understand_ai_coach_launcher.dart';
+import 'understand_mode/understand_provider.dart';
 import 'understand_mode/understand_workspace_screen.dart';
 
 
@@ -1802,6 +1803,10 @@ class _MainShellState extends State<MainShell> {
         ]),
       _PrimaryTab.understand => take([
           'mascot_palette',
+          // TAB-HIEU-DICT-001: Tab Hiểu là nơi tra từ tại câu, nhưng bảng
+          // Công Cụ của tab này lại thiếu «Từ điển» (tab Đọc có, trọng số 95).
+          // Thêm đúng một mục — không đổi thứ hạng của các mục còn lại.
+          'dictionary',
           'pdf_reader',
           'web_reader',
           'youtube_downloader',
@@ -1994,6 +1999,9 @@ class _MainShellState extends State<MainShell> {
     const understand = {
       'understand_ai_coach': 100,
       'speak_mode': 98,
+      // TAB-HIEU-DICT-001: tra từ tại câu là việc của Tab Hiểu — xếp ngay
+      // dưới các hành động học, trên các tiện ích shell.
+      'dictionary': 97,
       'youglish': 96,
       'review': 94,
       'word_list': 92,
@@ -2132,7 +2140,10 @@ class _MainShellState extends State<MainShell> {
     ).execute(id, () => mounted && isCurrent());
   }
 
-  Future<void> _handleTool(String toolId) async {
+  /// [focusLineIndex] chỉ dùng cho `understand_tab`: chỉ số dòng người dùng
+  /// đang đứng bên Tab Đọc, để Tab Hiểu mở sẵn ngăn «Giải phẫu câu» ở đúng câu
+  /// (PLAN-063 P2.2 · UNDERSTAND-ANCHOR-P2). `null` = hành vi cũ, không đổi.
+  Future<void> _handleTool(String toolId, {int? focusLineIndex}) async {
     // Palette không phụ thuộc VocabularyProvider hoặc navigator của tool khác.
     if (toolId == 'mascot_palette') {
       await _openMascotPalette();
@@ -2186,6 +2197,11 @@ class _MainShellState extends State<MainShell> {
         _setReadMode(1);
         return;
       case 'understand_tab':
+        // UNDERSTAND-ANCHOR-P2: đặt yêu cầu neo TRƯỚC khi đổi tab để
+        // UnderstandModeScreen vừa dựng hoặc đang sống đều tiêu thụ được.
+        if (focusLineIndex != null) {
+          context.read<UnderstandProvider>().requestInspectorAt(focusLineIndex);
+        }
         _setPrimaryTab(_PrimaryTab.understand);
         return;
       case 'understand_ai_coach':

@@ -34,6 +34,8 @@ import '../../../models/vocabulary_type.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
 import '../controllers/read_mode_controller.dart';
 import '../../../core/theme/tab_palette.dart';
+import '../../../core/navigation/shell_navigation_request.dart';
+import '../../understand_mode/understand_provider.dart';
 void _openFullSave(
   BuildContext context, {
   required String text,
@@ -564,6 +566,38 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 foregroundColor: const Color(0xFF53D6BD),
                 side: BorderSide(
                   color: const Color(0xFF53D6BD).withValues(alpha: 0.35),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // ===== PLAN-063 (P2.2) · «Mở ở Hiểu — câu này» =====
+          // Tab Đọc sơ sơ: ở đây chỉ giữ công tắc hiển thị (màu chữ, IPA).
+          // Việc MỔ XẺ câu (cấu trúc, ngữ pháp, IPA từng từ) thuộc Tab Hiểu,
+          // nên nút này đặt neo đúng dòng rồi nhờ shell đổi tab. Dùng lại hai
+          // thứ đã có — `UnderstandProvider.requestInspectorAt` và kênh
+          // `ShellNavigationRequest` — không mở thêm cơ chế mới.
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final understand = context.read<UnderstandProvider>();
+                final targetLine = widget.lineIndex;
+                Navigator.pop(context);
+                understand.requestInspectorAt(targetLine);
+                ShellNavigationRequest.openUnderstand();
+              },
+              icon: const Icon(Icons.biotech_rounded, size: 18),
+              label: Text(context.uiText('Mở ở Hiểu — câu này')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: TabPalette.understand.color,
+                side: BorderSide(
+                  color: TabPalette.understand.color.withValues(alpha: 0.38),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(

@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In4Up — Tab Nghe · đồng bộ với Đọc · một cửa Tiện ích · +/− ghim</title>
+<style>
+:root{--bg:#090D16;--line:rgba(255,255,255,.09);--ink:#E8EEF9;--ink2:#9AA9C0;--ink3:#6B7A92;
+--read:#419DE2;--listen:#A886E1;--understand:#C38D17;--remember:#4BA964;--ok:#14A9CA;--warn:#E0843E;--bad:#EF5350;
+--alpha:.75;--navh:52px;--hdr:48px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased;
+background:radial-gradient(1000px 520px at 16% -12%,#13243c 0,transparent 62%),radial-gradient(760px 420px at 94% 4%,#141d31 0,transparent 58%),var(--bg)}
+.banner{display:flex;gap:10px;padding:11px 18px;background:linear-gradient(90deg,rgba(168,134,225,.18),rgba(168,134,225,.03));border-bottom:1px solid rgba(168,134,225,.42);font-size:12.5px;line-height:1.55;color:#E4DAF8}
+.banner .tag{flex:0 0 auto;font-weight:700;letter-spacing:.07em;font-size:10px;padding:3px 7px;border-radius:5px;background:var(--listen);color:#160c26;margin-top:1px}
+.banner b{color:#fff}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 18px 64px}
+h1{font-size:23px;line-height:1.25;margin:10px 0 8px}
+.lead{font-size:12.5px;color:var(--ink2);line-height:1.7;margin:0 0 14px;max-width:980px}
+.lead b{color:var(--ink)}
+.h2{font-size:18px;margin:30px 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.h2 .n{color:var(--listen);font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#8FA6C4;font-size:11px}
+.h2 .mono{font-size:10.5px}
+table{width:100%;border-collapse:collapse;font-size:11.5px;margin:10px 0 6px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+th{color:var(--ink2);font-weight:600;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.03)}
+td b{color:#fff}
+.pill{display:inline-block;font-size:9.5px;padding:2px 6px;border-radius:5px;border:1px solid;line-height:1.4;white-space:nowrap}
+.pill.g{color:#8BE2A6;border-color:rgba(75,169,100,.55);background:rgba(75,169,100,.14)}
+.pill.y{color:#F0C46B;border-color:rgba(195,141,23,.6);background:rgba(195,141,23,.16)}
+.pill.r{color:#F6A0A0;border-color:rgba(239,83,80,.55);background:rgba(239,83,80,.14)}
+.pill.b{color:#BBA6EE;border-color:rgba(168,134,225,.55);background:rgba(168,134,225,.16)}
+.note{border-left:2px solid var(--listen);background:rgba(168,134,225,.09);padding:10px 13px;border-radius:0 9px 9px 0;font-size:11.5px;line-height:1.65;color:#E2DAF6;margin:12px 0}
+.note.ok{border-color:var(--ok);background:rgba(20,169,202,.09);color:#CFEFF7}
+.note.bad{border-color:var(--bad);background:rgba(239,83,80,.09);color:#F6D3D3}
+pre{margin:8px 0;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.28);overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;line-height:1.6;color:#C9D8EC}
+pre b{color:#BBA6EE;font-weight:600}
+pre i{color:#7f93ac;font-style:normal}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+@media(max-width:1180px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.row{grid-template-columns:1fr;max-width:410px;margin:14px auto 0}}
+figure{margin:0}figcaption{text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.55;margin-top:9px}
+figcaption b{color:var(--ink2)}
+.phone{position:relative;width:100%;aspect-ratio:390/800;border-radius:36px;padding:8px;background:linear-gradient(160deg,#242c3e,#0d1320 60%);box-shadow:0 26px 54px -28px #000,0 0 0 1px #2c3648 inset}
+.screen{position:relative;height:100%;border-radius:28px;overflow:hidden;background:#0C1220;display:flex;flex-direction:column;--tabc:var(--listen)}
+.notch{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:82px;height:16px;border-radius:10px;background:#05070C;z-index:12}
+.sb{height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:9.5px;font-weight:600;color:#cfd9ea;flex:0 0 auto}
+.hdr{height:var(--hdr);display:flex;align-items:center;gap:6px;padding:0 10px;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(16px);border-bottom:1px solid var(--line);flex:0 0 auto}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--tabc);box-shadow:0 0 0 3px rgba(168,134,225,.18);flex:0 0 auto}
+.hdr h1{font-size:13px;margin:0;font-weight:650;white-space:nowrap}
+.chev{font-size:8px;color:#7C8CA5}
+.rail{display:flex;gap:3px;align-items:center;margin-left:5px}
+.rail i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.26)}
+.rail i.on{width:10px;border-radius:3px;background:var(--tabc)}
+.ico{width:27px;height:27px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:11.5px;flex:0 0 auto;padding:0}
+.ico:hover{background:rgba(255,255,255,.11);color:#fff}
+.body{flex:1;overflow-y:auto;padding:10px 12px 12px;scrollbar-width:none;position:relative}
+.body::-webkit-scrollbar{display:none}
+.nav{height:var(--navh);display:flex;align-items:center;justify-content:space-around;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(16px);border-top:1px solid var(--line);background-image:linear-gradient(180deg,rgba(9,13,22,.05),rgba(9,13,22,.62));flex:0 0 auto}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink2);font-size:8px}
+.nav div.on{color:var(--tabc)}
+.nav svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wave{display:flex;align-items:flex-end;gap:2px;height:26px;margin:2px 0 8px}
+.wave i{flex:1;background:rgba(168,134,225,.45);border-radius:2px}
+.wave i.on{background:var(--listen)}
+.ln{display:flex;gap:6px;padding:4px 5px;border-radius:7px;font-size:9.5px;color:#9FB0C6;line-height:1.45}
+.ln .t{font-family:ui-monospace,monospace;font-size:8px;color:#5f7492;flex:0 0 24px;padding-top:1px}
+.ln.cur{background:rgba(168,134,225,.20);color:#E7DCFA;box-shadow:inset 2px 0 0 var(--listen)}
+.tiles{display:flex;gap:5px;margin:9px 0 0}
+.tile{flex:1;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);padding:6px 3px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:7.5px;color:#A9B8CC;cursor:pointer;font-family:inherit;position:relative}
+.tile .e{font-size:12px;line-height:1}
+.tile.on{border-color:rgba(168,134,225,.65);background:rgba(168,134,225,.16);color:#E4DAF8}
+.tile.anchor{border-style:dashed;border-color:rgba(168,134,225,.45)}
+.tile .pin{position:absolute;top:-5px;right:-3px;width:13px;height:13px;border-radius:50%;background:var(--listen);color:#160c26;font-size:8px;display:grid;place-items:center;font-weight:700}
+.sheet{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:rgba(16,22,35,.96);overflow:hidden;max-height:0;transition:max-height .22s ease}
+.sheet.open{max-height:440px}
+.sh-h{display:flex;align-items:center;gap:7px;padding:8px 10px 4px;font-size:10px;color:#CFDBEA}
+.sh-h .x{margin-left:auto;font-size:8.5px;color:var(--ink3);border:1px solid var(--line);border-radius:6px;padding:1px 5px;cursor:pointer;background:none}
+.tabs{display:flex;gap:4px;padding:4px 10px 6px;flex-wrap:wrap}
+.tb{font-size:8.5px;padding:3px 7px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#A9B8CC;cursor:pointer;font-family:inherit}
+.tb.on{color:#160c26;background:var(--listen);border-color:var(--listen);font-weight:700}
+.pane{display:none;padding:0 10px 10px}
+.pane.on{display:block}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px}
+.ch{font-size:8.5px;padding:3px 7px;border-radius:6px;border:1px solid var(--line);color:#A9B8CC;background:rgba(255,255,255,.04);font-family:inherit}
+.ch.on{background:rgba(168,134,225,.22);border-color:rgba(168,134,225,.6);color:#E4DAF8}
+.sl{margin:2px 0 4px}
+.sl .lab{display:flex;justify-content:space-between;font-size:8px;color:#8FA6C4}
+.sl .tr{height:3px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:3px}
+.sl .tr i{display:block;height:100%;width:52%;background:var(--listen);border-radius:3px}
+.list{margin-top:6px}
+.li{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:8px;font-size:9.5px;color:#C3CFDF;border:1px solid transparent}
+.li:hover{background:rgba(255,255,255,.05)}
+.li .nm{flex:1}
+.li .st{font-size:8px;color:#7f93ac;margin-left:4px}
+.li .bt{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#CFDBEA;font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer;font-family:inherit;padding:0}
+.li .bt.plus{border-color:rgba(75,169,100,.6);color:#8BE2A6}
+.li .bt.minus{border-color:rgba(239,83,80,.55);color:#F6A0A0}
+.cnt{display:flex;align-items:center;gap:6px;font-size:9px;color:#8FA6C4;margin:8px 0 0}
+.cnt b{color:#E4DAF8}
+.foot{margin-top:34px;font-size:11px;color:var(--ink3);line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:4px;color:#BFD2E8}
+</style>
+</head>
+<body>
+<div class="banner">
+  <span class="tag">CHỐT 3 ĐIỂM</span>
+  <div><b>①</b> Nghe đồng bộ với Đọc (chip mode 1 hàng + vuốt). <b>②</b> Một nút Tiện ích, mở ra thì bung, trạng thái nhớ; thêm <b>+ / −</b> để ghim ra ngoài (tổng − ngoài). <b>③</b> “Gộp 2 cửa” = <b>một chức năng chỉ một chỗ mở</b> — giải thích ở mục 6.</div>
+</div>
+
+<div class="wrap">
+<h1>Tab Nghe — đồng bộ Đọc · một cửa Tiện ích · ghim bằng +/−</h1>
+<p class="lead">Ba câu bạn trả lời đổi hẳn hình dạng màn Nghe, nên tôi đo lại chỗ chen chúc trước khi vẽ. Điều đáng nói: bạn vừa mô tả <b>đúng cơ chế đã có sẵn cho hàng mode</b> — tức là không cần phát minh gì mới, chỉ cần <i>dùng lại cùng một kiểu</i> cho Tiện ích. Còn câu 3 thì hoá ra không phải chuyện “bỏ bớt chức năng”, mà là chuyện <b>cùng một bảng đang được dựng ở hai nơi</b> — và có chỗ còn <b>ba</b> nơi.</p>
+
+<h2 class="h2"><span class="n">1</span> Đồng bộ với Đọc — cái gì đã có, cái gì Nghe còn thiếu</h2>
+<p class="lead">Hàng mode không phải hai hệ thống riêng: Đọc và Nghe dùng <b>chung</b> một bộ cờ. Đây là toàn bộ bằng chứng, không suy đoán:</p>
+<table>
+  <thead><tr><th>Cơ chế</th><th>Nguồn</th><th>Đọc</th><th>Nghe</th></tr></thead>
+  <tbody>
+    <tr><td>Cùng một điều kiện “có mode phụ”</td><td class="mono">main_shell.dart:364–366<br><code>_showListenModes || _showReadModes</code></td><td><span class="pill g">CÓ</span></td><td><span class="pill g">CÓ</span></td></tr>
+    <tr><td>Nhãn mode hiện tại</td><td class="mono">:376–384</td><td>“Đọc” / “Viết”</td><td>“Nghe” / “Nói” / “Xem”</td></tr>
+    <tr><td>Thu gọn thành chip</td><td class="mono">:367–373<br><code>_showModeChip</code>, <code>_modeSwitchExpanded</code></td><td><span class="pill g">CÓ</span></td><td><span class="pill g">CÓ</span></td></tr>
+    <tr><td>Nhớ trạng thái thu/mở</td><td class="mono">shell_ui_settings_screen.dart:56–57<br><code>getShellCompactMode</code> · <code>getShellAutoHideModeSwitch</code> · lưu <span class="mono">:93–100</span></td><td><span class="pill g">CÓ</span></td><td><span class="pill g">CÓ</span></td></tr>
+    <tr><td>Chuyển vòng</td><td class="mono">main_shell.dart:536<br><code>(i + 1) % 3</code></td><td>2 mode</td><td><b>3 mode</b> — chỗ khác biệt duy nhất</td></tr>
+    <tr><td><b>Vuốt để chọn mode</b> (đã chốt thiết kế)</td><td>modes.html · “3 mục thì trượt, dừng đúng chỗ hiện tại”</td><td><span class="pill y">CHƯA CÓ TRONG CODE</span></td><td><span class="pill y">CHƯA CÓ TRONG CODE</span></td></tr>
+  </tbody>
+</table>
+<div class="note bad"><b>Đọc cho đúng dấu ✘ này:</b> ✘ ở hàng “Vuốt để chọn mode” nghĩa là <b>chưa có trong code hiện tại</b> — <b>không</b> phải “chưa chốt”. Trượt-để-chọn <b>đã chốt từ trước</b> (chạm để chọn, hoặc trượt rồi <b>dừng đúng chỗ</b>, 1 mode mỗi lần trượt). Vì vậy việc phải làm là <b>viết</b> nó, không phải bàn lại.</div>
+<div class="note"><b>Nên “đồng bộ như bên Đọc” = </b> dùng lại đúng chuỗi <code>_showModeChip → _modeSwitchExpanded</code> đã có, và thêm đúng một thứ mà cả hai tab đều thiếu: <b>vuốt snap</b> giữa các mode (Nghe 3 chấm, Đọc 2 chấm), chạm tiêu đề mở popover, nhấn-giữ ghim hàng cũ. Nghe <b>không</b> được nhận một cơ chế riêng — nếu nhận riêng thì hai tab sẽ lệch nhau ngay lần sửa sau.</div>
+
+<h2 class="h2"><span class="n">2</span> Tab Nghe đang có mấy cửa mở cùng một thứ</h2>
+<p class="lead">Đây là gốc của cảm giác “chen chúc”: không phải thiếu chỗ, mà là <b>cùng một chức năng được dựng ở nhiều nơi</b>. Tôi đếm được 3 tầng:</p>
+<table>
+  <thead><tr><th>Tầng</th><th>Nội dung</th><th>Nguồn</th></tr></thead>
+  <tbody>
+    <tr><td>Hàng 5 ô trong thân màn</td><td>Lặp (<code>listen-studio-loop</code>) · Lời thoại/Tạo lời (<code>listen-studio-lyrics</code>) · AI · Âm mục · <b>Thêm</b></td><td class="mono">listen_mode_screen.dart:2496–2575</td></tr>
+    <tr><td>Ngăn bung dưới hàng (khi bấm “Thêm”)</td><td><b>Lặp · Tốc độ · Hẹn giờ ngủ · A–B</b> — 4 ngăn, chiều cao trần theo viewport</td><td class="mono">:2594–2614 · <code>_inlinePanelMaxHeight</code> :67</td></tr>
+    <tr><td>Sheet “Tiện ích phòng nghe”</td><td>Danh sách phát · <b>Lặp lại bài nghe</b> · <b>Hẹn giờ ngủ</b> · Điều khiển bằng giọng nói</td><td class="mono">:3514 (tiêu đề) · :3585 · :3596 · :3607</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Chức năng</th><th>Số cửa hiện tại</th><th>Cửa nào</th></tr></thead>
+  <tbody>
+    <tr><td><b>Lặp</b></td><td><b>3</b></td><td>ô 1 trên hàng · ngăn “Lặp” · mục “Lặp lại bài nghe” trong sheet</td></tr>
+    <tr><td><b>Hẹn giờ ngủ</b></td><td><b>2</b></td><td>ngăn “Hẹn giờ ngủ” <span class="mono">:2611</span> · mục trong sheet <span class="mono">:3601</span></td></tr>
+    <tr><td>Tốc độ · A–B</td><td>1</td><td>chỉ trong ngăn bung</td></tr>
+    <tr><td>Danh sách phát · Giọng nói</td><td>1</td><td>chỉ trong sheet</td></tr>
+  </tbody>
+</table>
+<div class="note bad"><b>Đây là chỗ dễ hiểu sai nhất, nên nói thẳng:</b> “gộp cửa” <b>không</b> phải “bỏ chức năng”. Nó là: một chức năng chỉ được <b>dựng một lần</b>, và mọi lối vào đều dẫn tới chỗ dựng đó. Chức năng vẫn còn đủ — chỉ hết cảnh sửa một nơi mà hai nơi lệch.</div>
+
+<h2 class="h2"><span class="n">3</span> Ý bạn hay hơn ý tôi — nhưng phải kèm 4 chốt</h2>
+<p class="lead">Bạn đề xuất: <b>một nút Tiện ích</b>, bấm thì bung, để nguyên thì nhớ là đang mở, thu lại thì nhớ là đang thu; và bên trong có <b>+ / −</b> để ghim ra ngoài (“tổng − ngoài”). Tôi đồng ý, và tôi nghĩ nên làm — vì nó biến “bố cục do lập trình viên quyết” thành “bố cục do người dùng quyết”, đúng thứ bạn theo đuổi từ đầu. Nhưng nếu làm ẩu thì nó sinh ra đúng 4 lỗi kinh điển, nên tôi đề nghị khoá sẵn:</p>
+<table>
+  <thead><tr><th>Chốt</th><th>Luật</th><th>Vì sao</th></tr></thead>
+  <tbody>
+    <tr><td>1 · Nút “Tiện ích” không bị gỡ</td><td><code>alwaysPinned = true</code></td><td>gỡ nó là mất luôn lối vào “tổng” — người dùng tự khoá mình ra ngoài</td></tr>
+    <tr><td>2 · “Ngoài” là <b>phép chiếu</b>, không phải danh sách thứ hai</td><td>ngoài = <code>all.where(pinned)</code></td><td>hai danh sách song song là nguồn gốc của lệch trạng thái; chỉ giữ <b>một</b> cờ <code>pinned</code> mỗi tiện ích</td></tr>
+    <tr><td>3 · Nhớ theo <b>id chuỗi + thứ tự</b></td><td><code>List&lt;String&gt;</code>, không phải chỉ số</td><td>chỉ số sẽ trỏ sai ngay khi thêm một tiện ích mới ở bản sau</td></tr>
+    <tr><td>4 · Gỡ ra ≠ mất</td><td>luôn còn trong “tổng”</td><td>giữ đúng luật bạn đặt từ đầu: <i>chức năng chuyên sâu không bị đơn giản hoá</i>. Gỡ chỉ là <b>giấu khỏi hàng ngoài</b></td></tr>
+  </tbody>
+</table>
+<div class="note ok"><b>Một luật biên phải giữ:</b> cơ chế +/− này <b>chỉ áp cho tiện ích</b> (lặp, tốc độ, hẹn giờ, A–B, danh sách phát, giọng nói). <b>Không</b> áp cho <b>cửa nhập tài liệu</b> — bạn đã cấm chôn đường nhập vào <code>⋯</code>/drawer, và tôi không mở lại chuyện đó.</div>
+
+<h2 class="h2"><span class="n">4</span> Mô hình hướng đối tượng — mỗi tiện ích là một đối tượng, không phải một nhánh <code>if</code></h2>
+<p class="lead">Cách bền nhất để “thêm bớt ra ngoài” không sinh lỗi: biến mỗi tiện ích thành <b>một đối tượng tự mô tả</b> (nhãn, icon, nội dung, có được ghim hay không), rồi cả hai chỗ — hàng ngoài và danh sách trong — đều chỉ là <b>hai cách nhìn của cùng một danh sách</b>. Thêm tiện ích mới = thêm một dòng vào sổ đăng ký, không sửa hàng, không sửa sheet.</p>
+<pre><i>// registry: nguồn sự thật duy nhất</i>
+class <b>ListenUtility</b> {
+  final String id;                 <i>// bền qua các bản (không dùng chỉ số)</i>
+  final String label;              <i>// 'Hẹn giờ ngủ'</i>
+  final IconData icon;
+  final Widget Function(BuildContext, PlayerProvider) build;  <i>// nội dung ngăn</i>
+  final bool alwaysPinned;         <i>// chỉ nút 'Tiện ích' = true</i>
+  const ListenUtility({...});
+}
+
+<i>// trạng thái người dùng — một cờ cho mỗi tiện ích, cộng thứ tự</i>
+class <b>ListenUtilityStore</b> extends ChangeNotifier {
+  Set&lt;String&gt; pinned;             <i>// ghim ra ngoài</i>
+  List&lt;String&gt; order;              <i>// thứ tự hàng ngoài</i>
+  bool expanded;                   <i>// nhớ trạng thái bung/thu (như _modeSwitchExpanded)</i>
+
+  List&lt;ListenUtility&gt; get outside =&gt; order
+      .map(byId).where((u) =&gt; u.alwaysPinned || pinned.contains(u.id)).toList();
+  List&lt;ListenUtility&gt get inside  =&gt; all.where((u) =&gt; !outside.contains(u)).toList();  <i>// = tổng − ngoài</i>
+
+  Future&lt;void&gt; pin(String id)   { pinned.add(id);    await save(); notifyListeners(); }
+  Future&lt;void&gt; unpin(String id) { pinned.remove(id); await save(); notifyListeners(); }
+}</pre>
+<table>
+  <thead><tr><th>Trước (3 tầng rời)</th><th>Sau (1 cửa, 2 cách nhìn)</th></tr></thead>
+  <tbody>
+    <tr><td>“Thêm” mở ngăn 4 mục; sheet mở 4 mục khác; 2 chức năng nằm ở cả hai</td><td>Một hàng ngoài + một danh sách “tổng”; cùng dữ liệu, khác cách hiển thị</td></tr>
+    <tr><td>Thêm tiện ích ⇒ sửa hàng, sửa ngăn, sửa sheet</td><td>Thêm tiện ích ⇒ thêm 1 dòng vào registry</td></tr>
+    <tr><td>Bố cục do code quyết</td><td>Bố cục do <code>pinned</code> quyết — người dùng đổi được, máy nhớ</td></tr>
+  </tbody>
+</table>
+
+<h2 class="h2"><span class="n">5</span> Bấm thử — bung/thu và ghim + / −</h2>
+<p class="lead">Hàng ngoài có 4 ô + ô “Tiện ích” (không gỡ được). Bấm ô đó để bung; bấm <b>+</b> trong danh sách để ghim ra ngoài, bấm <b>−</b> để thu vào. Số “Ngoài / Tổng” là <b>phép chiếu</b>, không phải hai danh sách.</p>
+<div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)">
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="sb"><span>9:41</span><span>▮▮ ⚡ 84%</span></div>
+      <div class="hdr"><span class="dot"></span><h1 id="mlabel">Nghe</h1><span class="chev">▾</span>
+        <div class="rail"><i class="on" id="r0"></i><i id="r1"></i><i id="r2"></i></div>
+        <span style="margin-left:auto"></span><button class="ico">⚡</button><button class="ico">⚙</button>
+      </div>
+      <div class="body">
+        <div class="wave"><i style="height:40%"></i><i style="height:70%"></i><i style="height:100%" class="on"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:35%"></i><i style="height:62%"></i><i style="height:45%"></i><i style="height:74%"></i><i style="height:30%"></i><i style="height:58%"></i><i style="height:42%"></i></div>
+        <div style="display:flex;justify-content:space-between;font-size:8px;color:#7f93ac;margin-bottom:6px"><span>12:04</span><span>− 38:11</span></div>
+        <div class="ln"><span class="t">12:02</span><span>Khi ấy, Thế Tôn ngụ tại…</span></div>
+        <div class="ln cur"><span class="t">12:06</span><span>vị ấy quán chiếu <b>sắc</b> là vô thường…</span></div>
+        <div class="ln"><span class="t">12:10</span><span>Do quán chiếu như vậy, tâm giải thoát…</span></div>
+        <div class="ln"><span class="t">12:14</span><span>Vị ấy biết: “sinh đã tận…”</span></div>
+
+        <div class="tiles" id="tiles">
+          <button class="tile on" data-p="p1"><span class="e">🔁</span>Lặp</button>
+          <button class="tile" data-p="p2"><span class="e">💬</span>Lời thoại</button>
+          <button class="tile" data-p="p3"><span class="e">⚡</span>Tốc độ</button>
+          <button class="tile" data-p="p4"><span class="e">⏱</span>Hẹn giờ</button>
+          <button class="tile anchor" id="anchor"><span class="e">⋯</span>Tiện ích</button>
+        </div>
+
+        <div class="sheet" id="sheet">
+          <div class="sh-h"><b style="font-size:10px">Tiện ích trong</b><span style="font-size:8px;color:#7f93ac">tổng − ngoài</span><button class="x" id="xbtn">Thu lại</button></div>
+          <div class="tabs" id="ptabs">
+            <button class="tb on" data-p="p1">Lặp lại</button><button class="tb" data-p="p2">Lời thoại</button>
+            <button class="tb" data-p="p3">Tốc độ</button><button class="tb" data-p="p4">Hẹn giờ ngủ</button>
+          </div>
+          <div class="pane on" data-p="p1"><div class="chips"><span class="ch">Tắt</span><span class="ch">1×</span><span class="ch on">3×</span><span class="ch">5×</span><span class="ch">∞</span></div><div style="font-size:8px;color:#7f93ac">Lặp câu / cả bài — nhãn đổi theo ngữ cảnh</div></div>
+          <div class="pane" data-p="p2"><div style="font-size:8.5px;color:#A9B8CC">Chưa có lời ⇒ “Tạo lời”. Có lời ⇒ bật/ẩn rèm.</div></div>
+          <div class="pane" data-p="p3"><div class="sl"><div class="lab"><span>0.05×</span><span><b style="color:#E4DAF8">1.00×</b></span><span>10.0×</span></div><div class="tr"><i></i></div></div><div style="font-size:8px;color:#7f93ac">25 preset · 5 nhóm · slider log · 2 chữ thập phân</div></div>
+          <div class="pane" data-p="p4"><div class="sl"><div class="lab"><span>5′</span><span><b style="color:#E4DAF8">30 phút</b></span><span>120′</span></div><div class="tr"><i style="width:22%"></i></div></div><div style="font-size:8px;color:#7f93ac">23 nấc · 5 → 120 phút</div></div>
+          <div class="list" id="plist"></div>
+          <div class="cnt">Ngoài <b id="nout">4</b> / Tổng <b id="ntot">9</b> <span style="margin-left:auto"></span></div>
+        </div>
+      </div>
+      <div class="nav"><div><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></svg>Đọc</div><div class="on"><svg viewBox="0 0 24 24"><path d="M4 14V9a2 2 0 0 1 2-2h2l5-4v18l-5-4H6a2 2 0 0 1-2-2z"/></svg>Nghe</div><div><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6z"/></svg>Hiểu</div><div><svg viewBox="0 0 24 24"><path d="M12 6v13M6 12h12"/></svg>Nhớ</div></div>
+    </div></div>
+    <figcaption><b>Bấm được.</b> Ô “Tiện ích” bung/thu và <b>nhớ trạng thái</b>; <b>+ / −</b> ở danh sách đổi hàng ngoài ngay; “Ngoài / Tổng” luôn khớp.</figcaption>
+  </figure>
+  <div>
+    <table>
+      <thead><tr><th>Tình huống</th><th>Kết quả mong đợi</th><th>Nguồn gốc</th></tr></thead>
+      <tbody>
+        <tr><td>Bung rồi thoát màn, quay lại</td><td>Vẫn bung</td><td>cùng kiểu <code>_modeSwitchExpanded</code> + <code>getShellCompactMode</code> <span class="mono">shell_ui_settings_screen.dart:56</span></td></tr>
+        <tr><td>Thu lại rồi quay lại</td><td>Vẫn thu</td><td>một cờ <code>expanded</code>, không suy ra từ dữ liệu khác</td></tr>
+        <tr><td>Bấm <b>−</b> ở “Hẹn giờ ngủ”</td><td>Rời hàng ngoài, <b>vẫn còn</b> trong danh sách</td><td>chốt 4 — gỡ ≠ mất</td></tr>
+        <tr><td>Bấm <b>+</b> khi hàng đã 6 ô</td><td>Chặn + nói “tối đa 6” (không tự đẩy ô khác ra)</td><td>tránh “bấm + mà ô khác biến mất”</td></tr>
+        <tr><td>Bản cập nhật thêm tiện ích mới</td><td>Vẫn đúng thứ tự cũ, tiện ích mới nằm trong “tổng”</td><td>nhớ theo id, không theo chỉ số</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><b>Về câu “hay bạn có nghĩ nên có kiểu thông minh…”:</b> nên, nhưng <b>thông minh ở dữ liệu, không ở giao diện</b>. Nghĩa là: một cờ <code>pinned</code> cho mỗi tiện ích + một thứ tự, rồi hàng ngoài chỉ là <b>phép chiếu</b> của hai thứ đó. Đừng làm “trí tuệ” kiểu tự đoán ý người dùng rồi tự ẩn/hiện — cái đó sẽ làm người dùng mất dấu chức năng, đúng thứ bạn cấm.</div>
+  </div>
+</div>
+
+<h2 class="h2"><span class="n">6</span> “Gộp 2 cửa” nghĩa là gì — trả lời thẳng câu 3</h2>
+<p class="lead">Tôi viết tắt quá nên khó hiểu. Cụ thể: <b>Hẹn giờ ngủ</b> hiện được dựng ở <b>hai nơi</b>, bằng cùng một widget <code>_SleepPanel</code>:</p>
+<table>
+  <thead><tr><th>Cửa</th><th>Đường đi</th><th>Nguồn</th></tr></thead>
+  <tbody>
+    <tr><td><b>A</b></td><td>Ô “Thêm” trên hàng → ngăn bung → <code>_SleepPanel</code></td><td class="mono">:2561 (ô) → :2611 (ngăn)</td></tr>
+    <tr><td><b>B</b></td><td>Sheet “Tiện ích phòng nghe” → mục “Hẹn giờ ngủ” → <code>_SleepPanel</code></td><td class="mono">:3514 (sheet) → :3601 (mục)</td></tr>
+  </tbody>
+</table>
+<p class="lead">“Gộp” = <b>giữ nguyên chức năng, bỏ một trong hai cửa</b> — để chỉ còn một chỗ dựng, nên chỉ có một chỗ phải sửa và không thể lệch nhau. Không có dòng chức năng nào bị xoá. Cụ thể với mô hình ở mục 4:</p>
+<table>
+  <thead><tr><th>Chức năng</th><th>Hôm nay</th><th>Sau khi gộp</th></tr></thead>
+  <tbody>
+    <tr><td>Hẹn giờ ngủ</td><td>2 cửa (A + B)</td><td><b>1</b>: một tiện ích trong registry; hiện ngoài hay trong là do <code>pinned</code></td></tr>
+    <tr><td>Lặp</td><td>3 cửa (ô 1 + ngăn Lặp + mục trong sheet)</td><td><b>1</b>: cùng một tiện ích; ô 1 ngoài hàng chỉ là <i>cùng đối tượng</i> đang ghim</td></tr>
+    <tr><td>Danh sách phát · Giọng nói rảnh tay</td><td>chỉ trong sheet</td><td>thành 2 tiện ích trong “tổng”, mặc định <b>không</b> ghim (không chiếm hàng)</td></tr>
+    <tr><td>Tốc độ · A–B</td><td>chỉ trong ngăn</td><td>2 tiện ích trong “tổng”, mặc định ghim</td></tr>
+  </tbody>
+</table>
+<div class="note"><b>Sheet “Tiện ích phòng nghe” có mất không?</b> Không mất vai trò: nó trở thành <b>“tổng”</b> — đúng chỗ để xem tất cả và bấm + / −. Nó chỉ thôi <i>chứa bản sao</i> của Lặp và Hẹn giờ ngủ; nội dung hai mục đó chuyển sang cùng chỗ dựng với ngăn bung.</div>
+
+<h2 class="h2"><span class="n">7</span> Bảng kiểm: chuyên sâu không được rút gọn</h2>
+<table>
+  <thead><tr><th>Chức năng</th><th>Dải đầy đủ</th><th>Nguồn</th></tr></thead>
+  <tbody>
+    <tr><td>Tốc độ</td><td><b>0.05× → 10.0×</b> · 25 preset / 5 nhóm · slider log · 2 chữ thập phân</td><td class="mono">speed_control.dart:207–224 / :230 / :74</td></tr>
+    <tr><td>Lặp số lần</td><td>Tắt / 1× / 3× / 5× / ∞</td><td class="mono">listen_mode_screen.dart:1991–1995</td></tr>
+    <tr><td>Hẹn giờ ngủ</td><td>5 → 120 phút · <b>23 nấc</b></td><td class="mono">:2051–2055</td></tr>
+    <tr><td>Lặp A–B</td><td>6 luật (có lời → câu kế; chưa lời → dịch cửa sổ đúng B−A) · sàn 400ms · trần 10 phút · dung sai 50ms</td><td class="mono">ab_loop_controls.dart (1.216 dòng) · loop_advance.dart:51/55/59</td></tr>
+    <tr><td>Chiều cao ngăn bung</td><td>tính theo viewport, không theo toàn màn hình</td><td class="mono">_inlinePanelMaxHeight :67 · dùng ở :881</td></tr>
+  </tbody>
+</table>
+
+<h2 class="h2"><span class="n">8</span> Còn chờ bạn</h2>
+<table>
+  <thead><tr><th>Việc</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+    <tr><td>Mô hình tiện ích: registry + <code>pinned</code> + <code>order</code> + <code>expanded</code>, 4 chốt ở mục 3</td><td><span class="pill g">ĐÃ CHỐT</span></td></tr>
+    <tr><td>Hàng ngoài tối đa <b>6 ô</b> (5 tiện ích + nút “Tiện ích”); bấm + khi đầy thì <b>chặn + báo</b>, không tự đẩy ô khác ra</td><td><span class="pill g">ĐÃ CHỐT</span></td></tr>
+    <tr><td>Sheet “Tiện ích phòng nghe” thành <b>“tổng”</b>; Lặp + Hẹn giờ ngủ thôi bị dựng bản sao</td><td><span class="pill g">ĐÃ CHỐT</span></td></tr>
+    <tr><td>Nghe dùng chung chuỗi <code>_showModeChip → _modeSwitchExpanded</code> như Đọc; thêm trượt-snap cho cả hai tab</td><td><span class="pill g">ĐÃ CHỐT</span></td></tr>
+    <tr><td>Code neo 1 chạm + Từ điển cho Hiểu (đã viết, chưa commit, chưa chạy được test vì máy này không có Flutter SDK)</td><td><span class="pill b">ĐÃ VIẾT</span></td></tr>
+  </tbody>
+</table>
+
+<div class="foot">
+  Trang thiết kế. Số đo đọc trực tiếp từ <code>lib/screens/listen_mode/listen_mode_screen.dart</code> (3.764 dòng), <code>lib/screens/main_shell.dart</code> và <code>lib/screens/settings/shell_ui_settings_screen.dart</code>. Chưa sửa code nào cho tab Nghe.
+</div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+
+  // registry demo: 9 tiện ích, 4 ghim ra ngoài (khớp hàng ô hiện tại ở màn Nghe)
+  var ALL = [
+    {id:'loop',   name:'Lặp',             out:true,  tag:'ô 1 · ngăn · sheet'},
+    {id:'speed',  name:'Tốc độ',          out:true,  tag:'ngăn · 0.05→10×'},
+    {id:'sleep',  name:'Hẹn giờ ngủ',     out:true,  tag:'ngăn · sheet'},
+    {id:'ab',     name:'Lặp A–B',         out:true,  tag:'ngăn'},
+    {id:'lyrics', name:'Lời thoại',       out:false, tag:'ô 2'},
+    {id:'ai',     name:'AI nghe',         out:false, tag:'ô 3'},
+    {id:'marks',  name:'Âm mục & Dấu',    out:false, tag:'ô 4'},
+    {id:'queue',  name:'Danh sách phát',  out:false, tag:'sheet'},
+    {id:'voice',  name:'Giọng nói',       out:false, tag:'sheet'}
+  ];
+  var MAX_OUT = 6;
+
+  function render(){
+    var outN = ALL.filter(function(u){ return u.out; }).length;
+    $('nout').textContent = outN;
+    $('ntot').textContent = ALL.length;
+    var list = $('plist');
+    var inside = ALL.filter(function(u){ return !u.out; });
+    if(inside.length === 0){
+      list.innerHTML = '<div style="font-size:8.5px;color:#7f93ac;padding:5px 6px">Tất cả đang ở ngoài — bấm − để thu vào.</div>';
+    } else {
+      list.innerHTML = inside.map(function(u){
+        return '<div class="li"><span class="nm">' + u.name +
+               '<span class="st">' + u.tag + '</span></span>' +
+               '<button class="bt plus" data-pin="' + u.id + '">+</button></div>';
+      }).join('');
+    }
+    var outList = ALL.filter(function(u){ return u.out; });
+    list.innerHTML += outList.map(function(u){
+      return '<div class="li" style="opacity:.66"><span class="nm">' + u.name +
+             '<span class="st">đang ở ngoài</span></span>' +
+             '<button class="bt minus" data-unpin="' + u.id + '">−</button></div>';
+    }).join('');
+  }
+
+  render();
+
+  $('plist').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.pin){
+      if(ALL.filter(function(u){ return u.out; }).length >= MAX_OUT){
+        $('xbtn').textContent = 'Tối đa ' + MAX_OUT;
+        setTimeout(function(){ $('xbtn').textContent = 'Thu lại'; }, 1200);
+        return;
+      }
+      ALL.forEach(function(u){ if(u.id === b.dataset.pin) u.out = true; });
+    }
+    if(b.dataset.unpin){
+      ALL.forEach(function(u){ if(u.id === b.dataset.unpin) u.out = false; });
+    }
+    render();
+  });
+
+  // bung / thu — nhớ trạng thái bằng một cờ duy nhất
+  var open = false;
+  function setOpen(v){
+    open = v;
+    $('sheet').classList.toggle('open', open);
+    $('anchor').classList.toggle('on', open);
+  }
+  $('anchor').addEventListener('click', function(){ setOpen(!open); });
+  $('xbtn').addEventListener('click', function(){ setOpen(false); });
+
+  // 4 ngăn trong sheet
+  $('ptabs').addEventListener('click', function(e){
+    var b = e.target.closest('.tb'); if(!b) return;
+    $('ptabs').querySelectorAll('.tb').forEach(function(t){ t.classList.remove('on'); });
+    b.classList.add('on');
+    document.querySelectorAll('.pane').forEach(function(p){
+      p.classList.toggle('on', p.dataset.p === b.dataset.p);
+    });
+  });
+
+  // hàng ô: chạm để chọn ô + đổi nhãn mode (3 mode: Nghe → Nói → Xem)
+  var modes = ['Nghe','Nói','Xem'], mi = 0;
+  $('tiles').addEventListener('click', function(e){
+    var t = e.target.closest('.tile'); if(!t) return;
+    if(t.id === 'anchor') return;
+    $('tiles').querySelectorAll('.tile').forEach(function(x){ x.classList.remove('on'); });
+    t.classList.add('on');
+    setOpen(true);
+    var p = t.dataset.p;
+    if(p){
+      document.querySelectorAll('.pane').forEach(function(s){ s.classList.toggle('on', s.dataset.p === p); });
+      $('ptabs').querySelectorAll('.tb').forEach(function(x){ x.classList.toggle('on', x.dataset.p === p); });
+    }
+  });
+
+  // chạm tiêu đề = chuyển mode (demo cho cơ chế dùng chung với tab Đọc)
+  document.querySelector('.hdr h1').addEventListener('click', function(){
+    mi = (mi + 1) % 3;
+    $('mlabel').textContent = modes[mi];
+    for(var i = 0; i < 3; i++){ $('r' + i).classList.toggle('on', i === mi); }
+  });
+})();
+</script>
+</body>
+</html>

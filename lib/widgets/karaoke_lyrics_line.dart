@@ -36,15 +36,23 @@ class KaraokeLyricsLine extends StatelessWidget {
   /// như `_TranslationText` của tab Đọc.
   final VoidCallback? onTranslationTap;
 
-  /// THƯ-53 — hiệu ứng lời cho DÒNG ĐANG PHÁT (mặc định plain = chữ thường).
-  final LyricsEffectMode effectMode;
-
   /// Cửa sổ thời gian của dòng (mốc dòng → mốc dòng kế). `null` = thiếu mốc
   /// hoặc mốc không hợp lệ ⇒ chữ thường, không tạo timestamp giả.
+  ///
+  /// Chế độ hiệu ứng đọc từ [style] (`KaraokeStyle.lyricsEffect`) — MỘT nguồn
+  /// sự thật. Trước đây có thêm tham số `effectMode` song song và đó chính là
+  /// lỗi test 2027-01-02 của HUB (đặt chế độ ở `style` nhưng widget đọc tham
+  /// số ⇒ không có lớp phủ). Đừng dựng lại tham số thứ hai.
   final LyricsEffectWindow? effectWindow;
 
   /// Vị trí phát thật — nguồn thời gian duy nhất của hiệu ứng.
   final Duration Function()? positionOf;
+
+  /// Đang phát thật hay không (tín hiệu từ player). `null` ⇒ không bật hiệu ứng.
+  final bool Function()? playingOf;
+
+  /// Báo khi trạng thái phát đổi (dừng/chạy lại ticker đáng tin cậy).
+  final Listenable? playbackSignal;
 
   /// Ngân sách hạt (trần số hạt/ bước lấy mẫu). `null` = mức chuẩn.
   final LyricsEffectBudget? effectBudget;
@@ -60,9 +68,10 @@ class KaraokeLyricsLine extends StatelessWidget {
     this.sourceRevealed = false,
     this.translationRevealed = false,
     this.onTranslationTap,
-    this.effectMode = LyricsEffectMode.plain,
     this.effectWindow,
     this.positionOf,
+    this.playingOf,
+    this.playbackSignal,
     this.effectBudget,
   });
 
@@ -206,15 +215,17 @@ class KaraokeLyricsLine extends StatelessWidget {
     // ngắt dòng và semantics không đổi; hỏng/thiếu điều kiện thì lớp phủ trả
     // lại đúng widget chữ (chữ thường đầy đủ).
     if (isActive &&
-        effectMode.isAnimated &&
+        style.lyricsEffect.isAnimated &&
         effectWindow != null &&
         positionOf != null &&
         !sourceHidden &&
         !sourceBlurred) {
       mainLine = LyricsEffectOverlay(
-        mode: effectMode,
+        mode: style.lyricsEffect,
         window: effectWindow,
         positionOf: positionOf,
+        playingOf: playingOf,
+        playbackSignal: playbackSignal,
         budget: effectBudget ?? LyricsEffectBudget.standard,
         child: mainLine,
       );

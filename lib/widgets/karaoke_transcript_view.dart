@@ -26,8 +26,9 @@ class KaraokeTranscriptView extends StatefulWidget {
     this.onLineLongPress,
     this.translationForLine,
     this.compact = false,
-    this.effectMode = LyricsEffectMode.plain,
     this.positionOf,
+    this.playingOf,
+    this.playbackSignal,
     this.effectBudget,
   });
 
@@ -42,11 +43,17 @@ class KaraokeTranscriptView extends StatefulWidget {
   final String? Function(LrcLine line)? translationForLine;
   final bool compact;
 
-  /// THƯ-53 — hiệu ứng lời động cho dòng đang phát. Mặc định plain.
-  final LyricsEffectMode effectMode;
-
   /// Vị trí phát thật; `null` ⇒ hiệu ứng không bật (chữ thường).
+  ///
+  /// Chế độ hiệu ứng KHÔNG phải tham số riêng: đọc từ `style.lyricsEffect`
+  /// (một nguồn sự thật — xem `KaraokeLyricsLine.effectWindow`).
   final Duration Function()? positionOf;
+
+  /// Đang phát thật hay không (tín hiệu từ player); `null` ⇒ chữ thường.
+  final bool Function()? playingOf;
+
+  /// Báo khi trạng thái phát đổi để ticker dừng/chạy lại đáng tin cậy.
+  final Listenable? playbackSignal;
 
   /// Ngân sách hạt; `null` ⇒ tự chọn mức nhẹ cho panel compact.
   final LyricsEffectBudget? effectBudget;
@@ -302,9 +309,10 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
                     translationRevealed: active && _translationPeek,
                     onTranslationTap: () =>
                         setState(() => _translationPeek = !_translationPeek),
-                    effectMode: widget.effectMode,
                     effectWindow: _effectWindowFor(index),
                     positionOf: widget.positionOf,
+                    playingOf: widget.playingOf,
+                    playbackSignal: widget.playbackSignal,
                     effectBudget: _effectBudget,
                   ),
                 ),

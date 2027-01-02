@@ -34,6 +34,18 @@ class UnderstandProvider extends ChangeNotifier {
   /// riêng, không được làm dựng lại cả danh sách lời.
   Duration get position => _lastPosition;
 
+  // THƯ-53 (HUB rà 2027-01-02): trạng thái PHÁT THẬT, do PlayerProvider bơm
+  // vào từ `PlaybackState.status`. Tuyệt đối KHÔNG suy pause từ việc "một mẫu
+  // vị trí không đổi" — suy như vậy làm hiệu ứng còn chạy tới 400 ms sau pause.
+  bool _isPlaying = false;
+  bool get isPlaying => _isPlaying;
+
+  void updatePlaying(bool playing) {
+    if (_isPlaying == playing) return;
+    _isPlaying = playing;
+    notifyListeners();
+  }
+
   // Keep the latest player clock even before LRC exists. Transcription can
   // finish while paused, without a later playback tick to select the line.
   Duration _lastPosition = Duration.zero;

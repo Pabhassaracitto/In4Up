@@ -167,15 +167,15 @@ Muốn có kết quả thật thì HUB thêm 3 dòng vào matrix (xem §8.1). Ch
 
 | Yêu cầu nghiệm thu (thư 53) | Máy kiểm ở đâu | Trạng thái |
 |---|---|---|
-| Chuyển Thường ↔ hai preset | `listen_lyrics_effect_overlay_test.dart` (plain ⇒ không lớp phủ; goldDust/leafLetters ⇒ có painter) | có máy kiểm, **chưa thi hành trên CI** |
+| Chuyển Thường ↔ hai preset | `listen_lyrics_effect_overlay_test.dart` (plain ⇒ không lớp phủ; goldDust/leafLetters ⇒ có painter); chế độ đọc từ **một** nguồn `KaraokeStyle.lyricsEffect` | có máy kiểm, **chưa thi hành trên CI** |
 | Chọn lại và khôi phục cài đặt | 〃 nhóm `KaraokeSettingsProvider` (mặc định plain, đọc lại, giá trị lạ, update ghi khoá) | có máy kiểm, chưa thi hành |
 | Tiếng Việt có dấu, Pāḷi/combining, CJK, emoji | `listen_lyrics_effect_sampler_test.dart` | có máy kiểm, chưa thi hành |
 | Dòng dài/rỗng | 〃 (rỗng ⇒ `null`, > `maxCharacters` ⇒ `null`) + overlay test (dòng dài ⇒ chữ thường) | có máy kiểm, chưa thi hành |
 | Fallback + semantics | overlay test (giảm chuyển động, `TickerMode` tắt, `enabled=false`, thiếu mốc, cửa sổ ngắn) — chữ vẫn `find.text` được | có máy kiểm, chưa thi hành |
 | Đổi font/locale/khung/text scale | **một phần**: text scale có test (1.6× vẫn lấy mẫu); **khoá cache** đổi theo nội dung + kích thước + hướng chữ + tham số ⇒ đổi font/scale/khung là lấy mẫu lại. Đổi **font family** và **locale** chưa có cây kiểm riêng | thiếu máy kiểm cho font/locale |
-| Pause/resume/seek lùi–tiến, đổi tốc độ/bài | `listen_lyrics_effect_timing_test.dart` (cùng vị trí ⇒ cùng khung hình; ngoài cửa sổ ⇒ `null`; đơn điệu theo thời gian) | có máy kiểm, chưa thi hành |
+| Pause/resume/seek lùi–tiến, đổi tốc độ/bài | `listen_lyrics_effect_timing_test.dart` (cùng vị trí ⇒ cùng khung hình; ngoài cửa sổ ⇒ `null`; đơn điệu theo thời gian) **+** `listen_lyrics_effect_overlay_test.dart` nhóm «thời gian phát THẬT»: pause ngay sau khi tiến ⇒ khung hình ĐỨNG YÊN 8 khung hình, resume ⇒ chạy tiếp, seek lùi ⇒ theo vị trí mới; đổi tốc độ không đổi hợp đồng vì chỉ đọc `positionOf` | có máy kiểm, chưa thi hành trên CI |
 | Mốc thiếu/trùng, callback đến trễ | 〃 (`fromLine`: trùng/lùi ⇒ `null`; dòng cuối dự phòng; kẹp trần) | có máy kiểm, chưa thi hành |
-| Scroll/ẩn/mở panel, nền, dispose không leak | **một phần**: `TickerMode` tắt có test; dispose được test gián tiếp (`pumpWidget(SizedBox)` sau mỗi ca có hiệu ứng). **Chưa** có ca riêng cho `AppLifecycleState.paused` | thiếu máy kiểm cho nền/dispose-explicit |
+| Scroll/ẩn/mở panel, nền, dispose không leak | `TickerMode` tắt ⇒ chữ thường; **`AppLifecycleState.paused` ⇒ bỏ lớp phủ + dừng ticker, `resumed` ⇒ có lại NGAY** (ca riêng, `handleAppLifecycleStateChanged`); dispose: mỗi ca có hiệu ứng đều kết bằng `pumpWidget(SizedBox)` + `signal.dispose()` ⇒ listener/ticker không rò rỉ | có máy kiểm, chưa thi hành trên CI |
 | Không lấy mẫu mỗi frame | overlay test: 10 khung hình nguồn phát tiến ⇒ `onSampled` vẫn **1** | có máy kiểm, chưa thi hành |
 | Pool/cache có trần | sampler test (`cacheSize ≤ cacheLimit`), particle test (`count ≤ maxParticles`) | có máy kiểm, chưa thi hành |
 | Số lần rebuild/độ nhớt | **chưa đo** — cần DevTools trên máy thật (sandbox không có SDK) | chưa kiểm |
@@ -185,8 +185,47 @@ Muốn có kết quả thật thì HUB thêm 3 dòng vào matrix (xem §8.1). Ch
 
 **Mới:** `lib/models/lyrics_effect_mode.dart` · `lib/services/lyrics_effect_timing.dart` · `lib/widgets/lyrics_effects/{paragraph_point_sampler,lyrics_effect_particle_field,lyrics_effect_painter,lyrics_effect_overlay}.dart` · `test/listen_lyrics_effect_{timing,sampler,overlay}_test.dart` · tài liệu này.
 
-**Sửa (tối thiểu, không đổi hành vi mặc định):** `lib/providers/karaoke_settings_provider.dart` (+ `lyricsEffect`, khoá `karaoke_lyrics_effect`) · `lib/widgets/karaoke_settings_sheet.dart` (+ 3 chip) · `lib/widgets/karaoke_lyrics_line.dart` (+ 4 tham số, chỉ bọc khi `isActive && animated && có mốc`) · `lib/widgets/karaoke_transcript_view.dart` (+ 3 tham số, tính cửa sổ dòng) · 2 screen (truyền `effectMode` + `positionOf`) · `lib/screens/understand_mode/understand_provider.dart` (+ getter `position`) · `tool/priority_native_pack.json` + `lib/core/language/generated_priority_native_pack.dart` (5 chuỗi × 8 locale) · `docs/project/AGENT-SYNC.md` (1 dòng).
+**Sửa (tối thiểu, không đổi hành vi mặc định):** `lib/providers/karaoke_settings_provider.dart` (+ `lyricsEffect`, khoá `karaoke_lyrics_effect`) · `lib/widgets/karaoke_settings_sheet.dart` (+ 3 chip) · `lib/widgets/karaoke_lyrics_line.dart` (+ `effectWindow`, `positionOf`, `playingOf`, `playbackSignal`, `effectBudget`; chế độ đọc từ `style.lyricsEffect` — **không** có tham số `effectMode` thứ hai) · `lib/widgets/karaoke_transcript_view.dart` (tính cửa sổ dòng, chuyển tiếp `playingOf`/`playbackSignal`) · 2 screen (truyền `positionOf` + `playingOf` + `playbackSignal` từ `UnderstandProvider`) · `lib/screens/understand_mode/understand_provider.dart` (+ `position`, `isPlaying`/`updatePlaying`) · `lib/providers/player_provider.dart` (bơm `PlaybackStatus.playing` vào `UnderstandProvider`) · `tool/priority_native_pack.json` + `lib/core/language/generated_priority_native_pack.dart` (5 chuỗi × 8 locale) · `docs/project/AGENT-SYNC.md` (1 dòng).
 
 **Không đổi:** `pubspec.yaml`, `README*`, `KANBAN.md`, `MAILBOX.md`, workflow, `lib/ffi/**`, luồng Tipiṭaka, `LrcLine`/parser LRC.
 
 **Số liệu README cần HUB ghi khi land** (agent con không sửa README — nam châm; CI `Design guard` đã xanh vì nó đo trên bản tạm): `1181` Dart files · `491,256` dòng · `641` file `*_test.dart`.
+
+## 11. HUB rà 2027-01-02 — nguyên nhân gốc, cách sửa, ca kiểm mới
+
+HUB **không nghiệm thu** bản `6bcea9f`. Máy dò tạm của HUB (`.github/workflows/thu53-pr419-probe.yml`, đã tự xoá sau khi chạy) chạy **42 ca**, **40 đạt / 2 đỏ**, run **53243290586** trên `arena/01a0251e-in4up@4c3a04d`:
+
+| Ca | Dòng (bản `6bcea9f`) | Mong đợi | Thực tế |
+|---|---:|---|---|
+| `bật Bụi vàng ở dòng đang phát ⇒ có lớp phủ` | 311 | `true` | **`false`** |
+| `dòng quá dài ⇒ chữ thường` | 263 | `false` | **`true`** |
+
+### 11.1 Nguyên nhân gốc (lỗi SẢN PHẨM, không phải expectation)
+
+1. **Hai nguồn sự thật cho chế độ hiệu ứng.** `KaraokeLyricsLine` nhận thêm tham số `effectMode` (mặc định `plain`) song song với `KaraokeStyle.lyricsEffect`. Ca kiểm đặt chế độ ở `style` ⇒ widget đọc tham số mặc định ⇒ `isActive && effectMode.isAnimated` sai ⇒ **không dựng lớp phủ**. Đây là lỗi thiết kế của chính nhánh này, không phải ca kiểm sai.
+   **Sửa:** bỏ hẳn `effectMode` khỏi `KaraokeLyricsLine` và `KaraokeTranscriptView`; cổng duy nhất là `style.lyricsEffect.isAnimated`. Ghi chú "đừng dựng lại tham số thứ hai" nằm ngay tại chỗ khai báo.
+2. **Nhánh lấy mẫu thất bại không dựng lại cây.** Ba chỗ (`không phải RenderParagraph`, `points` rỗng, `field == null`) chỉ bật cờ `_samplingFailed` mà **không `setState`** ⇒ painter cũ vẫn nằm trong cây ⇒ hiệu ứng "tắt một nửa" (dòng quá dài vẫn còn lớp phủ).
+   **Sửa:** gom về một hàm `_failSampling()` = bật cờ + `_resetField()` + `_syncTicker()` + `setState` ⇒ tắt là **chữ thường đầy đủ**.
+3. **Không có tín hiệu phát thật ⇒ suy pause sai.** `_effectivePosition` cộng "trôi" tới **400 ms** khi vị trí đứng yên, và `_syncTicker` chỉ khoá theo `_effectPossible` ⇒ sau pause hiệu ứng còn chạy tới 400 ms, ticker vẫn tick mỗi frame khi pause.
+   **Sửa:** thêm tín hiệu THẬT `UnderstandProvider.isPlaying` (`updatePlaying`, do `PlayerProvider` bơm từ `PlaybackState.status == playing` ở cả `setUnderstandProvider` và `_onStateChanged`); overlay nhận `playingOf` + `playbackSignal` (một `Listenable`), `_shouldTick = _effectPossible && playing`; pause ⇒ `_stopTicker()` **giữ khung hình cuối** và **đóng băng tại đúng vị trí phát thật** (`_settleAtRealPosition`, bỏ phần trôi ≤400 ms để resume không giật lùi); resume ⇒ reset suy luận và chạy lại từ vị trí thật.
+
+### 11.2 Sửa thêm cùng đợt (để pause/resume/lifecycle đáng tin)
+
+- `didChangeAppLifecycleState`: xuống nền ⇒ `_resumed=false` ⇒ bỏ painter + dừng ticker; **quay lại ⇒ `setState`** để dựng lại NGAY (không có `InheritedWidget` nào đổi ở đó, thiếu `setState` là hiệu ứng tắt hẳn tới lần dựng lại ngẫu nhiên).
+- `Listenable` được gắn/gỡ đúng chỗ: `didChangeDependencies`, `didUpdateWidget` (khi đổi instance), `dispose` ⇒ không rò rỉ listener, restart ticker không phụ thuộc việc cha có dựng lại.
+- `_settleAtRealPosition` hoãn `notifyListeners` sang post-frame khi đang trong frame (tránh `markNeedsBuild` giữa build).
+
+### 11.3 Ca kiểm thêm (24 ca trong `listen_lyrics_effect_overlay_test.dart`)
+
+| Nhóm | Ca |
+|---|---|
+| Chế độ/fallback | Thường ⇒ không painter; Bụi vàng ⇒ painter + chữ vẫn `find.text`; Lá bay ⇒ đúng `mode`; giảm chuyển động; thiếu mốc; cửa sổ quá ngắn; text scale 1.6; `TickerMode` tắt; `enabled=false`; **thiếu `playingOf` ⇒ chữ thường (không đoán)**; dòng quá dài |
+| Thời gian phát THẬT | **pause ngay sau khi tiến ⇒ khung hình đứng yên qua 8 khung hình**; resume ⇒ chạy tiếp; seek lùi ⇒ `overall` nhỏ hơn; chưa phát ⇒ có lớp phủ nhưng **không** có khung hình; **app xuống nền ⇒ bỏ lớp phủ + dừng, quay lại ⇒ có ngay và chạy tiếp** |
+| `KaraokeLyricsLine` | mặc định plain; bật Bụi vàng qua `style` ⇒ có lớp phủ; dòng **không** phát ⇒ không lớp phủ |
+| Lưu bền | mặc định plain; đọc lại `leaf_letters`; giá trị lạ ⇒ plain; `update` ghi khoá + giữ trục khác |
+
+### 11.4 Trung thực: những gì CHƯA chạy
+
+- **Chưa chạy lại 3 test trên SHA mới.** Sandbox không có Flutter SDK; workflow dò của HUB đã tự xoá nên 3 tệp chỉ được **biên dịch** (analyze) cho tới khi HUB bật lại máy dò **hoặc** thêm 3 dòng vào matrix `listen_queue_tests.yml`. **Không ca nào bị skip.**
+- **Chưa đo** jank/fps/RAM trên máy thật (mục tiêu 60 fps vẫn là mục tiêu, không phải kết quả).
+- Ba việc HUB nêu ở bình luận thứ hai (**toggle Thường ↔ preset + lyrics "sóng", waveform thật-vs-giả, đường seek giữa + gộp seek+play**) **chưa làm** trong commit này: chúng sửa cùng widget và cùng `PlayerProvider` nên theo đúng chỉ đạo "một nhánh, bàn ở #419" — đề xuất cắt thành 3 PR nhỏ nối tiếp trên chính nhánh này, thứ tự: (1) toggle có semantics + dừng ticker khi ẩn/pause (đã có sẵn tín hiệu phát), (2) đường seek giữa + chọn dòng bằng phím/trình đọc (chỉ UI, không auto-seek), (3) gộp `seek()`+`play()` thành một hành động có `_intentGeneration`/định danh nguồn, (4) waveform thật-vs-giả. Chờ HUB chốt thứ tự trước khi mở việc.

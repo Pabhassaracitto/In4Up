@@ -9,9 +9,12 @@
 //      `IgnorePointer` + `ExcludeSemantics`.
 //   2. Lấy mẫu hình chữ MỘT LẦN cho mỗi (nội dung × kích thước × chế độ), ở
 //      post-frame — không bao giờ trong `paint()` và không mỗi frame.
-//   3. Nguồn thời gian là VỊ TRÍ PHÁT THẬT ([positionOf]). Không có đồng hồ tự
-//      đếm, không timestamp giả: pause ⇒ đứng yên, seek ⇒ nhảy đúng, đổi tốc
-//      độ/bài ⇒ đổi theo.
+//   3. Nguồn thời gian là VỊ TRÍ PHÁT THẬT ([positionOf]); trạng thái phát là
+//      TÍN HIỆU THẬT ([playingOf] + [playbackSignal]) — KHÔNG suy pause từ việc
+//      "một mẫu vị trí không đổi" (HUB rà 2027-01-02: suy như vậy làm hiệu ứng
+//      chạy thêm tới 400 ms sau khi pause). Pause ⇒ ticker dừng, khung hình
+//      CUỐI giữ nguyên (đứng yên); resume ⇒ ticker chạy lại từ vị trí thật.
+//      Không có tín hiệu phát ⇒ không bật hiệu ứng (không đoán).
 //   4. Tự tắt (trả về đúng widget con) khi: chế độ Thường, giảm chuyển động,
 //      TickerMode tắt (panel ẩn/route khác), app ở nền, cửa sổ thời gian không
 //      hợp lệ/quá ngắn, lấy mẫu thất bại (font/script lạ, dòng quá dài, lỗi bộ
@@ -36,6 +39,8 @@ class LyricsEffectOverlay extends StatefulWidget {
     required this.window,
     required this.positionOf,
     required this.child,
+    this.playingOf,
+    this.playbackSignal,
     this.budget = LyricsEffectBudget.standard,
     this.color,
     this.enabled = true,
@@ -49,6 +54,15 @@ class LyricsEffectOverlay extends StatefulWidget {
 
   /// Vị trí phát thật (ms). Đây là nguồn thời gian DUY NHẤT của hiệu ứng.
   final Duration Function()? positionOf;
+
+  /// Đang phát hay không — TÍN HIỆU THẬT từ player (`PlaybackState.status`).
+  /// `null` ⇒ hiệu ứng không bật (không suy đoán trạng thái phát).
+  final bool Function()? playingOf;
+
+  /// Báo khi trạng thái phát đổi (player/provider là `ChangeNotifier`) để
+  /// ticker dừng/khởi động lại đáng tin cậy, không phụ thuộc việc cha có
+  /// dựng lại hay không.
+  final Listenable? playbackSignal;
 
   /// Chữ thật (Text/RichText). Không bị thay thế, chỉ được vẽ thêm hạt.
   final Widget child;
@@ -87,6 +101,7 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
   Duration? _lastPosition;
   Duration _anchor = Duration.zero;
   bool _advancing = false;
+  Listenable? _attachedSignal;
 
   @override
   void initState() {
@@ -99,6 +114,7 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _attachPlaybackSignal(widget.playbackSignal);
     _tickerModeOn = TickerMode.of(context);
     // `maybeOf` để dùng được cả khi chưa có MediaQuery (test thuần widget).
     final media = MediaQuery.maybeOf(context);
@@ -116,6 +132,9 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
         oldWidget.window != widget.window) {
       _resetField();
     }
+    if (!identical(oldWidget.playbackSignal, widget.playbackSignal)) {
+      _attachPlaybackSignal(widget.playbackSignal);
+    }
     if (oldWidget.child != widget.child) {
       // Chữ có thể đổi (kể cả chỉ đổi MÀU từng từ của karaoke — lúc đó nội
       // dung không đổi và ta giữ nguyên bầy hạt). Chỉ đánh dấu cần KIỂM TRA.
@@ -128,12 +147,26 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _resumed = state == AppLifecycleState.resumed;
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _resumed) {
+      _syncTicker();
+      return;
+    }
+    _resumed = resumed;
     _syncTicker();
+    // Xuống nền ⇒ bỏ painter/ticker (nhường CPU); quay lại ⇒ phải dựng lại
+    // NGAY. Không có InheritedWidget nào đổi ở đây nên nếu thiếu `setState`
+    // hiệu ứng sẽ "tắt hẳn" cho tới lần dựng lại ngẫu nhiên nào đó.
+    if (mounted) {
+      setState(() {});
+      _scheduleSample();
+    }
   }
 
   @override
   void dispose() {
+    _attachedSignal?.removeListener(_onPlaybackSignal);
+    _attachedSignal = null;
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.dispose();
     _ticker = null;
@@ -145,11 +178,15 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
 
   // ── Điều kiện chạy ────────────────────────────────────────────────────────
 
+  /// Có được DỰNG lớp phủ (painter) hay không. Cố ý KHÔNG phụ thuộc trạng thái
+  /// phát: pause thì bầy hạt ĐỨNG YÊN tại khung hình cuối, không biến mất.
   bool get _effectPossible {
     if (!mounted) return false;
     if (!widget.enabled) return false;
     if (!widget.mode.isAnimated) return false;
     if (widget.positionOf == null) return false;
+    // Không có tín hiệu phát thật ⇒ không bật (thà chữ thường còn hơn đoán).
+    if (widget.playingOf == null) return false;
     final window = widget.window;
     if (window == null || !window.isValid) return false;
     if (window.duration.inMilliseconds < widget.budget.minWindowMs) return false;
@@ -157,6 +194,9 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
     if (!_resumed || !_tickerModeOn || _reduceMotion) return false;
     return true;
   }
+
+  /// Chỉ chạy ticker khi ĐANG PHÁT thật.
+  bool get _shouldTick => _effectPossible && (widget.playingOf?.call() ?? false);
 
   void _resetField() {
     final field = _field;
@@ -166,12 +206,13 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
   }
 
   void _syncTicker() {
-    if (!_effectPossible) {
+    if (!_shouldTick) {
       _stopTicker();
       return;
     }
     _ticker ??= createTicker(_onTick);
     if (!_ticker!.isActive) {
+      // Khởi động lại: bỏ mọi suy luận cũ, lấy lại vị trí thật ở tick đầu.
       _lastPosition = null;
       _advancing = false;
       _anchor = Duration.zero;
@@ -179,9 +220,57 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
     }
   }
 
+  /// Dừng ticker nhưng GIỮ khung hình cuối ⇒ pause là "đứng yên", không phải
+  /// xoá hiệu ứng. Xoá khung hình chỉ xảy ra khi đổi chế độ/khung hoặc dispose
+  /// ([_resetField]).
   void _stopTicker() {
-    if (_ticker != null && _ticker!.isActive) _ticker!.stop();
-    _frames.clear();
+    final wasActive = _ticker?.isActive ?? false;
+    if (wasActive) _ticker!.stop();
+    // Đang chạy mà dừng (pause/ẩn panel): đóng băng tại ĐÚNG vị trí phát thật,
+    // bỏ phần "trôi" tối đa 400 ms đã cộng cho mượt — nếu không, khung hình
+    // dừng lại nằm trước nguồn phát tới 400 ms và giật lùi khi resume.
+    if (wasActive) _settleAtRealPosition();
+  }
+
+  void _settleAtRealPosition() {
+    if (!_effectPossible) return;
+    final positionOf = widget.positionOf;
+    final window = widget.window;
+    if (positionOf == null || window == null) return;
+    final real = positionOf();
+    _lastPosition = real;
+    _advancing = false;
+    _anchor = Duration.zero;
+    final frame = LyricsEffectFrame.at(
+      position: real,
+      window: window,
+      budget: widget.budget,
+    );
+    if (frame.sameAs(_frames.frame)) return;
+    // Trong frame (ticker/lifecycle) ⇒ hoãn sang sau frame: `notifyListeners`
+    // giữa lúc build sẽ ném "markNeedsBuild during build".
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _frames.update(frame);
+      });
+      return;
+    }
+    _frames.update(frame);
+  }
+
+  void _onPlaybackSignal() {
+    if (!mounted) return;
+    _syncTicker();
+  }
+
+  void _attachPlaybackSignal(Listenable? signal) {
+    if (identical(signal, _attachedSignal)) return;
+    _attachedSignal?.removeListener(_onPlaybackSignal);
+    _attachedSignal = signal;
+    _attachedSignal?.addListener(_onPlaybackSignal);
   }
 
   /// Vị trí phát "đã nội suy": nguồn phát chỉ báo vị trí vài lần mỗi giây;
@@ -211,7 +300,7 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
   }
 
   void _onTick(Duration elapsed) {
-    if (!_effectPossible) {
+    if (!_shouldTick) {
       _stopTicker();
       return;
     }
@@ -236,12 +325,21 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
     });
   }
 
+  /// Lấy mẫu thất bại ⇒ phải DỰNG LẠI sang chữ thường. Thiếu `setState` ở đây
+  /// là lỗi thật (HUB rà 2027-01-02, ca "dòng quá dài"): cờ đã bật nhưng cây
+  /// widget vẫn giữ painter cũ ⇒ hiệu ứng "tắt một nửa".
+  void _failSampling() {
+    _samplingFailed = true;
+    _resetField();
+    _syncTicker();
+    if (mounted) setState(() {});
+  }
+
   void _sampleNow() {
     final renderObject = _childKey.currentContext?.findRenderObject();
     if (renderObject is! RenderParagraph) {
       // Dòng đang bị icon/khối khác thay thế (ẩn/mờ) ⇒ không có hình chữ.
-      _samplingFailed = true;
-      _syncTicker();
+      _failSampling();
       return;
     }
     if (!renderObject.hasSize || renderObject.size.isEmpty) {
@@ -268,8 +366,7 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
       maxCharacters: widget.budget.maxSampledCharacters,
     );
     if (points == null || points.isEmpty) {
-      _samplingFailed = true;
-      _syncTicker();
+      _failSampling();
       return;
     }
 
@@ -280,8 +377,7 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
       maxParticles: widget.budget.maxParticles,
     );
     if (field == null) {
-      _samplingFailed = true;
-      _syncTicker();
+      _failSampling();
       return;
     }
 

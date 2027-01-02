@@ -675,9 +675,11 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                                     autoFollow: _autoScroll,
                                     // THƯ-53: hiệu ứng lời chỉ là lớp vẽ thêm
                                     // trên dòng đang phát; nguồn thời gian là
-                                    // vị trí phát thật của player.
-                                    effectMode: karaoke.style.lyricsEffect,
+                                    // vị trí phát thật + trạng thái phát THẬT
+                                    // (pause ⇒ ticker dừng, khung hình đứng yên).
                                     positionOf: () => provider.position,
+                                    playingOf: () => provider.isPlaying,
+                                    playbackSignal: provider,
                                     translationForLine: (line) =>
                                         resolveLrcTranslation(
                                       textProvider.lines,

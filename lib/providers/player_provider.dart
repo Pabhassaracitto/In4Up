@@ -330,6 +330,7 @@ class PlayerProvider extends ChangeNotifier
   void setUnderstandProvider(UnderstandProvider understandProvider) {
     _understandProvider = understandProvider;
     understandProvider.updatePosition(_state.position);
+    understandProvider.updatePlaying(_state.status == PlaybackStatus.playing);
   }
 
   Future<void> _restoreFromStorage() async {
@@ -381,6 +382,11 @@ class PlayerProvider extends ChangeNotifier
     // One playback clock drives lyrics even when neither tab is mounted or
     // the user opens LRC while paused. The provider remembers this position.
     _understandProvider?.updatePosition(state.position);
+    // THƯ-53: trạng thái phát là TÍN HIỆU THẬT cho hiệu ứng lời — hiệu ứng chỉ
+    // chạy khi đang phát, pause là đứng yên (không suy từ mẫu vị trí).
+    _understandProvider?.updatePlaying(
+      state.status == PlaybackStatus.playing,
+    );
 
     // Complete an A–B/segment loop before considering whole-track completion.
     if (_wantsPlayback && isLooping && loopEnd != null && !isWaitingGap &&

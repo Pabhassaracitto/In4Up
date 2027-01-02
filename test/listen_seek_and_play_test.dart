@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
-import 'package:in4up/services/recent_audio_service.dart';
+import 'package:in4up/screens/listen_mode/services/recent_audio_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_queue_player.dart';

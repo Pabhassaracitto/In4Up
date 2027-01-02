@@ -1,0 +1,33 @@
+name: Inspect pinned Nano model voice fixture candidates (temporary)
+on:
+  push:
+    branches: ['arena/01a0251e-in4up']
+    paths: ['.github/workflows/nano-fixture-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Inspect public model tree metadata only
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 30 \
+            --max-time 120 --max-filesize 4000000 \
+            'https://huggingface.co/api/models/pnnbao-ump/VieNeu-TTS-v3-Nano/tree/58743fbdfbc6675cfdbe7b6f6d75489660cb16d9?recursive=true&expand=true' \
+            -o "$RUNNER_TEMP/tree.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'tree.json').read_text())
+          assert isinstance(data, list)
+          matches = [x for x in data if x.get('type') == 'file' and ('voice' in x.get('path', '').lower() or x.get('path', '').lower().endswith(('.npz', '.json')))]
+          print('Returned tree entries:', len(data), 'matching files:', len(matches))
+          for x in matches[:60]:
+              entry = {'path':x.get('path'),'size':x.get('size'),'oid':x.get('oid'),'lfs':x.get('lfs')}
+              text = json.dumps(entry, ensure_ascii=True, separators=(',', ':')).replace('%','%25')
+              print('::notice title=Nano fixture candidate::' + text)
+          print('Chỉ metadata nguồn; không xác minh license từng fixture hay chứng minh synth. API có thể phân trang.')
+          PY

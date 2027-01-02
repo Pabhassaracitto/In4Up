@@ -246,7 +246,9 @@ class _LyricsEffectOverlayState extends State<LyricsEffectOverlay>
       window: window,
       budget: widget.budget,
     );
-    if (frame.sameAs(_frames.frame)) return;
+    // `at()` trả `null` khi vị trí thật ra ngoài cửa sổ dòng ⇒ phải cập nhật
+    // sang `null` (bầy hạt biến mất, chữ thường) chứ không giữ khung hình cũ.
+    if (frame != null && frame.sameAs(_frames.frame)) return;
     // Trong frame (ticker/lifecycle) ⇒ hoãn sang sau frame: `notifyListeners`
     // giữa lúc build sẽ ném "markNeedsBuild during build".
     final phase = SchedulerBinding.instance.schedulerPhase;

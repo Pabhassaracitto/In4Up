@@ -4733,4 +4733,11 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   '🧠 Đã lưu đoạn chọn vào Vườn Nhớ': '🧠 Selection saved to Memory Garden',
   '🧩 Hỗn hợp ngôn ngữ · {value0}': '🧩 Mixed languages · {value0}',
   '🪷 Tiếng Pali (pi)': '🪷 Pali (pi)',
+  'Sửa chữ…': 'Edit text…',
+  'Sửa chữ': 'Edit text',
+  'Chữ gốc (gợi ý)': 'Original text (suggested)',
+  'Chữ mới': 'New text',
+  'Xác nhận sửa chữ': 'Confirm text edit',
+  'Thay nội dung đoạn văn trên trang hiện tại? Bạn có thể hoàn tác trước khi lưu.': 'Replace the paragraph text on the current page? You can undo before saving.',
+  'Đã sửa chữ': 'Text edited',
 };

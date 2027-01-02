@@ -244,6 +244,43 @@ class DocEngineWriteHandle {
     'author': 'In4Up',
   });
 
+  /// Danh sách đoạn văn trên trang [page] (1-based) từ `text_paragraphs`
+  /// (chỉ-đọc): mỗi phần tử có `paragraph`/`number` (1-based), `text`,
+  /// `box` (toạ độ hiển thị gốc trên-trái).
+  List<Map<String, Object?>> listTextParagraphs(int page) {
+    _requireOpen();
+    final raw = _session.executeReadOnly('text_paragraphs', {
+      'doc': _docId,
+      'page': page,
+    });
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) return const [];
+    final items = decoded['paragraphs'];
+    if (items is! List) return const [];
+    return items.whereType<Map<String, Object?>>().toList(growable: false);
+  }
+
+  /// Sửa nội dung chữ của một đoạn ([paragraph], 1-based từ
+  /// `text_paragraphs`) hoặc một dòng ([line], 1-based từ `text_lines`)
+  /// trên trang [page] (1-based) bằng `text_edit`. Hoàn tác được tới khi lưu.
+  Object? editText({
+    required int page,
+    int? paragraph,
+    int? line,
+    required String text,
+  }) {
+    if (paragraph == null && line == null) {
+      throw ArgumentError('Cần chỉ định paragraph hoặc line cho text_edit');
+    }
+    return _write('text_edit', {
+      'doc': _docId,
+      'page': page,
+      if (paragraph != null) 'paragraph': paragraph,
+      if (line != null) 'line': line,
+      'text': text,
+    });
+  }
+
   /// Tạo bản nén của tài liệu đang mở tại [outPath] TUYỆT ĐỐI bằng
   /// `doc_reduce` (kiểu Acrobat Reduce File Size: hạ ảnh thừa ppi,
   /// gộp đối tượng trùng, bỏ đối tượng không dùng, object streams).

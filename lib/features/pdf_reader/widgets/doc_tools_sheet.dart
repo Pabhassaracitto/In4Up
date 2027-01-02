@@ -924,6 +924,69 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     _loadComments();
   }
 
+  /// Sửa chữ một đoạn trên trang hiện tại qua hộp thoại nhập + xác nhận
+  /// phá huỷ (PLAN-065 Phase 3 S1, `text_edit`).
+  Future<void> _editTextOnCurrentPage() async {
+    final page = _currentPage;
+    if (page == null || _writeBusy) return;
+    String suggestedOldText = '';
+    int paragraphNumber = 1;
+    final handle = _writeHandle;
+    if (handle != null) {
+      try {
+        final paragraphs = handle.listTextParagraphs(page);
+        if (paragraphs.isNotEmpty) {
+          final first = paragraphs.first;
+          final rawText = first['text'];
+          if (rawText is String) suggestedOldText = rawText;
+          final rawNum = first['number'] ?? first['paragraph'];
+          if (rawNum is int && rawNum >= 1) paragraphNumber = rawNum;
+        }
+      } catch (_) {
+        // Bỏ qua nếu engine chưa mở hoặc trang không có đoạn văn gợi ý.
+      }
+    }
+    final newText = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditTextDialog(initialOldText: suggestedOldText),
+    );
+    if (!mounted || newText == null) return;
+    if (newText.trim().isEmpty) {
+      _showWriteError();
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Xác nhận sửa chữ')),
+        content: Text(
+          dialogContext.uiText(
+            'Thay nội dung đoạn văn trên trang hiện tại? Bạn có thể hoàn tác trước khi lưu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Xác nhận')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (h) => h.editText(
+        page: page,
+        paragraph: paragraphNumber,
+        text: newText.trim(),
+      ),
+      doneMessageKey: 'Đã sửa chữ',
+    );
+  }
+
   /// Trả lời một ghi chú qua hộp thoại nhập nội dung.
   Future<void> _replyToComment(DocComment comment) async {
     if (_writeBusy) return;
@@ -1427,6 +1490,13 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
               ),
             ),
           ),
+          OutlinedButton.icon(
+            key: const ValueKey('doc_tools_edit_text_btn'),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(context.uiText('Sửa chữ…')),
+            onPressed: _writeBusy ? null : _editTextOnCurrentPage,
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -1638,6 +1708,69 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditTextDialog extends StatefulWidget {
+  const _EditTextDialog({required this.initialOldText});
+
+  final String initialOldText;
+
+  @override
+  State<_EditTextDialog> createState() => _EditTextDialogState();
+}
+
+class _EditTextDialogState extends State<_EditTextDialog> {
+  late final TextEditingController _oldController = TextEditingController(
+    text: widget.initialOldText,
+  );
+  final TextEditingController _newController = TextEditingController();
+
+  @override
+  void dispose() {
+    _oldController.dispose();
+    _newController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Sửa chữ')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const ValueKey('doc_tools_edit_text_old_field'),
+            controller: _oldController,
+            decoration: InputDecoration(
+              labelText: context.uiText('Chữ gốc (gợi ý)'),
+            ),
+            maxLines: 2,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('doc_tools_edit_text_new_field'),
+            controller: _newController,
+            decoration: InputDecoration(
+              labelText: context.uiText('Chữ mới'),
+            ),
+            maxLines: 2,
+            autofocus: true,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_newController.text),
+          child: Text(context.uiText('Tiếp tục')),
+        ),
+      ],
     );
   }
 }

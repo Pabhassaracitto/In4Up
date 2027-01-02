@@ -106,6 +106,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'doc_unprotect',
   'comment_add',
   'comment_reply',
+  'text_edit',
   'edit_undo',
   'edit_redo',
   'doc_save',

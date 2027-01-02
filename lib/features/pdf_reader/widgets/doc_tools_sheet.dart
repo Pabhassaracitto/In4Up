@@ -275,6 +275,204 @@ class _SplitOptionsDialogState extends State<_SplitOptionsDialog> {
   }
 }
 
+/// Giá trị người dùng nhập trong [_FormFillDialog]: đúng kiểu engine nhận
+/// ở `form_fill.values` — chuỗi (text/radio/combo), bool (ô kiểm), hoặc
+/// mảng chuỗi (list nhiều lựa chọn).
+class _FormValueEdit {
+  const _FormValueEdit(this.value);
+
+  final Object? value;
+}
+
+/// Hộp thoại điền MỘT field biểu mẫu (PLAN-065 Phase 3 S2): hiện tên
+/// field + giá trị hiện tại, nhập giá trị mới theo loại field. Trả
+/// [_FormValueEdit] qua pop; huỷ trả null (không đổi gì).
+class _FormFillDialog extends StatefulWidget {
+  const _FormFillDialog({required this.field});
+
+  final DocEngineFormField field;
+
+  @override
+  State<_FormFillDialog> createState() => _FormFillDialogState();
+}
+
+class _FormFillDialogState extends State<_FormFillDialog> {
+  TextEditingController? _textController;
+
+  /// Ô kiểm: giá trị bool đang chọn (mặc định theo giá trị hiện tại).
+  late bool _checked;
+
+  /// List nhiều lựa chọn: các export value đã chọn.
+  late Set<String> _picked;
+
+  /// Radio / combo / list một lựa chọn: export value đang chọn.
+  String? _choice;
+
+  @override
+  void initState() {
+    super.initState();
+    final field = widget.field;
+    _checked = field.value == true;
+    _picked = <String>{
+      if (field.value is List)
+        for (final v in field.value as List) '$v',
+      if (field.value is String && (field.value as String).isNotEmpty)
+        field.value as String,
+    };
+    _choice = field.value is String && (field.value as String).isNotEmpty
+        ? field.value as String
+        : null;
+    if (_needsTextController) {
+      _textController = TextEditingController(text: field.displayValue);
+    }
+  }
+
+  @override
+  void dispose() {
+    _textController?.dispose();
+    super.dispose();
+  }
+
+  bool get _isCheckBox => widget.field.type == 'checkbox';
+  bool get _isChoice => const ['radio', 'combo', 'list'].contains(widget.field.type);
+  bool get _isMultiList => widget.field.type == 'list' && widget.field.multiSelect;
+
+  /// Cần ô gõ chữ: trường văn bản, hoặc combo cho gõ chữ (editable) không
+  /// có danh sách lựa chọn cố định.
+  bool get _needsTextController =>
+      !_isCheckBox && (!_isChoice || widget.field.options.isEmpty);
+
+  void _confirm() {
+    if (_isCheckBox) {
+      Navigator.of(context).pop(_FormValueEdit(_checked));
+      return;
+    }
+    if (_isChoice && widget.field.options.isNotEmpty) {
+      if (_isMultiList) {
+        Navigator.of(context).pop(_FormValueEdit(_picked.toList()..sort()));
+      } else if (widget.field.type == 'radio') {
+        // Nhóm radio: null = bỏ chọn (engine nhận `null` cho radio; chuỗi
+        // rỗng sẽ bị từ chối "has no option").
+        Navigator.of(context).pop(_FormValueEdit(_choice));
+      } else {
+        // Combo/list một lựa chọn: chuỗi rỗng = xoá lựa chọn.
+        Navigator.of(context).pop(_FormValueEdit(_choice ?? ''));
+      }
+      return;
+    }
+    Navigator.of(context).pop(_FormValueEdit(_textController?.text ?? ''));
+  }
+
+  /// Ô nhập giá trị theo loại field: ô kiểm → hộp kiểm; radio/combo/list
+  /// có options → danh sách chọn (nhiều hay một); còn lại → ô gõ chữ.
+  Widget _valueEditor(BuildContext context) {
+    final field = widget.field;
+    if (_isCheckBox) {
+      return CheckboxListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: _checked,
+        onChanged: (v) => setState(() => _checked = v ?? false),
+        title: Text(context.uiText('Đã chọn')),
+      );
+    }
+    if (_isChoice && field.options.isNotEmpty) {
+      if (_isMultiList) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in field.options)
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _picked.contains(option),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _picked.add(option);
+                  } else {
+                    _picked.remove(option);
+                  }
+                }),
+                title: Text(option),
+              ),
+          ],
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in field.options)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(option),
+              trailing: _choice == option
+                  ? const Icon(Icons.check, size: 18)
+                  : null,
+              onTap: () => setState(() => _choice = option),
+            ),
+        ],
+      );
+    }
+    // Trường văn bản, hoặc combo cho gõ chữ ngoài danh sách (khi engine
+    // báo options rỗng): một ô nhập là đủ.
+    return TextField(
+      controller: _textController,
+      decoration: InputDecoration(
+        labelText: context.uiText('Giá trị mới'),
+      ),
+      onSubmitted: (_) => _confirm(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = widget.field;
+    final current = field.displayValue.isEmpty
+        ? context.uiText('Chưa điền')
+        : field.displayValue;
+    return AlertDialog(
+      title: Text(context.uiText('Điền biểu mẫu')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            field.name,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${context.uiText('Giá trị hiện tại')}: $current',
+            style: const TextStyle(fontSize: 12, color: Colors.white54),
+          ),
+          const SizedBox(height: 12),
+          // Danh sách lựa chọn của combo/list có thể dài: chặn chiều cao và
+          // cho cuộn để hộp thoại không tràn trên màn thấp. Chặn bằng
+          // ConstrainedBox (không dùng Flexible) để không phụ thuộc chiều
+          // cao ràng buộc từ AlertDialog.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 280),
+            child: SingleChildScrollView(child: _valueEditor(context)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: Text(context.uiText('Áp dụng')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Mở sheet công cụ tài liệu cho [filePath] (đường dẫn từ reader; sẽ
 /// được tuyệt đối hoá vì engine đòi path tuyệt đối). [currentPage] là
 /// số trang 1-based đang xem — dùng cho nút "trang hiện tại".
@@ -338,6 +536,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
   /// Danh sách ghi chú trong file (comment_list, lát 12) — null =
   /// chưa nạp (ẩn mục); nạp xong cả khi rỗng để hiện nút thêm.
   List<DocComment>? _comments;
+
+  /// Field biểu mẫu trong file (form_fields, Phase 3 S2) — null = chưa
+  /// nạp (ẩn mục); nạp xong cả khi rỗng để hiện lời giải thích.
+  List<DocEngineFormField>? _formFields;
   final TextEditingController _passwordController = TextEditingController();
 
   // ——— Phase 1 lát 3: phiên ghi + trang hiện tại (đổi khi xoá trang
@@ -411,8 +613,19 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
 
   void _refreshFromHandle(DocEngineWriteHandle handle) {
     final info = handle.refreshInfo();
+    // Mục biểu mẫu đã nạp ⇒ đọc lại giá trị trên phiên ghi (gồm cả giá
+    // trị vừa điền/hoàn tác chưa lưu). Chưa nạp thì thôi, khỏi gọi thừa.
+    List<DocEngineFormField>? formFields;
+    if (_formFields != null) {
+      try {
+        formFields = handle.refreshFormFields();
+      } on Object {
+        formFields = null;
+      }
+    }
     setState(() {
       _info = info;
+      if (formFields != null) _formFields = formFields;
       final current = _currentPage;
       if (current != null &&
           info.pageCount >= 1 &&
@@ -879,6 +1092,22 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Nạp danh sách field biểu mẫu trong file (form_fields, chỉ-đọc —
+  /// Phase 3 S2). Lỗi nạp chỉ ẨN mục biểu mẫu (giữ null), không phá luồng
+  /// chính và không dám nói "tệp không có biểu mẫu" khi đọc hỏng.
+  Future<void> _loadFormFields() async {
+    try {
+      final fields = await widget.service.fetchFormFields(
+        widget.absolutePath,
+        password: _password,
+      );
+      if (!mounted) return;
+      setState(() => _formFields = fields);
+    } on Object {
+      // Engine vắng/hỏng: không hiện mục Biểu mẫu.
+    }
+  }
+
   /// Nạp danh sách ghi chú trong file sau khi sheet sẵn sàng (và
   /// sau mỗi thao tác thêm/trả lời). Lỗi nạp chỉ ẩn mục ghi chú —
   /// không phá luồng chính của sheet.
@@ -1012,6 +1241,138 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  /// Mở hộp thoại điền một field biểu mẫu: hiện tên + giá trị hiện tại,
+  /// nhập giá trị mới theo kiểu field (chữ / có-không cho ô kiểm / chọn
+  /// một hoặc nhiều lựa chọn). Áp dụng là edit của phiên ghi — `undo()`
+  /// gỡ được tới khi Lưu (T2).
+  Future<void> _fillFormField(DocEngineFormField field) async {
+    if (_writeBusy || field.readOnly) return;
+    if (field.type == 'button' || field.type == 'signature') return;
+    final edited = await showDialog<_FormValueEdit>(
+      context: context,
+      builder: (_) => _FormFillDialog(field: field),
+    );
+    if (!mounted || edited == null) return;
+    await _runWriteOp(
+      (handle) => handle.fillFormFields({field.name: edited.value}),
+      doneMessageKey: 'Đã điền giá trị vào biểu mẫu',
+    );
+  }
+
+  /// Đốt biểu mẫu vào trang (doc_flatten fields=true, comments=false):
+  /// phá huỷ về bản chất — hết điền được — nên qua hộp xác nhận như
+  /// khuôn đốt ghi chú; trong phiên vẫn hoàn tác được tới khi Lưu.
+  Future<void> _confirmFlattenFields() async {
+    if (_writeBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Đốt biểu mẫu vào trang')),
+        content: Text(
+          dialogContext.uiText(
+            'Giá trị và ô của biểu mẫu sẽ bị đốt cứng vào nội dung trang và không điền được nữa. Có thể hoàn tác trước khi lưu.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dialogContext.uiText('Huỷ')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(dialogContext.uiText('Đốt biểu mẫu')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runWriteOp(
+      (handle) => handle.flatten(comments: false, fields: true),
+      doneMessageKey: 'Đã đốt biểu mẫu (áp dụng khi lưu)',
+    );
+  }
+
+  /// Nhãn loại field theo `form_fields.type` của engine (chuỗi cố định đã
+  /// đăng ký i18n; loại lạ hiện nguyên tên engine).
+  String _formFieldTypeLabel(BuildContext context, String type) {
+    return switch (type) {
+      'text' => context.uiText('Văn bản'),
+      'checkbox' => context.uiText('Ô kiểm'),
+      'radio' => context.uiText('Nút chọn'),
+      'combo' => context.uiText('Hộp chọn'),
+      'list' => context.uiText('Danh sách chọn'),
+      'button' => context.uiText('Nút bấm'),
+      'signature' => context.uiText('Chữ ký'),
+      _ => type,
+    };
+  }
+
+  /// Hàng một field biểu mẫu: tên + loại (và trang nếu có) làm tiêu đề,
+  /// giá trị hiện tại bên dưới, nút điền ở cuối (vô hiệu khi field chỉ-đọc
+  /// hoặc là nút bấm/chữ ký — engine từ chối đặt giá trị).
+  Widget _formFieldTile(BuildContext context, DocEngineFormField field) {
+    final editable = !field.readOnly &&
+        field.type != 'button' &&
+        field.type != 'signature';
+    final typeLabel = _formFieldTypeLabel(context, field.type);
+    final pageLabel = field.page == null
+        ? ''
+        : ' · ${context.uiText('Trang')} ${field.page}';
+    final requiredLabel =
+        field.required ? ' · ${context.uiText('Bắt buộc')}' : '';
+    final current = field.displayValue.isEmpty
+        ? context.uiText('Chưa điền')
+        : field.displayValue;
+    return Padding(
+      // Khoá ổn định cho test (ListView dựng lười — không đánh số thứ tự
+      // theo tooltip được) và cho việc bám một field khi danh sách đổi.
+      key: ValueKey<String>('doc-form-field-${field.name}'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  field.name,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  '$typeLabel$pageLabel$requiredLabel'
+                  '${field.readOnly ? ' · ${context.uiText('Chỉ đọc')}' : ''}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white54,
+                  ),
+                ),
+                Text(
+                  '${context.uiText('Giá trị hiện tại')}: $current',
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            tooltip: context.uiText('Điền trường'),
+            onPressed: _writeBusy || !editable
+                ? null
+                : () => _fillFormField(field),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveChanges() async {
     if (_writeBusy) return;
     final confirmed = await showDialog<bool>(
@@ -1070,7 +1431,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           _stage = _DocToolsStage.ready;
         }
       });
-      if (info != null) _loadComments();
+      if (info != null) {
+        _loadComments();
+        _loadFormFields();
+      }
     } on DocEngineException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1413,6 +1777,38 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
                 ? null
                 : _addNoteToCurrentPage,
           ),
+        ],
+        if (_formFields != null) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              context.uiText('Biểu mẫu'),
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (_formFields!.isEmpty)
+            Text(
+              context.uiText('Tệp này không có biểu mẫu điền được.'),
+              style: const TextStyle(color: Colors.white38, fontSize: 12),
+            )
+          else
+            for (final field in _formFields!) _formFieldTile(context, field),
+          if (_formFields!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              icon: const Icon(
+                Icons.local_fire_department_outlined,
+                size: 18,
+              ),
+              label: Text(context.uiText('Đốt biểu mẫu vào trang…')),
+              onPressed: _writeBusy ? null : _confirmFlattenFields,
+            ),
+          ],
         ],
         if (_currentPage != null) ...[
           const SizedBox(height: 20),

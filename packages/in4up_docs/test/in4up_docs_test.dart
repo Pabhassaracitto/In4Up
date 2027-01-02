@@ -157,6 +157,7 @@ void main() {
           'doc_unprotect',
           'comment_add',
           'comment_reply',
+          'form_fill',
         ]),
       );
       expect(
@@ -179,6 +180,7 @@ void main() {
         'doc_unprotect',
         'comment_add',
         'comment_reply',
+        'form_fill',
       ]) {
         expect(
           docToolMayRunWrite(
@@ -190,6 +192,73 @@ void main() {
           reason: name,
         );
       }
+    });
+
+    // PLAN-065 Phase 3 S2: lát điền biểu mẫu chỉ ĐẶT GIÁ TRỊ. Các tool
+    // form dựng/xoá/đổi cấu trúc field (form_reset là destructive, kể cả
+    // xoá biểu mẫu) KHÔNG được nới vào danh sách ghi ở lát này.
+    test('lát S2: tool form đổi cấu trúc field bị chặn (chỉ form_fill được duyệt)', () {
+      const structural = <String>[
+        'form_reset',
+        'form_add_field',
+        'form_add_field_table',
+        'form_delete_field',
+        'form_set_props',
+        'form_set_actions',
+        'form_set_script',
+        'form_set_image',
+        'form_tab_order',
+        'form_calculation_order',
+        'form_detect_fields',
+        'xfa_to_static',
+      ];
+      for (final name in structural) {
+        expect(
+          kDocEngineWriteTools,
+          isNot(contains(name)),
+          reason: '$name sửa cấu trúc field — ngoài phạm vi lát S2',
+        );
+        expect(
+          docToolMayRunWrite(
+            name: name,
+            runtimeKnown: {name},
+            runtimeReadOnly: const <String>{},
+          ),
+          isFalse,
+          reason: name,
+        );
+      }
+      // form_fields chỉ-đọc: đã duyệt đường đọc, không lọt đường ghi.
+      expect(kDocEngineReadOnlyTools, contains('form_fields'));
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fields',
+          runtimeKnown: const {'form_fields'},
+          runtimeReadOnly: const <String>{},
+        ),
+        isFalse,
+      );
+    });
+
+    test('form_fill fail-closed: thiếu runtime hoặc runtime khai readOnly', () {
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fill',
+          runtimeKnown: const <String>{},
+          runtimeReadOnly: const <String>{},
+        ),
+        isFalse,
+        reason: 'engine không có tool ⇒ chặn',
+      );
+      expect(
+        docToolMayRunWrite(
+          name: 'form_fill',
+          runtimeKnown: const {'form_fill'},
+          runtimeReadOnly: const {'form_fill'},
+        ),
+        isFalse,
+        reason: 'runtime khai readOnly ⇒ chặn (fail-closed hai chiều)',
+      );
     });
   });
 

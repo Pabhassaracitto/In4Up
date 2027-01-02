@@ -22,6 +22,42 @@ const _extractPages = [
   {'page': 2, 'text': 'Beta page two'},
 ];
 
+// Fixture form_fields đúng hình dạng engine trả (rev ghim, automation::forms):
+// text giữ chuỗi; checkbox giữ bool; radio options là mảng export; combo
+// options là cặp {value,label}.
+const _formFieldsJson = {
+  'count': 3,
+  'fields': [
+    {
+      'name': 'ho_ten',
+      'type': 'text',
+      'value': 'Nguyễn A',
+      'page': 1,
+      'read_only': false,
+      'required': true,
+    },
+    {
+      'name': 'dong_y',
+      'type': 'checkbox',
+      'value': true,
+      'page': 1,
+      'read_only': false,
+      'required': false,
+    },
+    {
+      'name': 'quoc_gia',
+      'type': 'combo',
+      'value': 'ca',
+      'page': 1,
+      'options': [
+        {'value': 'ca', 'label': 'Canada'},
+        {'value': 'fr', 'label': 'France'},
+      ],
+      'editable': true,
+    },
+  ],
+};
+
 class _FakeSession implements DocToolSession {
   bool requirePassword = false;
   String goodPassword = 'in4up';
@@ -48,6 +84,7 @@ class _FakeSession implements DocToolSession {
                 .toList();
       return jsonEncode({'pages': pages});
     }
+    if (name == 'form_fields') return jsonEncode(_formFieldsJson);
     throw StateError('tool không ngờ: $name');
   }
 
@@ -129,6 +166,45 @@ void main() {
       expect(parseDocEngineExtract(null), isEmpty);
       expect(parseDocEngineExtract({'pages': 'x'}), isEmpty);
     });
+
+    test('undo/redo: engine trả NHÃN chuỗi, không phải bool', () {
+      // Đúng dạng `summary()` của engine (rev ghim, automation/src/lib.rs):
+      // `"undo": d.can_undo()` — `Option<&str>` là nhãn bước kế tiếp,
+      // `null` khi ngăn xếp rỗng.
+      final withSteps = parseDocEngineInfo({
+        'document': {
+          'name': 'x.pdf',
+          'pages': 1,
+          'dirty': true,
+          'undo': 'Rotate pages',
+          'redo': 'Delete page',
+        },
+      });
+      expect(withSteps.canUndo, isTrue,
+          reason: 'nhãn chuỗi ⇒ có bước hoàn tác');
+      expect(withSteps.canRedo, isTrue);
+      expect(withSteps.undoLabel, 'Rotate pages');
+      expect(withSteps.redoLabel, 'Delete page');
+
+      final empty = parseDocEngineInfo({
+        'document': {'pages': 1, 'dirty': false, 'undo': null, 'redo': null},
+      });
+      expect(empty.canUndo, isFalse);
+      expect(empty.canRedo, isFalse);
+      expect(empty.undoLabel, isNull);
+
+      final blank = parseDocEngineInfo({
+        'document': {'undo': '', 'redo': '   '},
+      });
+      expect(blank.canUndo, isFalse, reason: 'nhãn rỗng không tính là có bước');
+
+      // Bool vẫn nhận (chỗ dựng tay trong test/ghi chú cũ).
+      expect(parseDocEngineInfo({'document': {'undo': true}}).canUndo, isTrue);
+      expect(
+        parseDocEngineInfo({'document': {'undo': false}}).canUndo,
+        isFalse,
+      );
+    });
   });
 
   group('parser comment_list', () {
@@ -166,6 +242,90 @@ void main() {
       expect(parseDocEngineComments(null), isEmpty);
       expect(parseDocEngineComments({'comments': 'x'}), isEmpty);
       expect(parseDocEngineComments('không phải map'), isEmpty);
+    });
+  });
+
+  // PLAN-065 Phase 3 S2 — parser form_fields (điền biểu mẫu).
+  group('parser form_fields', () {
+    test('bóc đủ tên/loại/giá trị/nhãn theo đúng hình dạng engine', () {
+      final fields = parseDocEngineFormFields(_formFieldsJson);
+      expect(fields, hasLength(3));
+
+      expect(fields[0].name, 'ho_ten');
+      expect(fields[0].type, 'text');
+      expect(fields[0].value, 'Nguyễn A');
+      expect(fields[0].required, isTrue);
+      expect(fields[0].readOnly, isFalse);
+      expect(fields[0].page, 1);
+      expect(fields[0].displayValue, 'Nguyễn A');
+
+      expect(fields[1].name, 'dong_y');
+      expect(fields[1].type, 'checkbox');
+      expect(fields[1].value, isTrue);
+      expect(fields[1].displayValue, 'true');
+
+      expect(fields[2].name, 'quoc_gia');
+      expect(fields[2].type, 'combo');
+      expect(fields[2].editable, isTrue);
+      expect(fields[2].options, ['ca', 'fr'],
+          reason: 'options dạng {value,label} lấy value làm export');
+    });
+
+    test('radio: options mảng chuỗi export; value null khi chưa chọn', () {
+      final fields = parseDocEngineFormFields({
+        'fields': [
+          {
+            'name': 'mau_sac',
+            'type': 'radio',
+            'value': null,
+            'options': ['do', 'xanh'],
+          },
+        ],
+      });
+      expect(fields.single.options, ['do', 'xanh']);
+      expect(fields.single.value, isNull);
+      expect(fields.single.displayValue, '');
+    });
+
+    test('list nhiều lựa chọn: value là mảng, multi_select bật', () {
+      final fields = parseDocEngineFormFields({
+        'fields': [
+          {
+            'name': 'so_thich',
+            'type': 'list',
+            'value': ['a', 'b'],
+            'multi_select': true,
+          },
+        ],
+      });
+      expect(fields.single.multiSelect, isTrue);
+      expect(fields.single.displayValue, 'a, b');
+    });
+
+    test('thiếu tên → bỏ field đó; JSON lạ → rỗng, không ném', () {
+      expect(
+        parseDocEngineFormFields({
+          'fields': [
+            {'type': 'text', 'value': 'x'},
+            {'name': 'ok', 'type': 'text', 'value': 'y'},
+          ],
+        }).map((f) => f.name),
+        ['ok'],
+      );
+      expect(parseDocEngineFormFields(null), isEmpty);
+      expect(parseDocEngineFormFields({'fields': 'x'}), isEmpty);
+      expect(parseDocEngineFormFields('không phải map'), isEmpty);
+    });
+
+    test('fetchFormFields qua cổng chỉ-đọc; engine vắng → null', () async {
+      final fields = await _service(_FakeSession()).fetchFormFields('/tmp/x.pdf');
+      expect(fields, isNotNull);
+      expect(fields!.map((f) => f.name), ['ho_ten', 'dong_y', 'quoc_gia']);
+
+      final absent = DocEngineToolsService(
+        DocEngineToolRunner(opener: () async => null),
+      );
+      expect(await absent.fetchFormFields('/tmp/x.pdf'), isNull);
     });
   });
 }

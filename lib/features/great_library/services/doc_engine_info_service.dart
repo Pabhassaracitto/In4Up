@@ -41,6 +41,8 @@ class DocEngineInfo {
     this.dirty = false,
     this.canUndo = false,
     this.canRedo = false,
+    this.undoLabel,
+    this.redoLabel,
   });
 
   final int pageCount;
@@ -53,9 +55,15 @@ class DocEngineInfo {
   final bool dirty;
 
   /// Còn bước hoàn tác/làm lại trong ngăn xếp của engine
-  /// (`document.undo`/`redo`).
+  /// (`document.undo`/`redo`). Engine trả NHÃN của bước sẽ gỡ (chuỗi
+  /// như "Rotate pages"), `null` khi ngăn xếp rỗng — không phải bool.
   final bool canUndo;
   final bool canRedo;
+
+  /// Nhãn engine đặt cho bước hoàn tác/làm lại kế tiếp (`document.undo`
+  /// /`document.redo` dạng chữ), null khi không có bước nào.
+  final String? undoLabel;
+  final String? redoLabel;
 
   /// Tên file/tài liệu engine báo qua `document.name` (dự phòng khi
   /// tài liệu không có Title trong metadata).
@@ -125,6 +133,104 @@ List<DocComment> parseDocEngineComments(Object? json) {
   ];
 }
 
+/// Một field biểu mẫu AcroForm theo `form_fields` (PLAN-065 Phase 3 S2).
+/// Chỉ mang dữ liệu ĐỌC từ engine: tên, loại, giá trị hiện tại, nhãn lựa
+/// chọn (nếu có), trang/khoá khung theo quy ước hiển thị của engine.
+///
+/// [value] là giá trị ĐÃ bóc theo loại: chuỗi cho text/combo/radio (radio
+/// = option đang chọn, null khi chưa chọn), bool cho checkbox, danh sách
+/// chuỗi cho list nhiều lựa chọn — giữ nguyên dạng engine trả để tầng
+/// `form_fill` đọc lại đúng kiểu (xem `form_fill.values`).
+class DocEngineFormField {
+  const DocEngineFormField({
+    required this.name,
+    required this.type,
+    this.value,
+    this.options = const <String>[],
+    this.page,
+    this.readOnly = false,
+    this.required = false,
+    this.multiSelect = false,
+    this.editable = false,
+  });
+
+  /// Tên field đầy đủ (có dấu chấm khi lồng) — đúng tên `form_fill` nhận.
+  final String name;
+
+  /// Một trong: text, checkbox, radio, combo, list, button, signature.
+  final String type;
+
+  /// Giá trị hiện tại theo kiểu engine trả (String/bool/List/null).
+  final Object? value;
+
+  /// Nhãn lựa chọn (export value) cho radio/combo/list.
+  final List<String> options;
+
+  /// Trang (1-based) của widget đầu tiên, null khi field không nằm trên trang.
+  final int? page;
+
+  /// Field chỉ-đọc: `form_fill` sẽ từ chối — UI không cho nhập.
+  final bool readOnly;
+
+  /// Field bắt buộc (cờ Required của PDF).
+  final bool required;
+
+  /// List nhiều lựa chọn (`multi_select` của engine) — `form_fill` nhận
+  /// mảng chuỗi; list một lựa chọn nhận một chuỗi.
+  final bool multiSelect;
+
+  /// Combo cho gõ chữ ngoài danh sách (`editable` của engine).
+  final bool editable;
+
+  /// Giá trị hiện tại dạng chữ để hiện trong danh sách (checkbox → có/không,
+  /// list nhiều lựa chọn → nối bằng dấu phẩy).
+  String get displayValue {
+    final v = value;
+    if (v == null) return '';
+    if (v is List) return v.join(', ');
+    return '$v';
+  }
+}
+
+/// Bóc JSON `form_fields` của engine:
+/// `{count, fields:[{name,type,value,page,rect,rotation,read_only,required,
+/// options:[{value,label}|string],…}]}`. Engine trả `options` hai dạng:
+/// radio → mảng chuỗi export; combo/list → `[{value,label}]`. Thiếu trường
+/// dùng dự phòng; không ném với JSON lạ.
+List<DocEngineFormField> parseDocEngineFormFields(Object? json) {
+  final rawFields = _asMap(json)['fields'];
+  if (rawFields is! List) return const <DocEngineFormField>[];
+  return [
+    for (final raw in rawFields)
+      () {
+        final f = _asMap(raw);
+        final name = (f['name'] ?? '').toString();
+        return DocEngineFormField(
+          name: name,
+          type: (f['type'] ?? '').toString(),
+          value: f['value'],
+          options: _parseFieldOptions(f['options']),
+          page: f['page'] is num ? (f['page'] as num).toInt() : null,
+          readOnly: f['read_only'] == true,
+          required: f['required'] == true,
+          multiSelect: f['multi_select'] == true,
+          editable: f['editable'] == true,
+        );
+      }(),
+  ].where((field) => field.name.isNotEmpty).toList(growable: false);
+}
+
+List<String> _parseFieldOptions(Object? raw) {
+  if (raw is! List) return const <String>[];
+  return [
+    for (final entry in raw)
+      if (entry is Map)
+        (entry['value'] ?? entry['label'] ?? '').toString()
+      else
+        '$entry',
+  ].where((value) => value.isNotEmpty).toList(growable: false);
+}
+
 /// Văn bản trích của một trang (`text_extract`).
 typedef DocEngineExtractedPage = ({int page, String text});
 
@@ -136,6 +242,14 @@ String? _asString(Object? raw) {
   if (raw == null) return null;
   final text = raw.toString().trim();
   return text.isEmpty ? null : text;
+}
+
+/// Cờ "có bước" từ giá trị engine trả: nhãn chuỗi khác rỗng (đúng dạng
+/// `document.undo`/`redo` của engine) hoặc bool true.
+bool _asFlag(Object? raw) {
+  if (raw is bool) return raw;
+  if (raw is String) return raw.trim().isNotEmpty;
+  return raw != null;
 }
 
 int _asInt(Object? raw, [int fallback = 0]) =>
@@ -175,8 +289,13 @@ DocEngineInfo parseDocEngineInfo(Object? json) {
     name: _asString(document['name']),
     pages: pages,
     dirty: document['dirty'] == true,
-    canUndo: document['undo'] == true,
-    canRedo: document['redo'] == true,
+    // Engine trả `undo`/`redo` là NHÃN của bước (chuỗi), không phải cờ
+    // bool: `document.undo = "Rotate pages"` khi có bước, `null` khi
+    // ngăn xếp rỗng. Nhận cả bool cho tương thích chỗ dựng tay.
+    canUndo: _asFlag(document['undo']),
+    canRedo: _asFlag(document['redo']),
+    undoLabel: document['undo'] is String ? _asString(document['undo']) : null,
+    redoLabel: document['redo'] is String ? _asString(document['redo']) : null,
   );
 }
 
@@ -227,6 +346,22 @@ class DocEngineToolsService {
       },
     );
     return result == null ? null : parseDocEngineExtract(result);
+  }
+
+  /// Danh sách field biểu mẫu trong file (`form_fields`, chỉ-đọc, PLAN-065
+  /// Phase 3 S2); null khi engine vắng mặt, danh sách rỗng khi file không
+  /// có biểu mẫu.
+  Future<List<DocEngineFormField>?> fetchFormFields(
+    String path, {
+    String? password,
+  }) async {
+    final result = await _runner.runReadOnlyTool(
+      path: path,
+      password: password,
+      tool: 'form_fields',
+      argsFor: (doc) => {'doc': doc},
+    );
+    return result == null ? null : parseDocEngineFormFields(result);
   }
 
   /// Danh sách ghi chú trong file (`comment_list`, gồm trả lời);

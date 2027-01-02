@@ -253,12 +253,34 @@ class DocEngineWriteHandle {
   Object? reduceTo(String outPath) =>
       _write('doc_reduce', {'doc': _docId, 'path': outPath});
 
+  /// Điền biểu mẫu AcroForm (PLAN-065 Phase 3 S2): đặt [values] —
+  /// `tên field → giá trị` đúng kiểu engine nhận ở `form_fill` (chuỗi cho
+  /// text/combo/radio, `true`/`false` cho ô kiểm, mảng chuỗi cho list
+  /// nhiều lựa chọn). Nhiều field một lượt là MỘT bước hoàn tác của
+  /// engine ⇒ `undo()` gỡ sạch cả lượt. Chỉ đặt giá trị, không đụng cấu
+  /// trúc field (INV). Trả map kết quả của engine (gồm `filled`,
+  /// `warnings`, `alerts` nếu có) để tầng trên báo trung thực.
+  Object? fillFormFields(Map<String, Object?> values) {
+    if (values.isEmpty) {
+      throw ArgumentError.value(values, 'values', 'cần ít nhất một field');
+    }
+    return _write('form_fill', {'doc': _docId, 'values': values});
+  }
+
   /// Thông tin mới nhất của tài liệu trong phiên (đọc qua đường
   /// chỉ-đọc trên cùng phiên ghi — gồm cờ dirty/undo/redo).
   DocEngineInfo refreshInfo() {
     _requireOpen();
     final raw = _session.executeReadOnly('doc_info', {'doc': _docId});
     return parseDocEngineInfo(jsonDecode(raw));
+  }
+
+  /// Danh sách field biểu mẫu của tài liệu ĐANG MỞ trong phiên ghi
+  /// (`form_fields`, chỉ-đọc) — gồm cả giá trị vừa điền chưa lưu.
+  List<DocEngineFormField> refreshFormFields() {
+    _requireOpen();
+    final raw = _session.executeReadOnly('form_fields', {'doc': _docId});
+    return parseDocEngineFormFields(jsonDecode(raw));
   }
 
   /// Đóng tài liệu và huỷ phiên. Engine TỪ CHỐI đóng khi còn thay đổi

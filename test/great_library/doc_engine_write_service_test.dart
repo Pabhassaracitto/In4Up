@@ -21,9 +21,19 @@ class _FakeWriteSession implements DocWriteSession {
   final _undoStack = <({List<int> rotations, bool dirty})>[];
   final _redoStack = <({List<int> rotations, bool dirty})>[];
 
+  // Field biểu mẫu giả (lát S2): tên → {type, value}.
+  final formValues = <String, Object?>{
+    'full_name': 'Ada',
+    'agree': false,
+  };
+  final _formUndo = <Map<String, Object?>>[];
+  final _formRedo = <Map<String, Object?>>[];
+
   void _pushUndo() {
     _undoStack.add((rotations: List.of(rotations), dirty: dirty));
     _redoStack.clear();
+    _formUndo.add(Map<String, Object?>.of(formValues));
+    _formRedo.clear();
   }
 
   @override
@@ -40,6 +50,20 @@ class _FakeWriteSession implements DocWriteSession {
 
   @override
   String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name == 'form_fields') {
+      return jsonEncode({
+        'count': formValues.length,
+        'fields': [
+          for (final entry in formValues.entries)
+            {
+              'name': entry.key,
+              'type': entry.key == 'agree' ? 'checkbox' : 'text',
+              'value': entry.value,
+              'page': 1,
+            },
+        ],
+      });
+    }
     if (name != 'doc_info') throw StateError('tool không ngờ: $name');
     return jsonEncode({
       'document': {
@@ -107,6 +131,12 @@ class _FakeWriteSession implements DocWriteSession {
           final prev = _undoStack.removeLast();
           rotations = prev.rotations;
           dirty = prev.dirty;
+          if (_formUndo.isNotEmpty) {
+            _formRedo.add(Map<String, Object?>.of(formValues));
+            formValues
+              ..clear()
+              ..addAll(_formUndo.removeLast());
+          }
         }
       case 'edit_redo':
         if (_redoStack.isNotEmpty) {
@@ -114,7 +144,25 @@ class _FakeWriteSession implements DocWriteSession {
           final next = _redoStack.removeLast();
           rotations = next.rotations;
           dirty = next.dirty;
+          if (_formRedo.isNotEmpty) {
+            _formUndo.add(Map<String, Object?>.of(formValues));
+            formValues
+              ..clear()
+              ..addAll(_formRedo.removeLast());
+          }
         }
+      case 'form_fill':
+        // Giả lập đúng thứ tự của engine: kiểm hết rồi mới áp (một bước
+        // hoàn tác cho cả lượt; field lạ thì không đổi gì).
+        final values = (args['values'] as Map).cast<String, Object?>();
+        for (final key in values.keys) {
+          if (!formValues.containsKey(key)) {
+            throw const DocEngineException(kind: DocEngineErrorKind.engine);
+          }
+        }
+        _pushUndo();
+        formValues.addAll(values);
+        dirty = true;
       case 'comment_add':
       case 'comment_reply':
         _pushUndo();
@@ -380,6 +428,77 @@ void main() {
       final handle = (await service.openHandle('/tmp/x.pdf'))!;
       handle.close(discardUnsavedChanges: true);
       expect(fake.calls, contains('close:5:true'));
+    });
+
+    // ——— PLAN-065 Phase 3 S2: điền biểu mẫu (form_fill).
+
+    test('điền biểu mẫu đi đúng tool form_fill + doc id, làm bẩn phiên', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.fillFormFields({'full_name': 'Grace', 'agree': true});
+      expect(fake.calls, contains('write:form_fill:5'));
+      expect(handle.refreshInfo().dirty, isTrue);
+      handle.close();
+    });
+
+    test('refreshFormFields đọc form_fields trên phiên ghi, thấy giá trị mới', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      expect(handle.refreshFormFields().first.name, 'full_name');
+      expect(handle.refreshFormFields().first.value, 'Ada');
+
+      handle.fillFormFields({'full_name': 'Grace'});
+      final after = handle.refreshFormFields();
+      expect(after.firstWhere((f) => f.name == 'full_name').value, 'Grace');
+      handle.close();
+    });
+
+    test('điền biểu mẫu: undo gỡ cả lượt (một bước của engine), redo đặt lại', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+
+      handle.fillFormFields({'full_name': 'Grace', 'agree': true});
+      expect(handle.refreshFormFields()[0].value, 'Grace');
+      handle.undo();
+      expect(
+        handle.refreshFormFields().firstWhere((f) => f.name == 'full_name').value,
+        'Ada',
+        reason: 'undo gỡ giá trị vừa điền',
+      );
+      expect(handle.refreshInfo().dirty, isFalse, reason: 'undo sạch bẩn');
+      handle.redo();
+      expect(
+        handle.refreshFormFields().firstWhere((f) => f.name == 'agree').value,
+        isTrue,
+        reason: 'redo đặt lại giá trị ô kiểm',
+      );
+      handle.close();
+    });
+
+    test('điền biểu mẫu rỗng: chặn tại chỗ bằng ArgumentError', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+      expect(() => handle.fillFormFields(const {}), throwsArgumentError);
+      expect(fake.calls.where((c) => c.startsWith('write:form_fill')), isEmpty);
+      handle.close();
+    });
+
+    test('engine từ chối field lạ: ném nguyên DocEngineException', () async {
+      final fake = _FakeWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final handle = (await service.openHandle('/tmp/x.pdf'))!;
+      expect(
+        () => handle.fillFormFields({'khong_co': 'x'}),
+        throwsA(isA<DocEngineException>()),
+      );
+      expect(handle.refreshInfo().dirty, isFalse);
+      handle.close();
     });
   });
 }

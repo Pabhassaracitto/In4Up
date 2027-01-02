@@ -232,6 +232,72 @@ Uint8List _buildAnnotatedPdf() {
   return latin1.encode(pdf);
 }
 
+/// PDF một trang CÓ BIỂU MẪU AcroForm thật — fixture cho B25 (điền biểu
+/// mẫu, Phase 3 S2). Dựng tay theo khuôn `fixture()` của
+/// `engine/crates/forms/src/tests.rs` tại rev ghim: KHÔNG cần tool ngoài,
+/// sinh lại được trong test.
+///
+/// Gồm ba field khác loại (đủ đo cả ba dạng giá trị của `form_fill`):
+///   - `name`    — text   `/FT /Tx`, `/V (Ada)` sẵn, KHÔNG có `/AP`;
+///   - `agree`   — ô kiểm `/FT /Btn` + `/AP /N << /Yes 7 0 R /Off 8 0 R >>`;
+///   - `country` — combo  `/FT /Ch` `/Ff 131072` `/Opt [[(ca)(Canada)][(fr)(France)]]`.
+/// AcroForm có `/DA (/Helv 0 Tf 0 g)` + `/DR` (Helvetica + ZapfDingbats)
+/// để engine vẽ được appearance mới sau khi điền.
+Uint8List _buildFormPdf() {
+  final objects = <String>[
+    // 1
+    '<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>',
+    // 2
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>',
+    // 3 — trang có /Contents rỗng + /Resources để engine có chỗ đặt font
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] '
+        '/Resources << /Font << /Helv 5 0 R >> >> '
+        '/Contents 12 0 R /Annots [9 0 R 10 0 R 11 0 R] >>',
+    // 4
+    '<< /Fields [9 0 R 10 0 R 11 0 R] /DA (/Helv 0 Tf 0 g) '
+        '/DR << /Font << /Helv 5 0 R /ZaDb 6 0 R >> >> >>',
+    // 5
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica '
+        '/Encoding /WinAnsiEncoding >>',
+    // 6
+    '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>',
+    // 7 — appearance rỗng cho trạng thái bật của ô kiểm (có /BBox để
+    //     flatten đặt được lên trang: thiếu /BBox thì không có ma trận nào)
+    '<< /Type /XObject /Subtype /Form /BBox [0 0 15 15] /Length 0 >>\n'
+        'stream\n\nendstream',
+    // 8 — appearance rỗng cho trạng thái tắt
+    '<< /Type /XObject /Subtype /Form /BBox [0 0 15 15] /Length 0 >>\n'
+        'stream\n\nendstream',
+    // 9 — text field, có giá trị sẵn, chưa có appearance
+    '<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) '
+        '/Rect [50 700 250 720] /P 3 0 R /V (Ada) /DV (Ada) >>',
+    // 10 — ô kiểm có appearance hai trạng thái
+    '<< /Type /Annot /Subtype /Widget /FT /Btn /T (agree) /V /Off /AS /Off '
+        '/Rect [300 700 315 715] /P 3 0 R '
+        '/AP << /N << /Yes 7 0 R /Off 8 0 R >> >> >>',
+    // 11 — combo (Ff 131072 = Combo) với cặp export/display
+    '<< /Type /Annot /Subtype /Widget /FT /Ch /T (country) /Ff 131072 '
+        '/Opt [[(ca) (Canada)] [(fr) (France)]] /Rect [300 600 450 620] '
+        '/P 3 0 R >>',
+    // 12 — nội dung trang rỗng (để engine chèn nội dung mới khi flatten)
+    '<< /Length 0 >>\nstream\n\nendstream',
+  ];
+  var pdf = '%PDF-1.7\n';
+  final offsets = <int>[];
+  for (var i = 0; i < objects.length; i++) {
+    offsets.add(latin1.encode(pdf).length);
+    pdf += '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
+  }
+  final xref = latin1.encode(pdf).length;
+  pdf += 'xref\n0 ${objects.length + 1}\n0000000000 65535 f \n';
+  for (final offset in offsets) {
+    pdf += '${offset.toString().padLeft(10, '0')} 00000 n \n';
+  }
+  pdf += 'trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n';
+  return latin1.encode(pdf);
+}
+
 /// PDF hai trang nhưng phình to: thêm một stream rác ~60KB không ai
 /// tham chiếu và một bản sao y hệt của font — fixture cho B18 (nén
 /// phải thu nhỏ được mới ghi file).
@@ -1030,6 +1096,210 @@ void main() {
           isEmpty,
           reason: 'B21 hai hàng bảng bị gộp vào một khối',
         );
+      // ——— Phase 3 lát S2: điền biểu mẫu AcroForm (form_fields/form_fill).
+
+      test('B25 điền biểu mẫu: 2 field khác loại → lưu → đọc lại đúng giá trị',
+          () async {
+        final formPath = '${Directory.systemTemp.path}/in4up_burnin_form_src.pdf';
+        File(formPath).writeAsBytesSync(_buildFormPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_copy.pdf';
+        File(formPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_out.pdf';
+
+        Future<Map<String, Map<String, Object?>>> fieldsOf(String path) async {
+          final result = await runner.runReadOnlyTool(
+            path: path,
+            tool: 'form_fields',
+            argsFor: (doc) => {'doc': doc},
+          );
+          final list = (result! as Map)['fields'] as List;
+          return {
+            for (final f in list.cast<Map>())
+              f['name'] as String: f.cast<String, Object?>(),
+          };
+        }
+
+        // Bước 0 (SPIKE): liệt kê đúng tên/loại field, đọc được giá trị sẵn có.
+        final before = await fieldsOf(copyPath);
+        expect(before.keys, containsAll(['name', 'agree', 'country']),
+            reason: 'B25 form_fields thấy đủ 3 field của fixture');
+        expect(before['name']!['type'], 'text');
+        expect(before['agree']!['type'], 'checkbox');
+        expect(before['country']!['type'], 'combo');
+        expect(before['name']!['value'], 'Ada',
+            reason: 'B25 giá trị text sẵn có đọc lại đúng');
+        expect(before['agree']!['value'], isFalse,
+            reason: 'B25 ô kiểm fixture đang tắt');
+        final countryOptions = (before['country']!['options'] as List)
+            .cast<Map>()
+            .map((o) => o['value'])
+            .toList();
+        expect(countryOptions, containsAll(['ca', 'fr']),
+            reason: 'B25 combo trả export value trong options');
+
+        final pageCountBefore = (await pagesOf(copyPath)).length;
+
+        final handle = (await writeService.openHandle(copyPath))!;
+
+        // Điền HAI field khác loại trong một lượt = một bước hoàn tác.
+        handle.fillFormFields({'name': 'Grace Hopper', 'agree': true});
+        expect(handle.refreshInfo().dirty, isTrue,
+            reason: 'B25 điền biểu mẫu làm bẩn phiên');
+        expect(handle.refreshInfo().canUndo, isTrue,
+            reason: 'B25 điền biểu mẫu vào ngăn xếp hoàn tác');
+        // Giá trị mới thấy ngay trong phiên ghi (chưa lưu).
+        final live = handle.refreshFormFields();
+        expect(
+          live.firstWhere((f) => f.name == 'name').value,
+          'Grace Hopper',
+          reason: 'B25 giá trị text mới sống trong phiên',
+        );
+        expect(
+          live.firstWhere((f) => f.name == 'agree').value,
+          isTrue,
+          reason: 'B25 ô kiểm bật sống trong phiên',
+        );
+
+        // Undo MỘT bước gỡ cả hai giá trị (Batch "Fill in form").
+        handle.undo();
+        final undone = handle.refreshFormFields();
+        expect(undone.firstWhere((f) => f.name == 'name').value, 'Ada',
+            reason: 'B25 undo gỡ giá trị text');
+        expect(undone.firstWhere((f) => f.name == 'agree').value, isFalse,
+            reason: 'B25 undo gỡ cả ô kiểm (một bước)');
+        expect(handle.refreshInfo().dirty, isFalse,
+            reason: 'B25 undo đưa phiên về sạch');
+
+        // Điền lại rồi lưu: file đích nhận giá trị.
+        handle.fillFormFields({'name': 'Grace Hopper', 'agree': true});
+        handle.save(path: outPath);
+        handle.close();
+
+        // Đo lại FILE ĐÍCH bằng tool của engine (T4) — không tin bộ nhớ phiên.
+        final after = await fieldsOf(outPath);
+        expect(after.keys, hasLength(before.length),
+            reason: 'B25 số field không đổi — cấu trúc form còn nguyên');
+        expect(after['name']!['type'], 'text',
+            reason: 'B25 field text còn nguyên cấu trúc');
+        expect(after['agree']!['type'], 'checkbox',
+            reason: 'B25 ô kiểm còn nguyên cấu trúc');
+        expect(after['country']!['type'], 'combo',
+            reason: 'B25 combo còn nguyên cấu trúc');
+        expect(after['name']!['value'], 'Grace Hopper',
+            reason: 'B25 file đích giữ giá trị text mới');
+        expect(after['agree']!['value'], isTrue,
+            reason: 'B25 file đích giữ ô kiểm đã bật');
+        expect((await pagesOf(outPath)).length, pageCountBefore,
+            reason: 'B25 số trang không đổi');
+
+        // File gốc chưa bị đụng.
+        expect((await fieldsOf(copyPath))['name']!['value'], 'Ada',
+            reason: 'B25 file nguồn nguyên vẹn (chưa lưu đè)');
+      });
+
+      test('B25b điền combo bằng export value rồi lưu ⇒ đọc lại đúng lựa chọn',
+          () async {
+        final formPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_combo_src.pdf';
+        File(formPath).writeAsBytesSync(_buildFormPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_combo_copy.pdf';
+        File(formPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_combo_out.pdf';
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        handle.fillFormFields({'country': 'fr'});
+        handle.save(path: outPath);
+        handle.close();
+
+        final result = await runner.runReadOnlyTool(
+          path: outPath,
+          tool: 'form_fields',
+          argsFor: (doc) => {'doc': doc},
+        );
+        final fields = ((result! as Map)['fields'] as List).cast<Map>();
+        final combo = fields.firstWhere((f) => f['name'] == 'country');
+        expect(combo['value'], 'fr',
+            reason: 'B25b combo lưu export value đã chọn');
+        expect(combo['type'], 'combo',
+            reason: 'B25b combo còn nguyên cấu trúc');
+      });
+
+      test('B25c đốt biểu mẫu (doc_flatten fields=true) gỡ field khỏi form',
+          () async {
+        final formPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_flat_src.pdf';
+        File(formPath).writeAsBytesSync(_buildFormPdf());
+        final copyPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_flat_copy.pdf';
+        File(formPath).copySync(copyPath);
+        final outPath =
+            '${Directory.systemTemp.path}/in4up_burnin_form_flat_out.pdf';
+
+        Future<List> fieldsOf(String path) async {
+          final result = await runner.runReadOnlyTool(
+            path: path,
+            tool: 'form_fields',
+            argsFor: (doc) => {'doc': doc},
+          );
+          return (result! as Map)['fields'] as List;
+        }
+
+        expect(await fieldsOf(copyPath), hasLength(3),
+            reason: 'B25c fixture có 3 field trước khi đốt');
+
+        final handle = (await writeService.openHandle(copyPath))!;
+        // fields=true, comments=false: chỉ đốt biểu mẫu như mục "Đốt biểu mẫu".
+        handle.flatten(comments: false, fields: true);
+        expect(handle.refreshInfo().dirty, isTrue,
+            reason: 'B25c đốt biểu mẫu làm bẩn phiên');
+        expect(
+          handle.refreshFormFields().length,
+          lessThan(3),
+          reason: 'B25c field vẽ được đã rời cây biểu mẫu trong phiên',
+        );
+        handle.undo();
+        expect(handle.refreshFormFields(), hasLength(3),
+            reason: 'B25c hoàn tác khôi phục biểu mẫu');
+        handle.redo();
+        handle.save(path: outPath);
+        handle.close();
+
+        // Đo lại file đích: field đốt được đã gỡ khỏi form, trang không đổi.
+        final left = await fieldsOf(outPath);
+        expect(left.length, lessThan(3),
+            reason: 'B25c file đích không còn đủ 3 field điền được');
+        expect(
+          left.cast<Map>().map((f) => f['name']),
+          isNot(contains('country')),
+          reason: 'B25c combo đã đốt cứng vào trang, không điền được nữa',
+        );
+        // `name` có giá trị mà không vẽ được ⇒ engine giữ lại (không mất
+        // giá trị khi không có gì vẽ thay) — đo đúng ngữ nghĩa này.
+        expect(
+          left.cast<Map>().map((f) => f['name']),
+          contains('name'),
+          reason: 'B25c field có giá trị mà không vẽ được thì ở lại',
+        );
+        expect((await pagesOf(outPath)).length, 1,
+            reason: 'B25c số trang không đổi sau khi đốt biểu mẫu');
+        // `doc_info.fields` của engine cũng thấy form đã co lại.
+        final info = await runner.runReadOnlyTool(
+          path: outPath,
+          tool: 'doc_info',
+          argsFor: (doc) => {'doc': doc},
+        );
+        expect(
+          ((info! as Map)['fields'] as List).length,
+          lessThan(3),
+          reason: 'B25c doc_info cũng báo form đã đốt bớt',
+        );
+        // File nguồn vẫn còn đủ 3 field.
+        expect(await fieldsOf(copyPath), hasLength(3),
+            reason: 'B25c file nguồn nguyên vẹn');
       });
     },
   );

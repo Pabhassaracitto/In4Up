@@ -69,6 +69,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `SARA-CHAT-AUDIT-001` | `arena/8386f999-in4up` | THƯ-28: audit Sara chat chậm/sai · linh vật rung khi phiên âm đổi · PDF dock | 🟡 chờ | — | — | — |
 
 | `VIENEU-DESKTOP-AUDIT-001` | `arena/be423b02-in4up` | THƯ-32: phân loại 4 lớp lỗi nạp thư viện native (file/phụ thuộc/kiến trúc/export) + verify Windows beyond grep (arch/import/LoadLibrary) + báo cáo phần chặn Linux | ⏳ đã push — PR **#383**; code/test/báo cáo xong | `ec123ee` + commit cuối | App Analyze 🟢 run `51426903064` (push2) · VieNeu Win build 🔄 | chưa kiểm chạy/nghe trên máy Windows/Linux thật (sandbox không có desktop OS đó) |
+| `SHERPA-CLONE-001` | `arena/bf1dd1f3-in4up` | THƯ-44: thẩm định Go/No-Go clone giọng sherpa-onnx ZipVoice trên Android arm64 (WP0 báo cáo `f6cdbda`/`857419f`; WP1 spike `fcbec76`) | ⏳ WP1 spike: hợp đồng ZipVoice (cờ tắt, chưa chạy native) — **AT-WP1 chưa đạt** (không build/không thiết bị/không model) | `fcbec76` (WP1) | chưa chạy CI cho spike; không có model/SDK Flutter trong sandbox | Go có điều kiện HUB (PR #401); chờ kết quả cổng WP1 |
 | `READ-EDGE-AUDIT-001` | `arena/b46f42b5-in4up` | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem READ-EDGE-AUDIT-001` — **Đọc (THƯ-25)**: nội dung chìm dưới thanh điều hướng khi mở kiểu đọc — rà luồng kiểu đọc, đối chiếu THƯ-19 SAFE-EDGE (#363) trước khi sửa; giữ edge-to-edge, gesture/ba nút, cuộn, bàn phím, xoay, full-screen | 🟡 **mới nhận — đang làm** | — | — | — |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)

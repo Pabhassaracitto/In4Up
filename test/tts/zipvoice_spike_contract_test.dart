@@ -45,6 +45,23 @@ Uint8List _wav({
   return header.toBytes();
 }
 
+
+/// WAV có chunk LIST lẻ byte (cần padding) nằm trước `data`.
+Uint8List _wavWithListChunk({int sampleRate = 24000, double seconds = 5.0}) {
+  final base = _wav(sampleRate: sampleRate, seconds: seconds);
+  // base: RIFF(12) + fmt(24) + data(8 + n). Chèn LIST size=5 (+1 pad) trước data.
+  final fmtEnd = 12 + 24;
+  final list = BytesBuilder()
+    ..add('LIST'.codeUnits)
+    ..add(Uint8List(4)..buffer.asByteData().setUint32(0, 5, Endian.little))
+    ..add([1, 2, 3, 4, 5, 0]); // 5 byte + 1 byte pad
+  final out = BytesBuilder()
+    ..add(base.sublist(0, fmtEnd))
+    ..add(list.toBytes())
+    ..add(base.sublist(fmtEnd));
+  return out.toBytes();
+}
+
 void main() {
   group('cờ spike', () {
     test('mặc định TẮT, không có đường tới ZipVoice', () {
@@ -162,6 +179,67 @@ void main() {
           readZipVoiceWavHeader(Uint8List.fromList([1, 2, 3, 4]));
       expect(info, isNull);
       expect(problem, ZipVoiceProblem.wavNotRiff);
+    });
+  });
+
+
+  group('hành vi hồi quy — tương tác với giọng Piper đã có', () {
+    // Thư mục giọng Piper thật trên máy: <voice>.onnx + tokens.txt + espeak-ng-data/.
+    // Spike phải KHÔNG nhận nhầm chúng là bộ ZipVoice.
+    test('bộ file Piper không được nhận là ZipVoice', () {
+      final r = validateZipVoiceFiles([
+        'vi_VN-vais1000-medium.onnx',
+        'vi_VN-vais1000-medium.onnx.json',
+        'tokens.txt',
+        'espeak-ng-data/phontab',
+        'espeak-ng-data/phonindex',
+      ]);
+      expect(r.ok, isFalse);
+      expect(r.problems, everyElement(ZipVoiceProblem.missingRole));
+      expect(r.problems.length, 4,
+          reason: 'thiếu encoder, decoder, vocoder, lexicon');
+    });
+
+    test('tokens.txt dùng chung không đủ để coi là ZipVoice', () {
+      final r = validateZipVoiceFiles(['tokens.txt']);
+      expect(r.ok, isFalse);
+    });
+
+    test('cờ mặc định tắt: không có đường gọi ZipVoice từ app', () {
+      // Cờ phải tắt khi không có --dart-define; mọi yêu cầu vẫn qua validator
+      // nhưng không có hàm nào trong module này tự gọi native.
+      expect(kSherpaZipVoiceSpikeEnabled, isFalse);
+    });
+  });
+
+  group('WAV có chunk phụ', () {
+    test('bỏ qua chunk LIST lẻ byte (padding) và vẫn đọc đúng', () {
+      final (info, problem) =
+          readZipVoiceWavHeader(_wavWithListChunk(seconds: 5.0));
+      expect(problem, isNull);
+      expect(info, isNotNull);
+      expect(info!.sampleRate, 24000);
+      expect(info.channels, 1);
+      expect(info.seconds, closeTo(5.0, 0.01));
+    });
+
+    test('WAV có chunk phụ vẫn qua kiểm mẫu', () {
+      final r = validateZipVoiceReferenceWav(_wavWithListChunk());
+      expect(r.ok, isTrue, reason: r.detail);
+    });
+
+    test('fmt đứng sau data bị báo là thiếu fmt (giới hạn đã ghi)', () {
+      final base = _wav(seconds: 1.0);
+      // Đảo: đặt data trước fmt bằng cách ghép tay.
+      final fmt = base.sublist(12, 12 + 24);
+      final data = base.sublist(12 + 24);
+      final swapped = BytesBuilder()
+        ..add(base.sublist(0, 12))
+        ..add(data)
+        ..add(fmt);
+      final (info, problem) = readZipVoiceWavHeader(swapped.toBytes());
+      expect(info, isNull);
+      expect(problem, ZipVoiceProblem.wavNoFormat);
     });
   });
 

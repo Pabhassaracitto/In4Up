@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In4Up — 4 tab, kệ thông minh, kính trong (v2 · đề xuất)</title>
+<style>
+:root{--bg:#090D16;--glass:rgba(11,16,27,.72);--line:rgba(255,255,255,.09);--ink:#E8EEF9;--ink2:#9AA9C0;--ink3:#6B7A92;
+--read:#419DE2;--listen:#A886E1;--understand:#C38D17;--remember:#4BA964;--s05:#E0843E;--s025:#EF5350;--ok:#14A9CA;
+--blur:18px;--alpha:.72;--navh:60px;--hdr:54px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased;
+background:radial-gradient(1100px 560px at 18% -10%,#13243c 0,transparent 62%),radial-gradient(820px 460px at 92% 6%,#141d31 0,transparent 58%),var(--bg)}
+.banner{display:flex;gap:10px;padding:11px 18px;background:linear-gradient(90deg,rgba(65,157,226,.16),rgba(65,157,226,.03));border-bottom:1px solid rgba(65,157,226,.35);font-size:12.5px;line-height:1.5;color:#CFE4F8}
+.banner .tag{flex:0 0 auto;font-weight:700;letter-spacing:.07em;font-size:10px;padding:3px 7px;border-radius:5px;background:var(--read);color:#04121f;margin-top:1px}
+.banner b{color:#fff}
+.stage{display:grid;grid-template-columns:minmax(320px,400px) minmax(320px,1fr);gap:32px;padding:26px 22px 60px;max-width:1100px;margin:0 auto;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:1fr;padding:16px 12px 44px}}
+.phone{position:relative;width:100%;max-width:390px;margin:0 auto;aspect-ratio:390/844;border-radius:44px;padding:10px;background:linear-gradient(160deg,#242c3e,#0d1320 60%);box-shadow:0 40px 80px -32px #000,0 0 0 1px #2c3648 inset}
+.screen{position:relative;height:100%;border-radius:35px;overflow:hidden}
+.statusbar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;font-weight:600;color:#cfd9ea;position:relative;z-index:3}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:100px;height:21px;border-radius:13px;background:#05070C;z-index:9}
+.batt{width:19px;height:9px;border:1px solid #cfd9ea;border-radius:3px;position:relative}.batt::after{content:"";position:absolute;inset:1.5px;right:6px;background:#cfd9ea;border-radius:1px}
+.hdr{position:absolute;top:0;left:0;right:0;z-index:5;padding:0 12px;height:var(--hdr);display:flex;align-items:center;gap:8px;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(var(--blur)) saturate(1.4);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.4);border-bottom:1px solid var(--line);transition:transform .26s cubic-bezier(.32,.72,0,1),opacity .2s,background .2s}
+.hdr.hide{transform:translateY(-100%);opacity:0}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--read);box-shadow:0 0 0 4px rgba(65,157,226,.16);flex:0 0 auto}
+.hdr h1{font-size:14px;margin:0;font-weight:650}
+.grow{flex:1}
+.ico{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:14px;transition:.16s}
+.ico:hover{background:rgba(255,255,255,.11);color:#fff}.ico:active{transform:scale(.94)}
+.scroller{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:calc(var(--hdr) + 8px) 0 calc(var(--navh) + 40px);transition:padding-top .26s cubic-bezier(.32,.72,0,1)}
+.scroller::-webkit-scrollbar{display:none}.scroller.wide{padding-top:36px}
+.pad{padding:0 18px}
+.shelfhead{display:flex;align-items:baseline;gap:8px;margin:14px 0 9px}
+.shelfhead h2{font-size:12px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink3);margin:0;font-weight:700}
+.shelfhead span{font-size:10.5px;color:#55637a;margin-left:auto}
+.cont{border:1px solid rgba(255,255,255,.1);background:linear-gradient(135deg,rgba(65,157,226,.16),rgba(75,169,100,.08));border-radius:16px;padding:13px 14px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.cont:hover{border-color:rgba(65,157,226,.45)}
+.ring{width:42px;height:42px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:11px;font-weight:700;color:#bfe3ff;background:conic-gradient(var(--read) 62%,rgba(255,255,255,.09) 0);position:relative}
+.ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#0d1524}
+.ring span{position:relative;z-index:1}
+.cont b{display:block;font-size:13px;margin-bottom:2px}
+.cont small{font-size:11px;color:var(--ink2)}
+.rowh{display:flex;gap:10px;overflow-x:auto;padding:2px 18px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.rowh::-webkit-scrollbar{display:none}
+.lib{flex:0 0 116px;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;background:rgba(255,255,255,.035);transition:.16s}
+.lib:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}
+.lib .cv{height:52px;border-radius:9px;margin-bottom:8px;display:grid;place-items:center;font-size:16px}
+.lib b{font-size:11.5px;display:block;line-height:1.35}
+.lib small{font-size:10px;color:var(--ink3)}
+.oneline{display:flex;align-items:center;gap:10px;border:1px solid rgba(224,132,62,.3);background:rgba(224,132,62,.09);border-radius:13px;padding:10px 12px;cursor:pointer;font-size:12px;color:#F0C77A}
+.oneline b{color:#FFD79A}
+.oneline .n{margin-left:auto;font-size:11px;background:rgba(224,132,62,.25);border-radius:20px;padding:2px 8px;color:#FFE3B0}
+.sep{display:flex;align-items:center;gap:10px;margin:20px 18px 10px;color:var(--ink3);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.sep::before,.sep::after{content:"";height:1px;background:var(--line);flex:1}
+article{padding:0 18px}
+article h2{font-size:21px;line-height:1.3;margin:0 0 5px}
+article .meta{font-size:11px;color:var(--ink3);margin-bottom:16px}
+article p{font-size:15px;line-height:1.78;color:#D6DEEE;margin:0 0 16px;position:relative}
+.rl{border-bottom:2px solid var(--remember);padding-bottom:1px;transition:.2s}
+.rl.mid{border-color:var(--s05)}.rl.low{border-color:var(--s025)}
+body.no-vocab .rl{border-color:transparent}
+.mark{display:inline-block;width:1px;height:0;overflow:hidden}
+.pin{position:absolute;right:-4px;top:2px;width:20px;height:20px;border-radius:50%;background:rgba(20,169,202,.22);border:1px solid rgba(20,169,202,.7);color:#8FE6F6;font-size:10px;display:none;place-items:center;cursor:pointer}
+body.no-notes .pin{display:none!important}
+.pin.on{display:grid}
+.audio{display:none;margin:0 0 16px}
+body.on-audio .audio{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#A886E1}
+.wave{display:flex;gap:2px;align-items:center;height:14px}
+.wave i{width:2px;background:#A886E1;border-radius:1px;opacity:.8}
+.nav{position:absolute;left:0;right:0;bottom:0;z-index:5;height:var(--navh);display:flex;align-items:center;justify-content:space-around;padding:0 4px 6px;
+background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(var(--blur)) saturate(1.4);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.4);
+border-top:1px solid var(--line);transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .22s,background .2s}
+.nav.hide{transform:translateY(110%);opacity:0}
+.nav.scrim{background-image:linear-gradient(180deg,rgba(9,13,22,.05),rgba(9,13,22,.62))}
+.hdr.scrim{background-image:linear-gradient(0deg,rgba(9,13,22,.05),rgba(9,13,22,.62))}
+.nav button{background:none;border:0;flex:1;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink2);font:inherit;font-size:10px;padding:6px 2px;border-radius:12px;transition:.18s}
+.nav button.on{color:var(--tabc);background:rgba(255,255,255,.055)}
+.nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.handle{position:absolute;left:50%;bottom:8px;transform:translate(-50%,26px);z-index:7;width:92px;height:28px;border:0;background:transparent;cursor:grab;opacity:0;pointer-events:none;display:grid;place-items:center;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .22s}
+.handle.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.handle span.h{display:block;width:42px;height:4px;border-radius:3px;background:rgba(255,255,255,.55)}
+.handle small{position:absolute;bottom:22px;font-size:9px;color:#93a4bc;white-space:nowrap;opacity:0;transition:.2s}
+.handle.show small{opacity:1}
+.sheet{position:absolute;inset:0;z-index:8;display:grid;align-items:end;background:rgba(4,7,12,.5);opacity:0;pointer-events:none;transition:.2s}
+.sheet.on{opacity:1;pointer-events:auto}
+.sheet .panelx{background:rgba(14,20,33,.93);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:12px 15px 24px;max-height:76%;overflow-y:auto;transform:translateY(24px);transition:.26s cubic-bezier(.32,.72,0,1)}
+.sheet.on .panelx{transform:none}
+.grab{width:36px;height:4px;border-radius:2px;background:#2C3A52;margin:0 auto 12px}
+.panelx h3{margin:0 0 3px;font-size:13px}
+.panelx .sub{margin:0 0 12px;font-size:10.5px;color:var(--ink3);line-height:1.5}
+.search{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:11px;padding:9px 11px;font-size:12px;color:var(--ink3);margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(255,255,255,.035);cursor:pointer;font-size:11.5px;text-align:left;color:#CFDBEC;font:inherit;transition:.15s}
+.tile:hover{background:rgba(255,255,255,.09)}
+.tile b{display:block;font-size:12px;margin-bottom:2px;color:#fff}
+.tile small{color:var(--ink3);font-size:10px}
+.todo{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;color:#CFDBEC}
+.todo i{width:8px;height:8px;border-radius:50%;background:var(--s05);flex:0 0 auto}
+.todo i.g{background:var(--remember)}.todo i.r{background:var(--s025)}
+.todo small{margin-left:auto;color:var(--ink3);font-size:10.5px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool{display:flex;gap:8px;align-items:center;padding:10px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.035);font:inherit;font-size:11.5px;color:#CFDBEC;cursor:pointer}
+.warn{margin-top:11px;font-size:10.5px;line-height:1.55;color:#F0C77A;background:rgba(224,132,62,.1);border:1px solid rgba(224,132,62,.3);border-radius:9px;padding:8px 10px}
+.micbar{position:absolute;left:14px;right:14px;bottom:calc(var(--navh) + 10px);z-index:7;display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:14px;font-size:11.5px;color:#CFF3FA;
+background:rgba(20,169,202,.18);border:1px solid rgba(20,169,202,.5);backdrop-filter:blur(14px);transform:translateY(16px);opacity:0;pointer-events:none;transition:.22s}
+.micbar.on{transform:none;opacity:1}
+.micbar .pulse{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:p 1s infinite}
+@keyframes p{0%,100%{opacity:1}50%{opacity:.25}}
+.caption{text-align:center;font-size:11.5px;color:var(--ink3);margin:12px 0 0;line-height:1.6}
+h2.pt{font-size:18px;margin:0 0 5px}
+.lead{font-size:12.5px;color:var(--ink2);line-height:1.65;margin:0 0 16px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:15px;padding:13px 14px;margin-bottom:12px}
+.card h3{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin:0 0 10px}
+.seg{display:flex;gap:5px;background:rgba(9,13,22,.7);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;color:var(--ink2);font:inherit;font-size:11.5px;padding:7px 3px;border-radius:7px;cursor:pointer}
+.seg button.on{background:rgba(65,157,226,.18);color:#C7E5FB;box-shadow:0 0 0 1px rgba(65,157,226,.45) inset}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink2);font:inherit;font-size:11px;padding:6px 10px;border-radius:20px;cursor:pointer;transition:.15s}
+.chip.on{background:rgba(75,169,100,.16);border-color:rgba(75,169,100,.55);color:#B7E8C6}
+.rowbtn{display:flex;gap:7px;margin-top:9px}
+.rowbtn button{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#D7E2F2;font:inherit;font-size:11.5px;padding:8px;border-radius:9px;cursor:pointer}
+.rowbtn button:hover{background:rgba(255,255,255,.1)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.st{background:rgba(9,13,22,.7);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.st b{display:block;font-size:14px;color:#fff;font-variant-numeric:tabular-nums}
+.st span{font-size:9.5px;color:var(--ink3);letter-spacing:.05em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06);color:var(--ink2);vertical-align:top}
+td:first-child{color:#CFDBEC;width:38%}
+td b{color:#fff;font-weight:600}
+.note{font-size:11.5px;line-height:1.7;color:var(--ink3)}.note b{color:var(--ink2)}
+code{background:rgba(9,13,22,.8);border:1px solid var(--line);border-radius:4px;padding:1px 4px;font-size:10.5px;color:#A9C2DF;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body class="">
+<div class="banner"><span class="tag">ĐỀ XUẤT v2</span>
+<div><b>Bỏ Home — mô phỏng đầy đủ.</b> 4 tab, không có lựa chọn 4/5 trong Cài đặt (lý do ở panel phải).
+Kệ thông minh nằm <b>trong tab Đọc</b>, không phải một cửa riêng. Kính trong chỉ đặt trên <b>vỏ máy</b>, có đo tương phản.
+Đây là bản mẫu — chưa có trong <code>lib/</code>.</div></div>
+
+<main class="stage">
+<section>
+  <div class="phone"><div class="screen" id="screen">
+    <div class="notch"></div>
+    <div class="statusbar"><span>22:41</span><span class="batt"></span></div>
+
+    <div class="hdr" id="hdr">
+      <span class="dot" id="dot"></span>
+      <h1 id="ttl">Đọc</h1>
+      <span class="grow"></span>
+      <button class="ico" id="libbtn" title="Thư viện">☰</button>
+      <button class="ico" id="gear" title="Một cửa: tìm · model · đăng nhập · cài đặt">⚙</button>
+    </div>
+
+    <div class="scroller" id="scroller" tabindex="0">
+      <div id="landing">
+        <div class="pad">
+          <div class="shelfhead"><h2>Đang dở</h2><span>1 bài</span></div>
+          <div class="cont" id="cont">
+            <div class="ring"><span>62%</span></div>
+            <div><b>Vì sao khoảng trắng làm mắt đọc nhanh hơn</b><small>Chương 3 · còn 8 phút</small></div>
+          </div>
+          <div class="shelfhead" style="margin-top:16px"><h2>Hôm nay</h2><span id="due">9 từ</span></div>
+          <div class="oneline" id="tasksbtn"><i>⏰</i><div><b>9 từ</b> đến hạn ôn · 2 bài chưa xong</div><span class="n">Mở</span></div>
+        </div>
+        <div class="shelfhead pad" style="margin-bottom:6px"><h2>Thư viện</h2><span>Tất cả →</span></div>
+        <div class="rowh" id="shelf"></div>
+        <div class="sep">Bài đang đọc</div>
+      </div>
+
+      <article>
+        <h2>Vì sao khoảng trắng làm mắt đọc nhanh hơn</h2>
+        <div class="meta">Chương 3 · 1.240 từ · <span id="noteN">0</span> ghi chú</div>
+        <div class="audio"><span class="wave"><i style="height:5px"></i><i style="height:10px"></i><i style="height:7px"></i><i style="height:13px"></i><i style="height:6px"></i><i style="height:11px"></i><i style="height:4px"></i><i style="height:9px"></i></span> đoạn có bản đọc · 00:24</div>
+        <p>Mắt không đọc từng chữ. Nó nhảy thành từng cụm, dừng ở vài điểm neo, rồi tự dựng nghĩa từ những gì vừa lướt qua. Mỗi lần dòng chữ bị cắt bởi một thanh công cụ, mắt phải làm lại việc dựng ấy.<span class="pin" data-n="1">1</span></p>
+        <p>Vì thế <span class="rl">khoảng trắng không phải chỗ trống</span>. Nó là vật liệu. Màn hình càng ít thứ tranh chấp với chữ, mắt càng ở lâu.</p>
+        <div class="audio"><span class="wave"><i style="height:4px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:6px"></i><i style="height:9px"></i></span> 00:31</div>
+        <p>Thanh điều hướng dưới đáy là thứ đắt nhất: nó chiếm chỗ theo chiều dọc, đúng chiều mà chữ cần. Nó lại thường trực, kể cả khi người dùng đã quyết định ở đây hai mươi phút.<span class="pin" data-n="2">2</span></p>
+        <p>Có hai cách: thu nhỏ nó, hoặc <span class="rl mid">để nó biến mất khi không cần</span> và quay lại khi người dùng kéo ngược lên — dù chỉ vài chục pixel.</p>
+        <p>Cách thứ hai đòi một điều kiện: phải có đường về. Một tay nắm nhỏ ở đáy đủ để nói: vẫn còn cửa.</p>
+        <p>Điều thú vị là ngưỡng. Một cú kéo <b>12 pixel</b> đã đủ để mắt nhận ra đang đi ngược lên. Nhỏ hơn thì thanh nhấp nháy theo quán tính; lớn hơn thì phải kéo hai lần.</p>
+        <p>Nhưng ngưỡng chỉ đúng khi biết ai đang cuộn. Cuộn do máy tự chạy không được phép ẩn thanh: người dùng không chủ động, và không có cách nào kéo lên để lấy lại.</p>
+        <p>Cuối cùng là chỗ đặt công cụ. Khi thanh ẩn, mọi thứ trong thanh cũng ẩn theo — kể cả đăng nhập. Nên quy tắc: lần mở đầu tiên thì hiện.<span class="pin" data-n="3">3</span></p>
+        <p>Ba quy tắc: <span class="rl low">ẩn khi đi xuống</span>, hiện khi đi lên, và luôn để lại một tay nắm. Gần như mọi app đọc đều làm sai cái thứ ba.</p>
+        <p class="meta" style="margin-top:18px">Phần còn lại bàn về nhịp nghỉ giữa các đoạn và vì sao một câu hỏi đúng chỗ đáng giá hơn mười lần đọc lại.</p>
+      </article>
+    </div>
+
+    <button class="micbar" id="micbar"><span class="pulse"></span><span id="micTxt">Đang ghi chú giọng nói…</span></button>
+    <nav class="nav" id="nav" aria-label="4 pha"></nav>
+    <button class="handle" id="handle" aria-label="Hiện thanh"><small>chạm để hiện</small><span class="h"></span></button>
+
+    <div class="sheet" id="sheetLib"><div class="panelx">
+      <div class="grab"></div><h3>Thư viện</h3><p class="sub">Nội dung của bạn, xếp theo mức dùng — không theo loại tệp.</p>
+      <div class="search">⌕ Tìm trong thư viện, từ vựng, ghi chú…</div>
+      <div class="tiles">
+        <button class="tile"><b>Sách & bài</b><small>12 đang đọc</small></button>
+        <button class="tile"><b>Từ vựng</b><small>412 từ · 9 đến hạn</small></button>
+        <button class="tile"><b>Ghi chú</b><small>3 giọng nói · 21 chữ</small></button>
+        <button class="tile"><b>Tải lên</b><small>PDF · ảnh · âm thanh</small></button>
+      </div>
+      <div class="shelfhead" style="margin:14px 0 6px"><h2>Gần đây</h2></div>
+      <div class="todo"><i class="g"></i>Khoảng trắng và nhịp đọc<small>62%</small></div>
+      <div class="todo"><i></i>Âm thanh của sự chú ý<small>18%</small></div>
+      <div class="todo"><i class="r"></i>Bài 12 — từ vựng mới<small>chưa mở</small></div>
+    </div></div>
+
+    <div class="sheet" id="sheetTasks"><div class="panelx">
+      <div class="grab"></div><h3>Việc cần làm</h3><p class="sub">Chỉ những việc có hạn thật. Không có việc nào để trang trí.</p>
+      <div class="todo"><i></i>Ôn 9 từ đến hạn<small>hôm nay</small></div>
+      <div class="todo"><i class="g"></i>Nghe lại ghi chú giọng nói (3)<small>2 phút</small></div>
+      <div class="todo"><i></i>Đọc tiếp chương 3<small>8 phút</small></div>
+      <div class="todo"><i class="r"></i>Bài 12 chưa mở<small>từ 3 ngày</small></div>
+      <div class="warn">Bốn việc, ba loại. Nếu danh sách này dài quá 5 dòng thì nó đã thành một tab Home trá hình.</div>
+    </div></div>
+
+    <div class="sheet" id="sheetGear"><div class="panelx">
+      <div class="grab"></div><h3>Một cửa ⚙</h3><p class="sub">Bốn công cụ của vỏ máy — không thuộc pha nào.</p>
+      <div class="tools">
+        <button class="tool">⌕ Tìm kiếm</button><button class="tool">◈ Model AI</button>
+        <button class="tool">⤴ Đăng nhập</button><button class="tool">☰ Cài đặt</button>
+      </div>
+      <div class="warn">Không có mục «Hiện tab Home». Nav là cấu trúc, không phải sở thích — xem lý do ở panel phải.</div>
+    </div></div>
+  </div></div>
+  <p class="caption">Khung 390×844 · bấm <b>☰</b> thư viện, <b>⚙</b> công cụ, dòng <b>Hôm nay</b> mở việc cần làm.<br>Cuộn để thấy smart-hide · phím <code>Space</code> / <code>↑</code> / <code>H</code>.</p>
+</section>
+
+<section>
+  <h2 class="pt">Ba chỗ tôi chốt — và ba chỗ tôi từ chối</h2>
+  <p class="lead">Anh bảo tối ưu cho người dùng, không chiều anh. Nên phần dưới có cả những câu anh sẽ không thích.</p>
+
+  <div class="card">
+    <h3>1 · Có cho người dùng chọn 4 hay 5 tab không?</h3>
+    <p class="note"><b>Không.</b> Ba lý do, xếp theo sức nặng:
+      ① Nav là <b>bản sắc</b>, không phải tuỳ chọn — app tự tin thì một hình dạng, app do dự thì hai.
+      ② Hai hình dạng = <b>gấp đôi</b> test, gấp đôi tài liệu, và mọi hướng dẫn phải viết hai lần.
+      ③ Anh <b>chưa có dữ liệu</b> để biết cái nào tốt hơn — cho chọn là đẩy chi phí thử nghiệm sang người dùng.<br><br>
+      <b>Được phép:</b> một <b>cờ build</b> <code>shell.fourTabs</code> bật cho nội bộ/beta, tắt sau 2 bản phát hành. Đó là kỹ thuật, không phải sản phẩm.</p>
+  </div>
+
+  <div class="card">
+    <h3>2 · Thư viện đi đâu?</h3>
+    <table>
+      <tr><td><b>Kệ thông minh</b></td><td>Đầu tab Đọc — mở app thấy ngay 4–6 thứ để chạm</td></tr>
+      <tr><td><b>Thư viện đầy đủ</b></td><td>☰ trên header Đọc (và Nghe) → tấm trượt, không phải tab</td></tr>
+      <tr><td><b>Từ vựng</b></td><td>Thuộc <b>Nhớ</b> — không nhân bản ở Thư viện</td></tr>
+      <tr><td><b>Ghi chú giọng nói</b></td><td><b>Hành động</b>, không phải khu: mic trong lúc đọc, ghim vào đoạn</td></tr>
+    </table>
+    <p class="note" style="margin:9px 0 0">Thư viện <b>không</b> là tab thứ năm. Nó là <em>cửa vào nội dung</em>; Đọc là <em>nơi đọc</em>. Gộp hai thứ vào một tab là lý do Home phình ra.</p>
+  </div>
+
+  <div class="card">
+    <h3>3 · Kính trong — đến đâu thì dừng</h3>
+    <div class="seg" id="segGlass">
+      <button data-v=".98">Đục .98</button>
+      <button data-v=".72">Kính .72</button>
+      <button data-v=".45">Trong .45</button>
+      <button data-v=".75" data-scrim="1" class="on">.75 + scrim</button>
+    </div>
+    <div class="stat" style="margin-top:9px">
+      <div class="st"><b id="cr1">8.0:1</b><span>nền tối</span></div>
+      <div class="st"><b id="cr2">6.18:1</b><span>nền trắng (PDF)</span></div>
+    </div>
+    <div class="st" style="margin-top:7px"><b id="crs" style="font-size:12px;color:#B7E8C6">ĐẠT — kể cả khi phía sau là trang trắng</b><span>WCAG AA (≥4.5:1)</span></div>
+    <p class="note" style="margin:9px 0 0" id="glassNote">Kính chỉ đặt trên <b>vỏ máy</b> (nav, header, sheet). Chữ đang đọc luôn nằm trên nền đục — nếu không, mắt phải đánh nhau với nội dung phía sau.</p>
+  </div>
+
+  <div class="card">
+    <h3>Lớp & hành động (thử)</h3>
+    <div class="chips" id="chips">
+      <button class="chip on" data-l="vocab">Từ vựng</button>
+      <button class="chip" data-l="notes">Ghi chú</button>
+      <button class="chip" data-l="audio">Bản đọc</button>
+    </div>
+    <div class="rowbtn">
+      <button id="mic">Ghi chú giọng nói</button>
+      <button id="five">So sánh: 5 tab</button>
+    </div>
+    <p class="note" style="margin:9px 0 0">Nút «So sánh» chỉ có trong bản mẫu — <b>không</b> đưa vào app. Nó để anh thấy 56 px nav thừa ra là bao nhiêu.</p>
+  </div>
+
+  <div class="card">
+    <h3>Tại sao không học nguyên bố cục "nhiều thứ để đụng"</h3>
+    <p class="note">Màn hình mở đầu kiểu dashboard <b>trông</b> mạnh nhưng <b>làm loãng</b>: mỗi ô thêm vào là một quyết định mới cho người mới.
+    Tôi giữ đúng <b>3 tầng</b> — đang dở · hôm nay · thư viện — vì đó là ba câu hỏi thật: <em>đọc tiếp gì</em>, <em>có gì gấp</em>, <em>còn gì trong kho</em>.
+    Thứ tư trở đi là trang trí. Nếu cần thêm, nó phải nằm <b>bên trong</b> một trong ba tầng, không thành tầng mới.</p>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var body=document.body, scroller=$('#scroller'), hdr=$('#hdr'), nav=$('#nav'), handle=$('#handle');
+var TABS=[
+ {id:'read',n:'Đọc',c:'#419DE2',sub:'Bài 07 · 12 đoạn',i:'<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>'},
+ {id:'listen',n:'Nghe',c:'#A886E1',sub:'Track 03 · 06:12',i:'<path d="M6.5 9a5.5 5.5 0 0 1 11 0v4.5a3.2 3.2 0 0 1-3.2 3.2H13"/><path d="M6.5 10.5v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z"/>'},
+ {id:'understand',n:'Hiểu',c:'#C38D17',sub:'4 câu hỏi',i:'<path d="M9.5 17.5V19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-1.5"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.7h5.6c0-.7.3-1.3.8-1.7A6 6 0 0 0 12 3Z"/>'},
+ {id:'remember',n:'Nhớ',c:'#4BA964',sub:'9 từ đang ôn',i:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v5l3.2 1.9"/>'},
+ {id:'home',n:'Home',c:'#979797',sub:'gương',i:'<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19Z"/>'}];
+var S={visible:true,last:0,th:12,tab:'read',count:4,notes:0};
+
+/* kệ thư viện */
+var LIB=[['Sách','#12283f','📖','Khoảng trắng','ch.3 · 62%'],['Từ vựng','#132b23','◫','412 từ','9 đến hạn'],
+['Ghi chú','#0f2a30','◉','3 giọng nói','2 phút'],['Bài học','#2a2313','◈','Bài 12','chưa mở']];
+$('#shelf').innerHTML=LIB.map(function(x){return '<div class="lib"><div class="cv" style="background:'+x[1]+'">'+x[2]+'</div><b>'+x[3]+'</b><small>'+x[4]+'</small></div>'}).join('');
+
+function hexA(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
+function renderNav(){
+  var list=S.count===4?TABS.filter(function(t){return t.id!=='home'}):TABS;
+  nav.innerHTML=list.map(function(t){return '<button data-id="'+t.id+'" class="'+(t.id===S.tab?'on':'')+'" style="--tabc:'+t.c+'"><svg viewBox="0 0 24 24">'+t.i+'</svg><span>'+t.n+'</span></button>'}).join('');
+  [].forEach.call(nav.querySelectorAll('button'),function(b){b.onclick=function(){
+    S.tab=b.dataset.id;var t=TABS.filter(function(x){return x.id===S.tab})[0];
+    $('#ttl').textContent=t.n;$('#dot').style.background=t.c;$('#dot').style.boxShadow='0 0 0 4px '+hexA(t.c,.16);
+    $('#landing').style.display=t.id==='read'?'':'none';renderNav();setChrome(true);
+  }});
+}
+function setChrome(v){if(S.visible===v)return;S.visible=v;
+  hdr.classList.toggle('hide',!v);nav.classList.toggle('hide',!v);
+  handle.classList.toggle('show',!v);scroller.classList.toggle('wide',!v);}
+var tick=false;
+scroller.addEventListener('scroll',function(){if(tick)return;tick=true;requestAnimationFrame(function(){
+  tick=false;var st=scroller.scrollTop,dy=st-S.last;
+  if(dy>S.th&&S.visible&&st>6)setChrome(false);
+  else if(dy<-S.th&&!S.visible)setChrome(true);
+  else if(st<=2&&!S.visible)setChrome(true);
+  S.last=st;});},{passive:true});
+handle.onclick=function(){setChrome(true)};
+var hy=null;handle.addEventListener('pointerdown',function(e){hy=e.clientY});
+window.addEventListener('pointermove',function(e){if(hy!==null&&hy-e.clientY>12){setChrome(true);hy=null}});
+window.addEventListener('pointerup',function(){hy=null});
+
+function sheet(id){$('#'+id).classList.add('on')}
+['libbtn','gear','tasksbtn'].forEach(function(id,i){$( '#'+id).onclick=function(){sheet(['sheetLib','sheetGear','sheetTasks'][i])}});
+[].forEach.call(document.querySelectorAll('.sheet'),function(s){s.onclick=function(e){if(e.target===s||e.target.closest('.tile')||e.target.closest('.tool'))s.classList.remove('on')}});
+
+/* lớp */
+var L={vocab:true,notes:false,audio:false};
+function applyL(){body.classList.toggle('no-vocab',!L.vocab);body.classList.toggle('no-notes',!L.notes);body.classList.toggle('on-audio',L.audio);
+  [].forEach.call(document.querySelectorAll('.pin'),function(p){p.classList.toggle('on',L.notes)});}
+[].forEach.call(document.querySelectorAll('#chips .chip'),function(c){c.onclick=function(){
+  var k=c.dataset.l;L[k]=!L[k];c.classList.toggle('on',L[k]);applyL();}});
+applyL();
+
+/* ghi chú giọng nói */
+var rec=false;
+$('#mic').onclick=function(){
+  if(rec)return;rec=true;$('#micbar').classList.add('on');
+  var t=0,timer=setInterval(function(){t++;$('#micTxt').textContent='Đang ghi… 0:0'+t;},1000);
+  setTimeout(function(){clearInterval(timer);$('#micbar').classList.remove('on');rec=false;$('#micTxt').textContent='Đang ghi chú giọng nói…';
+    S.notes++;$('#noteN').textContent=S.notes;
+    L.notes=true;document.querySelector('.chip[data-l="notes"]').classList.add('on');applyL();},3200);
+};
+
+/* 5 tab so sánh */
+var five=false;
+$('#five').onclick=function(){five=!five;$('#five').textContent=five?'Về 4 tab':'So sánh: 5 tab';S.count=five?5:4;if(!five&&S.tab==='home'){S.tab='read';$('#ttl').textContent='Đọc'}
+  $('#landing').style.display=(S.tab==='read')?'':'none';renderNav();};
+
+/* kính + tương phản đo được */
+function lum(r,g,b){function f(c){c/=255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)}return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+function contrast(alpha,white){
+  var bg=[9,13,22], under=white?[255,255,255]:[27,36,56];
+  var mix=[0,1,2].map(function(i){return Math.round(bg[i]*alpha+under[i]*(1-alpha))});
+  var L1=lum(mix[0],mix[1],mix[2]), L2=lum(154,169,192);
+  return ((Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05));
+}
+[].forEach.call(document.querySelectorAll('#segGlass button'),function(b){b.onclick=function(){
+  [].forEach.call(document.querySelectorAll('#segGlass button'),function(x){x.classList.remove('on')});b.classList.add('on');
+  var a=parseFloat(b.dataset.v), scrim=b.dataset.scrim==='1';
+  document.documentElement.style.setProperty('--alpha',a);
+  nav.classList.toggle('scrim',scrim);hdr.classList.toggle('scrim',scrim);
+  var eff=scrim?1-(1-a)*(1-.55):a;
+  var rA=contrast(eff,false), rW=contrast(eff,true);
+  $('#cr1').textContent=rA.toFixed(1)+':1';
+  $('#cr2').textContent=rW.toFixed(2)+':1';
+  var ok=rW>=4.5;
+  $('#cr2').style.color=ok?'#B7E8C6':'#F0A0A0';
+  $('#crs').textContent = ok?'ĐẠT — kể cả khi phía sau là trang trắng':'KHÔNG ĐẠT khi phía sau là trang trắng';
+  $('#crs').style.color = ok?'#B7E8C6':'#F0A0A0';
+  $('#glassNote').innerHTML = ok
+    ? 'Điểm quan trọng: <b>có thể trong hơn</b> mà vẫn đọc được — miễn là có <b>dải chuyển sắc</b> ở mép. Scrim làm nền tối dần đúng chỗ chữ nằm.'
+    : 'Kính trơn <b>không đủ</b> khi phía sau là trang PDF trắng: chữ nav xuống dưới 4.5:1. Muốn trong hơn thì phải thêm <b>scrim</b>, không phải giảm alpha.';
+};});
+
+document.addEventListener('keydown',function(e){
+  if(e.target.tagName==='INPUT')return;
+  if(e.code==='Space'){e.preventDefault();scroller.scrollBy({top:60,behavior:'smooth'})}
+  if(e.key==='ArrowUp'){e.preventDefault();scroller.scrollBy({top:-20,behavior:'smooth'})}
+  if(e.key.toLowerCase()==='h')setChrome(!S.visible);
+});
+renderNav();
+})();
+</script>
+</body>
+</html>

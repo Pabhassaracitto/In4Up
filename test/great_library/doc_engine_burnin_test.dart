@@ -22,7 +22,6 @@
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
 //   B20 ghi chú hai chiều: comment_add + comment_reply rồi lưu, đọc lại.
-<<<<<<< HEAD
 //   B26 che vùng nhạy cảm (Phase 3 S3): redact một vùng rồi lưu — đo BA
 //      lớp trên file đích (text_extract sạch, bytes thô sạch, doc_info/
 //      comment không lộ), kèm undo-trước-lưu; chuỗi nhạy cảm chỉ nằm
@@ -33,12 +32,10 @@
 //      slide 960x540, text từng slide chứa marker riêng, render từng
 //      slide ra RGBA đúng khổ theo scale và có mực. Đo qua SlidesAdapter
 //      (đường UI sẽ dùng) chứ không qua shim trần.
-=======
 //   B23 (Phase 2 lát S4): fixture .xlsx — engine mở kind=sheets theo sheet;
 //      đường chữ của shim rỗng với workbook nên Dart (XlsxDocument) là đường
 //      đọc ô: giá trị công thức = cache, kích thước lưới, marker trong text
 //      trích bảng. (B21/B22 dành cho S2/S3 song song.)
->>>>>>> refs/remotes/review/c298eada
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -53,11 +50,8 @@ import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
-<<<<<<< HEAD
 import 'package:in4up/features/slides/services/slides_adapter.dart';
-=======
 import 'package:in4up/features/sheets/services/xlsx_document.dart';
->>>>>>> refs/remotes/review/c298eada
 import 'package:in4up_docs/in4up_docs.dart';
 
 import 'fixtures/b23_xlsx_fixture.dart';
@@ -1266,7 +1260,6 @@ void main() {
         );
       });
 
-<<<<<<< HEAD
       test('B21 spike DOCX: mở, render có mực, trích 3 ngôn ngữ và tách hàng bảng', () {
         final file = File('${Directory.systemTemp.path}/in4up_burnin_s2.docx')
           ..writeAsBytesSync(_buildDocxSpikeFixture());
@@ -1824,7 +1817,6 @@ void main() {
           );
         }
       });
-=======
       // ——— PLAN-065 Phase 2 lát S4 (`.xlsx` lưới chỉ-đọc). B21/B22 dành cho
       // S2/S3 chạy song song, nên lát này lấy số B23 theo kế hoạch.
       test(
@@ -1904,7 +1896,6 @@ void main() {
           reason: 'B23 marker có trong text trích bảng',
         );
       });
->>>>>>> refs/remotes/review/c298eada
     },
   );
 }

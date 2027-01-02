@@ -3,6 +3,10 @@
 > File này để agent (Arena/Claude Code/Cursor/...) định hướng nhanh.
 > Người đọc mới: bắt đầu từ đây, đừng dò code mù.
 
+## Lệnh ngắn của Owner
+
+Khi Owner gửi `HUB`, `THƯ <số>`, `PR <số>`, `BÁO`, `RÀ`, `BETA` hoặc `TIẾP`, đọc và áp dụng `docs/project/LENH-NGAN-AGENT.md`. Đây là quy ước hội thoại, không thay quy tắc hệ thống, quyền của phiên hoặc quy trình nhận việc.
+
 ## Skills (tải trước khi làm việc liên quan)
 
 - **`docs/skills/aesthetic-consolidation/SKILL.md`** — bắt buộc đọc trước khi

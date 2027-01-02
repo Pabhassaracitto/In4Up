@@ -45,6 +45,30 @@ class UnderstandProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // PLAN-063 (P2.2) — «Neo 1 chạm» từ Tab Đọc sang Tab Hiểu.
+  //
+  // `_pendingInspectorLine` là chỉ số dòng được YÊU CẦU mở sẵn ngăn «Giải phẫu
+  // câu». Đây là dữ liệu của MỘT lần chuyển tab, không phải trạng thái học:
+  //   - nơi gọi (Tab Đọc / bảng Công Cụ) đặt yêu cầu trước khi đổi tab;
+  //   - UnderstandModeScreen tiêu thụ nó đúng MỘT lần rồi xoá.
+  // Không kẹp chỉ số ở đây — việc phân giải bề mặt (LRC hay Văn bản) và việc
+  // từ chối chỉ số ngoài dải thuộc `resolveInspectorAnchor`
+  // (models/sentence_inspector_logic.dart), nơi có test thuần.
+  int? _pendingInspectorLine;
+  int? get pendingInspectorLine => _pendingInspectorLine;
+
+  void requestInspectorAt(int lineIndex) {
+    _pendingInspectorLine = lineIndex;
+    notifyListeners();
+  }
+
+  /// Đọc yêu cầu neo rồi xoá — tránh mở lại ngăn ở lần dựng sau.
+  int? takePendingInspectorLine() {
+    final pending = _pendingInspectorLine;
+    _pendingInspectorLine = null;
+    return pending;
+  }
+
   // Karaoke word-level tracking
   int _currentWordIndex = -1;
   int get currentWordIndex => _currentWordIndex;

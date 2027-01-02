@@ -14,6 +14,7 @@ import '../models/garden_row_layout.dart';
 import '../models/memory_item.dart';
 import '../models/garden_rating.dart';
 import '../models/memory_stage.dart';
+import 'memory_stage_filter_bar.dart';
 import '../services/memory_vocab_audio.dart';
 import '../sheets/word_detail_sheet.dart';
 import 'flashcard_presenter.dart' show showEditMemoryCardDialog;
@@ -75,7 +76,7 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(context.uiText('Nhấn giữ một từ để chấm điểm')),
                 ),
-              _StageFilterBar(
+              MemoryStageFilterBar(
                 selectedStage: controller.filterStage,
                 distribution: stats.stageDistribution,
                 onSelect: controller.setFilterStage,
@@ -269,111 +270,6 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
             style: TextStyle(color: Colors.grey[500]),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _StageFilterBar extends StatelessWidget {
-  final MemoryStage? selectedStage;
-  final Map<MemoryStage, int> distribution;
-  final ValueChanged<MemoryStage?> onSelect;
-
-  const _StageFilterBar({
-    required this.selectedStage,
-    required this.distribution,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        children: [
-          _FilterChip(
-            label: 'Tất cả',
-            emoji: '🌍',
-            count: distribution.values.fold(0, (a, b) => a + b),
-            isSelected: selectedStage == null,
-            color: Colors.white,
-            onTap: () => onSelect(null),
-          ),
-          const SizedBox(width: 6),
-          ...MemoryStage.values.map((stage) {
-            final count = distribution[stage] ?? 0;
-            return Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: _FilterChip(
-                label: stage.label,
-                emoji: stage.emoji,
-                count: count,
-                isSelected: selectedStage == stage,
-                color: stage.primaryColor,
-                onTap: () => onSelect(selectedStage == stage ? null : stage),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final String emoji;
-  final int count;
-  final bool isSelected;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.label,
-    required this.emoji,
-    required this.count,
-    required this.isSelected,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? color.withValues(alpha: 0.2)
-              : Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color:
-                isSelected ? color.withValues(alpha: 0.5) : Colors.transparent,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 14)),
-            const SizedBox(width: 4),
-            Text(
-              context.uiText('$count'),
-              style: TextStyle(
-                color: isSelected ? color : Colors.grey,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

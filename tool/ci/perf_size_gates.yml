@@ -13,7 +13,7 @@ name: PERF-001 + ABI-001 gates
 #   git push
 #
 # Hai việc cổng này làm:
-#   1. perf-tests          : `flutter test test/perf/` — 6 test, gồm test HÀNH VI
+#   1. perf-tests          : `flutter test test/perf/` — 7 test, gồm test HÀNH VI
 #                            của lưới ảnh lười (200 ô) và test source-scan.
 #                            Trước đây các test này nằm ngoài CI (agent không
 #                            được thêm step vào workflow) ⇒ không ai chạy.
@@ -32,6 +32,8 @@ on:
       - 'lib/features/vocab_image/**'
       - 'lib/services/image_cache_policy.dart'
       - 'lib/services/model_idle_watchdog.dart'
+      - 'lib/services/text_load_gate.dart'
+      - 'lib/providers/text_provider.dart'
       - 'lib/services/lrc_time_parser.dart'
       - 'tool/apk_abi_guard.sh'
       - 'tool/apk_size_report.sh'
@@ -43,6 +45,9 @@ on:
     branches: ['main']
     paths:
       - 'test/perf/**'
+      - 'lib/services/model_idle_watchdog.dart'
+      - 'lib/services/text_load_gate.dart'
+      - 'lib/providers/text_provider.dart'
       - 'lib/features/vocab_image/**'
       - 'tool/apk_abi_guard.sh'
       - '.github/workflows/perf_size_gates.yml'

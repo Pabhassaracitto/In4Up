@@ -77,8 +77,7 @@ class QuickPreviewChannel {
   }) {
     // Cổng quyết định thuần Dart chặn trước cả khi gọi native: tệp ngoài
     // PDF/Office thì không tốn một chuyến channel, và iOS/web tự ẩn tại đây.
-    if (!platformSupported ||
-        !QuickPreviewGate.isDocumentDisplayName(displayName)) {
+    if (!_supported || !QuickPreviewGate.isDocumentDisplayName(displayName)) {
       return Future<bool>.value(false);
     }
     return _boolCall(
@@ -99,7 +98,7 @@ class QuickPreviewChannel {
       _boolCall(QuickPreviewProtocol.methodDismissQuickPreview);
 
   Future<bool> _boolCall(String method, [Map<String, Object?>? args]) async {
-    if (!platformSupported) return false;
+    if (!_supported) return false;
     try {
       final value = await _channel.invokeMethod<bool>(method, args);
       return value ?? false;

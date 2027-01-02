@@ -175,6 +175,10 @@ class QuickPreviewOverlayService : Service() {
     private var gestureConsumed = false
     private var removingCard = false
 
+    // Trạng thái vuốt của thẻ đang giơ (chỉ một thẻ tồn tại tại một thời điểm).
+    private var gestureDownY = 0f
+    private var gestureBaseY = 0
+
     // ── Tự gỡ thẻ khi quyền overlay bị thu hồi giữa phiên ─────────────
     // Khuôn của overlayDetachListener trong ScreenTranslateService: hệ thống
     // gỡ view khỏi cửa sổ; ở đây chỉ kết luận "thu hồi quyền" khi
@@ -567,7 +571,7 @@ class QuickPreviewOverlayService : Service() {
             val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
             val matrix = Matrix().apply { setScale(scale, scale) }
-            page.render(bitmap, Rect(0, 0, widthPx, heightPx), matrix, PdfRenderer.RenderMode.DISPLAY)
+            page.render(bitmap, Rect(0, 0, widthPx, heightPx), matrix, PdfRenderer.Page.RenderMode.DISPLAY)
             bitmap
         } catch (e: Throwable) {
             // PDF hỏng/mã hoá/quá lạ: không có thumbnail thì hiện nhãn đuôi —

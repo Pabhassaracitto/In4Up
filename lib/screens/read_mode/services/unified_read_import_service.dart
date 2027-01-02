@@ -407,7 +407,11 @@ class UnifiedReadImportService {
     // nhánh EPUB (#387) thêm khối của nó ngay cạnh, hai bên không đè nhau.
     // `.doc` cũ KHÔNG đi vào đây (seam chỉ nhận `.docx`) — nó rơi xuống nhánh
     // văn bản và nhận đúng hint "lưu thành .docx/.txt".
-    if (DocxOpenSeam.isDocxPath(
+    // HUB 02/01/2027: TẠM DỪNG nhập bộ đọc DOCX riêng ⇒ chỉ mở màn đọc bố cục
+    // khi cờ build `DOCX_LAYOUT_POC` bật. Cờ TẮT (mặc định) thì `.docx` rơi
+    // xuống nhánh văn bản ngay dưới — đúng hành vi trước THƯ-42 (tra từ / đọc
+    // to / chọn câu như mọi tệp chữ), không thêm trình đọc thứ hai.
+    if (DocxOpenSeam.shouldOpenLayoutReader(
       persistedPath,
       preferredName: preferredName,
     )) {

@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart' as material;
 
+import 'docx_layout_settings.dart';
 import 'docx_reader_screen.dart';
 
 /// Một điểm nối, hai hàm thuần, ba câu trả lời.
@@ -55,6 +56,18 @@ class DocxOpenSeam {
     if (_endsWithDocx(preferredName)) return true;
     return false;
   }
+
+  /// Có mở **trình đọc bố cục** (PoC Flutter) cho tệp này không?
+  ///
+  /// Điều kiện DUY NHẤT để cổng import đẩy màn đọc bố cục lên: là `.docx` VÀ
+  /// cờ build `DOCX_LAYOUT_POC` đang bật (xem `DocxLayoutSettings`).
+  ///
+  /// Cờ TẮT (mặc định từ HUB 02/01/2027) ⇒ `.docx` đi đường **văn bản** hiện
+  /// hữu, không có trình đọc thứ hai. Đây là chỗ duy nhất quyết định việc đó —
+  /// service gọi hàm này, test khoá lại đúng hàm này.
+  static bool shouldOpenLayoutReader(String? path, {String? preferredName}) =>
+      isDocxPath(path, preferredName: preferredName) &&
+      DocxLayoutSettings.layoutPocEnabled;
 
   static bool _endsWithDocx(String? value) {
     if (value == null) return false;

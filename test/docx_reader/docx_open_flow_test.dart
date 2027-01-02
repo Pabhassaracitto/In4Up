@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/files/export_destination.dart';
 import 'package:in4up/features/docx_export/docx_export_document.dart';
 import 'package:in4up/features/docx_export/docx_export_service.dart';
+import 'package:in4up/features/docx_reader/docx_layout_settings.dart';
 import 'package:in4up/features/docx_reader/docx_open_seam.dart';
 import 'package:in4up/features/docx_reader/docx_reader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,6 +75,46 @@ void main() {
 
       expect(DocxOpenSeam.looksLikeZip(Uint8List(0)), isFalse);
       expect(DocxOpenSeam.looksLikeOle(Uint8List(2)), isFalse);
+    });
+  });
+
+  group('Cờ bố cục (HUB 02/01/2027) — PoC TẮT mặc định, không nhập trình đọc thứ hai',
+      () {
+    tearDown(DocxLayoutSettings.resetToBuildDefault);
+
+    test('mặc định của build là TẮT (không có --dart-define)', () {
+      DocxLayoutSettings.resetToBuildDefault();
+      expect(DocxLayoutSettings.buildDefault, isFalse,
+          reason: 'build mặc định phải TẮT PoC');
+      expect(DocxLayoutSettings.layoutPocEnabled, isFalse);
+      // Cờ TẮT ⇒ .docx KHÔNG mở trình đọc bố cục (đi đường văn bản cũ).
+      expect(DocxOpenSeam.shouldOpenLayoutReader('/tmp/a.docx'), isFalse);
+      expect(
+        DocxOpenSeam.shouldOpenLayoutReader(null, preferredName: 'a.docx'),
+        isFalse,
+      );
+    });
+
+    test('bật cờ ⇒ .docx mới mở trình đọc bố cục; .doc/.txt vẫn không', () {
+      DocxLayoutSettings.setLayoutPocEnabled(true);
+      expect(DocxOpenSeam.shouldOpenLayoutReader('/tmp/a.docx'), isTrue);
+      // Đuôi khác không bao giờ đi vào trình đọc, kể cả khi cờ bật.
+      expect(DocxOpenSeam.shouldOpenLayoutReader('/tmp/a.doc'), isFalse);
+      expect(DocxOpenSeam.shouldOpenLayoutReader('/tmp/a.txt'), isFalse);
+      expect(
+        DocxOpenSeam.shouldOpenLayoutReader('/tmp/a.dat',
+            preferredName: 'a.docx'),
+        isTrue,
+      );
+    });
+
+    test('cờ đọc từ dart-define, không đọc mạng/prefs ⇒ tất định theo build', () {
+      // Bật/tắt chỉ đổi trong bộ nhớ tiến trình; reset về đúng giá trị build.
+      DocxLayoutSettings.setLayoutPocEnabled(true);
+      expect(DocxLayoutSettings.layoutPocEnabled, isTrue);
+      DocxLayoutSettings.resetToBuildDefault();
+      expect(DocxLayoutSettings.layoutPocEnabled,
+          DocxLayoutSettings.buildDefault);
     });
   });
 

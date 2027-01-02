@@ -339,6 +339,54 @@ void main() {
     });
   });
 
+  group('Số đo trên BỘ MẪU CHUNG (cho bảng so sánh backend — HUB 02/01/2027)', () {
+    // HUB yêu cầu chọn phương án SAU KHI đo trên cùng tài liệu mẫu. Test này
+    // giữ bộ mẫu CỐ ĐỊNH và in một dòng máy đọc được cho từng mẫu:
+    //   DOCX_METRIC sample=<tên> file_bytes=… parse_ms=… blocks=… chars=…
+    //               images=… image_bytes=… warnings=…
+    // Cùng bộ mẫu này phải dùng lại khi đo backend khác (gói ngoài) trên máy
+    // thật — nếu không, số liệu không so sánh được.
+    Map<String, List<int>> samples() => <String, List<int>>{
+          'van_ban_viet_nhieu_dinh_dang': vietnameseRichDocx(),
+          'nghiep_vu_hoc_bang_anh_header': tableImageHeaderDocx(),
+          'tai_lieu_lon_400_doan': complexDocx(),
+        };
+
+    test('mỗi mẫu: parse được, in số đo, không vượt ngân sách thời gian', () {
+      for (final entry in samples().entries) {
+        final bytes = entry.value;
+        final sw = Stopwatch()..start();
+        final doc = DocxRichParser.parse(bytes);
+        sw.stop();
+
+        var imageBytes = 0;
+        for (final block in doc.blocks) {
+          if (block is DocxImage) imageBytes += block.bytes.length;
+        }
+        final chars = doc.plainText.length;
+
+        // ignore: avoid_print
+        print(
+          'DOCX_METRIC sample=${entry.key} file_bytes=${bytes.length} '
+          'parse_ms=${sw.elapsedMilliseconds} blocks=${doc.blocks.length} '
+          'chars=$chars images=${doc.imageCount} image_bytes=$imageBytes '
+          'warnings=${doc.warnings.length}',
+        );
+
+        expect(chars, greaterThan(0), reason: 'mẫu ${entry.key} không ra chữ');
+        // Ngân sách rộng cho CI chậm; máy thật phải đo lại (xem báo cáo §16).
+        expect(sw.elapsedMilliseconds, lessThan(5000),
+            reason: 'mẫu ${entry.key} parse quá 5 s trong CI');
+      }
+    });
+
+    test('bộ mẫu chung có đủ 3 loại ca để so sánh', () {
+      final names = samples().keys.toList();
+      expect(names.length, 3);
+      expect(names, contains('nghiep_vu_hoc_bang_anh_header'));
+    });
+  });
+
   group('Bảng mục lục không dùng được → fail-closed (HUB rà 27/12)', () {
     test('ZIP streaming thật (không có mục lục): đường dự phòng vẫn có trần', () {
       final bytes = streamingDocx();

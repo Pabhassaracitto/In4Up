@@ -372,3 +372,35 @@ ra — chứ không chỉ là đo thời gian: sink chỉ giữ tối đa trần
   đúng ý "không đoán", nhưng nghĩa là tài liệu dùng các định dạng đó sẽ mất ảnh đó.
 - `cacheWidth` giảm RAM decode, **không** thay đổi độ nét khi phóng to ảnh.
 - **Chưa đo RSS thật trên Android**; **chưa mở tệp xuất bằng Word/LibreOffice**; QA Android chưa kiểm.
+## 16. HUB 02/01/2027 — tạm dừng nhập bộ đọc DOCX riêng; PoC chuyển thành cờ TẮT mặc định
+
+### 16.1 Chỉ đạo và cách thực hiện
+| Chỉ đạo | Thực hiện |
+|---|---|
+| Tạm dừng quyết định nhập bộ đọc riêng | Thêm cờ build `DOCX_LAYOUT_POC` (**mặc định `false`**) trong `lib/features/docx_reader/docx_layout_settings.dart`; quyết định nằm ở **một hàm thuần** `DocxOpenSeam.shouldOpenLayoutReader()` |
+| Artefact là ứng viên chính cho xem sát bố cục khi đã cài gói | Chưa nối (repo không có gói này) — đã lập khung so sánh + cột "chờ đo": `docs/Bangiao/THU-42-SO-SANH-BACKEND-DOCX.md`. Cần HUB cho tên gói/phiên bản/cách cài trước khi nối |
+| Giữ & rà phần xuất `.docx` nội dung học | **Không đụng** đường xuất; test xuất qua cổng lưu vẫn chạy trong CI (`docx_open_flow_test.dart`) và **không phụ thuộc cờ** |
+| Không bỏ PoC, giữ làm dự phòng/so sánh | Mã + test giữ nguyên 100%; chỉ đổi **mặc định**. Bật bằng `--dart-define=DOCX_LAYOUT_POC=true` |
+| Chưa nhập nguyên trình đọc thứ hai | Cờ TẮT ⇒ `.docx` ở tab Đọc đi **đường văn bản cũ** (tra từ/đọc to/chọn câu như trước THƯ-42), không dựng màn đọc thứ hai |
+| Chọn phương án **sau khi đo** trên cùng tài liệu mẫu | Thêm nhóm test `Số đo trên BỘ MẪU CHUNG`: in `DOCX_METRIC sample=… file_bytes=… parse_ms=… blocks=… chars=… images=… image_bytes=… warnings=…` cho 3 mẫu cố định; ma trận 7 tiêu chí + quy trình đo máy thật ở tài liệu so sánh |
+
+### 16.2 Trước → sau (chức năng, cửa vào, mặc định, dữ liệu)
+| Hạng mục | Trước commit này (`d50936df`) | Sau commit này |
+|---|---|---|
+| Nhập `.docx` ở tab Đọc | mở màn đọc bố cục + nạp chữ | cờ tắt ⇒ **chỉ nạp chữ** (như trước THƯ-42); cờ bật ⇒ như cũ |
+| Màn đọc bố cục | mặc định | chỉ khi cờ bật |
+| Tra từ/TTS, sổ gần đây, quyền/ghi đĩa | không đổi | **không đổi** |
+| Xuất `.docx` | có | **giữ nguyên**, không phụ thuộc cờ |
+| Cờ build | không có | `DOCX_LAYOUT_POC` (dart-define) |
+| Phụ thuộc mới | 0 | **0** |
+
+### 16.3 Test hồi quy cho chính việc hạ mặc định
+`test/docx_reader/docx_open_flow_test.dart` → nhóm "Cờ bố cục":
+- mặc định build **TẮT** ⇒ `shouldOpenLayoutReader('a.docx') == false` (cả khi đi qua `preferredName`);
+- bật cờ ⇒ `.docx` mở bố cục, nhưng `.doc`/`.txt` **vẫn không** (không đổi đuôi giả);
+- cờ chỉ đổi trong bộ nhớ tiến trình và `resetToBuildDefault()` trả đúng giá trị build (không đọc mạng/prefs).
+
+### 16.4 Chưa kiểm (giữ nguyên tuyên bố)
+- **Cột Artefact chưa đo** — chưa có tên gói/phiên bản/API trong repo; không điền số ước lượng.
+- **RAM/tốc độ/APK delta trên máy thật chưa đo**; số duy nhất đo được là `parse_ms` trong CI.
+- QA Android chưa kiểm; tệp xuất chưa mở bằng Word/LibreOffice thật.

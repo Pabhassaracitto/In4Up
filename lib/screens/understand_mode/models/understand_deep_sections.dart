@@ -158,10 +158,10 @@ const List<UnderstandGateInfo> kUnderstandGates = <UnderstandGateInfo>[
   UnderstandGateInfo(
     gate: UnderstandGate.recognise,
     label: 'Nhận diện',
-    meter: null,
-    unmeteredReason:
-        'Repo chưa có bộ đo nhận diện câu/từ theo người học; chỉ có tra từ '
-        '(WordInsight) — tra được không có nghĩa là đã nhận ra.',
+    // Đo bằng đề khoét từ: chọn đúng ⇒ 1.0, sai ⇒ 0.0, chưa chọn ⇒ null.
+    // Không có đường tự chấm ⇒ là MÁY ĐO, không phải lời khai.
+    meter: 'scoreRecognition (đề khoét từ trong câu) — '
+        'lib/screens/understand_mode/models/understand_recognition_probe.dart:54',
   ),
   UnderstandGateInfo(
     gate: UnderstandGate.grammar,
@@ -190,7 +190,7 @@ const List<UnderstandGateInfo> kUnderstandGates = <UnderstandGateInfo>[
   ),
 ];
 
-/// Số cổng có máy đo — đo trên cây hiện tại là **3/5**.
+/// Số cổng có máy đo — trên cây này là **4/5** (chỉ «Nhớ» còn thiếu).
 int get measuredGateCount =>
     kUnderstandGates.where((gate) => gate.hasMeter).length;
 

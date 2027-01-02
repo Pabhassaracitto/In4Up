@@ -448,13 +448,16 @@ void main() {
     });
     // Serve a valid sample through the test seam (widget tests cannot load
     // the real asset bundle channel from a real asset on disk without the
-    // Flutter engine setup).
+    // Flutter engine setup). Real file/SQLite I/O must run outside the
+    // fake-async zone.
     final samplePath = p.join(sandbox.path, 'sample.sqlite');
-    await _seedInstalled(samplePath);
-    final sampleBytes = await File(samplePath).readAsBytes();
-    TipitakaDb.debugSetBundledAssetLoader(
-      (key) async => ByteData.sublistView(Uint8List.fromList(sampleBytes)),
-    );
+    await tester.runAsync(() async {
+      await _seedInstalled(samplePath);
+      final sampleBytes = await File(samplePath).readAsBytes();
+      TipitakaDb.debugSetBundledAssetLoader(
+        (key) async => ByteData.sublistView(Uint8List.fromList(sampleBytes)),
+      );
+    });
 
     await _pumpScreen(tester);
     await _wait(

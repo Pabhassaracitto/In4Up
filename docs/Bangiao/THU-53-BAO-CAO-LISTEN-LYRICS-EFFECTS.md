@@ -305,3 +305,14 @@ HUB (bình luận tổng hợp + bảng theo dõi beta, mốc `dcd816c4` = 50 %)
 3. **Đường seek giữa chỉ ở tab Nghe.** Tab Hiểu giữ tap = soi câu (đúng chỉ đạo) nên hai tab hành xử khác nhau — cố ý, đã ghi ở trên.
 4. **Sóng ước lượng vẫn được vẽ** (chỉ thêm nhãn + nguồn), chưa ẩn hẳn: ẩn hẳn sẽ làm trống vùng sóng ở mọi máy thiếu file, đổi mặc định cũ. Nếu HUB muốn ẩn, đó là một dòng trong `_buildWaveform`.
 5. **`seekAndPlay` chưa thay `seek()` ở các chỗ khác** (thanh tiến trình, kéo sóng, A–B): chúng vẫn `seek()` thuần như trước ⇒ hành vi cũ nguyên vẹn.
+
+### 12.6 Bằng chứng CI cho phần bổ sung (số THẬT)
+
+| Head | Run | Kết quả |
+|---|---|---|
+| `f087f10` | **53304782706** | ❌ `Analyze full app` — **1 lỗi biên dịch trong tệp test mới**: `Target of URI doesn't exist: package:in4up/services/recent_audio_service.dart` (lớp nằm ở `lib/screens/listen_mode/services/`). Toàn bộ `lib/` (đường seek giữa, `seekAndPlay`, `WaveformSource`) **biên dịch sạch** ngay ở run này. Đã sửa. |
+| `29ce936` | **53305388708** | ✅ `Analyze full app (chỉ ERROR là fatal)` · ✅ `Rule 5 test — chrome UI không tiếng Việt` · ✅ `PLAN-039 — listen queue, playback races, data and controls` · ✅ `web-build-validation` · ✅ mọi job khác — trừ 2 job dưới |
+
+Hai job còn đỏ **vẫn là "bom ngày" cabin** đã báo ở §11.5 (`cabin_vocab_bridge_test.dart:58` so `DateTime(2027)` = 01/01 với `DateTime.now()`): `analyze-and-locale-test → Cabin Save test (CABIN-SAVE-001)` và `vocabulary-form-regressions → Confirmed forms, phrase classification and save UI`. **Không liên quan nhánh này** (`git diff` vùng `test/cabin`, `lib/models/vocab_context.dart` rỗng).
+
+**Vẫn chưa có chứng cứ THI HÀNH cho 7 tệp test hành vi** (tất cả mới ở mức *biên dịch* nhờ `flutter analyze` quét `test/`). Cần HUB bật lại máy dò hoặc thêm vào matrix — đó là điểm chặn duy nhất còn lại của phần bổ sung này.

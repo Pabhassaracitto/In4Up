@@ -1322,6 +1322,4 @@ class _EmptyFormSession implements DocToolSession {
 
   @override
   void dispose() {}
-  });
-
 }

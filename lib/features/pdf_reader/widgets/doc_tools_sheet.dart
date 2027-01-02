@@ -1282,6 +1282,8 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     } on Object {
       // Engine vắng/hỏng: không hiện mục Biểu mẫu.
     }
+  }
+
   /// Che vùng nhạy cảm (PLAN-065 Phase 3 S3): nhập vùng bằng số ở hộp
   /// thoại đầu, rồi hộp xác nhận riêng với cảnh báo tin cậy và nút
   /// đỏ (khuôn unprotect/flatten — T1). Huỷ ở bất kỳ hộp nào thì

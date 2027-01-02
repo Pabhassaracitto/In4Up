@@ -622,9 +622,22 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     );
   }
 
+  /// Mở một THẾ HỆ NẠP MỚI khi tài liệu bị THAY từ bất kỳ cửa vào nào.
+  ///
+  /// Vì sao cần: `loadTextFile()` có thể đang chờ isolate/IO (parse LRC, chia
+  /// dòng, đọc file lớn). Nếu người dùng thay tài liệu bằng đường KHÁC
+  /// (`loadFromString` từ Web/PDF/Cabin, `clearText`, STT, `loadFromLines`…)
+  /// mà thế hệ không đổi thì lượt nạp cũ vẫn thấy token "còn hiện hành" và sẽ
+  /// ghi đè tài liệu vừa thay (HUB nêu ở rà PR #422). Mọi cửa vào dưới đây
+  /// đều gọi hàm này TRƯỚC khi chạm state.
+  void _invalidateInFlightLoads() {
+    _loadGate.begin();
+  }
+
   // ==================== TEXT MANAGEMENT ====================
 
   void loadText(String content, {String? title}) {
+    _invalidateInFlightLoads(); // thay tài liệu ⇒ huỷ lượt nạp đang chờ
     _writingSourceRequest = null;
     _parsePlainText(content, title: title);
     _setSourceMeta(sourceType: TextSourceType.manual);
@@ -639,6 +652,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     String? category,
     List<String>? ocrPages,
   }) {
+    // Đường nạp từ Web/PDF/Cabin/OCR/cloud… cũng là "thay tài liệu" ⇒ phải
+    // mở thế hệ mới, nếu không `loadTextFile()` đang chờ isolate sẽ ghi đè.
+    _invalidateInFlightLoads();
     _writingSourceRequest = null;
     _parsePlainText(content, title: title, ocrPages: ocrPages);
     _setSourceMeta(
@@ -872,6 +888,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   void clearText() {
+    // Xoá tài liệu cũng phải huỷ lượt nạp đang chờ (nếu không, file cũ
+    // "sống lại" vài trăm ms sau khi người dùng đã xoá).
+    _invalidateInFlightLoads();
     _dropRoleSwapForNewLines();
     _lines = [];
     _analyzedLines = [];
@@ -1166,6 +1185,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ★ THÊM: Phương thức để load kết quả từ STT
   void loadFromSttResult(SttResult result) {
+    _invalidateInFlightLoads();
     _dropRoleSwapForNewLines();
     _writingSourceRequest = null;
     _fullText = result.fullText;
@@ -2408,6 +2428,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   /// Load từ danh sách dòng đã tách
   void loadFromLines(List<String> lines, {String? title}) {
+    _invalidateInFlightLoads();
     _applyLines(lines, title: title);
   }
 

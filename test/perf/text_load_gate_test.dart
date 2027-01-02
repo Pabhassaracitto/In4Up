@@ -129,6 +129,28 @@ void main() {
       );
     });
 
+    test('MỌI cửa vào thay tài liệu đều mở thế hệ mới (HUB rà #422)', () {
+      // HUB nêu: nếu người dùng thay tài liệu qua `loadFromString` (Web/PDF/
+      // Cabin) hay `clearText()` trong lúc `loadTextFile` đang chờ isolate thì
+      // token KHÔNG đổi ⇒ lượt cũ vẫn ghi đè. Vì vậy các cửa vào này phải mở
+      // thế hệ mới TRƯỚC khi chạm state.
+      final source = _read(provider);
+      const entries = <String>[
+        'void loadText(',
+        'void loadFromString(',
+        'void clearText(',
+        'void loadFromSttResult(',
+        'void loadFromLines(',
+      ];
+      for (final sig in entries) {
+        final at = source.indexOf(sig);
+        expect(at, greaterThan(0), reason: 'không thấy $sig');
+        final head = source.substring(at, (at + 600).clamp(0, source.length));
+        expect(head.contains('_invalidateInFlightLoads()'), isTrue,
+            reason: '$sig phải mở thế hệ nạp mới (huỷ lượt đang chờ)');
+      }
+    });
+
     test('cấu hình `_useAutoSplit` được kiểm lại sau await', () {
       final source = _read(provider);
       expect(source.contains('autoSplitAtStart'), isTrue,

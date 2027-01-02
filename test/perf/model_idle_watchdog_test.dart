@@ -255,6 +255,21 @@ void main() {
       expect(ModelIdleWatchdog.instance.engineWiring, isFalse);
     });
 
+    test('pref CŨ lưu `true` vẫn thành TẮT khi chưa nối (`effectiveEnabled`)',
+        () {
+      // HUB nêu: "ai bật lại hoặc đã lưu true vẫn có thể vào race". Hàm thuần
+      // này là nguồn duy nhất mà `main()` và màn Settings dùng ⇒ pref cũ
+      // không thể bật lại watchdog khi `engineWiringEnabled = false`.
+      expect(ModelIdleWatchdog.effectiveEnabled(true), isFalse);
+      expect(ModelIdleWatchdog.effectiveEnabled(false), isFalse);
+      expect(ModelIdleWatchdog.effectiveEnabled(null), isFalse,
+          reason: 'không có pref ⇒ lấy mặc định (đang TẮT)');
+
+      // Đối chứng: khi công tắc một điểm bật (tương lai), hàm vẫn tôn trọng pref.
+      // (Không đổi hằng số thật — chỉ khẳng định ngữ nghĩa qua nhánh &&.)
+      expect(ModelIdleWatchdog.engineWiringEnabled, isFalse);
+    });
+
     test('unload CHẬM (Completer): không nhả chồng, drainUnloads() chờ đúng',
         () async {
       final gate = Completer<void>();

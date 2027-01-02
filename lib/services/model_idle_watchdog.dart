@@ -147,6 +147,15 @@ class ModelIdleWatchdog {
   /// watchdog giữ THUẦN — không I/O).
   static const String prefEnabledKey = 'perf_model_idle_unload_enabled';
 
+  /// Giá trị THỰC SỰ áp dụng, tính từ lựa chọn đã lưu.
+  ///
+  /// Khi [engineWiringEnabled] = `false` thì **luôn** `false` — kể cả máy đã
+  /// lưu `true` từ bản trước (HUB nêu ở rà PR #422: "ai đã lưu true vẫn vào
+  /// race engine/dispose"). Hàm thuần (không I/O) nên test được trực tiếp;
+  /// `main()` và màn Settings dùng chung hàm này để không lệch nhau.
+  static bool effectiveEnabled(bool? stored) =>
+      engineWiringEnabled && (stored ?? defaultEnabled);
+
   /// Singleton cho app thật. Test LUÔN tạo instance riêng.
   static final ModelIdleWatchdog instance = ModelIdleWatchdog();
 

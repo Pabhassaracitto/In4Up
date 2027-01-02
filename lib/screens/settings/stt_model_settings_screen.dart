@@ -3236,30 +3236,32 @@ class _PerformanceMemoryCardState extends State<_PerformanceMemoryCard> {
   }
 
   Future<void> _load() async {
-    var value = ModelIdleWatchdog.defaultEnabled;
+    bool? stored;
     try {
       final prefs = await SharedPreferences.getInstance();
-      value = prefs.getBool(ModelIdleWatchdog.prefEnabledKey) ?? value;
+      stored = prefs.getBool(ModelIdleWatchdog.prefEnabledKey);
     } catch (e) {
       debugPrint('[in4up-perf] đọc công tắc nhả model lỗi: $e');
     }
-    // Chưa nối engine ⇒ không khởi động Timer (xem `engineWiringEnabled`);
-    // lựa chọn của người dùng vẫn được đọc/ghi trong prefs.
-    final apply = ModelIdleWatchdog.engineWiringEnabled && value;
+    // Chưa nối engine ⇒ `effectiveEnabled` trả false kể cả prefs cũ lưu true
+    // (HUB rà PR #422): không khởi động Timer, và công tắc hiển thị đúng giá
+    // trị ĐANG áp dụng chứ không phải giá trị đã lưu.
+    final apply = ModelIdleWatchdog.effectiveEnabled(stored);
     ModelIdleWatchdog.instance.setEnabled(apply);
     if (!mounted) return;
     setState(() {
-      _enabled = value;
+      _enabled = apply;
       _loaded = true;
     });
   }
 
   Future<void> _toggle(bool value) async {
-    setState(() => _enabled = value);
-    ModelIdleWatchdog.instance.setEnabled(value);
+    final apply = ModelIdleWatchdog.effectiveEnabled(value);
+    setState(() => _enabled = apply);
+    ModelIdleWatchdog.instance.setEnabled(apply);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(ModelIdleWatchdog.prefEnabledKey, value);
+      await prefs.setBool(ModelIdleWatchdog.prefEnabledKey, apply);
     } catch (e) {
       debugPrint('[in4up-perf] lưu công tắc nhả model lỗi: $e');
     }

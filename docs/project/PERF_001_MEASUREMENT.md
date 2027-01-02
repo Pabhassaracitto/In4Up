@@ -352,6 +352,10 @@ vừa tới.
   khi chưa nối để không hứa hẹn điều app chưa làm; khoá
   `perf_model_idle_unload_enabled` vẫn đọc/ghi nên lựa chọn của người dùng
   không mất khi bật lại.
+* `ModelIdleWatchdog.effectiveEnabled(stored)` — hàm **thuần**, dùng chung ở
+  `main()` và màn Settings: khi chưa nối thì **luôn** `false`, kể cả máy đã
+  lưu `true` từ bản trước (HUB: "ai đã lưu true vẫn vào race"). Công tắc hiển
+  thị **giá trị đang áp dụng** (TẮT) chứ không phải giá trị đã lưu.
 * Tuần tự hoá phía watchdog: mọi `unload()` đi qua một chuỗi `Future`, thêm
   `drainUnloads()`.
 * Test: ca **TRƠ** (bật công tắc + rảnh 1 giờ ⇒ `register()` không đăng ký,

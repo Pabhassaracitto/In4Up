@@ -155,6 +155,12 @@ void main() {
       expect(settingsSrc.contains('ModelIdleWatchdog.engineWiringEnabled'),
           isTrue,
           reason: 'công tắc Settings phải khoá khi chưa nối');
+      // Pref cũ lưu `true` KHÔNG được bật lại: cả main() và Settings phải đi
+      // qua `effectiveEnabled` (HUB rà PR #422).
+      expect(watchdogSrc.contains('static bool effectiveEnabled(bool? stored)'),
+          isTrue);
+      expect(mainDart.contains('effectiveEnabled'), isTrue);
+      expect(settingsSrc.contains('effectiveEnabled'), isTrue);
     });
   });
 }

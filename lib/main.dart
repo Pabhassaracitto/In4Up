@@ -288,10 +288,11 @@ void _wireModelIdleWatchdog() {
 Future<void> _restoreModelIdleWatchdogSetting() async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    final enabled = prefs.getBool(ModelIdleWatchdog.prefEnabledKey) ??
-        ModelIdleWatchdog.defaultEnabled;
-    ModelIdleWatchdog.instance
-        .setEnabled(ModelIdleWatchdog.engineWiringEnabled && enabled);
+    // `effectiveEnabled` ⇒ pref cũ lưu `true` vẫn thành `false` khi chưa nối.
+    final enabled = ModelIdleWatchdog.effectiveEnabled(
+      prefs.getBool(ModelIdleWatchdog.prefEnabledKey),
+    );
+    ModelIdleWatchdog.instance.setEnabled(enabled);
   } catch (e) {
     debugPrint('[in4up-perf] không đọc được công tắc watchdog: $e');
   }

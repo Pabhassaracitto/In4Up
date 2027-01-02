@@ -265,3 +265,24 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - `-Wall -Wextra -Werror` sạch. AddressSanitizer báo 80 byte rò bằng `operator new` trong thư viện ORT (không symbol); mã của ta dùng `calloc`/`malloc` và không nằm trong báo cáo. Chưa xác định nguyên nhân trong ORT.
 - **Chưa kiểm**: graph Nano thật và tensor I/O (job CI đỏ, mục 27); Android; `GetApi` trên runtime APK; chất lượng và RTF.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.
+
+## 29. Đặc tả pipeline suy luận Nano từ mã tham chiếu — 2026-01-01
+
+Nguồn: `pnnbao97/VieNeu-TTS` tại `2e3532fd`, tệp `src/vieneu/v3nano.py` (đọc qua GitHub API, 510 dòng). Đây là **mã tham chiếu upstream**, chưa chứng minh tương thích với bộ graph của HF `58743fbd` hay bộ release; chưa chạy được vì không có graph thật trong sandbox.
+
+**Đồ thị và tên tensor (theo mã tham chiếu):**
+- `text_encoder`: vào `ids` (int), `style` → ra `ctx`.
+- `duration_predictor`: vào `ctx`, `ctx_mask`, `spk` → ra `log_s` (thời lượng = exp(log_s)/speed, giới hạn `_MAX_CHUNK_SECONDS`, tối thiểu `_MIN_FRAMES` khung).
+- `vector_estimator`: vào `x` [1,144,T], `t` [1], `ctx`, `ctx_mask`, `spk`, `style` → ra `v`. Cần thêm lượt không điều kiện (`_null_ctx`, `_null_mask`, `null_spk`, `null_style`) khi cfg > 0: `v = vu + cfg·(v − vu)`.
+- `codec_decoder`: vào `x` → ra wav [1,1,N], kẹp [−1,1], cắt/fade, 24 kHz.
+- Lịch Euler: `u = linspace(0,1,n+1)`, `tg = u + sway·(cos(π/2·u) − 1 + u)`, `x += (tg[i+1] − tg[i])·v`. Nano 16 bước, cfg 3.0, sway 0. Phương án 8 bước + sway −1 dùng cùng đồ thị và tham số của upstream.
+
+**Phụ thuộc cần có trên Android:**
+- `config.json`: vocab, `bos_id`, `eos_id`, `pad_id`, `flow_fps`, `group`, `ref_max_frames`, `emotion_tags`.
+- `constants.npz` (mã tham chiếu đọc `null_spk`, `null_style`, `latent_mean`, `latent_std`, `latent_scale`). **Bộ release dùng `constants.json`, không phải `.npz`** — không dùng được trực tiếp; bộ HF ghim thì có `.npz`.
+- Phonemizer `sea-g2p` (`encode_phones`): chưa có trên Android. Đây là việc G2P trong mục 21.
+- Nhiễu khởi tạo `standard_normal` theo seed: numpy `default_rng` không tái tạo được bit-for-bit trên Android. Kết quả không so sánh từng byte được; chất lượng phải đánh giá riêng.
+
+**Chưa làm:** lõi C++ dùng cầu nối (mục 23–28), bộ đọc `.npz`, G2P, nối lõi với UI và routing, ghi WAV, kiểm tra thực tế trên graph. Không có bằng chứng synth trên bất kỳ graph Nano nào.
+
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

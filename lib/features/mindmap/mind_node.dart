@@ -6,12 +6,12 @@
 // lại cho In4Up: ngữ nghĩa tri thức (ConceptNode/Evidence/ôn tập) là lớp
 // việc sau (PLAN-043 Pha E), không nằm trong model này.
 //
-// Trường dành sẵn cho bước sau theo yêu cầu owner (chèn ảnh/âm thanh vào
-// nút, rồi kiểm tra ôn tập ngay trên sơ đồ): `imageRef`/`audioRef` là
-// tham chiếu tuỳ chọn (đường dẫn trong thư mục bền vững của app hoặc id
-// tài sản trong pack) — hiện chưa có UI gắn vào, nhưng có trong schema
-// từ đầu để mai này thêm vào là additive, không migrate dữ liệu cũ.
-// Cùng kỷ luật đó: JSON cũ thiếu khóa ⇒ null; khóa lạ bị bỏ qua.
+// Trường dành cho Phase 4b (gắn ảnh/âm thanh vào nút): `imageRef`/
+// `audioRef` là tham chiếu tuỳ chọn (đường dẫn trong thư mục bền vững
+// của app hoặc id tài sản trong pack). Phase 4b S1 đã có UI gắn/bỏ tại
+// chỗ (mind_map_screen) và round-trip qua JSON (`img`/`aud`) lẫn dàn
+// ý chữ (`@img`/`@aud` — xem mind_outline.dart). Cùng kỷ luật additive:
+// JSON cũ thiếu khóa ⇒ null; khóa lạ bị bỏ qua, không migrate dữ liệu.
 
 /// Trần số nút của một cây — chống file dàn ý khổng lồ làm layout treo.
 const int kMindMaxNodes = 5000;
@@ -38,12 +38,14 @@ class MindNode {
   /// Đang gập nhánh: layout và outline đều ẩn phần dưới nút này.
   bool collapsed;
 
-  /// Bước sau (Phase 4b): ảnh gắn vào nút — hiện chỉ là tham chiếu dữ liệu.
-  final String? imageRef;
+  /// Bước sau (Phase 4b): ảnh gắn vào nút — tham chiếu đường dẫn trong
+  /// thư mục bền vững của app (hoặc id tài sản trong pack). Để mutable
+  /// như [text]/[collapsed] vì người dùng gắn/bỏ tại chỗ trên màn hình.
+  String? imageRef;
 
-  /// Bước sau (Phase 4b): âm thanh gắn vào nút (đọc từ/ghi âm) — hiện chỉ
-  /// là tham chiếu dữ liệu.
-  final String? audioRef;
+  /// Bước sau (Phase 4b): âm thanh gắn vào nút (đọc từ/ghi âm) — tham
+  /// chiếu đường dẫn, mutable như [imageRef].
+  String? audioRef;
 
   bool get hasChildren => children.isNotEmpty;
 
@@ -67,6 +69,30 @@ class MindNode {
     }
     return null;
   }
+
+  /// Gắn ảnh [ref] vào nút này (Phase 4b). Giá trị rỗng bị từ chối
+  /// (giữ ảnh cũ) — cùng kỷ luật nhãn rỗng của mindRenameNode.
+  void attachImage(String ref) {
+    final trimmed = ref.trim();
+    if (trimmed.isEmpty) return;
+    imageRef = trimmed;
+  }
+
+  /// Gắn âm thanh [ref] vào nút này. Giá trị rỗng bị từ chối.
+  void attachAudio(String ref) {
+    final trimmed = ref.trim();
+    if (trimmed.isEmpty) return;
+    audioRef = trimmed;
+  }
+
+  /// Bỏ ảnh đã gắn (gọi khi người dùng chọn «Bỏ ảnh» hoặc xoá nút).
+  void detachImage() => imageRef = null;
+
+  /// Bỏ âm thanh đã gắn.
+  void detachAudio() => audioRef = null;
+
+  /// Có gắn ảnh hoặc âm thanh — dùng để hiện badge trên nút (Map/Outline).
+  bool get hasMedia => imageRef != null || audioRef != null;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         't': text,

@@ -5,20 +5,38 @@
 // gập/mở nhánh ở cả hai chế độ; giữ lâu một nút ở Sơ đồ (hoặc nút ⋮ ở
 // Dàn ý) để sửa nhãn, thêm nút con, xoá nút. Mở từ menu tuỳ chọn của một tài liệu
 // văn bản trong thư viện Đọc (library_screen) — cây dựng từ dàn ý của
-// tài liệu đó. Ảnh/âm thanh gắn vào nút và ôn tập ngay trên sơ đồ là
-// bước sau (Phase 4b, trường imageRef/audioRef đã có trong model).
-import 'dart:ui' show Offset, Size;
+// tài liệu đó.
+//
+// Phase 4b (S1) — gắn ảnh + âm thanh vào nút:
+//  * Ảnh: chọn qua seam file_picker chung (mind_media_picker) → imageRef;
+//    nút hiện thumbnail nhỏ ở cả Map (painter vẽ từ cache UiImage) lẫn
+//    Outline (Image.file); chạm thumbnail mở xem toàn màn hình (dialog +
+//    InteractiveViewer, cùng khuôn openOcrPageSource).
+//  * Âm thanh: chọn file qua seam chung → audioRef; nút có biểu tượng loa,
+//    chạm = nghe ngay trên nút (mind_node_audio), đang phát đổi icon
+//    (pause), chạm lại dừng. Tệp mất/hỏng ⇒ báo lỗi nhẹ, không crash.
+//  * Không đụng engine/Rust (S5); round-trip ref qua JSON + dàn ý (@img/
+//    @aud — xem mind_outline.dart).
+import 'dart:io';
+import 'dart:ui' show Offset, Size, Image as UiImage, decodeImageFromList;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
 import 'mind_edit.dart';
 import 'mind_layout.dart';
+import 'mind_media_picker.dart';
 import 'mind_node.dart';
+import 'mind_node_audio.dart';
 import 'mind_outline.dart';
 
 class MindMapScreen extends StatefulWidget {
-  const MindMapScreen({super.key, required this.title, required this.body});
+  const MindMapScreen({
+    super.key,
+    required this.title,
+    required this.body,
+    this.audioPort,
+  });
 
   /// Tên tài liệu — nút gốc của cây. Nội dung người dùng, giữ nguyên
   /// không dịch (quy tắc i18n của repo).
@@ -26,6 +44,10 @@ class MindMapScreen extends StatefulWidget {
 
   /// Thân tài liệu dạng chữ để dựng dàn ý.
   final String body;
+
+  /// Player âm thanh cho clip gắn nút (Phase 4b). Chỉ dùng để test
+  /// bắn fake player; null (mặc định) = just_audio thật.
+  final MindNodeAudioPort? audioPort;
 
   @override
   State<MindMapScreen> createState() => _MindMapScreenState();
@@ -36,10 +58,62 @@ class _MindMapScreenState extends State<MindMapScreen> {
   bool _outlineMode = false;
   MindLayoutKind _layoutKind = MindLayoutKind.balanced;
 
+  /// Player cho clip âm thanh gắn vào nút (Phase 4b). dispose trong
+  /// dispose() của state để ngắt subscription + giải phóng player.
+  /// [MindMapScreen.audioPort] cho test bắn fake player; null = thật.
+  late final MindNodeAudioController _audio;
+
+  /// Cache ảnh đã nạp (UiImage) theo imageRef — painter Map vẽ thumbnail
+  /// từ cache này. Ảnh mất/hỏng không vào cache (painter vẽ badge
+  /// placeholder).
+  final Map<String, UiImage> _nodeImages = <String, UiImage>{};
+
   @override
   void initState() {
     super.initState();
     _root = parseMindOutline(widget.title, widget.body);
+    _audio = MindNodeAudioController(port: widget.audioPort);
+    // UI đổi icon loa khi trạng thái phát thay đổi (kể cả tự dừng).
+    _audio.addListener(_onAudioChanged);
+    // Nạp ảnh đã gắn (nếu dàn ý chứa @img) để thumbnail hiện ngay.
+    _preloadNodeImages();
+  }
+
+  void _onAudioChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _audio.removeListener(_onAudioChanged);
+    _audio.dispose();
+    super.dispose();
+  }
+
+  /// Nạp UiImage cho các nút có imageRef (trần 32 ảnh để khỏi quá tải
+  /// memory trên cây lớn). Ảnh mất/hỏng bị bỏ qua — painter vẽ badge.
+  Future<void> _preloadNodeImages() async {
+    final refs = <String>[];
+    void walk(MindNode n) {
+      if (n.imageRef != null && !_nodeImages.containsKey(n.imageRef)) {
+        refs.add(n.imageRef!);
+      }
+      n.children.forEach(walk);
+    }
+
+    walk(_root);
+    for (final ref in refs.take(32)) {
+      try {
+        final bytes = await File(ref).readAsBytes();
+        final img = await decodeImageFromList(bytes);
+        if (mounted) setState(() => _nodeImages[ref] = img);
+      } catch (_) {
+        // Ảnh mất/hỏng ⇒ không lưu, painter vẽ badge placeholder.
+      }
+    }
+    if (refs.length > 32 && mounted) {
+      setState(() {});
+    }
   }
 
   void _toggleCollapsed(MindNode node) {
@@ -59,7 +133,101 @@ class _MindMapScreenState extends State<MindMapScreen> {
         await _addChildNode(node);
       case 'delete':
         await _confirmDeleteNode(node);
+      case 'image-attach':
+        await _attachImage(node);
+      case 'image-remove':
+        _removeImage(node);
+      case 'audio-attach':
+        await _attachAudio(node);
+      case 'audio-remove':
+        await _removeAudio(node);
     }
+  }
+
+  /// Gắn ảnh: chọn qua seam chung → imageRef vào nút + nạp thumbnail.
+  Future<void> _attachImage(MindNode node) async {
+    final ref = await MindMediaPicker.pickImage();
+    if (!mounted || ref == null || ref.isEmpty) return;
+    setState(() => node.attachImage(ref));
+    _preloadNodeImages();
+  }
+
+  /// Gắn âm thanh: chọn file qua seam chung → audioRef vào nút.
+  Future<void> _attachAudio(MindNode node) async {
+    final ref = await MindMediaPicker.pickAudio();
+    if (!mounted || ref == null || ref.isEmpty) return;
+    setState(() => node.attachAudio(ref));
+  }
+
+  /// Bỏ ảnh đã gắn + dưới cache (nếu đang xem thì đóng tự động).
+  void _removeImage(MindNode node) {
+    setState(() {
+      final old = node.imageRef;
+      node.detachImage();
+      if (old != null) _nodeImages.remove(old);
+    });
+  }
+
+  /// Bỏ âm thanh đã gắn; dừng nếu đang phát clip của nút này.
+  Future<void> _removeAudio(MindNode node) async {
+    final old = node.audioRef;
+    setState(() => node.detachAudio());
+    if (old != null && _audio.activeRef == old) {
+      await _audio.stop();
+    }
+  }
+
+  /// Chạm thumbnail (Map/Outline) → mở xem ảnh toàn màn hình. Tệp mất
+  /// ⇒ báo lỗi nhẹ, không crash, không mở dialog.
+  Future<void> _openImage(MindNode node) async {
+    final ref = node.imageRef;
+    if (ref == null || ref.isEmpty) return;
+    if (!File(ref).existsSync()) {
+      _showLightError(context.uiText('Không mở được tệp ảnh'));
+      return;
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: InteractiveViewer(child: Image.file(File(ref))),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(ctx.uiText('Đóng')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Chạm biểu tượng loa (Map/Outline): đang phát nút này thì dừng,
+  /// ngược lại phát. Tệp mất/hỏng ⇒ báo lỗi nhẹ, không crash.
+  Future<void> _toggleNodeAudio(MindNode node) async {
+    final ref = node.audioRef;
+    if (ref == null || ref.isEmpty) return;
+    if (_audio.activeRef == ref && _audio.isPlaying) {
+      await _audio.stop();
+      return;
+    }
+    final ok = await _audio.play(ref);
+    if (!ok) {
+      _showLightError(context.uiText('Không mở được tệp âm thanh'));
+    }
+  }
+
+  /// Báo lỗi nhẹ (SnackBar) — không crash, không trạng thái chết.
+  void _showLightError(String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editNodeLabel(MindNode node) async {
@@ -108,7 +276,8 @@ class _MindMapScreenState extends State<MindMapScreen> {
     }
   }
 
-  /// Sheet hành động cho một nút ở chế độ Sơ đồ (giữ lâu nút).
+  /// Sheet hành động cho một nút ở chế độ Sơ đồ (giữ lâu nút) — cũng
+  /// là nguồn gắn/bỏ ảnh + âm thanh (Phase 4b).
   Future<void> _showNodeActions(MindNode node) async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -126,6 +295,32 @@ class _MindMapScreenState extends State<MindMapScreen> {
               title: Text(sheetContext.uiText('Thêm nút con')),
               onTap: () => Navigator.of(sheetContext).pop('add'),
             ),
+            // Phase 4b — ảnh: gắn hoặc bỏ (nút có ảnh hiện «Bỏ ảnh»).
+            if (node.imageRef == null)
+              ListTile(
+                leading: const Icon(Icons.image_outlined),
+                title: Text(sheetContext.uiText('Gắn ảnh')),
+                onTap: () => Navigator.of(sheetContext).pop('image-attach'),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.image_outlined),
+                title: Text(sheetContext.uiText('Bỏ ảnh')),
+                onTap: () => Navigator.of(sheetContext).pop('image-remove'),
+              ),
+            // Phase 4b — âm thanh: gắn hoặc bỏ.
+            if (node.audioRef == null)
+              ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: Text(sheetContext.uiText('Gắn âm thanh')),
+                onTap: () => Navigator.of(sheetContext).pop('audio-attach'),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: Text(sheetContext.uiText('Bỏ âm thanh')),
+                onTap: () => Navigator.of(sheetContext).pop('audio-remove'),
+              ),
             if (node.id != _root.id)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
@@ -145,6 +340,22 @@ class _MindMapScreenState extends State<MindMapScreen> {
       if (entry.value.contains(local)) return _root.find(entry.key);
     }
     return null;
+  }
+
+  /// Trục hit-test của thumbnail ảnh trên nút (Map) — cùng tọa độ với
+  /// vùng _MindMapPainter vẽ thumbnail (top-right). expandBy trong
+  /// onTapUp để vùng chạm rộng hơn visual.
+  Rect? _thumbnailHitRect(MindNode node, MindLayoutResult layout) {
+    final rect = layout.rects[node.id];
+    if (rect == null || node.imageRef == null) return null;
+    return Rect.fromLTWH(rect.right - 24, rect.top + 4, 20, 20);
+  }
+
+  /// Trục hit-test của biểu tượng loa trên nút (Map) — top-left.
+  Rect? _speakerHitRect(MindNode node, MindLayoutResult layout) {
+    final rect = layout.rects[node.id];
+    if (rect == null || node.audioRef == null) return null;
+    return Rect.fromLTWH(rect.left + 4, rect.top + 4, 20, 20);
   }
 
   @override
@@ -238,27 +449,47 @@ class _MindMapScreenState extends State<MindMapScreen> {
       child: SizedBox(
         width: canvasSize.width,
         height: canvasSize.height,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) {
-            final local =
-                details.localPosition - const Offset(padding, padding);
-            final node = _nodeAt(layout, local);
-            if (node != null) _toggleCollapsed(node);
-          },
-          onLongPressStart: (details) {
-            final local =
-                details.localPosition - const Offset(padding, padding);
-            final node = _nodeAt(layout, local);
-            if (node != null) _showNodeActions(node);
-          },
-          child: CustomPaint(
-            painter: _MindMapPainter(
-              root: _root,
-              layout: layout,
-              padding: padding,
+        child: Stack(
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (details) {
+                final local =
+                    details.localPosition - const Offset(padding, padding);
+                final node = _nodeAt(layout, local);
+                if (node == null) return;
+                // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
+                // dừng; chạm thân nút ⇒ gập/mở (khuôn cũ).
+                final thumb = _thumbnailHitRect(node, layout);
+                if (thumb != null && thumb.expandBy(6).contains(local)) {
+                  _openImage(node);
+                  return;
+                }
+                final speaker = _speakerHitRect(node, layout);
+                if (speaker != null && speaker.expandBy(6).contains(local)) {
+                  _toggleNodeAudio(node);
+                  return;
+                }
+                _toggleCollapsed(node);
+              },
+              onLongPressStart: (details) {
+                final local =
+                    details.localPosition - const Offset(padding, padding);
+                final node = _nodeAt(layout, local);
+                if (node != null) _showNodeActions(node);
+              },
+              child: CustomPaint(
+                painter: _MindMapPainter(
+                  root: _root,
+                  layout: layout,
+                  padding: padding,
+                  images: _nodeImages,
+                  activeAudioRef: _audio.activeRef,
+                  isPlaying: _audio.isPlaying,
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -315,6 +546,25 @@ class _MindMapScreenState extends State<MindMapScreen> {
                       fontFamily: 'monospace',
                     ),
                   ),
+                // Phase 4b — thumbnail ảnh (chạm mở xem toàn màn hình).
+                if (node.imageRef != null) _buildOutlineThumb(node),
+                // Phase 4b — biểu tượng loa (chạm phát/dừng). Đang phát
+                // đổi icon + màu accentListen.
+                if (node.audioRef != null)
+                  IconButton(
+                    tooltip: context.uiText('Phát hoặc dừng'),
+                    icon: Icon(
+                      _audio.activeRef == node.audioRef && _audio.isPlaying
+                          ? Icons.pause
+                          : Icons.volume_up,
+                      size: 24,
+                      color: _audio.activeRef == node.audioRef &&
+                              _audio.isPlaying
+                          ? AppColors.accentListen
+                          : AppColors.textSecondary,
+                    ),
+                    onPressed: () => _toggleNodeAudio(node),
+                  ),
                 // Nút ⋮ mở cùng sheet hành động như giữ-lâu ở Sơ đồ.
                 // (PopupMenuButton trong Row này đo chiều rộng bất
                 // thường ở một số bản Flutter gây tràn layout.)
@@ -329,6 +579,39 @@ class _MindMapScreenState extends State<MindMapScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Thumbnail ảnh trong hàng Outline (Phase 4b): vùng chạm 44x44
+  /// (HitTestBehavior.opaque), visual 28x28. Tệp mất/hỏng ⇒ errorBuilder
+  /// hiện badge placeholder, không crash. Chạm ⇒ mở xem toàn màn hình.
+  Widget _buildOutlineThumb(MindNode node) {
+    final ref = node.imageRef!;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openImage(node),
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Image.file(
+                File(ref),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.broken_image,
+                  size: 20,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -463,11 +746,23 @@ class _MindMapPainter extends CustomPainter {
     required this.root,
     required this.layout,
     required this.padding,
+    required this.images,
+    required this.activeAudioRef,
+    required this.isPlaying,
   });
 
   final MindNode root;
   final MindLayoutResult layout;
   final double padding;
+
+  /// Cache ảnh đã nạp (imageRef → UiImage) để vẽ thumbnail nhỏ trên nút
+  /// (Phase 4b). Ảnh chưa nạp/mất ⇒ vẽ badge placeholder.
+  final Map<String, UiImage> images;
+
+  /// Ref âm thanh đang phát + trạng thái — để đổi icon loa (pause ⇄
+  /// volume_up) trên nút có audioRef (Phase 4b).
+  final String? activeAudioRef;
+  final bool isPlaying;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -545,14 +840,71 @@ class _MindMapPainter extends CustomPainter {
     tp.paint(canvas, Offset(rect.left + 10, rect.center.dy - tp.height / 2));
     tp.dispose();
 
+    // Phase 4b — badge ảnh (top-right) + loa (top-left) trên nút.
+    if (node.imageRef != null) {
+      _drawThumbnail(canvas, rect, images[node.imageRef]);
+    }
+    if (node.audioRef != null) {
+      _drawSpeaker(
+        canvas,
+        rect,
+        playing: node.audioRef == activeAudioRef && isPlaying,
+      );
+    }
+
     for (final child in visibleMindChildren(node)) {
       _drawNodes(canvas, child, depth + 1);
     }
+  }
+
+  /// Vẽ thumbnail nhỏ (20x20, top-right) — cùng tọa độ với
+  /// _thumbnailHitRect. Ảnh có sẵn ⇒ drawImage (clip bo góc); mất/hỏng ⇒
+  /// badge placeholder + icon.
+  void _drawThumbnail(Canvas canvas, Rect rect, UiImage? image) {
+    final thumb = Rect.fromLTWH(rect.right - 24, rect.top + 4, 20, 20);
+    final rrect = RRect.fromRectAndRadius(thumb, const Radius.circular(5));
+    canvas.save();
+    canvas.clipRRect(rrect);
+    if (image != null) {
+      canvas.drawImage(image, thumb.topLeft, Paint());
+    } else {
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = AppColors.surfaceModal,
+      );
+      IconPainter(icon: Icons.image)
+          .paint(canvas, Offset(thumb.left + 2, thumb.top + 2),
+              const Size(16, 16),
+              const IconStyle(color: AppColors.textMuted));
+    }
+    canvas.restore();
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = AppColors.borderSubtle
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  /// Vẽ biểu tượng loa (20x20, top-left) — cùng tọa độ với
+  /// _speakerHitRect. Đang phát ⇒ pause + accentListen; ngừng ⇒
+  /// volume_up + ivory.
+  void _drawSpeaker(Canvas canvas, Rect rect, {required bool playing}) {
+    final box = Rect.fromLTWH(rect.left + 4, rect.top + 4, 20, 20);
+    IconPainter(icon: playing ? Icons.pause : Icons.volume_up)
+        .paint(canvas, Offset(box.left + 2, box.top + 2), const Size(16, 16),
+            IconStyle(
+              color: playing ? AppColors.accentListen : AppColors.ivory,
+            ));
   }
 
   @override
   bool shouldRepaint(_MindMapPainter oldDelegate) =>
       oldDelegate.root != root ||
       oldDelegate.layout != layout ||
-      oldDelegate.padding != padding;
+      oldDelegate.padding != padding ||
+      oldDelegate.images != images ||
+      oldDelegate.activeAudioRef != activeAudioRef ||
+      oldDelegate.isPlaying != isPlaying;
 }

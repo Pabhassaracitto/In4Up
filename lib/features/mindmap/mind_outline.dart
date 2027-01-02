@@ -10,10 +10,27 @@
 //    cấp của chúng tính theo thụt lề (không thụt = con của gốc).
 // Nhảy cấp đột ngột (thụt 4 cấp một lúc) gắn vào nút nông nhất còn mở —
 // file hỏng vẫn dựng được cây tốt nhất có thể, không ném lỗi.
+//
+// Phase 4b — tham chiếu ảnh/âm thanh trong dàn ý chữ (round-trip không
+// mất ref, không migrate dữ liệu cũ):
+//  * Dòng ref `@img <ref>` / `@aud <ref>` là DÒNG PHỤ, KHÔNG là nút:
+//    parser gắn ref vào nút vừa thêm gần nhất (stack.top), tuyệt đối
+//    không dựng thành nút con. Ref của gốc đứng đầu body (không thụt).
+//  * Khi ghi ra, ref được in thụt sâu hơn nút nó thuộc một cấp (2 khoảng
+//    trắng) — đúng khuôn để `parseMindOutline` đọc lại ra cùng ref.
+//  * Dàn ý cũ KHÔNG có dòng `@img`/`@aud` ⇒ parser không đụng tới,
+//    cấu trúc giữ nguyên (tương thích ngược). Cú pháp đã chọn: dòng
+//    phụ thụt sâu hơn, tiền tố `@img ` / `@aud ` + đường dẫn/ref.
 import 'mind_node.dart';
 
 final RegExp _headingPattern = RegExp(r'^(#{1,6})\s+(.*)$');
 final RegExp _bulletPattern = RegExp(r'^(?:[-*•]|\d+[.)])\s+(.*)$');
+
+/// Dòng phụ gắn ảnh vào nút vừa thêm (Phase 4b). Không là nút con.
+final RegExp _imageRefPattern = RegExp(r'^@img\s+(.*)$');
+
+/// Dòng phụ gắn âm thanh vào nút vừa thêm (Phase 4b). Không là nút con.
+final RegExp _audioRefPattern = RegExp(r'^@aud\s+(.*)$');
 
 /// Dựng cây từ [title] (nút gốc) + thân [body] dạng dàn ý.
 /// Trần [kMindMaxNodes] nút: quá trần thì dừng lặng phần còn lại.
@@ -30,6 +47,23 @@ MindNode parseMindOutline(String title, String body) {
     if (nextId >= kMindMaxNodes) break;
     final line = rawLine.replaceAll('\r', '');
     if (line.trim().isEmpty) continue;
+
+    // Phase 4b: dòng ref `@img`/`@aud` là dòng phụ, gắn vào nút vừa
+    // thêm gần nhất (stack.top = gốc khi chưa có nút con nào). Không
+    // dựng thành nút con, không đổi headingBase/depth.
+    final trimmed = line.trim();
+    final imgRef = _imageRefPattern.firstMatch(trimmed);
+    if (imgRef != null) {
+      final ref = imgRef.group(1)!.trim();
+      if (ref.isNotEmpty) stack.last.$1.attachImage(ref);
+      continue;
+    }
+    final audRef = _audioRefPattern.firstMatch(trimmed);
+    if (audRef != null) {
+      final ref = audRef.group(1)!.trim();
+      if (ref.isNotEmpty) stack.last.$1.attachAudio(ref);
+      continue;
+    }
 
     var depth = 0;
     String text;
@@ -70,11 +104,27 @@ MindNode parseMindOutline(String title, String body) {
 
 /// Cây thành dàn ý chữ: con của gốc không thụt, mỗi cấp sâu thêm 2 khoảng
 /// trắng — đúng khuôn để `parseMindOutline` đọc lại ra cùng cấu trúc.
+///
+/// Phase 4b: ref ảnh/âm thanh được in thành dòng phụ thụt sâu hơn nút
+/// nó thuộc một cấp (`@img`/`@aud`), để round-trip không mất ref. Ref
+/// của gốc đứng đầu (không thụt) — parser gắn vào gốc vì stack chỉ có
+/// gốc trước khi có nút con nào.
 String mindOutlineText(MindNode root) {
   final lines = <String>[];
+  // Ref của gốc: đứng đầu body, không thụt.
+  if (root.imageRef != null) lines.add('@img ${root.imageRef}');
+  if (root.audioRef != null) lines.add('@aud ${root.audioRef}');
   void walk(MindNode node, int depth) {
     for (final child in node.children) {
       lines.add('${'  ' * depth}${child.text.replaceAll('\n', ' ').trim()}');
+      // Ref của con: thụt sâu hơn con một cấp — parser gắn vào con vừa
+      // thêm (stack.top), không dựng thành nút con.
+      if (child.imageRef != null) {
+        lines.add('${'  ' * (depth + 1)}@img ${child.imageRef}');
+      }
+      if (child.audioRef != null) {
+        lines.add('${'  ' * (depth + 1)}@aud ${child.audioRef}');
+      }
       walk(child, depth + 1);
     }
   }

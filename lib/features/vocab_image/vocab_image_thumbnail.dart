@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:in4up/services/image_cache_policy.dart';
 
 import 'package:flutter/material.dart';
 
@@ -126,6 +127,8 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
       child: _resolvedPath != null
           ? Image.file(
               File(_resolvedPath!),
+              // PERF-001-A: thumbnail list từ (size ~56–96 px).
+              cacheWidth: ImageCachePolicy.thumbCacheWidth,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Icon(
                 Icons.broken_image,
@@ -136,6 +139,11 @@ class _VocabImageThumbnailState extends State<VocabImageThumbnail> {
           : isNetworkMediaUrl(widget.imageUrl)
               ? Image.network(
                   widget.imageUrl!.trim(),
+                  // PERF-001-A: ảnh mạng cho ô `widget.size` px ⇒ decode đúng
+                  // cỡ hiển thị (×dpr), không giải nén ảnh gốc 1280 px.
+                  cacheWidth: (widget.size *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Icon(
                     Icons.broken_image,

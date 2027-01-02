@@ -377,9 +377,22 @@ class _AttentionWords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weak = List<WordEntry>.from(prov.allWords)
-      ..sort((a, b) => a.mastery.compareTo(b.mastery));
-    final top5 = weak.take(5).toList();
+    // PERF-001 (audit lag) — chỉ cần 5 từ yếu nhất: MỘT lượt duyệt + giữ 5
+    // phần tử, thay vì copy toàn bộ `allWords` (có thể vài nghìn từ) rồi sort
+    // O(n log n) ở MỖI lần rebuild. Kết quả giống hệt bản sort (tăng dần theo
+    // `mastery`, giữ thứ tự xuất hiện khi hoà).
+    final top5 = <WordEntry>[];
+    for (final w in prov.allWords) {
+      final m = w.mastery;
+      var at = top5.length;
+      while (at > 0 && top5[at - 1].mastery > m) {
+        at--;
+      }
+      if (at < 5) {
+        top5.insert(at, w);
+        if (top5.length > 5) top5.removeLast();
+      }
+    }
 
     return Card(
       child: Padding(

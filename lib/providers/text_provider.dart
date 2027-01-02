@@ -3,11 +3,13 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 
+import '../services/text_load_gate.dart';
 import '../features/grammar/models/grammar_category.dart';
 import '../features/grammar/models/grammar_highlight_preset.dart';
 import '../features/grammar/models/grammar_highlight_settings.dart';
@@ -620,9 +622,22 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     );
   }
 
+  /// Mở một THẾ HỆ NẠP MỚI khi tài liệu bị THAY từ bất kỳ cửa vào nào.
+  ///
+  /// Vì sao cần: `loadTextFile()` có thể đang chờ isolate/IO (parse LRC, chia
+  /// dòng, đọc file lớn). Nếu người dùng thay tài liệu bằng đường KHÁC
+  /// (`loadFromString` từ Web/PDF/Cabin, `clearText`, STT, `loadFromLines`…)
+  /// mà thế hệ không đổi thì lượt nạp cũ vẫn thấy token "còn hiện hành" và sẽ
+  /// ghi đè tài liệu vừa thay (HUB nêu ở rà PR #422). Mọi cửa vào dưới đây
+  /// đều gọi hàm này TRƯỚC khi chạm state.
+  void _invalidateInFlightLoads() {
+    _loadGate.begin();
+  }
+
   // ==================== TEXT MANAGEMENT ====================
 
   void loadText(String content, {String? title}) {
+    _invalidateInFlightLoads(); // thay tài liệu ⇒ huỷ lượt nạp đang chờ
     _writingSourceRequest = null;
     _parsePlainText(content, title: title);
     _setSourceMeta(sourceType: TextSourceType.manual);
@@ -637,6 +652,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     String? category,
     List<String>? ocrPages,
   }) {
+    // Đường nạp từ Web/PDF/Cabin/OCR/cloud… cũng là "thay tài liệu" ⇒ phải
+    // mở thế hệ mới, nếu không `loadTextFile()` đang chờ isolate sẽ ghi đè.
+    _invalidateInFlightLoads();
     _writingSourceRequest = null;
     _parsePlainText(content, title: title, ocrPages: ocrPages);
     _setSourceMeta(
@@ -675,6 +693,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// được / .doc binary cũ (caller tự hiện thông báo từ [lastLoadError]).
   Future<bool> loadTextFile(String path, {String? title}) async {
     final revision = translationDocumentRevision;
+    // PERF-001-D + rà PR #422: mỗi lượt nạp là một THẾ HỆ. Lượt cũ hoàn tất
+    // sau lượt mới (do parse isolate chậm) phải bỏ, không được ghi đè tài liệu.
+    // Bất biến: sau MỌI `await` trong hàm này (exists / đọc manifest OCR /
+    // readAsBytes / parseLrc off-thread / split off-thread) đều kiểm
+    // `_loadGate.isCurrent(loadToken)` TRƯỚC khi chạm state; và có thêm một
+    // điểm chặn cuối ngay trước `_setSourceMeta`. Test: test/perf/
+    // text_load_gate_test.dart (unit + source-scan đếm số điểm kiểm).
+    final loadToken = _loadGate.begin();
     _lastLoadError = null;
     try {
       _writingSourceRequest = null;
@@ -684,9 +710,13 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         debugPrint('TextProvider.loadTextFile: File not found: $path');
         return false;
       }
+      if (!_loadGate.isCurrent(loadToken)) return false; // await #1
 
       if (OcrStudyDocument.isManifest(path)) {
         final study = await OcrStudyStore.instance.load(path);
+        // Đọc manifest có await ⇒ phải kiểm CẢ hai: thế hệ nạp và revision
+        // tài liệu (người dùng có thể vừa dịch/mở tài liệu khác).
+        if (!_loadGate.isCurrent(loadToken)) return false;
         if (translationDocumentRevision != revision) return false;
         loadFromString(
           study.content,
@@ -698,6 +728,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         return true;
       }
       final bytes = await file.readAsBytes();
+      // await #2: file lớn đọc chậm; lượt nạp mới có thể đã bắt đầu ⇒ bỏ
+      // TRƯỚC khi parse để không ghi đè tài liệu của lượt mới.
+      if (!_loadGate.isCurrent(loadToken)) return false;
       if (bytes.isEmpty) {
         _lastLoadError = TextSourceLoader.openFailedHint;
         debugPrint('TextProvider.loadTextFile: File empty: $path');
@@ -742,10 +775,20 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         }
         _parsePlainText(extracted, title: docTitle);
       } else if (lower.endsWith('.lrc') || lowerTitle.endsWith('.lrc')) {
-        _parseLrc(
-          TextSourceLoader.decodePlainTextBytes(bytes),
-          title: docTitle,
-        );
+        final rawLrc = TextSourceLoader.decodePlainTextBytes(bytes);
+        // PERF-001-D: LRC dài (video >= 60 phút) đọc mốc thời gian NGOÀI luồng
+        // UI khi vượt ngưỡng 64 KB; dưới ngưỡng đi đường đồng bộ y như trước
+        // (cùng hàm, cùng kết quả — xem test/perf/).
+        final parsedOffThread = await parseLrcContentOffThread(rawLrc);
+        if (!_loadGate.isCurrent(loadToken)) return false; // lượt đã bị vượt
+        _preParsedLrc = parsedOffThread;
+        _preParsedLrcGen = loadToken;
+        try {
+          _parseLrc(rawLrc, title: docTitle);
+        } finally {
+          _preParsedLrc = null;
+          _preParsedLrcGen = -1;
+        }
       } else if (lower.endsWith('.srt') || lowerTitle.endsWith('.srt')) {
         _parseSrt(
           TextSourceLoader.decodePlainTextBytes(bytes),
@@ -778,9 +821,26 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           _lastLoadError = TextSourceLoader.openFailedHint;
           return false;
         }
-        _parsePlainText(plain, title: docTitle);
+        // PERF-001-D: file văn bản lớn (> 64 KB) chia dòng trong isolate — UI
+        // không khựng lúc mở. File nhỏ trả `null` ⇒ chia tại chỗ như cũ.
+        final autoSplitAtStart = _useAutoSplit;
+        final splitOffThread = await splitTextOffThreadIfLarge(
+          plain,
+          autoSplit: autoSplitAtStart,
+        );
+        if (!_loadGate.isCurrent(loadToken)) return false; // lượt đã bị vượt
+        // Người dùng đổi cấu hình "tự tách dòng" trong lúc isolate đang chạy ⇒
+        // bỏ kết quả cũ, để `_parsePlainText` chia tại chỗ theo cấu hình mới.
+        final preSplit =
+            autoSplitAtStart == _useAutoSplit ? splitOffThread : null;
+        _parsePlainText(plain, title: docTitle, preSplitLines: preSplit);
       }
 
+      // ★ ĐIỂM CHẶN CUỐI (single choke point): mọi nhánh parse (docx/lrc/srt/
+      // md/json/văn bản) đều đi qua đây trước khi ghi metadata. Nhánh nào có
+      // await đều đã tự kiểm sớm (xem các `// await #n`), đây là chốt cuối
+      // chống trường hợp phát sinh await mới mà quên kiểm.
+      if (!_loadGate.isCurrent(loadToken)) return false;
       _setSourceMeta(sourceType: TextSourceType.localFile, localPath: path);
 
       // ★ THÊM: Save last text path
@@ -828,6 +888,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   void clearText() {
+    // Xoá tài liệu cũng phải huỷ lượt nạp đang chờ (nếu không, file cũ
+    // "sống lại" vài trăm ms sau khi người dùng đã xoá).
+    _invalidateInFlightLoads();
     _dropRoleSwapForNewLines();
     _lines = [];
     _analyzedLines = [];
@@ -896,6 +959,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     String content, {
     String? title,
     List<String>? ocrPages,
+    List<String>? preSplitLines,
   }) {
     try {
       // Issue1 fix: reset translation state để tránh black screen khi AI doc -> Cloud doc
@@ -921,6 +985,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           lineStrings.addAll(parts);
           _ocrPageByLine.addAll(List.filled(parts.length, page));
         }
+      } else if (preSplitLines != null) {
+        // PERF-001-D: caller đã chia sẵn trong isolate (file lớn).
+        lineStrings = preSplitLines;
       } else if (_useAutoSplit) {
         lineStrings = TextSplitterService.split(content, mode: SplitMode.smart);
       } else {
@@ -1118,6 +1185,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ★ THÊM: Phương thức để load kết quả từ STT
   void loadFromSttResult(SttResult result) {
+    _invalidateInFlightLoads();
     _dropRoleSwapForNewLines();
     _writingSourceRequest = null;
     _fullText = result.fullText;
@@ -1151,6 +1219,23 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
+  /// PERF-001-D — kết quả parse LRC do isolate trả về cho lần nạp KẾ TIẾP.
+  ///
+  /// Vì sao dùng field thay vì tham số: `_parseLrc(content, {title})` là chữ
+  /// ký được test `psrc_237_role_swap_test.dart` ghim (mọi nơi thay toàn bộ
+  /// dòng phải bỏ trạng thái «đổi vai») — đổi chữ ký là làm đỏ guard đó.
+  List<LrcLine>? _preParsedLrc;
+
+  /// Thế hệ của lượt đã tạo ra `_preParsedLrc` (PERF-001-D + rà PR #422).
+  ///
+  /// Chỉ dùng `_preParsedLrc` khi thế hệ này còn là lượt hiện hành — tránh
+  /// trường hợp kết quả parse của file CŨ bị file MỚI tiêu thụ (hoặc ngược lại).
+  int _preParsedLrcGen = -1;
+
+  /// Cổng thế hệ cho các lượt `loadTextFile()` chạy đua nhau: lượt cũ hoàn
+  /// tất sau lượt mới thì KHÔNG được commit nội dung của nó.
+  final TextLoadGate _loadGate = TextLoadGate();
+
   void _parseLrc(String content, {String? title}) {
     _dropRoleSwapForNewLines();
     _fullText = content;
@@ -1161,12 +1246,19 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     //   2. mọi nơi đọc LRC dùng CÙNG một luật.
     // Luật nới: phút 1–3 chữ số (`[125:03.45]` — video ≥ 60 phút), phần lẻ
     // 1–3 số, dấu `.` hoặc `,`, và cả dạng `hh:mm:ss.xx`.
-    for (final parsed in parseLrcContent(content)) {
+    // PERF-001-D: dùng kết quả isolate nếu có — cùng hàm `parseLrcContent`,
+    // cùng kết quả; null ⇒ parse tại chỗ như trước.
+    // Rà PR #422: chỉ dùng kết quả isolate nếu nó thuộc LƯỢT HIỆN HÀNH.
+    final preParsedGen = _preParsedLrcGen;
+    final preParsed = preParsedGen == _loadGate.current ? _preParsedLrc : null;
+    _preParsedLrc = null;
+    _preParsedLrcGen = -1;
+    for (final line in preParsed ?? parseLrcContent(content)) {
       _lines.add(
         TextItem(
           id: 'line_${_lines.length}',
-          content: parsed.text,
-          startTime: parsed.start,
+          content: line.text,
+          startTime: line.start,
         ),
       );
     }
@@ -2336,6 +2428,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   /// Load từ danh sách dòng đã tách
   void loadFromLines(List<String> lines, {String? title}) {
+    _invalidateInFlightLoads();
     _applyLines(lines, title: title);
   }
 
@@ -2374,4 +2467,46 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     debugPrint('✂️ Auto-split: ${_lines.length} lines');
   }
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PERF-001-D — chia dòng văn bản NGOÀI luồng UI cho file lớn.
+//
+// Vì sao ngưỡng 64 KB: spawn isolate ~1–3 ms + copy chuỗi; dưới ngưỡng đó
+// chia tại chỗ nhanh hơn hẳn. Trên ngưỡng, `Isolate.run` trả về CÙNG danh
+// sách dòng như đường đồng bộ (cùng hàm, không đổi thuật toán).
+//
+// `splitTextLinesSync` phải là hàm TOP-LEVEL: closure bắt biến không gửi
+// được qua isolate.
+// ══════════════════════════════════════════════════════════════════════════
+
+/// Ngưỡng (số KÝ TỰ) để đẩy việc chia dòng sang isolate.
+const int plainTextIsolateThresholdChars = 64 * 1024;
+
+/// Số lần chia dòng NGOÀI luồng UI (test/đo dùng).
+int plainTextOffThreadSplitCount = 0;
+
+/// Test dùng — đưa bộ đếm về 0.
+void resetPlainTextOffThreadSplitCount() =>
+    plainTextOffThreadSplitCount = 0;
+
+/// Chia văn bản thành dòng. THUẦN: không plugin, không state, không I/O —
+/// cùng một đầu vào luôn cho cùng đầu ra ở cả isolate chính và isolate phụ.
+List<String> splitTextLinesSync(String content, {required bool autoSplit}) {
+  if (autoSplit) {
+    return TextSplitterService.split(content, mode: SplitMode.smart);
+  }
+  return content.split('\n').where((l) => l.trim().isNotEmpty).toList();
+}
+
+/// Trả danh sách dòng đã chia trong isolate khi văn bản >= [thresholdChars];
+/// trả `null` khi dưới ngưỡng (caller chia tại chỗ như trước).
+Future<List<String>?> splitTextOffThreadIfLarge(
+  String content, {
+  bool autoSplit = true,
+  int thresholdChars = plainTextIsolateThresholdChars,
+}) async {
+  if (content.length < thresholdChars) return null;
+  plainTextOffThreadSplitCount++;
+  return Isolate.run(() => splitTextLinesSync(content, autoSplit: autoSplit));
 }

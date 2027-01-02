@@ -12,6 +12,7 @@
 // URL: ôn tập phải chạy offline và link ngoài mạng chết bất cứ lúc nào.
 
 import 'dart:typed_data';
+import 'package:in4up/services/image_cache_policy.dart';
 
 import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
@@ -24,6 +25,7 @@ import 'vocab_animation_library.dart';
 import 'vocab_image_api_config.dart';
 import 'vocab_image_service.dart';
 import 'vocab_image_web_service.dart';
+import 'lazy_grid_paging.dart';
 import 'vocab_media_type.dart';
 
 /// Nguồn ảnh trong sheet. Device flow hỗ trợ camera, gallery và preview
@@ -264,6 +266,8 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
                   borderRadius: BorderRadius.circular(10),
                   child: Image.network(
                     image.imageUrl,
+                    // PERF-001-A: xem trước trong sheet (cao tối đa 320 px).
+                    cacheWidth: ImageCachePolicy.previewCacheWidth,
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stack) => Icon(
                         Icons.broken_image_outlined,
@@ -836,50 +840,22 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
           Flexible(
             child: Scrollbar(
               controller: _scroll,
-              child: ListView(
+              // PERF-001 §4.1 — lưới LƯỜI (`LazyGridPaging`): chỉ dựng ô
+              // trong viewport. Cách cũ (`ListView(shrinkWrap)` bọc
+              // `GridView(shrinkWrap)`) buộc Flutter đo hết lưới ⇒ dựng toàn
+              // bộ ~200 ô ảnh ngay khi mở sheet.
+              // PLAN-043 mục 4 — chân "tải thêm trang kết quả" nằm trong khung.
+              child: LazyGridPaging(
                 controller: _scroll,
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                children: [
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    gridDelegate:
-                        SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemCount: _results.length,
-                    itemBuilder: (context, index) =>
-                        _buildResultTile(_results[index], index),
-                  ),
-                  // PLAN-043 mục 4 — tải thêm trang kết quả.
-                  if (_canLoadMore)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 6),
-                      child: Center(
-                        child: _loadingMore
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.primary,
-                                ),
-                              )
-                            : OutlinedButton.icon(
-                                onPressed: () => _search(append: true),
-                                icon: const Icon(
-                                    Icons.expand_more_rounded,
-                                    size: 18),
-                                label: Text(context.uiText('Tải thêm ảnh')),
-                              ),
-                      ),
-                    ),
-                ],
+                crossAxisCount: columns,
+                itemCount: _results.length,
+                itemBuilder: (context, index) =>
+                    _buildResultTile(_results[index], index),
+                canLoadMore: _canLoadMore,
+                loadingMore: _loadingMore,
+                onLoadMore: () => _search(append: true),
+                loadMoreLabel: context.uiText('Tải thêm ảnh'),
+                progressColor: scheme.primary,
               ),
             ),
           ),
@@ -910,6 +886,8 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
                 children: [
                   Image.network(
                     image.thumbUrl,
+                    // PERF-001-A: thumbnail lưới chọn ảnh.
+                    cacheWidth: ImageCachePolicy.thumbCacheWidth,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
                     loadingBuilder: (context, child, progress) =>
@@ -1210,7 +1188,12 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
         ),
       );
     }
-    return Image.memory(bytes, fit: BoxFit.contain);
+    return Image.memory(
+      bytes,
+      // PERF-001-A: ảnh dán/xem trước — không decode full size.
+      cacheWidth: ImageCachePolicy.previewCacheWidth,
+      fit: BoxFit.contain,
+    );
   }
 
   // ──────────────────────────────────────────────── ANIMATION (VOCAB-MEDIA-003)
@@ -1388,27 +1371,13 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
           Flexible(
             child: Scrollbar(
               controller: _animScroll,
-              child: ListView(
+              // PERF-001 §4.1 — cùng khung lười với lưới ảnh tĩnh.
+              child: LazyGridPaging(
                 controller: _animScroll,
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                children: [
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    gridDelegate:
-                        SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemCount: _animResults.length,
-                    itemBuilder: (context, index) =>
-                        _buildAnimationTile(_animResults[index]),
-                  ),
-                ],
+                crossAxisCount: columns,
+                itemCount: _animResults.length,
+                itemBuilder: (context, index) =>
+                    _buildAnimationTile(_animResults[index]),
               ),
             ),
           ),
@@ -1442,6 +1411,8 @@ class _VocabImagePickerSheetState extends State<VocabImagePickerSheet> {
                   if (hasStaticPreview)
                     Image.network(
                       item.thumbUrl,
+                      // PERF-001-A: thumbnail thư viện animation.
+                      cacheWidth: ImageCachePolicy.thumbCacheWidth,
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
                       loadingBuilder: (context, child, progress) =>

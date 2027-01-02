@@ -4644,4 +4644,12 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   '🧠 Đã lưu đoạn chọn vào Vườn Nhớ': '🧠 Selection saved to Memory Garden',
   '🧩 Hỗn hợp ngôn ngữ · {value0}': '🧩 Mixed languages · {value0}',
   '🪷 Tiếng Pali (pi)': '🪷 Pali (pi)',
+  'Hiệu năng & bộ nhớ': 'Performance & memory',
+  'Nhả model khi rảnh (tiết kiệm RAM)': 'Free models when idle (saves RAM)',
+  'Tự giải phóng model AI/dịch/TTS sau 5 phút không dùng. Lần dùng sau sẽ nạp lại (chậm hơn lần đầu).': 'Releases AI/translation/TTS models after 5 minutes of no use. The next use reloads them (slower than the first time).',
+  'Chẩn đoán bộ nhớ': 'Memory diagnostics',
+  'Bộ nhớ ảnh (ImageCache)': 'Image memory (ImageCache)',
+  'Số ảnh đang giữ': 'Images held in cache',
+  'RAM tiến trình': 'Process RAM (RSS)',
+  'Số lần cache bị trim': 'Cache evictions',
 };

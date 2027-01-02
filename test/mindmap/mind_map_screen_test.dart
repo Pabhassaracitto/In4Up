@@ -401,6 +401,26 @@ void main() {
       expect(port.reviews, isEmpty);
     });
 
+    testWidgets('nút chưa gắn vẫn giữ sheet giữ lâu trên Map', (tester) async {
+      final port = _FakeWordReviewPort(<String, WordEntry>{}, available: false);
+      const body = '# A\n- a1\n# B';
+      await pumpReviewMap(tester, port, body: body);
+      expect(find.text('Ôn tập'), findsNothing);
+
+      final root = parseMindOutline('Gốc', body);
+      final layout = layoutMindTree(root);
+      final paint = find.byType(CustomPaint).last;
+      final target = tester.getTopLeft(paint) +
+          const Offset(48, 48) +
+          layout.rects['n1']!.center;
+      await tester.longPressAt(target);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sửa nhãn'), findsOneWidget);
+      expect(find.text('Gắn từ vựng'), findsNothing);
+      expect(port.reviews, isEmpty);
+    });
+
     testWidgets('gắn mục học sẵn có không tạo WordEntry mới', (tester) async {
       final entry = _fakeWord('word-a', 'A', 'quả táo');
       final port = _FakeWordReviewPort({'word-a': entry});

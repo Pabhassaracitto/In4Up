@@ -120,7 +120,7 @@ const Set<String> kDocEngineWriteTools = <String>{
   'form_fill',
   'redact_mark',
   'redact_apply',
-  'text_edit'
+  'text_edit',
   'edit_undo',
   'edit_redo',
   'doc_save',

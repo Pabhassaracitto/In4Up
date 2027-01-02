@@ -137,6 +137,24 @@ void main() {
           isFalse);
       // Công tắc + khoá lưu vẫn phải còn (owner/tester bật để đo M4/M5).
       expect(watchdogSrc.contains('prefEnabledKey'), isTrue);
+      // Nhưng CHƯA NỐI engine: một hằng số khoá cả register() lẫn checkIdle().
+      // Đây là điều kiện HUB nêu ở rà PR #422 ("rủi ro watchdog") — phần native
+      // không được chạy trong beta khi engine chưa có khoá vòng đời chung.
+      expect(
+        watchdogSrc.contains('static const bool engineWiringEnabled = false;'),
+        isTrue,
+        reason: 'watchdog phải đang CHƯA NỐI (một công tắc, dễ bật lại)',
+      );
+      expect(watchdogSrc.contains('static const bool engineWiringEnabled = true;'),
+          isFalse);
+      expect(watchdogSrc.contains('if (_disposed || !_engineWiring) return;'),
+          isTrue);
+      expect(watchdogSrc.contains('if (!_engineWiring) return false;'), isTrue);
+      final settingsSrc =
+          _read('lib/screens/settings/stt_model_settings_screen.dart');
+      expect(settingsSrc.contains('ModelIdleWatchdog.engineWiringEnabled'),
+          isTrue,
+          reason: 'công tắc Settings phải khoá khi chưa nối');
     });
   });
 }

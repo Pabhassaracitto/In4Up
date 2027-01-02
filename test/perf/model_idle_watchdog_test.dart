@@ -33,9 +33,13 @@ void main() {
     setUp(() {
       clock = _Clock();
       logs = <String>[];
+      // `engineWiring: true` CHỈ trong test để kiểm máy móc của watchdog; app
+      // thật dùng mặc định `engineWiringEnabled = false` (chưa nối — xem ca
+      // "CHƯA NỐI" bên dưới).
       watchdog = ModelIdleWatchdog(
         now: clock.call,
         autoStart: false,
+        engineWiring: true,
         log: logs.add,
       );
     });
@@ -208,6 +212,8 @@ void main() {
       // huỷ, lỗi, nạp lại; (3) QA máy thật qua mốc 5 phút.
       expect(ModelIdleWatchdog.defaultEnabled, isFalse,
           reason: 'mặc định phải TẮT cho tới khi engine có khoá vòng đời');
+      expect(ModelIdleWatchdog.engineWiringEnabled, isFalse,
+          reason: 'CHƯA NỐI engine trong bản này (rà PR #422)');
       expect(ModelIdleWatchdog.defaultIdleTimeout, const Duration(minutes: 5));
 
       final defaults = ModelIdleWatchdog(autoStart: false);
@@ -221,6 +227,32 @@ void main() {
       defaults.setEnabled(false);
       expect(defaults.enabled, isFalse);
       defaults.dispose();
+    });
+
+    test('CHƯA NỐI (engineWiringEnabled = false): register() là no-op, '
+        'checkIdle() không bao giờ nhả', () async {
+      // Đây là bằng chứng TRƠ của lát PERF-001-B trong beta: dù công tắc bật,
+      // dù engine còn gọi register()/touch(), không lệnh nhả model nào chạy.
+      final dormant = ModelIdleWatchdog(
+        now: clock.call,
+        autoStart: false,
+        enabled: true, // công tắc BẬT mà vẫn không nhả
+        log: logs.add,
+      );
+      var unloads = 0;
+      dormant.register('vieneu_tts', () async => unloads++);
+      expect(dormant.engineWiring, isFalse);
+      expect(dormant.isRegistered('vieneu_tts'), isFalse,
+          reason: 'register() phải no-op khi chưa nối');
+
+      clock.advance(const Duration(hours: 1));
+      expect(await dormant.checkIdle(), isFalse);
+      expect(unloads, 0);
+      expect(dormant.unloadCountOf('vieneu_tts'), 0);
+      dormant.dispose();
+
+      // Singleton mà app thật dùng cũng phải đang trơ.
+      expect(ModelIdleWatchdog.instance.engineWiring, isFalse);
     });
 
     test('unload CHẬM (Completer): không nhả chồng, drainUnloads() chờ đúng',
@@ -300,7 +332,28 @@ void main() {
     });
   });
 
-  group('PERF-001-B — engine offline đã nối watchdog (source-scan)', () {
+  group('PERF-001-B — lệnh gọi còn đó nhưng CHƯA NỐI (source-scan)', () {
+    test('công tắc một điểm trong watchdog: register()/checkIdle() bị khoá', () {
+      final source = _read('lib/services/model_idle_watchdog.dart');
+      expect(
+        source.contains('static const bool engineWiringEnabled = false;'),
+        isTrue,
+        reason: 'phải còn công tắc một điểm để bật lại khi đủ điều kiện',
+      );
+      expect(source.contains('if (_disposed || !_engineWiring) return;'), isTrue,
+          reason: 'register() phải no-op khi chưa nối');
+      expect(
+        source.contains('if (!_engineWiring) return false;'),
+        isTrue,
+        reason: 'checkIdle() phải trả false ngay khi chưa nối',
+      );
+      // Settings phải khoá công tắc, không hứa hẹn điều app chưa làm.
+      final settings =
+          _read('lib/screens/settings/stt_model_settings_screen.dart');
+      expect(settings.contains('ModelIdleWatchdog.engineWiringEnabled'),
+          isTrue);
+    });
+
     test('Hy-MT: đăng ký + touch trong chính engine', () {
       final source = _read('lib/features/translation/engines/hymt_engine.dart');
       expect(source.contains('ModelIdleWatchdog'), isTrue);

@@ -69,17 +69,22 @@ class _IdleEntry {
 }
 
 class ModelIdleWatchdog {
+  /// [engineWiring] mặc định lấy từ [engineWiringEnabled] (đang **false**).
+  /// Test truyền `engineWiring: true` để kiểm máy móc của watchdog; app thật
+  /// dùng `ModelIdleWatchdog.instance` ⇒ mọi `register()` của engine là no-op.
   ModelIdleWatchdog({
     Duration idleTimeout = defaultIdleTimeout,
     DateTime Function()? now,
     bool enabled = defaultEnabled,
     bool autoStart = true,
     Duration tick = defaultTick,
+    bool engineWiring = engineWiringEnabled,
     void Function(String message)? log,
   })  : _idleTimeout = idleTimeout,
         _now = now ?? DateTime.now,
         _enabled = enabled,
         _tick = tick,
+        _engineWiring = engineWiring,
         _log = log ?? debugPrint {
     if (autoStart) _start();
   }
@@ -113,6 +118,31 @@ class ModelIdleWatchdog {
   /// Công tắc trong Settings vẫn có ⇒ owner/tester bật được để đo M4/M5.
   static const bool defaultEnabled = false;
 
+  /// **CÓ NỐI ENGINE HAY KHÔNG — hiện `false` (CHƯA NỐI).**
+  ///
+  /// Đây là công tắc MỘT ĐIỂM cho toàn bộ lát PERF-001-B: khi `false`,
+  /// `register()` là no-op và `checkIdle()` trả `false` ngay ⇒ dù 3 engine
+  /// (Hy-MT / VieNeu / Gemma-hook) vẫn còn lệnh gọi `register()`/`touch()`,
+  /// KHÔNG engine nào được theo dõi và KHÔNG lệnh nhả model nào chạy. Nhờ vậy
+  /// phần native của PR #422 không mang rủi ro vòng đời engine khi vào beta.
+  ///
+  /// Vì sao chưa nối (chốt sau rà PR #422): `checkIdle()` đánh dấu `unloaded`
+  /// rồi `await entry.unload()`, nhưng phía ENGINE chưa có khoá vòng đời chung
+  /// (VieNeu `await _core.dispose()` vs `synthesize()`/`init()`; Hy-MT
+  /// `disposeRuntime()` vs `translate()`). Watchdog chỉ tuần tự hoá **phía
+  /// mình** (`drainUnloads()`), không đóng được khoảng hở check-then-act của
+  /// engine khi `isBusy` vừa trả `false` mà request mới vừa tới.
+  ///
+  /// Đổi thành `true` khi ĐỦ cả ba:
+  ///   1. mỗi engine có `unload()`/`ensureLoaded()` đi qua CÙNG một khoá
+  ///      (`Future` chain) — request đến khi dispose đang chờ phải xếp SAU;
+  ///   2. test `Completer` deterministic cho: request đến lúc đang dispose,
+  ///      huỷ giữa chừng, unload ném lỗi, nạp lại sau unload, nhiều instance;
+  ///   3. QA máy thật bật công tắc, dịch/đọc/TTS liên tục qua mốc 5 phút.
+  ///
+  /// Kèm theo: đổi `defaultEnabled` về `true` nếu (3) đạt.
+  static const bool engineWiringEnabled = false;
+
   /// Khoá SharedPreferences cho công tắc ở Settings (đọc/ghi ở màn Settings,
   /// watchdog giữ THUẦN — không I/O).
   static const String prefEnabledKey = 'perf_model_idle_unload_enabled';
@@ -122,6 +152,7 @@ class ModelIdleWatchdog {
 
   final Duration _idleTimeout;
   final Duration _tick;
+  final bool _engineWiring;
   final DateTime Function() _now;
   final void Function(String message) _log;
 
@@ -137,6 +168,9 @@ class ModelIdleWatchdog {
 
   Duration get idleTimeout => _idleTimeout;
   bool get enabled => _enabled;
+
+  /// `false` = chưa nối engine (xem [engineWiringEnabled]).
+  bool get engineWiring => _engineWiring;
   bool get isRunning => _timer?.isActive ?? false;
 
   /// Id đang được theo dõi (đã đăng ký).
@@ -171,7 +205,9 @@ class ModelIdleWatchdog {
   /// Gọi nhiều lần với cùng [id] là AN TOÀN (idempotent) — 3 engine đã nối gọi
   /// ở mỗi lượt dùng nên không cần cờ "đã đăng ký" ở phía engine.
   void register(String id, ModelUnloadFn unload, {ModelBusyFn? isBusy}) {
-    if (_disposed) return;
+    // Công tắc một điểm: chưa nối ⇒ không theo dõi engine nào (xem
+    // [engineWiringEnabled] cho điều kiện bật lại).
+    if (_disposed || !_engineWiring) return;
     final existing = _entries[id];
     if (existing == null) {
       _entries[id] = _IdleEntry(
@@ -234,6 +270,9 @@ class ModelIdleWatchdog {
   /// Public để test bơm đồng hồ rồi gọi trực tiếp (không cần Timer).
   Future<bool> checkIdle() async {
     if (_disposed || !_enabled) return false;
+    // Chưa nối engine ⇒ không bao giờ nhả model, kể cả khi công tắc bật và
+    // entry "rảnh" (defense in depth cùng `register()`).
+    if (!_engineWiring) return false;
     final snapshot = _entries.values.toList(growable: false);
     final now = _now();
     var unloadedAny = false;

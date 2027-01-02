@@ -10,9 +10,10 @@
 //   1. UNIT test cho `TextLoadGate` (thuần Dart, tất định, không plugin):
 //      token cũ KHÔNG còn hiện hành sau khi có lượt mới — đúng ngữ nghĩa
 //      "request cũ hoàn tất sau ⇒ bỏ".
-//   2. SOURCE-SCAN: `TextProvider.loadTextFile` thật sự mở thế hệ và kiểm lại
-//      ở CẢ HAI điểm commit (nhánh .lrc và nhánh văn bản), `_preParsedLrc` bị
-//      ràng buộc theo thế hệ, và `_useAutoSplit` được kiểm lại sau await.
+//   2. SOURCE-SCAN: `TextProvider.loadTextFile` thật sự mở thế hệ, kiểm lại
+//      SAU MỌI await (exists / manifest OCR / readAsBytes / parse LRC /
+//      split), có điểm chặn cuối ngay trước `_setSourceMeta`, `_preParsedLrc`
+//      bị ràng buộc theo thế hệ, và `_useAutoSplit` được kiểm lại sau await.
 //      (Source-scan không thay test tích hợp; nó chỉ chặn việc xoá mất chốt.)
 //
 // Chạy:  flutter test test/perf/text_load_gate_test.dart
@@ -96,15 +97,23 @@ void main() {
           reason: 'mỗi lượt nạp phải mở một thế hệ');
     });
 
-    test('kiểm thế hệ ở CẢ HAI điểm commit (LRC + văn bản)', () {
+    test('mỗi await trong loadTextFile đều có chốt thế hệ (≥5 điểm kiểm)', () {
       final source = _read(provider);
       final checks = 'if (!_loadGate.isCurrent(loadToken)) return false;'
           .allMatches(source)
           .length;
-      expect(checks, greaterThanOrEqualTo(2),
-          reason:
-              'phải kiểm lại thế hệ sau await ở nhánh .lrc VÀ nhánh văn bản '
-              '(thực tế: $checks)');
+      // 5 await/điểm chạm state: exists() · manifest OCR · readAsBytes() ·
+      // parse LRC off-thread · split off-thread. Ít hơn 5 nghĩa là ai đó đã
+      // xoá mất một chốt ⇒ race quay lại (HUB nêu ở rà PR #422).
+      expect(checks, greaterThanOrEqualTo(5),
+          reason: 'thiếu chốt thế hệ sau một await (thực tế: $checks)');
+      // Chốt CUỐI ngay trước khi ghi metadata — không nhánh nào lọt.
+      final commit = source.indexOf(
+          '_setSourceMeta(sourceType: TextSourceType.localFile, localPath: path)');
+      expect(commit, greaterThan(0));
+      final before = source.substring(commit - 400, commit);
+      expect(before.contains('_loadGate.isCurrent(loadToken)'), isTrue,
+          reason: 'phải có điểm chặn cuối ngay trước _setSourceMeta');
     });
 
     test('`_preParsedLrc` bị ràng buộc theo thế hệ (không dùng chung giữa lượt)',

@@ -3206,10 +3206,13 @@ class _TranslationModelSettingsCard extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════════════════
 // PERF-001 — Hiệu năng & bộ nhớ
 //
-// A) Công tắc "Nhả model khi rảnh" (mặc định BẬT):
-//    `ModelIdleWatchdog` gọi đúng hàm nhả có sẵn của Hy-MT / VieNeu / Gemma
-//    sau `idleTimeout` (5 phút) rảnh. Tắt ⇒ watchdog huỷ Timer, không nhả gì.
-//    Khoá lưu: `ModelIdleWatchdog.prefEnabledKey` (đọc lại trong `main()`).
+// A) Công tắc "Nhả model khi rảnh" — **CHƯA NỐI trong bản này** (rà PR #422):
+//    `ModelIdleWatchdog.engineWiringEnabled = false` ⇒ `register()` của 3
+//    engine là no-op và `checkIdle()` không nhả gì. Vì vậy công tắc bị KHOÁ
+//    (`onChanged: null`) để không hứa hẹn điều app chưa làm; chuỗi mô tả vẫn
+//    giữ nguyên ngữ nghĩa cho lúc nối lại (xem điều kiện trong
+//    `lib/services/model_idle_watchdog.dart`). Khoá lưu vẫn đọc/ghi để không
+//    mất lựa chọn của người dùng khi bật lại.
 // B) Chẩn đoán bộ nhớ — CHỈ build debug (`kReleaseMode` = false). Ở release
 //    widget này không được TẠO (không phải chỉ ẩn) nên không lộ số liệu nội
 //    bộ và không tốn code path trong bản phát hành.
@@ -3240,7 +3243,10 @@ class _PerformanceMemoryCardState extends State<_PerformanceMemoryCard> {
     } catch (e) {
       debugPrint('[in4up-perf] đọc công tắc nhả model lỗi: $e');
     }
-    ModelIdleWatchdog.instance.setEnabled(value);
+    // Chưa nối engine ⇒ không khởi động Timer (xem `engineWiringEnabled`);
+    // lựa chọn của người dùng vẫn được đọc/ghi trong prefs.
+    final apply = ModelIdleWatchdog.engineWiringEnabled && value;
+    ModelIdleWatchdog.instance.setEnabled(apply);
     if (!mounted) return;
     setState(() {
       _enabled = value;
@@ -3268,7 +3274,10 @@ class _PerformanceMemoryCardState extends State<_PerformanceMemoryCard> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           value: _enabled,
-          onChanged: _loaded ? _toggle : null,
+          // Chưa nối engine ⇒ khoá công tắc (đừng để người dùng tưởng có tác dụng).
+          onChanged: (_loaded && ModelIdleWatchdog.engineWiringEnabled)
+              ? _toggle
+              : null,
           secondary: const Icon(Icons.eco_rounded, size: 20),
           title: Text(
             context.uiText('Nhả model khi rảnh (tiết kiệm RAM)'),

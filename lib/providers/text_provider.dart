@@ -679,6 +679,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     final revision = translationDocumentRevision;
     // PERF-001-D + rà PR #422: mỗi lượt nạp là một THẾ HỆ. Lượt cũ hoàn tất
     // sau lượt mới (do parse isolate chậm) phải bỏ, không được ghi đè tài liệu.
+    // Bất biến: sau MỌI `await` trong hàm này (exists / đọc manifest OCR /
+    // readAsBytes / parseLrc off-thread / split off-thread) đều kiểm
+    // `_loadGate.isCurrent(loadToken)` TRƯỚC khi chạm state; và có thêm một
+    // điểm chặn cuối ngay trước `_setSourceMeta`. Test: test/perf/
+    // text_load_gate_test.dart (unit + source-scan đếm số điểm kiểm).
     final loadToken = _loadGate.begin();
     _lastLoadError = null;
     try {
@@ -689,9 +694,13 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         debugPrint('TextProvider.loadTextFile: File not found: $path');
         return false;
       }
+      if (!_loadGate.isCurrent(loadToken)) return false; // await #1
 
       if (OcrStudyDocument.isManifest(path)) {
         final study = await OcrStudyStore.instance.load(path);
+        // Đọc manifest có await ⇒ phải kiểm CẢ hai: thế hệ nạp và revision
+        // tài liệu (người dùng có thể vừa dịch/mở tài liệu khác).
+        if (!_loadGate.isCurrent(loadToken)) return false;
         if (translationDocumentRevision != revision) return false;
         loadFromString(
           study.content,
@@ -703,6 +712,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         return true;
       }
       final bytes = await file.readAsBytes();
+      // await #2: file lớn đọc chậm; lượt nạp mới có thể đã bắt đầu ⇒ bỏ
+      // TRƯỚC khi parse để không ghi đè tài liệu của lượt mới.
+      if (!_loadGate.isCurrent(loadToken)) return false;
       if (bytes.isEmpty) {
         _lastLoadError = TextSourceLoader.openFailedHint;
         debugPrint('TextProvider.loadTextFile: File empty: $path');
@@ -808,6 +820,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         _parsePlainText(plain, title: docTitle, preSplitLines: preSplit);
       }
 
+      // ★ ĐIỂM CHẶN CUỐI (single choke point): mọi nhánh parse (docx/lrc/srt/
+      // md/json/văn bản) đều đi qua đây trước khi ghi metadata. Nhánh nào có
+      // await đều đã tự kiểm sớm (xem các `// await #n`), đây là chốt cuối
+      // chống trường hợp phát sinh await mới mà quên kiểm.
+      if (!_loadGate.isCurrent(loadToken)) return false;
       _setSourceMeta(sourceType: TextSourceType.localFile, localPath: path);
 
       // ★ THÊM: Save last text path

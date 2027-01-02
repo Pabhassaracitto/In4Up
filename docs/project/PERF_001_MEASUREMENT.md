@@ -334,21 +334,36 @@ là **kỳ vọng**.
 
 ---
 
-## 10. Trạng thái WATCHDOG sau rà PR #422 — **mặc định TẮT (opt-in)**
+## 10. Trạng thái WATCHDOG sau rà PR #422 — **CHƯA NỐI ENGINE** (trơ)
 
-Lý do (HUB nêu đúng, đã ghi trong mã `ModelIdleWatchdog.defaultEnabled`):
-`checkIdle()` đánh dấu `unloaded` rồi `await entry.unload()`, trong khi phía
-**engine** chưa có khoá vòng đời chung (VieNeu: `await _core.dispose()` vs
-`synthesize()`/`init()`). Lượt dùng đến đúng lúc dispose đang chạy có thể xen
-vào nhau.
+Lý do (HUB nêu đúng): `checkIdle()` đánh dấu `unloaded` rồi `await
+entry.unload()`, trong khi phía **engine** chưa có khoá vòng đời chung (VieNeu:
+`await _core.dispose()` vs `synthesize()`/`init()`; Hy-MT: `disposeRuntime()`
+vs `translate()`). Watchdog chỉ tuần tự hoá **phía mình**, không đóng được
+khoảng hở check-then-act của engine khi `isBusy` vừa trả `false` mà request mới
+vừa tới.
 
-Đã làm trong lát này:
-* `defaultEnabled = false` (công tắc Settings **vẫn có**, bật được);
-* tuần tự hoá **phía watchdog**: mọi `unload()` đi qua một chuỗi `Future`,
-  thêm `drainUnloads()` để test/nơi gọi chờ được;
-* test tất định bằng `Completer`: unload chậm không bị gọi chồng, `touch()`
-  trong lúc unload ⇒ phải đủ timeout mới nhả lại, unload ném lỗi không chặn
-  engine khác.
+Đã làm trong lát này (đủ để phần native **không rủi ro** trong beta):
+* **Công tắc một điểm** `ModelIdleWatchdog.engineWiringEnabled = false`:
+  `register()` là no-op và `checkIdle()` trả `false` ngay ⇒ dù Hy-MT / VieNeu /
+  hook Gemma vẫn còn lệnh gọi `register()`/`touch()` trong mã, **không** engine
+  nào được theo dõi và **không** lệnh nhả model nào chạy.
+* `defaultEnabled = false`; công tắc Settings **bị khoá** (`onChanged: null`)
+  khi chưa nối để không hứa hẹn điều app chưa làm; khoá
+  `perf_model_idle_unload_enabled` vẫn đọc/ghi nên lựa chọn của người dùng
+  không mất khi bật lại.
+* Tuần tự hoá phía watchdog: mọi `unload()` đi qua một chuỗi `Future`, thêm
+  `drainUnloads()`.
+* Test: ca **TRƠ** (bật công tắc + rảnh 1 giờ ⇒ `register()` không đăng ký,
+  `checkIdle()` không nhả), 3 ca `Completer`, và source-scan chốt công tắc
+  một điểm.
 
-⇒ **Đo M4/M5 chỉ có nghĩa khi đã bật công tắc** "Nhả model khi rảnh" trong
-Cài đặt. Chưa bật ⇒ M4 sẽ không tụt, và điều đó **không** phải lỗi.
+Điều kiện đổi `engineWiringEnabled` → `true` (ghi trong mã):
+1. mỗi engine có `unload()`/`ensureLoaded()` đi qua CÙNG một khoá `Future`;
+2. test `Completer` cho request-đến-lúc-đang-dispose, huỷ, lỗi, nạp lại, nhiều
+   instance;
+3. QA máy thật bật công tắc, dịch/đọc/TTS liên tục qua mốc 5 phút.
+
+⇒ **M4/M5 trong bản này DỰ KIẾN không tụt** (watchdog trơ) và đó **không phải
+lỗi**: chỉ số M1–M3 (ImageCache/PDF/Web) và M6 (parse isolate) có hiệu lực.
+Muốn đo M4/M5 phải làm đủ (1)+(2)+(3) rồi bật công tắc một điểm.

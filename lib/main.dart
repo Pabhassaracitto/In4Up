@@ -270,6 +270,11 @@ Future<void> main(List<String> args) async {
 //     (recognizer đã được free sau MỖI lần transcribe; `SherpaModelManager
 //     .dispose()` là teardown singleton, gọi lúc app đang chạy sẽ làm hỏng
 //     Settings đang subscribe asrState/piperState).
+///
+/// ⚠ **CHƯA NỐI** trên thực tế: `ModelIdleWatchdog.engineWiringEnabled = false`
+/// (rà PR #422 — engine chưa có khoá vòng đời chung). Hàm này vẫn tiêm hook để
+/// lúc bật lại chỉ cần đổi một hằng số, nhưng `register()`/`touch()` bên trong
+/// là no-op ⇒ không có lệnh nhả model nào chạy trong bản này.
 void _wireModelIdleWatchdog() {
   final watchdog = ModelIdleWatchdog.instance;
   AiEngineGemma.onReadyHook = (engine) {
@@ -278,14 +283,15 @@ void _wireModelIdleWatchdog() {
   AiEngineGemma.onActivityHook = () => watchdog.touch('ai_gemma');
 }
 
-/// Đọc công tắc "Nhả model khi rảnh" đã lưu (mặc định BẬT) — chạy nền, không
+/// Đọc công tắc "Nhả model khi rảnh" đã lưu (mặc định TẮT) — chạy nền, không
 /// block `runApp`.
 Future<void> _restoreModelIdleWatchdogSetting() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final enabled = prefs.getBool(ModelIdleWatchdog.prefEnabledKey) ??
         ModelIdleWatchdog.defaultEnabled;
-    ModelIdleWatchdog.instance.setEnabled(enabled);
+    ModelIdleWatchdog.instance
+        .setEnabled(ModelIdleWatchdog.engineWiringEnabled && enabled);
   } catch (e) {
     debugPrint('[in4up-perf] không đọc được công tắc watchdog: $e');
   }

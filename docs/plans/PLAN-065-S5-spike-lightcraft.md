@@ -193,9 +193,13 @@ trên lane CI sẵn có của repo, đúng tiền lệ B21–B28:
 * **Lane đo trên hạ tầng của ta:** job `Host test artefact-mobile` của
   `.github/workflows/artefact_engine_spike.yml`
   (`cargo test -p artefact-mobile --locked` tại đúng `ARTEFACT_REF=da4a929…`,
-  checkout repo Artefact ngoài) — chính là phép đo trên. Cả hai job của lane
-  xanh ở run **53194622421** (kiểm chứng lại bằng `gh` lúc đo; run-id riêng
-  của lát này ghi ở §7).
+  checkout repo Artefact ngoài) — chính là phép đo trên. Run riêng của lát
+  này: **53290848071** @ HEAD `8f140c6` — **cả hai job success** (`Host test
+  artefact-mobile` + `Build libartefact.so arm64-v8a + đo dung lượng`, đo
+  bằng `gh` sau khi chạy xong; log job không in tên từng test nhưng job
+  `cargo test` xanh trọn bộ tức gồm cả `develops_a_photo_and_saves_it` tại
+  rev đó). Đối chiếu: run **53194622421** (15 giờ trước lúc đo, cùng rev +
+  cùng lệnh) cũng success cả hai job.
 * **Đường tools.rs không đo được theo hướng cần:** §2.1 là suy luận từ code
   nguồn (image stream trích nguyên văn), **không** phải số đo engine — báo
   cáo ghi rõ để hub không đọc nhầm thành "đã chạy thử crop". Đo thật đường
@@ -298,10 +302,10 @@ whitelist (đúng điều khoản nghiệm thu của prompt).
   ảnh hệ màu P3/ICC không bị rửa màu (comment trong `photo.rs` về chuyển
   linear Rec.2020 — engine đã xử lý, app chỉ cần không phá).
 * **Run-id đo:** lane `Artefact engine spike (PLAN-065 Phase 0)`
-  (`.github/workflows/artefact_engine_spike.yml`) —
-  xem commit kèm theo / PR của lát để lấy run-id tại HEAD của branch này
-  (file này được cập nhật ở commit kế nếu run hoàn tất sau commit đầu).
-  Lần đo đối chiếu tại thời điểm đọc code: run **53194622421** success cả
-  hai job (`Host test artefact-mobile`, `Build libartefact.so arm64-v8a`).
+  (`.github/workflows/artefact_engine_spike.yml`), run **53290848071** @
+  `8f140c6` — ✓ success cả hai job. Đối chiếu cùng rev/lệnh: run
+  **53194622421** ✓. Lát chỉ sửa docs nên các lane `plan065_tests`/
+  `plan065_corpus` không kích hoạt theo `paths` của chúng (đúng thiết kế);
+  `design_lint` chạy tại máy đo: không tái phát.
 * **Không tự merge, không sửa README/KANBAN/PLAN trên nhánh con** — owner
   mở PR từ `arena/8d1759a3-in4up`.

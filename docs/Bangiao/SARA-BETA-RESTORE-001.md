@@ -4,7 +4,7 @@
 
 Trên mã beta trước sửa, `IN4UP_FACE_TO_FACE_BETA` mặc định false; build Android workflow truyền false nếu không chủ động bật, còn Linux/Windows/iOS không truyền. Cùng cờ kiểm soát ba chế độ Chat/Cả hai/Nhân vật, các nhóm diện mạo bổ sung và khôi phục lựa chọn đã lưu. Không đổi mặc định cho stable: build beta từ tag bật; build beta thủ công mặc định bật nhưng cho phép tắt rõ ràng. Chính sách dùng chung bốn job phát hành `build_final_complete.yml`, không thay workflow khác hay APK đã phát hành.
 
-So với tag `1.40.0-Beta`, ID `water_lotus_boy` từng chỉ Sen Nước riêng; từ `1.41.1-beta.1` bị ánh xạ sang Sen dung hợp. Khôi phục ID cũ sang `legacyLotusWater` (beta bật cờ), không sửa/xóa giá trị Hive khi load. Mặc định stable vẫn áp chính sách ẩn các diện mạo beta. Mã `sunny_bodhi_sprout` và `kalyana_lotus_kid` từng có ở 1.40.0 nhưng đã bị loại trước thay đổi này; **chưa khôi phục**, không tuyên bố toàn bộ diện mạo 1.40.0 đã trở lại. Cần quyết định/thiết kế khôi phục các nhân vật đó riêng, bao gồm asset, khẩu hình và dữ liệu đã lưu; không giả bằng nhân vật khác.
+So với tag `1.40.0-Beta`, ID `water_lotus_boy` từng chỉ Sen Nước riêng; từ `1.41.1-beta.1` bị ánh xạ sang Sen dung hợp. Khôi phục ID cũ sang `legacyLotusWater` (beta bật cờ), không sửa/xóa giá trị Hive khi load. Mặc định stable vẫn áp chính sách ẩn các diện mạo beta. Owner xác nhận **Mầm sương nắng** (`sunny_bodhi_sprout`) và **Tiểu đồng sen hồng** (`kalyana_lotus_kid`) đã chủ động xóa và không dùng: không khôi phục hai nhân vật này. Không tuyên bố toàn bộ diện mạo 1.40.0 đã trở lại.
 
 ## Cần xác minh trước phát hành
 

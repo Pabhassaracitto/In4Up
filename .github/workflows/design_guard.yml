@@ -279,14 +279,15 @@ jobs:
           summary=$(cat "$RUNNER_TEMP/verify.txt" "$RUNNER_TEMP/apk-badge"; grep 'certificate SHA-256 digest' "$RUNNER_TEMP/apk-cert")
           summary=${summary//'%'/'%25'}; summary=${summary//$'\n'/'%0A'}; summary=${summary//$'\r'/'%0D'}
           echo "::notice title=Beta asset audit::$summary"
-      - name: Pin verified beta tag without starting another build
+      # The same integrity audit also applies after publication.
+      - name: Verify beta tag without starting another build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag='1.41.1-beta.2'
           sha='5be83a64f3e1bb68cc3538a7a48c04975aee9586'
-          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq '.isDraft and .isPrerelease and (.targetCommitish == "5be83a64f3e1bb68cc3538a7a48c04975aee9586")' | grep -qx true
+          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq '.isPrerelease and (.targetCommitish == "5be83a64f3e1bb68cc3538a7a48c04975aee9586")' | grep -qx true
           if current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
             [ "$current" = "$sha" ] || { echo '::error::Beta tag exists at a different commit'; exit 1; }
           else

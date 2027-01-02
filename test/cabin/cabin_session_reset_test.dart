@@ -915,7 +915,9 @@ class _FlowFake {
         return flow;
       },
       readEvidence: (flowOutcome) async {
-        calls.add('evidence:$flowOutcome');
+        // `.name` chứ không phải `toString()`: `'$flowOutcome'` cho ra
+        // "CabinSaveOutcome.none" (đây chính là chỗ CI đỏ ở round 4).
+        calls.add('evidence:${flowOutcome.name}');
         return evidence;
       },
       captionsBackedOnDisk: () => backed,

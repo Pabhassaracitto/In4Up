@@ -100,7 +100,7 @@ class _DefaultItemChip extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             context.uiText(item.label),
-            style: const TextStyle(fontSize: 10),
+            style: const TextStyle(fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -147,7 +147,7 @@ class _UtilitiesButton extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 context.uiText('Tiện ích'),
-                style: const TextStyle(fontSize: 10),
+                style: const TextStyle(fontSize: 11),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

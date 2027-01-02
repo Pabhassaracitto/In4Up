@@ -150,7 +150,7 @@ class _EvidenceTile extends StatelessWidget {
                     ),
                     Text(
                       context.uiText(badge),
-                      style: TextStyle(fontSize: 10, color: color),
+                      style: TextStyle(fontSize: 11, color: color),
                     ),
                   ],
                 ),
@@ -172,7 +172,7 @@ class _EvidenceTile extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     '${context.uiText('nguồn')}: ${row.source}',
-                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                   ),
                 ),
               ],
@@ -222,7 +222,7 @@ class _GateTile extends StatelessWidget {
                       : '${context.uiText('chưa có máy đo')}: '
                           '${info.unmeteredReason ?? ''}',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1.35,
                     color: Colors.grey[600],
                   ),

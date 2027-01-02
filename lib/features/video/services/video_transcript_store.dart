@@ -73,11 +73,19 @@ class VideoTranscriptStore {
     return VideoTranscript(cues: cues, enabled: enabled, hasPrevious: hasPrevious);
   }
 
-  Future<void> save(VideoInfo video, List<SubtitleCue> cues, {bool enabled = true}) =>
+  Future<void> save(
+    VideoInfo video,
+    List<SubtitleCue> cues, {
+    bool enabled = true,
+    bool Function()? isCurrent,
+  }) =>
       _serialized(video.id, () async {
+        if (isCurrent != null && !isCurrent()) return;
         _validate(cues);
         final dir = await _videoDirectory(video.id);
+        if (isCurrent != null && !isCurrent()) return;
         await dir.create(recursive: true);
+        if (isCurrent != null && !isCurrent()) return;
         final content = jsonEncode({
           'version': 1,
           'videoId': video.id,
@@ -111,27 +119,58 @@ class VideoTranscriptStore {
             previous = oldRevision == revision ? oldIndex['previous'] as String? : oldRevision as String;
           }
         }
-        await _writePointer(dir, revision, enabled, previous: previous);
+        if (isCurrent != null && !isCurrent()) return;
+        await _writePointer(
+          dir,
+          revision,
+          enabled,
+          previous: previous,
+          isCurrent: isCurrent,
+        );
       });
 
-  Future<void> setEnabled(VideoInfo video, bool enabled) =>
+  Future<void> setEnabled(
+    VideoInfo video,
+    bool enabled, {
+    bool Function()? isCurrent,
+  }) =>
       _serialized(video.id, () async {
+        if (isCurrent != null && !isCurrent()) return;
         final existing = await load(video);
+        if (isCurrent != null && !isCurrent()) return;
         if (existing == null) throw StateError('Transcript not found');
         final dir = await _videoDirectory(video.id);
         final pointer = File(p.join(dir.path, 'current.json'));
         final index = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
-        await _writePointer(dir, index['revision'] as String, enabled,
-            previous: index['previous'] as String?);
+        if (isCurrent != null && !isCurrent()) return;
+        await _writePointer(
+          dir,
+          index['revision'] as String,
+          enabled,
+          previous: index['previous'] as String?,
+          isCurrent: isCurrent,
+        );
       });
 
   /// Atomically swap the current and previous revisions after validating both.
-  Future<VideoTranscript> restorePrevious(VideoInfo video) {
+  Future<VideoTranscript> restorePrevious(
+    VideoInfo video, {
+    bool Function()? isCurrent,
+  }) {
     late VideoTranscript restored;
     return _serialized(video.id, () async {
+      if (isCurrent != null && !isCurrent()) {
+        throw StateError('Subtitle version changed');
+      }
       final dir = await _videoDirectory(video.id);
+      if (isCurrent != null && !isCurrent()) {
+        throw StateError('Subtitle version changed');
+      }
       final pointer = File(p.join(dir.path, 'current.json'));
       final index = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
+      if (isCurrent != null && !isCurrent()) {
+        throw StateError('Subtitle version changed');
+      }
       final current = index['revision'];
       final previous = index['previous'];
       if (current == previous ||
@@ -140,17 +179,34 @@ class VideoTranscriptStore {
       }
       final result = await _readRevision(video, dir, previous, enabled: true, hasPrevious: true);
       if (result == null) throw StateError('Previous transcript unavailable');
-      await _writePointer(dir, previous as String, true, previous: current as String);
+      if (isCurrent != null && !isCurrent()) {
+        throw StateError('Subtitle version changed');
+      }
+      await _writePointer(
+        dir,
+        previous as String,
+        true,
+        previous: current as String,
+        isCurrent: isCurrent,
+      );
       restored = result;
     }).then((_) => restored);
   }
 
-  Future<void> _writePointer(Directory dir, String revision, bool enabled, {String? previous}) async {
+  Future<void> _writePointer(
+    Directory dir,
+    String revision,
+    bool enabled, {
+    String? previous,
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent != null && !isCurrent()) return;
     final temp = File(p.join(dir.path, 'current-${DateTime.now().microsecondsSinceEpoch}.tmp'));
     try {
       await temp.writeAsString(jsonEncode({
         'revision': revision, 'enabled': enabled, if (previous != null) 'previous': previous,
       }), flush: true);
+      if (isCurrent != null && !isCurrent()) return;
       await temp.rename(p.join(dir.path, 'current.json'));
     } finally {
       if (await temp.exists()) await temp.delete();

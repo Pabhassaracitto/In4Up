@@ -1,25 +1,31 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
-import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
+import 'package:in4up_stt/models/stt_model_info.dart';
 
-import '../../media_tools/models/media_export_models.dart';
-import '../../media_tools/services/media_ffmpeg_engine.dart';
 import '../models/video_info.dart';
 import '../services/subtitle_parser.dart';
+import '../services/video_transcription_controller.dart';
 import '../services/video_transcription_job.dart';
+import 'video_transcription_progress.dart';
 
-/// Explicit offline-only settings. No remote fallback is used.
-Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
+/// Language/model choices for an offline video transcription attempt.
+class VideoTranscriptionOptions {
+  const VideoTranscriptionOptions(this.language, this.model);
+
+  final String language;
+  final WhisperModelLevel? model;
+}
+
+/// Shows only the explicit, offline options dialog. It does not start a job,
+/// download a model, or change the STT engine.
+Future<VideoTranscriptionOptions?> showVideoTranscriptionOptions(
   BuildContext context,
-  VideoInfo video, {
-  VideoTranscriptionJob Function()? jobFactory,
-  WidgetBuilder? modelManagerBuilder,
-}) async {
-  String language = 'auto';
+) async {
+  var language = 'auto';
   WhisperModelLevel? model;
-  final selected = await showDialog<_TranscriptionOptions>(
+  return showDialog<VideoTranscriptionOptions>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => AlertDialog(
@@ -29,208 +35,194 @@ Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(dialogContext.uiText('Tạo lời offline bằng model Whisper đã cài. Lời tự động có thể sai; video và phụ đề gốc không thay đổi.')),
+              Text(dialogContext.uiText(
+                'Tạo lời offline bằng model Whisper đã cài. Lời tự động có thể sai; video và phụ đề gốc không thay đổi.',
+              )),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: language,
-                decoration: InputDecoration(labelText: dialogContext.uiText('Ngôn ngữ nhận diện')),
+                decoration: InputDecoration(
+                  labelText: dialogContext.uiText('Ngôn ngữ nhận diện'),
+                ),
                 items: [
-                  DropdownMenuItem(value: 'auto', child: Text(dialogContext.uiText('Tự động'))),
+                  DropdownMenuItem(
+                    value: 'auto',
+                    child: Text(dialogContext.uiText('Tự động')),
+                  ),
                   for (final entry in const {
                     'vi': 'Tiếng Việt', 'en': 'English', 'zh': '中文',
                     'hi': 'हिन्दी', 'si': 'සිංහල', 'ja': '日本語',
                     'th': 'ไทย', 'my': 'မြန်မာ', 'ko': '한국어',
                     'fr': 'Français', 'de': 'Deutsch', 'es': 'Español',
                   }.entries)
-                    DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
                 ],
-                onChanged: (value) => setDialogState(() => language = value ?? 'auto'),
+                onChanged: (value) =>
+                    setDialogState(() => language = value ?? 'auto'),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: model?.name ?? 'auto',
-                decoration: InputDecoration(labelText: dialogContext.uiText('Chọn model')),
+                decoration: InputDecoration(
+                  labelText: dialogContext.uiText('Chọn model'),
+                ),
                 items: [
-                  DropdownMenuItem(value: 'auto', child: Text(dialogContext.uiText('Tự động'))),
+                  DropdownMenuItem(
+                    value: 'auto',
+                    child: Text(dialogContext.uiText('Tự động')),
+                  ),
                   for (final level in WhisperModelLevel.values)
-                    DropdownMenuItem(value: level.name, child: Text(level.displayLabel)),
+                    DropdownMenuItem(
+                      value: level.name,
+                      child: Text(level.displayLabel),
+                    ),
                 ],
                 onChanged: (value) => setDialogState(() {
-                  model = value == null || value == 'auto' ? null
-                      : WhisperModelLevel.values.firstWhere((level) => level.name == value);
+                  model = value == null || value == 'auto'
+                      ? null
+                      : WhisperModelLevel.values.firstWhere(
+                          (level) => level.name == value);
                 }),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(dialogContext.uiText('Hủy'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, _TranscriptionOptions(language, model)), child: Text(dialogContext.uiText('Bắt đầu'))),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(dialogContext.uiText('Hủy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+                dialogContext, VideoTranscriptionOptions(language, model)),
+            child: Text(dialogContext.uiText('Bắt đầu')),
+          ),
         ],
       ),
     ),
   );
+}
+
+/// Compatibility entry point for callers that want the complete flow.
+///
+/// Unlike the old implementation, the running job is **not** hosted by a
+/// modal route. The progress card is an OverlayEntry with no barrier, so the
+/// underlying screen remains interactive. The owner of a production player
+/// can instead host [VideoTranscriptionProgressPanel] in its own body and use
+/// [showVideoTranscriptionOptions] plus [VideoTranscriptionController].
+Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
+  BuildContext context,
+  VideoInfo video, {
+  VideoTranscriptionJob Function()? jobFactory,
+  WidgetBuilder? modelManagerBuilder,
+}) async {
+  final selected = await showVideoTranscriptionOptions(context);
   if (selected == null || !context.mounted) return null;
-  final result = await showDialog<_TranscriptionResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _VideoTranscriptionProgress(
-      video: video, language: selected.language, model: selected.model,
-      job: jobFactory?.call() ?? VideoTranscriptionJob(),
-    ),
+
+  final controller = VideoTranscriptionController(jobFactory: jobFactory);
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) {
+    controller.dispose();
+    return null;
+  }
+  var openModels = false;
+  var entryRemoved = false;
+  late final OverlayEntry entry;
+
+  void removeEntry() {
+    if (entryRemoved) return;
+    entryRemoved = true;
+    if (entry.mounted) entry.remove();
+  }
+
+  void onControllerChanged() {
+    if (controller.isClosed) removeEntry();
+  }
+
+  controller.addListener(onControllerChanged);
+  entry = OverlayEntry(
+    builder: (entryContext) {
+      final topInset = MediaQuery.maybeOf(entryContext)?.padding.top ?? 0;
+      return Positioned(
+        top: topInset + 8,
+        left: 8,
+        right: 8,
+        child: Material(
+          // Overlay entries are above the route's Scaffold. Provide the
+          // Material ancestor required by InkWell/buttons without adding a
+          // modal barrier or changing the non-modal hit-test behavior.
+          type: MaterialType.transparency,
+          child: _VideoTranscriptionOverlaySession(
+            controller: controller,
+            onOpenModels: () {
+              openModels = true;
+              controller.dismiss();
+            },
+          ),
+        ),
+      );
+    },
   );
-  if (!context.mounted) return null;
-  if (result?.openModels == true) {
+  overlay.insert(entry);
+
+  if (!controller.start(
+    video,
+    language: selected.language,
+    model: selected.model,
+  )) {
+    controller.dismiss();
+  }
+
+  final result = await controller.result;
+  removeEntry();
+  if (!controller.isDisposed) {
+    controller.removeListener(onControllerChanged);
+    // The overlay's ListenableBuilder removes its listener during the next
+    // frame. Do not dispose the notifier while that listener is still attached.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!controller.isDisposed) controller.dispose();
+    });
+  }
+
+  if (openModels && context.mounted) {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: modelManagerBuilder ?? (_) => const SttModelSettingsScreen(),
     ));
-    return null;
   }
   return result?.cues;
 }
 
-class _TranscriptionOptions {
-  const _TranscriptionOptions(this.language, this.model);
-  final String language;
-  final WhisperModelLevel? model;
-}
+/// Keeps the controller alive for the lifetime of its non-modal overlay. If
+/// the whole overlay is torn down while work is running, disposal cancels the
+/// job and completes the waiter with no result.
+class _VideoTranscriptionOverlaySession extends StatefulWidget {
+  const _VideoTranscriptionOverlaySession({
+    required this.controller,
+    required this.onOpenModels,
+  });
 
-class _TranscriptionResult {
-  const _TranscriptionResult({this.cues, this.openModels = false});
-  final List<SubtitleCue>? cues;
-  final bool openModels;
-}
-
-class _VideoTranscriptionProgress extends StatefulWidget {
-  const _VideoTranscriptionProgress({required this.video, required this.language, required this.job, this.model});
-  final VideoInfo video;
-  final String language;
-  final WhisperModelLevel? model;
-  final VideoTranscriptionJob job;
+  final VideoTranscriptionController controller;
+  final VoidCallback onOpenModels;
 
   @override
-  State<_VideoTranscriptionProgress> createState() => _VideoTranscriptionProgressState();
+  State<_VideoTranscriptionOverlaySession> createState() =>
+      _VideoTranscriptionOverlaySessionState();
 }
 
-class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress> {
-  VideoTranscriptionJob get _job => widget.job;
-  VideoTranscriptionPhase _phase = VideoTranscriptionPhase.preparing;
-  double? _fraction;
-  bool _running = true;
-  bool _cancelling = false;
-  String? _errorKey;
-
+class _VideoTranscriptionOverlaySessionState
+    extends State<_VideoTranscriptionOverlaySession> {
   @override
-  void initState() {
-    super.initState();
-    unawaited(_run());
-  }
-
-  Future<void> _run() async {
-    try {
-      final cues = await _job.run(widget.video, language: widget.language, model: widget.model,
-          onProgress: (phase, fraction) {
-        if (!mounted || _cancelling) return;
-        setState(() { _phase = phase; _fraction = fraction; });
-      });
-      if (!mounted) return;
-      final accepted = !_cancelling;
-      setState(() => _running = false);
-      // PopScope observes the rebuilt canPop before the route is dismissed.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pop(context, accepted ? _TranscriptionResult(cues: cues) : null);
-      });
-    } catch (error) {
-      if (!mounted) return;
-      if (_cancelling || error is VideoTranscriptionException &&
-          error.kind == VideoTranscriptionError.cancelled) {
-        setState(() => _running = false);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) Navigator.pop(context);
-        });
-        return;
-      }
-      setState(() {
-        _running = false;
-        _errorKey = _messageFor(error);
-      });
-    }
-  }
-
-  String _messageFor(Object error) {
-    if (error is VideoTranscriptionException) {
-      switch (error.kind) {
-        case VideoTranscriptionError.modelMissing: return 'Chưa có model';
-        case VideoTranscriptionError.modelLanguage: return 'Model này chỉ nhận tiếng Anh. Hãy chọn English hoặc model đa ngữ.';
-        case VideoTranscriptionError.inputUnreadable: return 'Không đọc được file nguồn';
-        case VideoTranscriptionError.sourceChanged: return 'Video đã thay đổi trong khi tạo lời. Hãy thử lại.';
-        case VideoTranscriptionError.noSpace: return 'Không đủ dung lượng trống';
-        case VideoTranscriptionError.empty: return 'Không nhận diện được lời nói';
-        case VideoTranscriptionError.cancelled: return 'Đang hủy...';
-        case VideoTranscriptionError.failed: return 'Whisper không nhận diện được — kiểm tra model trong Cài đặt → AI Model';
-      }
-    }
-    if (error is MediaExportException) {
-      switch (error.kind) {
-        case MediaExportErrorKind.noAudioTrack: return 'File nguồn không có âm thanh';
-        case MediaExportErrorKind.inputUnreadable: return 'Không đọc được file nguồn';
-        case MediaExportErrorKind.noSpace: return 'Không đủ dung lượng trống';
-        case MediaExportErrorKind.ffmpegMissing: return 'Không tìm thấy FFmpeg';
-        default: return 'Thất bại';
-      }
-    }
-    return 'Thất bại';
-  }
+  Widget build(BuildContext context) => VideoTranscriptionProgressPanel(
+        controller: widget.controller,
+        onOpenModels: widget.onOpenModels,
+      );
 
   @override
   void dispose() {
-    if (_running && !_cancelling) unawaited(_job.cancel());
+    widget.controller.shutdown();
     super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final String phaseKey;
-    switch (_phase) {
-      case VideoTranscriptionPhase.preparing:
-        phaseKey = 'Đang chuẩn bị...';
-      case VideoTranscriptionPhase.extracting:
-        phaseKey = 'Đang tạo file âm thanh…';
-      case VideoTranscriptionPhase.transcribing:
-        phaseKey = 'Đang nhận diện giọng nói…';
-    }
-    return PopScope(
-      canPop: !_running,
-      child: AlertDialog(
-        title: Text(context.uiText('Tạo lời')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(context.uiText(_errorKey ?? (_cancelling ? 'Đang hủy...' : phaseKey))),
-            if (_running) ...[
-              const SizedBox(height: 16),
-              LinearProgressIndicator(value: _cancelling ? null : _fraction),
-            ],
-          ],
-        ),
-        actions: [
-          if (!_running && _errorKey == 'Chưa có model')
-            TextButton(
-              onPressed: () => Navigator.pop(context, const _TranscriptionResult(openModels: true)),
-              child: Text(context.uiText('Mở Quản lý Model AI')),
-            ),
-          if (_running)
-            TextButton(
-              onPressed: _cancelling ? null : () {
-                setState(() => _cancelling = true);
-                unawaited(_job.cancel());
-              },
-              child: Text(context.uiText('Hủy')),
-            )
-          else
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(context.uiText('Đóng'))),
-        ],
-      ),
-    );
   }
 }

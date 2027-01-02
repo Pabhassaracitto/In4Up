@@ -1,13 +1,233 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/services/video_transcription_job.dart';
 import 'package:in4up_stt/models/stt_result.dart';
+import 'package:in4up/features/media_tools/models/media_export_models.dart';
+import 'package:in4up/features/video/models/video_info.dart';
+import 'package:in4up/features/video/services/video_transcription_controller.dart';
+import 'package:in4up_stt/models/stt_config.dart';
+import 'package:in4up_stt/models/stt_model_info.dart';
+import 'package:in4up_stt/stt_service_facade.dart';
+import 'package:path/path.dart' as p;
+
+Future<T> withinTest<T>(Future<T> future) =>
+    future.timeout(const Duration(seconds: 10));
+
+Future<void> waitForDirectoryRemoval(Directory directory) async {
+  for (var i = 0; i < 200 && await directory.exists(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(await directory.exists(), isFalse);
+}
+
 
 SttSegment segment(double start, double end, String text) => SttSegment(
   id: 0, uid: '', startSeconds: start, endSeconds: end,
   text: text, words: const [], avgConfidence: 1,
 );
 
+class ControllerFakeSession implements VideoTranscriptionSession {
+  final started = Completer<void>();
+  final result = Completer<SttTranscribeOutput>();
+  final disposed = Completer<void>();
+  bool cancelRequested = false;
+  bool isDisposed = false;
+  bool throwOnDispose = false;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  WhisperModelLevel? bestModel(String language) => WhisperModelLevel.tiny;
+
+  @override
+  bool modelReady(WhisperModelLevel level) => true;
+
+  @override
+  Stream<SttProgress> get progress => const Stream.empty();
+
+  @override
+  Future<SttTranscribeOutput> transcribe(String path, SttConfig config) {
+    if (!started.isCompleted) started.complete();
+    return result.future;
+  }
+
+  @override
+  void cancel() => cancelRequested = true;
+
+  @override
+  void dispose() {
+    isDisposed = true;
+    if (!disposed.isCompleted) disposed.complete();
+    if (throwOnDispose) throw StateError('dispose failed');
+  }
+}
+
+SttTranscribeOutput controllerRecognized() => SttTranscribeOutput(
+      success: true,
+      result: SttResult(
+        fullText: 'hello',
+        segments: [
+          SttSegment(
+            id: 0,
+            uid: 'controller',
+            startSeconds: 1,
+            endSeconds: 2,
+            text: 'hello',
+            words: const [],
+            avgConfidence: 1,
+          ),
+        ],
+        engineUsed: SttEngineType.whisper,
+        language: 'en',
+        processingTime: Duration.zero,
+        audioFingerprint: '',
+      ),
+    );
+
+Future<void> waitForController(bool Function() predicate) async {
+  for (var i = 0; i < 200 && !predicate(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(predicate(), isTrue);
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory root;
+  late File input;
+  late VideoInfo video;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('video-controller-test-');
+    input = File(p.join(root.path, 'source.mp4'));
+    await input.writeAsString('original');
+    video = VideoInfo(
+      id: 'video-id',
+      title: 'video',
+      filePath: input.path,
+      duration: const Duration(seconds: 10),
+      addedAt: DateTime(2026),
+    );
+  });
+
+  tearDown(() async {
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  VideoTranscriptionJob makeJob(
+    ControllerFakeSession session, {
+    void Function(Directory)? onWork,
+  }) {
+    return VideoTranscriptionJob(
+      session: session,
+      temporaryDirectory: () async => root,
+      freeSpaceProbe: (_) => null,
+      exportAudio: ({
+        required source,
+        required directory,
+        required token,
+        required onProgress,
+      }) async {
+        onWork?.call(directory);
+        final audio = File(p.join(directory.path, 'audio.m4a'));
+        await audio.writeAsString('audio');
+        return MediaExportResult(outputPaths: [audio.path], sizeBytes: 5);
+      },
+    );
+  }
+
+  test('hide/show keeps one job and Apply returns the exact source snapshot',
+      () async {
+    final session = ControllerFakeSession();
+    Directory? work;
+    var factories = 0;
+    final controller = VideoTranscriptionController(jobFactory: () {
+      factories++;
+      return makeJob(session, onWork: (directory) => work = directory);
+    });
+
+    expect(controller.start(video, language: 'en'), isTrue);
+    expect(controller.start(video, language: 'en'), isFalse);
+    await withinTest(session.started.future);
+    expect(factories, 1);
+
+    controller.hide();
+    expect(controller.isVisible, isFalse);
+    expect(session.isDisposed, isFalse);
+    controller.show();
+    expect(controller.isVisible, isTrue);
+
+    session.result.complete(controllerRecognized());
+    await waitForController(
+        () => controller.state == VideoTranscriptionState.completed);
+    final applied = controller.apply();
+    expect(applied?.video, same(video));
+    expect(applied?.cues.single.text, 'hello');
+    expect((await withinTest(controller.result))?.cues.single.text, 'hello');
+    expect(controller.apply(), isNull);
+    expect(await input.readAsString(), 'original');
+    expect(await work!.exists(), isFalse);
+    controller.dispose();
+  });
+
+  test('cancel followed by close discards a late native success', () async {
+    final session = ControllerFakeSession();
+    Directory? work;
+    final controller = VideoTranscriptionController(jobFactory: () {
+      return makeJob(session, onWork: (directory) => work = directory);
+    });
+    controller.start(video, language: 'en');
+    await withinTest(session.started.future);
+
+    controller.cancel();
+    expect(controller.state, VideoTranscriptionState.cancelling);
+    expect(session.cancelRequested, isTrue);
+    controller.dismiss();
+    expect(await withinTest(controller.result), isNull);
+
+    session.result.complete(controllerRecognized());
+    await withinTest(session.disposed.future);
+    expect(controller.state, VideoTranscriptionState.closed);
+    expect(await work!.exists(), isFalse);
+    expect(await input.readAsString(), 'original');
+    controller.dispose();
+  });
+
+  test('dispose invalidates a running job and releases its temp directory',
+      () async {
+    final session = ControllerFakeSession();
+    Directory? work;
+    final controller = VideoTranscriptionController(jobFactory: () {
+      return makeJob(session, onWork: (directory) => work = directory);
+    });
+    controller.start(video, language: 'en');
+    await withinTest(session.started.future);
+
+    controller.dispose();
+    expect(await withinTest(controller.result), isNull);
+    expect(session.cancelRequested, isTrue);
+    session.result.complete(controllerRecognized());
+    await withinTest(session.disposed.future);
+    expect(session.isDisposed, isTrue);
+    await withinTest(waitForDirectoryRemoval(work!));
+    expect(await input.readAsString(), 'original');
+  });
+  test('temp cleanup still runs when session disposal fails', () async {
+    final session = ControllerFakeSession()..throwOnDispose = true;
+    Directory? work;
+    final job = makeJob(session, onWork: (directory) => work = directory);
+    final running = job.run(video, language: 'en');
+    await withinTest(session.started.future);
+    final expectation = expectLater(running, throwsStateError);
+    session.result.complete(controllerRecognized());
+    await withinTest(expectation);
+    expect(session.isDisposed, isTrue);
+    expect(await work!.exists(), isFalse);
+    expect(await input.readAsString(), 'original');
+  });
+
   test('segments preserve start/end, clamp to duration, sort and reject invalid', () {
     final cues = VideoTranscriptionJob.cuesFromSegments([
       segment(4, 12, ' later '),

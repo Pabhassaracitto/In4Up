@@ -233,12 +233,15 @@ class VideoTranscriptionJob {
       try {
         await subscription?.cancel();
       } finally {
-        _stt.dispose();
-        if (work != null) {
-          try {
-            await work.delete(recursive: true);
-          } catch (_) {
-            // Cache is app-owned; OS may reclaim it later.
+        try {
+          _stt.dispose();
+        } finally {
+          if (work != null) {
+            try {
+              await work.delete(recursive: true);
+            } catch (_) {
+              // Cache is app-owned; OS may reclaim it later.
+            }
           }
         }
       }

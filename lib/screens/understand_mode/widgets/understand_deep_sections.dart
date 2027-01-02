@@ -6,6 +6,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/sentence_inspector_logic.dart';
 import '../models/understand_deep_sections.dart';
+import '../models/understand_recognition_probe.dart';
 
 /// Hai mục **còn thiếu** của tab Hiểu — «Chứng cứ» và «Kết tinh» — dựng từ
 /// dữ liệu đã có của câu đang mổ xẻ.
@@ -66,7 +67,106 @@ class UnderstandDeepSections extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         for (final gate in kUnderstandGates) _GateTile(info: gate),
+        // Cổng «Nhận diện» — máy đo thật, chấm ngay tại chỗ.
+        _RecognitionGateCard(sentence: sentence.text),
       ],
+    );
+  }
+}
+
+/// Đề đo cổng «Nhận diện»: khoét một từ của câu, người học chọn từ còn thiếu.
+///
+/// Điểm do **máy** chấm ([scoreRecognition]) — chỉ phụ thuộc phương án đã bấm,
+/// không có ô nào để người học tự cho điểm. Chưa bấm ⇒ chưa có số đo (`null`),
+/// không hiện "0.0" oan.
+class _RecognitionGateCard extends StatefulWidget {
+  const _RecognitionGateCard({required this.sentence});
+
+  final String sentence;
+
+  @override
+  State<_RecognitionGateCard> createState() => _RecognitionGateCardState();
+}
+
+class _RecognitionGateCardState extends State<_RecognitionGateCard> {
+  int? _picked;
+
+  @override
+  void didUpdateWidget(covariant _RecognitionGateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Câu khác ⇒ đề khác: bỏ lượt trả lời cũ, đừng chấm đề mới bằng đáp án cũ.
+    if (oldWidget.sentence != widget.sentence) _picked = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final probe = buildRecognitionProbe(widget.sentence);
+    if (probe == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          context.uiText('Nhận diện: câu quá ngắn để dựng đề đo — chưa có số đo.'),
+          key: const Key('understand-recognise-unavailable'),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+        ),
+      );
+    }
+    final score = scoreRecognition(probe, _picked);
+    final passed = score != null && score >= 1.0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        key: const Key('understand-recognise-probe'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText('Cổng nhận diện — chọn từ còn thiếu'),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: Colors.grey[400],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            probe.prompt,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: Colors.white70,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < probe.options.length; i++)
+                ActionChip(
+                  key: Key('understand-recognise-option-$i'),
+                  label: Text(probe.options[i]),
+                  onPressed: () => setState(() => _picked = i),
+                ),
+            ],
+          ),
+          if (score != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              passed
+                  ? context.uiText(
+                      'Đúng — nhận diện 1.0/1.0 (máy chấm, không tự chấm)')
+                  : context.uiText(
+                      'Sai — nhận diện 0.0/1.0. Đáp án: ${probe.answer}'),
+              key: const Key('understand-recognise-score'),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: passed ? AppColors.success : AppColors.warning,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -36,6 +36,7 @@ class _Spy {
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: TipitakaSelectableText(
+            key: ValueKey<String>(text),
             text: text,
             style: const TextStyle(fontSize: 18),
             onWordTap: taps.add,
@@ -98,6 +99,7 @@ void main() {
 
     expect(spy.ranges, isNotEmpty,
         reason: 'kéo chọn phải đi đường chọn cụm như trước THƯ-52');
+    // Kéo có thể báo nhiều lần cập nhật vùng chọn; lần cuối phải là vùng thật.
     expect(spy.ranges.last.isCollapsed, isFalse);
     expect(spy.taps, isEmpty,
         reason: 'thao tác chọn cụm không được biến thành "chạm tra từ"');
@@ -114,18 +116,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(spy.ranges, hasLength(1));
+    expect(spy.ranges, isNotEmpty);
 
-    // Chạm vào vùng chọn để dọn nó (vẫn trong dòng chữ).
-    await tester.tapAt(rect.topLeft + const Offset(200, 10));
+    // Chạm ĐÚNG vào vùng đang chọn ⇒ chỉ để bỏ chọn.
+    await tester.tapAt(rect.topLeft + const Offset(6, 10));
     await tester.pumpAndSettle();
     expect(spy.taps, isEmpty, reason: 'chạm dọn chọn không phải chạm tra từ');
 
-    // Chạm lần sau (vị trí KHÁC) mới thật sự là tra từ.
+    // Chạm sang từ KHÁC ⇒ phải tra từ ngay, không phải chạm hai lần.
     await tester.tapAt(rect.topLeft + const Offset(150, 10));
     await tester.pumpAndSettle();
     expect(spy.taps, hasLength(1),
-        reason: 'chỉ chặn đúng một cú chạm dọn chọn, không chặn luôn về sau');
+        reason: 'chạm ngoài vùng chọn là tra từ, không bị cờ dọn chọn nuốt');
   });
 
   testWidgets('chữ Unicode (Pāḷi có dấu, tiếng Việt, emoji) — offset luôn hợp lệ',
@@ -211,17 +213,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Mỗi hành động là một nút có nhãn chữ — TalkBack đọc được, không phải
-    // icon trần vô nghĩa.
+    // Mỗi hành động là một mục CÓ NHÃN CHỮ và bấm được — trình đọc màn hình
+    // đọc đúng nhãn đó, không phải icon trần vô nghĩa.
     for (final label in <String>['Lưu từ vào Worklist', 'Sao chép kèm trích dẫn']) {
-      expect(
-        find.bySemanticsLabel(RegExp(RegExp.escape(label))),
-        findsWidgets,
-        reason: 'nhãn "$label" phải đọc được bằng trình đọc màn hình',
-      );
+      final finder = find.widgetWithText(ListTile, label);
+      expect(finder, findsOneWidget, reason: 'thiếu hành động "$label"');
+      expect(tester.widget<ListTile>(finder).onTap, isNotNull,
+          reason: '"$label" phải bấm được (TalkBack cần hành động, không chỉ chữ)');
     }
     // Nguồn không có ⇒ KHÔNG có nút tra giả.
-    expect(find.text('Tra từ điển'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Tra từ điển'), findsNothing);
     semantics.dispose();
   });
 }

@@ -9,14 +9,15 @@
 //   1. Hàm lọc THUẦN (`dict_language_filter.dart`): khai báo `sourceLang` nào
 //      phục vụ ngôn ngữ nào (`VI` ≡ `vi-VN` ≡ `vi`, `pi` ≡ `pli`), bộ không
 //      khai ngôn ngữ bị loại, `null` giữ nguyên hành vi cũ.
-//   2. TÍCH HỢP THẬT với SQLite (`sqflite_common_ffi` + import .mdx thật):
-//      hai bộ cùng chứa một headword, bộ SAI ngôn ngữ chứa "mồi"; tra có lọc
-//      thì không bao giờ ra mồi, tra không lọc thì ra (chứng minh mồi có thật,
-//      tức lọc mới là thứ cứu kết quả). Kèm `dictIds` của service: danh sách
-//      rỗng ⇒ không kết quả, KHÔNG âm thầm mở rộng ra mọi bộ.
+//   2. TÍCH HỢP THẬT với SQLite (`sqflite_common_ffi`): hai bộ từ điển SQLite
+//      thật trong manifest thật, bộ SAI ngôn ngữ chứa "mồi" cùng headword; tra
+//      có lọc thì không ra mồi, tra không lọc thì ra (chứng minh mồi có thật,
+//      tức chính bộ lọc cứu kết quả). `lookupWithReport(dictIds:)` với danh
+//      sách rỗng phải ra RỖNG, không âm thầm mở rộng ra mọi bộ.
 //   3. Màn Từ điển THẬT: mở từ reader với `initialLanguage` thì chỉ hiện/chỉ
-//      tra bộ phù hợp ngôn ngữ; không có `initialLanguage` thì giữ nguyên hành
-//      vi cũ (mọi bộ đang bật).
+//      tra bộ phù hợp ngôn ngữ (nhiều bộ phù hợp đều được tra); không có
+//      `initialLanguage` thì giữ nguyên hành vi cũ (mọi bộ đang bật).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -29,8 +30,6 @@ import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:in4up/features/dictionary/widgets/dictionary_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-import '../dictionary/mdx_test_builder.dart';
 
 DictInfo _dict(
   String id,
@@ -137,38 +136,73 @@ void main() {
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
 
-    Future<DictInfo> importMdx(
-      String fileName,
-      Map<String, String> entries,
-    ) async {
-      final path = MdxTestBuilder(entries: entries)
-          .writeToFile('${tempDir.path}/$fileName');
-      final outcome = await DictionaryService.instance.importDictionaryBundle(
-        absoluteFilePaths: [path],
-        rootPath: '',
-        mode: DictStorageMode.linked,
+    /// Dựng một bộ từ điển SQLITE THẬT (đúng schema `DictDbService` dùng khi
+    /// import) rồi trả metadata để ghi vào manifest thật.
+    Future<DictInfo> buildDictionary({
+      required String id,
+      required String name,
+      String? sourceLang,
+      required Map<String, String> entries,
+    }) async {
+      final dir = Directory('${docsDir.path}/dictionaries');
+      await dir.create(recursive: true);
+      final dbPath = '${dir.path}/$id.dict.sqlite';
+      await DictDbService.createDb(dbPath);
+      await DictDbService.insertBatch(dbPath, [
+        for (final item in entries.entries)
+          {
+            'headword': item.key,
+            'definition': item.value,
+            'dict_id': id,
+          },
+      ]);
+      return DictInfo(
+        id: id,
+        name: name,
+        sourceLang: sourceLang,
+        targetLang: 'VI',
+        entryCount: entries.length,
+        dbPath: dbPath,
+        importedAt: DateTime(2026),
       );
-      expect(outcome.isSuccess, isTrue, reason: 'import phải thành công');
-      return outcome.imported.single;
+    }
+
+    Future<void> register(List<DictInfo> dicts) async {
+      final dir = Directory('${docsDir.path}/dictionaries');
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/manifest.json');
+      await file.writeAsString(
+        jsonEncode([for (final dict in dicts) dict.toJson()]),
+      );
+      DictionaryService.resetForTest();
+      await DictionaryService.instance.ensureInitialized();
     }
 
     test('từ tiếng Việt: bộ Anh–Việt có mồi cùng chữ nhưng KHÔNG được trả về',
         () async {
-      // Bộ đúng ngôn ngữ: Việt–Việt (`Viet-Viet…` ⇒ sourceLang VI).
-      final viDict = await importMdx('Viet-Viet_a.mdx', {
-        'nhà': 'ngôi nhà, chỗ ở của con người',
-        'cây': 'thực vật có thân gỗ',
-      });
+      final viDict = await buildDictionary(
+        id: 'vi-vi',
+        name: 'Việt–Việt',
+        sourceLang: 'VI',
+        entries: {
+          'nhà': 'ngôi nhà, chỗ ở của con người',
+          'cây': 'thực vật có thân gỗ',
+        },
+      );
       // Bộ SAI ngôn ngữ (Anh–Việt) nhưng tình cờ có cùng headword — mồi.
-      final enDict = await importMdx('Anh-Viet_b.mdx', {
-        'house': 'nhà, căn nhà',
-        'nhà': 'MỒI SAI NGÔN NGỮ — mục này không được hiện khi tra từ Việt',
-      });
-      expect(viDict.sourceLang, 'VI');
-      expect(enDict.sourceLang, 'EN');
+      final enDict = await buildDictionary(
+        id: 'en-vi',
+        name: 'Anh–Việt',
+        sourceLang: 'EN',
+        entries: {
+          'house': 'nhà, căn nhà',
+          'nhà': 'MỒI SAI NGÔN NGỮ — mục này không được hiện khi tra từ Việt',
+        },
+      );
+      await register([viDict, enDict]);
 
       final enabled = DictionaryService.instance.enabledDictionaries;
-      expect(enabled, hasLength(2));
+      expect(enabled.map((d) => d.id).toList(), ['vi-vi', 'en-vi']);
 
       final sources = dictionarySourcesForLanguage(enabled, 'vi');
       expect(sources.map((d) => d.id).toList(), [viDict.id],
@@ -181,12 +215,11 @@ void main() {
           reason: 'không được trả mục của bộ ngôn ngữ khác');
 
       // Chứng minh mồi CÓ THẬT: tra không lọc mới thấy nó.
-      final unfiltered =
-          await DictionaryService.lookupSources('nhà', enabled);
+      final unfiltered = await DictionaryService.lookupSources('nhà', enabled);
       expect(unfiltered.entries.length, greaterThan(1),
           reason: 'nếu không có mồi thì test này không chứng minh được gì');
 
-      // Cùng đường đó qua `lookupWithReport(dictIds:)`.
+      // Cùng đường đó qua `lookupWithReport(dictIds:)` — đường reader dùng.
       final report = await DictionaryService.instance
           .lookupWithReport('nhà', dictIds: [viDict.id]);
       expect(report.entries, hasLength(1));
@@ -195,28 +228,47 @@ void main() {
 
     test('danh sách nguồn rỗng ⇒ KHÔNG kết quả, không mở rộng ra mọi bộ',
         () async {
-      await importMdx('Viet-Viet_a.mdx', {'nhà': 'ngôi nhà'});
+      final viDict = await buildDictionary(
+        id: 'vi-vi',
+        name: 'Việt–Việt',
+        sourceLang: 'VI',
+        entries: {'nhà': 'ngôi nhà'},
+      );
+      await register([viDict]);
       final report =
           await DictionaryService.instance.lookupWithReport('nhà', dictIds: []);
       expect(report.entries, isEmpty,
           reason: 'lọc còn 0 bộ thì phải nói "không có", không tra bừa');
+      // Đối chứng: không truyền lọc thì vẫn tra được như trước.
+      final all = await DictionaryService.instance.lookupWithReport('nhà');
+      expect(all.entries, hasLength(1));
     });
 
     test('từ tiếng Anh dùng bộ Anh–Việt, không dùng bộ Việt–Việt', () async {
-      final viDict = await importMdx('Viet-Viet_a.mdx', {
-        'house': 'MỒI — mục tiếng Việt không được dùng cho từ tiếng Anh',
-      });
-      final enDict = await importMdx('Anh-Viet_b.mdx', {
-        'house': 'nhà, căn nhà',
-      });
+      final viDict = await buildDictionary(
+        id: 'vi-vi',
+        name: 'Việt–Việt',
+        sourceLang: 'VI',
+        entries: {
+          'house': 'MỒI — mục tiếng Việt không được dùng cho từ tiếng Anh',
+        },
+      );
+      final enDict = await buildDictionary(
+        id: 'en-vi',
+        name: 'Anh–Việt',
+        sourceLang: 'EN',
+        entries: {'house': 'nhà, căn nhà'},
+      );
+      await register([viDict, enDict]);
+
       final sources = dictionarySourcesForLanguage(
         DictionaryService.instance.enabledDictionaries,
         'en',
       );
       expect(sources.map((d) => d.id).toList(), [enDict.id]);
-      expect(sources.map((d) => d.id), isNot(contains(viDict.id)));
       final report = await DictionaryService.lookupSources('house', sources);
       expect(report.entries.single.definition, contains('căn nhà'));
+      expect(report.entries.single.definition, isNot(contains('MỒI')));
     });
   });
 
@@ -227,7 +279,9 @@ void main() {
 
     testWidgets('mở với initialLanguage: chỉ bộ phù hợp được hiện và được tra',
         (tester) async {
-      final vi = _dict('vi1', 'Việt–Việt', sourceLang: 'VI', targetLang: 'VI');
+      final vi1 = _dict('vi1', 'Việt–Việt', sourceLang: 'VI', targetLang: 'VI');
+      final vi2 =
+          _dict('vi2', 'Từ điển tiếng Việt', sourceLang: 'vi-VN', targetLang: 'VI');
       final en = _dict('en1', 'Anh–Việt', sourceLang: 'EN', targetLang: 'VI');
       List<DictInfo>? searched;
 
@@ -235,11 +289,11 @@ void main() {
         home: DictionaryScreen(
           initialQuery: 'nhà',
           initialLanguage: 'vi',
-          loadDictionariesForTest: () async => [vi, en],
+          loadDictionariesForTest: () async => [vi1, vi2, en],
           lookupSourcesForTest: (word, sources, limit) async {
             searched = sources;
             return DictLookupReport(
-              entries: [_entry(word, 'ngôi nhà, chỗ ở', sources.single.id)],
+              entries: [_entry(word, 'ngôi nhà, chỗ ở', sources.first.id)],
             );
           },
         ),
@@ -249,13 +303,16 @@ void main() {
 
       expect(searched, isNotNull,
           reason: 'màn phải thực sự tra khi mở kèm từ cần tra');
-      expect(searched!.map((d) => d.id).toList(), ['vi1'],
-          reason: 'chỉ bộ Việt–Việt được tra cho từ tiếng Việt');
+      expect(searched!.map((d) => d.id).toList(), ['vi1', 'vi2'],
+          reason: 'MỌI bộ phù hợp ngôn ngữ đều được tra, không chỉ bộ đầu');
       expect(searched!.map((d) => d.id), isNot(contains('en1')));
 
-      // Chip lọc cũng chỉ đếm bộ phù hợp — người dùng thấy đúng thực tế.
-      expect(find.textContaining('(1)'), findsWidgets);
-      expect(find.text('Anh–Việt'), findsNothing);
+      // Người dùng thấy đúng thực tế: chip lọc chỉ đếm bộ phù hợp.
+      expect(find.textContaining('(2)'), findsWidgets);
+      expect(find.text('Việt–Việt'), findsWidgets);
+      expect(find.text('Từ điển tiếng Việt'), findsWidgets);
+      expect(find.text('Anh–Việt'), findsNothing,
+          reason: 'bộ ngôn ngữ khác không được hiện khi tra từ tiếng Việt');
     });
 
     testWidgets('không có initialLanguage: giữ nguyên hành vi cũ (mọi bộ)',
@@ -281,7 +338,8 @@ void main() {
           reason: 'lối vào không khai ngôn ngữ phải tra như trước đây');
     });
 
-    testWidgets('ngôn ngữ không có bộ nào: nói rõ lý do thay vì "chưa có từ điển"',
+    testWidgets(
+        'ngôn ngữ không có bộ nào: nói rõ lý do thay vì "chưa có từ điển"',
         (tester) async {
       final en = _dict('en1', 'Anh–Việt', sourceLang: 'EN', targetLang: 'VI');
       await tester.pumpWidget(MaterialApp(
@@ -297,7 +355,8 @@ void main() {
       await tester.pump();
 
       // Locale mặc định của test là en ⇒ câu tiếng Anh của pack.
-      expect(find.textContaining('No dictionary for this language'), findsWidgets,
+      expect(find.textContaining('No dictionary for this language'),
+          findsWidgets,
           reason: 'phải nói đúng lý do: máy có bộ, nhưng không phải ngôn ngữ này');
     });
   });

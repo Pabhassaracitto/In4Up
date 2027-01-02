@@ -45,19 +45,30 @@ class TipitakaSelectableText extends StatefulWidget {
 }
 
 class _TipitakaSelectableTextState extends State<TipitakaSelectableText> {
-  /// Đã báo một lần chọn cụm ⇒ cú chạm kế tiếp là để DỌN chọn, không phải
-  /// "chạm tra từ". Chỉ chặn đúng một lần để người dùng không phải chạm hai
-  /// lần cho mọi từ về sau.
-  bool _suppressTap = false;
+  /// Vùng chọn cụm GẦN NHẤT do khối chữ báo lên.
+  ///
+  /// Cú chạm rơi VÀO chính vùng đang bôi đen là để dọn chọn (người dùng chạm
+  /// lại chỗ đã chọn) ⇒ không mở sheet. Chạm ra NGOÀI vùng đó là muốn tra từ
+  /// khác ⇒ phải mở, kể cả khi vùng chọn cũ còn hiện.
+  ///
+  /// Trước đây là một cờ "chặn đúng một lần"; cờ đó bị kẹt khi cú chạm dọn
+  /// chọn bị thanh công cụ chọn chữ nuốt mất (không phát sự kiện), khiến lần
+  /// chạm THẬT ngay sau đó bị nuốt theo — người dùng phải chạm hai lần mới tra
+  /// được từ. So theo VỊ TRÍ thì không kẹt.
+  TextSelection? _lastRange;
 
   void _handleSelectionChanged(TextSelection selection, SelectionChangedCause? cause) {
     if (!selection.isCollapsed) {
-      _suppressTap = true;
+      _lastRange = selection;
       widget.onRangeSelected?.call(selection);
       return;
     }
-    if (_suppressTap) {
-      _suppressTap = false;
+    final range = _lastRange;
+    _lastRange = null;
+    if (range != null &&
+        selection.baseOffset >= range.start &&
+        selection.baseOffset <= range.end) {
+      // Chạm đúng vào vùng đang chọn ⇒ chỉ để bỏ chọn.
       return;
     }
     final onWordTap = widget.onWordTap;

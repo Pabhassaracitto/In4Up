@@ -52,10 +52,15 @@ void main() {
   test('context survives existing vocab JSON, sync-shaped merge and copyWith', () {
     final capture = bridge.capture(session: session, entry: entry, selectedText: 'world');
     final context = VocabContext.fromJson(jsonDecode(jsonEncode(capture.context.toJson())));
-    final merged = context.mergeWith(context.copyWith(encounteredAt: DateTime(2027)));
+    // Ý định của test: merge giữ mốc gặp MỚI HƠN. Dùng mốc cách hiện tại 30
+    // ngày thay cho một ngày tuyệt đối: bản cũ hard-code `DateTime(2027)` nên
+    // tự đỏ khi đồng hồ máy chạy đã qua 2027-01-01 (runner CI 2027-01-02) —
+    // lỗi phụ thuộc đồng hồ, không liên quan mã sản phẩm.
+    final later = DateTime.now().add(const Duration(days: 30));
+    final merged = context.mergeWith(context.copyWith(encounteredAt: later));
     expect(CabinVocabBridge.source(merged)!.toJson(), CabinVocabBridge.source(context)!.toJson());
     expect(merged.textStartOffset, 6);
-    expect(merged.encounteredAt, DateTime(2027));
+    expect(merged.encounteredAt, later);
   });
 
   test('invalid or unrelated references are never resolved as file paths', () {

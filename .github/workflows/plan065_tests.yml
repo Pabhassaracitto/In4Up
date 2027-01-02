@@ -9,6 +9,8 @@ on:
     paths:
       - 'lib/features/pdf_reader/**'
       - 'lib/features/slides/**'
+      - 'lib/features/word_reader/**'
+      - 'lib/providers/text_provider.dart'
       - 'lib/core/files/**'
       - 'lib/knowledge/models/evidence.dart'
       - 'lib/features/sheets/**'
@@ -17,6 +19,8 @@ on:
       - 'lib/core/language/**'
       - 'test/pdf_reader/pdf_xfdf_import_test.dart'
       - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/word_reader/**'
+      - 'test/read_mode/docx_engine_junction_test.dart'
       - 'test/sheets/**'
       - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
@@ -42,6 +46,8 @@ on:
     paths:
       - 'lib/features/pdf_reader/**'
       - 'lib/features/slides/**'
+      - 'lib/features/word_reader/**'
+      - 'lib/providers/text_provider.dart'
       - 'lib/core/files/**'
       - 'lib/knowledge/models/evidence.dart'
       - 'lib/features/sheets/**'
@@ -50,6 +56,8 @@ on:
       - 'lib/core/language/**'
       - 'test/pdf_reader/pdf_xfdf_import_test.dart'
       - 'test/pdf_reader/pdf_xfdf_export_test.dart'
+      - 'test/word_reader/**'
+      - 'test/read_mode/docx_engine_junction_test.dart'
       - 'test/sheets/**'
       - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
@@ -113,6 +121,8 @@ jobs:
             test/great_library/doc_engine_check_service_test.dart \
             test/slides/slides_adapter_test.dart \
             test/slides/slides_viewer_screen_test.dart \
+            test/word_reader/word_adapter_test.dart \
+            test/read_mode/docx_engine_junction_test.dart \
             test/knowledge/evidence_test.dart \
             test/files/incoming_file_open_test.dart \
             test/sheets/xlsx_document_test.dart \

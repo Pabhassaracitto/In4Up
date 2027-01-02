@@ -52,6 +52,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/slides/services/slides_adapter.dart';
+import 'package:in4up/features/word_reader/services/word_adapter.dart';
 import 'package:in4up/features/sheets/services/xlsx_document.dart';
 import 'fixtures/b23_xlsx_fixture.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
@@ -113,6 +114,35 @@ class _LiveSlidesTestSession implements SlidesSession {
   void dispose() => _session.dispose();
 }
 
+// Adapter Word cho B21: cùng DocumentSession thật nhưng đi qua cổng adapter
+// production sẽ dùng, bỏ qua gate Tier 2 vì lane đã có test gate riêng.
+class _LiveWordTestSession implements WordSession {
+  _LiveWordTestSession(this._session);
+
+  final DocumentSession _session;
+
+  @override
+  DocInfo open(String path, {String? password}) =>
+      _session.open(path, password: password);
+
+  @override
+  String pagePlainText(int doc, int page) =>
+      _session.pagePlainText(doc, page);
+
+  @override
+  List<DocReadingBlock> readingBlocks(int doc, int page) =>
+      _session.readingBlocks(doc, page);
+
+  @override
+  RenderedDocPage renderPage(int doc, int page, double scale) =>
+      _session.renderPage(doc, page, scale: scale);
+
+  @override
+  void close(int doc) => _session.close(doc);
+
+  @override
+  void dispose() => _session.dispose();
+}
 
 // Adapter ghi cho burn-in: bọc DocumentSession trực tiếp như đường đọc.
 class _LiveWriteTestSession implements DocWriteSession {
@@ -1321,23 +1351,28 @@ void main() {
         );
       });
 
-      test('B21 spike DOCX: mở, render có mực, trích 3 ngôn ngữ và tách hàng bảng', () {
+      test('B21 spike DOCX: mở, render có mực, trích 3 ngôn ngữ và tách hàng bảng', () async {
         final file = File('${Directory.systemTemp.path}/in4up_burnin_s2.docx')
           ..writeAsBytesSync(_buildDocxSpikeFixture());
         final path = file.absolute.path;
-        final session = engine.createSession();
-        addTearDown(session.dispose);
-        final info = session.open(path);
-        addTearDown(() => session.close(info.id));
+        final adapter = WordAdapter(
+          opener: () async => _LiveWordTestSession(engine.createSession()),
+        );
+        final handle = await adapter.open(path);
+        expect(handle, isNotNull, reason: 'B21 adapter phải mở được DOCX');
+        final wordHandle = handle!;
+        addTearDown(wordHandle.close);
+        final info = wordHandle.info;
 
         expect(info.kind, DocKind.word, reason: 'B21 engine phải nhận dạng Word');
         expect(info.pageCount, 1, reason: 'B21 fixture chỉ có một trang');
         expect(info.pages, hasLength(1), reason: 'B21 danh sách trang khớp fixture');
 
-        final plain = session.pagePlainText(info.id, 0);
-        final blocks = session.readingBlocks(info.id, 0);
+        final page = wordHandle.readPage(0);
+        final plain = page.plainText;
+        final blocks = page.readingBlocks;
         final blockText = blocks.map((block) => block.text).join('\n');
-        final image = session.renderPage(info.id, 0, scale: 0.5);
+        final image = wordHandle.renderPage(0, scale: 0.5);
         var ink = 0;
         for (var i = 0; i + 3 < image.rgba.length; i += 4) {
           if (image.rgba[i + 3] > 16 && image.rgba[i] < 200) ink++;

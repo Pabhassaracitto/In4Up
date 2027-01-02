@@ -20,6 +20,7 @@ import '../features/shadowing/services/phoneme_analyzer.dart';
 import '../features/translation/text_provider_translation.dart';
 import '../features/translation/translation_display_mode.dart';
 import '../features/tts/tts_service.dart';
+import '../features/word_reader/services/word_adapter.dart';
 import '../features/ocr/ocr_study_document.dart';
 import '../features/ocr/ocr_study_store.dart';
 import '../models/color_mode.dart';
@@ -73,6 +74,7 @@ enum TextSourceType {
 
 class TextProvider extends ChangeNotifier with TranslationMixin {
   final TtsService _ttsService;
+  final WordTextReader _wordTextReader;
   final StorageService _storage = StorageService();
   Future<int> _startExclusiveTtsSession(
     TtsPlaybackOwner owner, {
@@ -383,8 +385,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   /// The TTS seam keeps playback lifecycle tests deterministic; production uses
   /// the shared service so all reader surfaces still serialize speech globally.
-  TextProvider({@visibleForTesting TtsService? ttsService})
-      : _ttsService = ttsService ?? TtsService() {
+  TextProvider({
+    @visibleForTesting TtsService? ttsService,
+    @visibleForTesting WordTextReader? wordTextReader,
+  })  : _ttsService = ttsService ?? TtsService(),
+        _wordTextReader = wordTextReader ?? WordAdapter() {
     VocabularyBridge.addReadyListener(_attachVocabularySignals);
     _restoreFromStorage();
     unawaited(_restoreGrammarPresetLibrary());
@@ -729,14 +734,17 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           TextSourceLoader.looksLikeZip(bytes);
 
       if (isDocx) {
-        final extracted = TextSourceLoader.docxToPlainText(bytes);
+        // S2: Word đi qua Document Engine, không dùng bộ trích ZIP/XML thô.
+        // Snapshot đã đóng phiên trước khi vào parser học sẵn có của Text Studio.
+        final document = await _wordTextReader.read(file.absolute.path);
+        final extracted = document?.text;
         if (extracted == null || extracted.trim().isEmpty) {
           _lastLoadError = TextSourceLoader.diagnoseOpenFailureBytes(
             bytes,
             path: path,
           );
           debugPrint(
-            'TextProvider.loadTextFile: không trích được văn bản từ .docx: $path',
+            'TextProvider.loadTextFile: không đọc được .docx bằng Document Engine: $path',
           );
           return false;
         }

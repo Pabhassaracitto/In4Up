@@ -20,6 +20,8 @@ on:
       - 'test/sheets/**'
       - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
+      - 'lib/features/quick_preview/**'
+      - 'test/quick_preview/**'
       - 'packages/in4up_docs/lib/**'
       - 'packages/in4up_docs/test/**'
       - 'packages/in4up_docs/pubspec.yaml'
@@ -53,6 +55,8 @@ on:
       - 'test/sheets/**'
       - 'test/i18n/sheets_grid_i18n_test.dart'
       - 'test/mindmap/**'
+      - 'lib/features/quick_preview/**'
+      - 'test/quick_preview/**'
       - 'packages/in4up_docs/lib/**'
       - 'packages/in4up_docs/test/**'
       - 'packages/in4up_docs/pubspec.yaml'
@@ -115,6 +119,9 @@ jobs:
             test/slides/slides_viewer_screen_test.dart \
             test/knowledge/evidence_test.dart \
             test/files/incoming_file_open_test.dart \
+            test/quick_preview/quick_preview_gate_test.dart \
+            test/quick_preview/quick_preview_channel_test.dart \
+            test/quick_preview/quick_preview_manifest_test.dart \
             test/sheets/xlsx_document_test.dart \
             test/sheets/sheets_grid_screen_test.dart \
             test/i18n/sheets_grid_i18n_test.dart \

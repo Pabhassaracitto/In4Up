@@ -42,9 +42,30 @@ import 'package:in4up/core/theme/glass_modal.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import '../../../core/theme/tab_palette.dart';
 import '../../../screens/settings/engine_pack_screen.dart';
+import '../../great_library/services/doc_engine_check_service.dart';
 import '../../great_library/services/doc_engine_info_service.dart';
 import '../../great_library/services/doc_engine_tool_runner.dart';
 import '../../great_library/services/doc_engine_write_service.dart';
+
+/// Chọn đường dẫn TUYỆT ĐỐI của file gốc để so sánh (mặc định qua picker;
+/// tiêm được trong widget test để giả lập việc chọn file).
+typedef DocToolsCompareFilePicker = Future<String?> Function(
+  BuildContext context,
+);
+
+Future<String?> _defaultCompareFilePicker(BuildContext context) async {
+  final result = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['pdf'],
+    allowMultiple: false,
+    dialogTitle: context.uiText('Chọn file PDF gốc để so sánh'),
+  );
+  final picked = result != null && result.files.isNotEmpty
+      ? result.files.first.path
+      : null;
+  if (picked == null || picked.isEmpty) return null;
+  return p.absolute(picked);
+}
 
 /// Hộp thoại nhập một dòng văn bản cho ghi chú/trả lời ghi chú
 /// (lát 12) — dùng chung cho cả hai luồng bằng khoá i18n truyền vào.
@@ -620,8 +641,11 @@ Future<void> showDocToolsSheet(
   int? currentPage,
   DocEngineToolRunner? runner,
   DocEngineWriteService? writeService,
+  DocEngineCheckService? checkService,
+  DocToolsCompareFilePicker? compareFilePicker,
 }) {
-  final service = DocEngineToolsService(runner ?? DocEngineToolRunner());
+  final engineRunner = runner ?? DocEngineToolRunner();
+  final service = DocEngineToolsService(engineRunner);
   return showAppGlassModalSheet<void>(
     context: context,
     backgroundColor: AppSurfaceTone.modal,
@@ -633,6 +657,8 @@ Future<void> showDocToolsSheet(
     builder: (_) => DocToolsSheet(
       service: service,
       writeService: writeService ?? DocEngineWriteService(),
+      checkService: checkService ?? DocEngineCheckService(engineRunner),
+      compareFilePicker: compareFilePicker,
       absolutePath: p.absolute(filePath),
       currentPage: currentPage,
     ),
@@ -644,8 +670,10 @@ class DocToolsSheet extends StatefulWidget {
     super.key,
     required this.service,
     required this.writeService,
+    required this.checkService,
     required this.absolutePath,
     this.currentPage,
+    this.compareFilePicker,
   });
 
   final DocEngineToolsService service;
@@ -653,11 +681,17 @@ class DocToolsSheet extends StatefulWidget {
   /// Đường ghi cho các thao tác trang (mở phiên lười ở lần đầu dùng).
   final DocEngineWriteService writeService;
 
+  /// Đường chỉ-đọc cho kiểm tra/PDF-A/so sánh (Phase 3 S5).
+  final DocEngineCheckService checkService;
+
   /// Đường dẫn TUYỆT ĐỐI tới file (engine từ chối đường tương đối).
   final String absolutePath;
 
   /// Trang đang xem (1-based) hoặc null khi không rõ.
   final int? currentPage;
+
+  /// Bộ chọn file gốc để so sánh; mặc định [_defaultCompareFilePicker].
+  final DocToolsCompareFilePicker? compareFilePicker;
 
   @override
   State<DocToolsSheet> createState() => _DocToolsSheetState();
@@ -686,6 +720,10 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
   DocEngineWriteHandle? _writeHandle;
   bool _writeBusy = false;
   int? _currentPage;
+
+  // ——— Phase 3 S5: tiện ích kiểm tra chỉ-đọc (không bẩn phiên ghi,
+  // không dính nút Lưu). Chia busy riêng [_checking] theo khuôn [_extracting].
+  bool _checking = false;
 
   @override
   void initState() {
@@ -1709,6 +1747,344 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
     );
   }
 
+  void _showCheckError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Không thực hiện được kiểm tra.')),
+      ),
+    );
+  }
+
+  /// Phase 3 S5 (chỉ-đọc): chạy `accessibility_check` + `pdfa_verify` trên
+  /// bản đã lưu qua DocEngineCheckService, hiện báo cáo dạng danh sách.
+  /// Không mở phiên ghi, không bẩn phiên, không liên quan nút Lưu.
+  Future<void> _runCheck() async {
+    if (_checking || _writeBusy) return;
+    setState(() => _checking = true);
+    try {
+      final report = await widget.checkService.check(
+        widget.absolutePath,
+        password: _password,
+      );
+      if (!mounted) return;
+      setState(() => _checking = false);
+      if (report == null) {
+        setState(() => _stage = _DocToolsStage.absent);
+        return;
+      }
+      await _showCheckReportDialog(report);
+    } on DocEngineException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        if (e.kind == DocEngineErrorKind.needsPassword) {
+          _stage = _DocToolsStage.needsPassword;
+        }
+      });
+      if (e.kind != DocEngineErrorKind.needsPassword) _showCheckError();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _checking = false);
+      _showCheckError();
+    }
+  }
+
+  Future<void> _showCheckReportDialog(DocEngineCheckReport report) {
+    final a11y = report.accessibility;
+    final pdfa = report.pdfa;
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          dialogContext.uiText('Báo cáo kiểm tra'),
+          style: const TextStyle(fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 560,
+          height: 420,
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  dialogContext.uiText('Kiểm tra trên bản đã lưu bằng Document Engine.'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ),
+              Wrap(
+                spacing: 12,
+                children: [
+                  Text(
+                    '${dialogContext.uiText('Đạt')}: ${a11y.passed}',
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  Text(
+                    '${dialogContext.uiText('Lỗi')}: ${a11y.failed}',
+                    style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                  ),
+                  Text(
+                    '${dialogContext.uiText('Cần rà soát')}: ${a11y.manual}',
+                    style: const TextStyle(color: AppColors.warning, fontSize: 13),
+                  ),
+                  Text(
+                    '${dialogContext.uiText('Bỏ qua')}: ${a11y.skipped}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                dialogContext.uiText('Kiểm tra PDF/A'),
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${pdfa.level}: '
+                '${dialogContext.uiText(pdfa.compliant ? 'Đạt chuẩn PDF/A' : 'Không đạt chuẩn PDF/A')}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              for (final issue in pdfa.issues)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    [
+                      '${dialogContext.uiText('Điều khoản')} ${issue.clause}',
+                      if (issue.page != null)
+                        '${dialogContext.uiText('Trang')} ${issue.page}',
+                      if (issue.fixable)
+                        dialogContext.uiText('Có thể tự sửa'),
+                      issue.message,
+                    ].join(' · '),
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              if (pdfa.issues.isEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  dialogContext.uiText('Không có mục không đạt PDF/A'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
+              const Divider(height: 20),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  dialogContext.uiText('Mục kiểm tra truy cập'),
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              for (final item in a11y.items)
+                _checkItemTile(dialogContext, item),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.uiText('Đóng')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checkItemTile(
+    BuildContext context,
+    DocEngineAccessibilityItem item,
+  ) {
+    final statusKey =
+        kDocEngineAccessibilityStatusLabels[item.status] ?? item.status;
+    final hintKey = kDocEngineAccessibilityRuleHints[item.rule] ??
+        item.name ??
+        item.rule;
+    final categoryKey =
+        kDocEngineAccessibilityCategoryLabels[item.category] ?? item.category;
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        switch (item.status) {
+          'passed' => Icons.check_circle_outline,
+          'failed' => Icons.error_outline,
+          'manual' => Icons.visibility_outlined,
+          _ => Icons.remove_circle_outline,
+        },
+        color: switch (item.status) {
+          'passed' => AppColors.success,
+          'failed' => AppColors.danger,
+          'manual' => AppColors.warning,
+          _ => Colors.white38,
+        },
+        size: 18,
+      ),
+      title: Text(
+        '${context.uiText(statusKey)} · ${context.uiText(hintKey)}',
+        style: const TextStyle(color: Colors.white, fontSize: 13),
+      ),
+      subtitle: Text(
+        [
+          context.uiText(categoryKey),
+          if (item.pages.isNotEmpty)
+            '${context.uiText('Trang')}: ${item.pages.join(', ')}',
+          if (item.messages.isNotEmpty) item.messages.first,
+        ].join(' · '),
+        style: const TextStyle(color: Colors.white54, fontSize: 11),
+      ),
+    );
+  }
+
+  /// Phase 3 S5 (chỉ-đọc): chọn file gốc (đường dẫn TUYỆT ĐỐI) rồi chạy
+  /// `doc_compare` giữa bản đã lưu và file đó. Chỉ hiện số đếm + trang
+  /// khác biệt do engine đo, không dựng diff engine riêng.
+  Future<void> _compareWithOriginal() async {
+    if (_checking || _writeBusy) return;
+    final picker = widget.compareFilePicker ?? _defaultCompareFilePicker;
+    final picked = await picker(context);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final otherPath = p.absolute(picked);
+    setState(() => _checking = true);
+    try {
+      final report = await widget.checkService.compare(
+        path: widget.absolutePath,
+        password: _password,
+        otherPath: otherPath,
+        currentPageCount: _info?.pageCount ?? 0,
+      );
+      if (!mounted) return;
+      setState(() => _checking = false);
+      if (report == null) {
+        setState(() => _stage = _DocToolsStage.absent);
+        return;
+      }
+      await _showCompareReportDialog(report);
+    } on DocEngineException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        if (e.kind == DocEngineErrorKind.needsPassword) {
+          _stage = _DocToolsStage.needsPassword;
+        }
+      });
+      if (e.kind != DocEngineErrorKind.needsPassword) _showCheckError();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _checking = false);
+      _showCheckError();
+    }
+  }
+
+  Future<void> _showCompareReportDialog(DocEngineCompareReport report) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          dialogContext.uiText('Báo cáo so sánh'),
+          style: const TextStyle(fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dialogContext.uiText(
+                    'So sánh bản đã lưu với file gốc bằng Document Engine.',
+                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                if (report.identical) ...[
+                  Text(
+                    dialogContext.uiText('Không có khác biệt'),
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ] else ...[
+                  Text(
+                    dialogContext.uiText('Khác biệt văn bản'),
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${dialogContext.uiText('Thay thế')}: ${report.replaced} · '
+                    '${dialogContext.uiText('Thêm')}: ${report.inserted} · '
+                    '${dialogContext.uiText('Xoá')}: ${report.deleted}',
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${dialogContext.uiText('Từ cũ')}: ${report.oldWords} · '
+                    '${dialogContext.uiText('Từ mới')}: ${report.newWords}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                  if (report.pagesDiffer) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '${dialogContext.uiText('Số trang')}: '
+                      '${report.otherPageCount} → ${report.currentPageCount}',
+                      style: const TextStyle(
+                        color: AppColors.warning,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                  if (report.changedPages.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '${dialogContext.uiText('Trang khác biệt')}: '
+                      '${report.changedPages.join(', ')}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  dialogContext.uiText(
+                    'Chỉ báo số lượng và trang khác biệt do Document Engine đo được.',
+                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.uiText('Đóng')),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _fmtPt(double value) => value == value.roundToDouble()
       ? '${value.toInt()}'
       : value.toStringAsFixed(1);
@@ -1921,7 +2297,7 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
             ),
           ),
         const SizedBox(height: 16),
-        if (_extracting) ...[
+        if (_extracting || _checking) ...[
           const LinearProgressIndicator(),
           const SizedBox(height: 12),
         ],
@@ -2157,6 +2533,44 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.visibility_off_outlined, size: 18),
           label: Text(context.uiText('Che vùng nhạy cảm…')),
           onPressed: _writeBusy ? null : _confirmRedact,
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            context.uiText('Kiểm tra & so sánh'),
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Text(
+          context.uiText(
+            'Kiểm tra chạy trên bản đã lưu; thay đổi chưa lưu chưa được kiểm tra.',
+          ),
+          style: const TextStyle(color: Colors.white38, fontSize: 11),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: Text(context.uiText('Kiểm tra')),
+                onPressed: _checking || _writeBusy ? null : _runCheck,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.compare_arrows, size: 18),
+                label: Text(context.uiText('So sánh với file gốc…')),
+                onPressed: _checking || _writeBusy ? null : _compareWithOriginal,
+              ),
+            ),
+          ],
         ),
       ],
     );

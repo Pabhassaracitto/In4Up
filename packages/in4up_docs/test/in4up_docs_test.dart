@@ -87,6 +87,34 @@ void main() {
       expect(kDocEngineReadOnlyTools, contains('text_extract'));
       expect(kDocEngineReadOnlyTools, contains('doc_info'));
     });
+
+    test('S5: ba tool kiểm tra/so sánh có thật được duyệt, tool ghi bị chặn', () {
+      const s5 = {'accessibility_check', 'pdfa_verify', 'doc_compare'};
+      for (final tool in s5) {
+        expect(
+          docToolMayRunReadOnly(name: tool, runtimeReadOnly: s5),
+          isTrue,
+          reason: tool,
+        );
+      }
+      // Các tool cùng nhóm nhưng GHI FILE / ĐỔI TÀI LIỆU không được lọt.
+      for (final writeTool in {
+        'accessibility_report',
+        'accessibility_fix',
+        'accessibility_set_alt',
+        'pdfa_convert',
+        'doc_compare_report',
+        'doc_compare_mark',
+      }) {
+        expect(
+          docToolMayRunReadOnly(
+              name: writeTool, runtimeReadOnly: {...s5, writeTool}),
+          isFalse,
+          reason: writeTool,
+        );
+        expect(kDocEngineWriteTools, isNot(contains(writeTool)));
+      }
+    });
   });
 
   group('whitelist ghi tường minh', () {

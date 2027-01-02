@@ -145,7 +145,6 @@ void main() {
     test('dàn ý ghi ref của nút, parse lại giữ nguyên ref', () {
       final root = parseMindOutline('Gốc', '''
 # Nút có media
-- ý con
 ''');
       final node = root.children.first;
       node.attachImage('media/cat.png');
@@ -161,7 +160,7 @@ void main() {
       expect(backNode.text, 'Nút có media');
       expect(backNode.imageRef, 'media/cat.png');
       expect(backNode.audioRef, 'media/cat.mp3');
-      // Ref không bị dựng thành nút con.
+      // Ref không bị dựng thành nút con (nút lá không có con).
       expect(backNode.children, isEmpty);
     });
 

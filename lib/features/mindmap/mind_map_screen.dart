@@ -462,12 +462,12 @@ class _MindMapScreenState extends State<MindMapScreen> {
                 // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
                 // dừng; chạm thân nút ⇒ gập/mở (khuôn cũ).
                 final thumb = _thumbnailHitRect(node, layout);
-                if (thumb != null && thumb.expandBy(6).contains(local)) {
+                if (thumb != null && thumb.inflate(6, 6).contains(local)) {
                   _openImage(node);
                   return;
                 }
                 final speaker = _speakerHitRect(node, layout);
-                if (speaker != null && speaker.expandBy(6).contains(local)) {
+                if (speaker != null && speaker.inflate(6, 6).contains(local)) {
                   _toggleNodeAudio(node);
                   return;
                 }
@@ -876,7 +876,7 @@ class _MindMapPainter extends CustomPainter {
       IconPainter(icon: Icons.image)
           .paint(canvas, Offset(thumb.left + 2, thumb.top + 2),
               const Size(16, 16),
-              const IconStyle(color: AppColors.textMuted));
+              IconStyle(color: AppColors.textMuted));
     }
     canvas.restore();
     canvas.drawRRect(

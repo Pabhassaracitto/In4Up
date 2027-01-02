@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+// `localized_material` export `package:flutter/material.dart` (ẩn `Text`) và
+// cung cấp bản `Text` đi qua bộ dịch ⇒ KHÔNG import trần material ở đây, nếu
+// không `Text` bị nhập từ hai nguồn (lỗi biên dịch đã bị CI bắt).
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 

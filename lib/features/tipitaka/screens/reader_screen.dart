@@ -39,6 +39,8 @@ import 'package:in4up/features/tipitaka/widgets/dpd_word_lookup_sheet.dart';
 import 'package:in4up/features/tipitaka/widgets/tipitaka_selectable_text.dart';
 import 'package:in4up/features/tipitaka/widgets/tipitaka_word_lookup_sheet.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_lookup_target.dart';
+import 'package:in4up/features/dictionary/models/dict_info.dart';
+import 'package:in4up/features/dictionary/services/dict_language_filter.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:in4up/features/dictionary/widgets/dictionary_selection_action.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
@@ -1356,9 +1358,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   }
 
   /// Nguồn tra đã xác định trên máy — KHÔNG tự tải, KHÔNG gọi mạng.
+  ///
+  /// Bộ từ điển được chọn theo **khai báo `sourceLang`** của bộ
+  /// (`dictionarySourcesForLanguage`) — cùng một hàm mà màn Từ điển dùng để
+  /// lọc nguồn, nên nhãn nguồn trong sheet và bộ thật sự được tra không thể
+  /// lệch nhau.
   Future<_TipitakaLookupResolution> _resolveLookupSource(String language) async {
     var dpdInstalled = false;
-    var dictionaryName = '';
+    var matches = <DictInfo>[];
     if (isTipitakaPaliLanguage(language)) {
       try {
         dpdInstalled = await DpdDictionaryService.instance.isInstalled();
@@ -1370,26 +1377,33 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     }
     try {
       await DictionaryService.instance.ensureInitialized();
-      for (final dict in DictionaryService.instance.enabledDictionaries) {
-        if (tipitakaLanguageMatches(dict.sourceLang, language)) {
-          dictionaryName = dict.name;
-          break;
-        }
-      }
+      matches = dictionarySourcesForLanguage(
+        DictionaryService.instance.enabledDictionaries,
+        language,
+      );
     } catch (_) {
-      dictionaryName = '';
+      matches = const <DictInfo>[];
     }
     final kind = tipitakaLookupSourceFor(
       language,
       dpdInstalled: dpdInstalled,
-      dictionaryInstalled: dictionaryName.isNotEmpty,
+      dictionaryInstalled: matches.isNotEmpty,
     );
+    final names = matches.map((dict) => dict.name).toList(growable: false);
     final name = switch (kind) {
       TipitakaLookupSource.dpd => 'DPD · Digital Pāḷi Dictionary',
-      TipitakaLookupSource.installedDictionary => dictionaryName,
+      // Nhiều bộ cùng phục vụ ngôn ngữ này: nêu tên bộ đầu và số bộ còn lại,
+      // không để người học tưởng chỉ có một bộ được tra.
+      TipitakaLookupSource.installedDictionary => names.length <= 1
+          ? (names.isEmpty ? '' : names.first)
+          : '${names.first} (+${names.length - 1})',
       TipitakaLookupSource.none => '',
     };
-    return _TipitakaLookupResolution(kind: kind, name: name);
+    return _TipitakaLookupResolution(
+      kind: kind,
+      name: name,
+      dictionaries: names.length,
+    );
   }
 
   /// THƯ-52 — sheet cho MỘT từ vừa chạm: tra đúng nguồn, rồi lưu Wordlist do
@@ -1488,8 +1502,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         return;
       case TipitakaLookupSource.installedDictionary:
         // Cùng một màn Từ điển của app (ADR-0018) — chỉ tra bộ đã cài, không
-        // gửi nội dung lên mạng; chưa cài bộ nào thì màn đó tự hướng dẫn.
-        openDictionarySelection(context, word, source: 'tipitaka');
+        // gửi nội dung lên mạng; `language` để màn đó CHỈ tra bộ phù hợp ngôn
+        // ngữ của từ vừa chạm (không ra nghĩa của bộ ngôn ngữ khác).
+        openDictionarySelection(
+          context,
+          word,
+          source: 'tipitaka',
+          language: language,
+        );
         return;
       case TipitakaLookupSource.none:
         ScaffoldMessenger.of(context).showSnackBar(
@@ -4111,10 +4131,17 @@ class _ReaderLoadingSkeleton extends StatelessWidget {
 /// `name` là thứ hiện cho người dùng thấy mình đang tra ở đâu (`DPD`,
 /// tên bộ từ điển đã cài) — rỗng khi chưa có nguồn nào.
 class _TipitakaLookupResolution {
-  const _TipitakaLookupResolution({required this.kind, required this.name});
+  const _TipitakaLookupResolution({
+    required this.kind,
+    required this.name,
+    this.dictionaries = 0,
+  });
 
   final TipitakaLookupSource kind;
   final String name;
+
+  /// Số bộ từ điển ĐÃ CÀI phù hợp ngôn ngữ (`0` khi không có/không tra được).
+  final int dictionaries;
 }
 
 /// TPI-LEARN-002 F9 (#23) — vùng token đang chọn để đánh giá CỤM nhiều từ:

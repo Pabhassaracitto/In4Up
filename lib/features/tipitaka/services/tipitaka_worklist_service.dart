@@ -52,6 +52,14 @@ class TipitakaStudyCapture {
 ///     chọn (`sourceText`), không mặc định lấy Pāḷi.
 ///  3. **Neo nguồn**: neo mang thêm ngôn ngữ nên chọn từ Pāḷi và chọn từ bản
 ///     dịch ở cùng offset không còn ghi đè nhau.
+///  4. **Trùng từ phải theo NGÔN NGỮ** (phản hồi HUB trên PR #415): trước đây
+///     chỗ này gọi `addWithAutoClassify` không kèm `canonicalText`, nên provider
+///     tra bằng `resolveSurfaceForm` **không ngôn ngữ** — một từ Pāḷi trùng chữ
+///     với một mục tiếng Anh/tiếng Việt đã lưu sẽ bị gộp vào mục kia, làm sai
+///     ngôn ngữ/nghĩa và báo "đã có" sai. Nay đường ghi dùng `canonicalText` với
+///     phạm vi ngôn ngữ (`formIndex.exact`) và tra trùng cũng theo ngôn ngữ:
+///     cùng chữ khác ngôn ngữ ⇒ hai mục riêng; cùng chữ cùng ngôn ngữ ⇒ bổ sung
+///     ngữ cảnh, **không ghi đè** nghĩa người dùng đã nhập.
 class TipitakaWorklistService {
   const TipitakaWorklistService({
     this.sourceIdentityLoader = TipitakaDb.sourceIdentity,
@@ -143,9 +151,12 @@ class TipitakaWorklistService {
     if (selected.isEmpty) {
       throw ArgumentError.value(selectedText, 'selectedText', 'cannot be empty');
     }
-    final language = selectionLanguage.trim().isEmpty
-        ? 'pi'
-        : selectionLanguage.trim();
+    // Chuẩn hoá về MỘT mã gốc trước khi so trùng và trước khi lưu: `vi-VN` ⇒
+    // `vi`, `pli` ⇒ `pi`. Không chuẩn hoá thì cùng một ngôn ngữ có thể sinh
+    // hai mục chỉ vì mã viết khác (`pi` vs `pli`, `vi` vs `vi-VN`).
+    final language = tipitakaBaseLanguage(
+      selectionLanguage.trim().isEmpty ? 'pi' : selectionLanguage,
+    );
 
     final studyCapture = await this.capture(
       book: book,
@@ -193,9 +204,17 @@ class TipitakaWorklistService {
     );
 
     await VocabularyProvider.ensureBoxOpen();
-    final existing = vocabulary.findByWord(selected);
+    // Trùng từ phải TRONG CÙNG NGÔN NGỮ. `resolveSurfaceForm` có tham số
+    // `language` nên chỉ thấy mục thuộc ngôn ngữ này (kể cả mục được liên kết
+    // dạng bề mặt của nó); không có thì không được viện cớ "đã có" để ghi đè.
+    final existing = vocabulary.resolveSurfaceForm(selected, language: language);
+    final canonical = (existing?.word ?? selected).trim();
     final entry = vocabulary.addWithAutoClassify(
       text: selected,
+      // `canonicalText` đưa lượt ghi vào đường CHÍNH XÁC + có phạm vi ngôn ngữ
+      // (`formIndex.exact`); không truyền thì provider đoán surface form không
+      // ngôn ngữ và có thể gộp sang mục của ngôn ngữ khác.
+      canonicalText: canonical.isEmpty ? selected : canonical,
       context: context,
       // `forceType` do phía gọi quyết (đoạn văn/đoạn đầu sách); loại tự đoán
       // chỉ áp cho lần lưu mới, không đổi loại người dùng đã đặt.

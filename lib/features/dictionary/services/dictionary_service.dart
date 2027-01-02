@@ -165,15 +165,24 @@ class DictionaryService {
   static const Duration totalLookupTimeout = Duration(seconds: 12);
 
   Future<DictLookupReport> lookupWithReport(String word, {
-    String? dictId, int limitPerSource = lookupPageSize,
+    String? dictId,
+    /// THƯ-52: giới hạn vào ĐÚNG các bộ này (màn Từ điển lọc theo ngôn ngữ của
+    /// chữ đã chạm). `null` = mọi bộ đang bật như trước; danh sách rỗng = không
+    /// tra bộ nào (trả rỗng, KHÔNG âm thầm mở rộng ra tất cả).
+    Iterable<String>? dictIds,
+    int limitPerSource = lookupPageSize,
   }) async {
     if (limitPerSource < 1 || limitPerSource > maxLookupRecordsPerSource) {
       throw RangeError.range(limitPerSource, 1, maxLookupRecordsPerSource);
     }
     await ensureInitialized();
-    final sources = dictId == null
-        ? enabledDictionaries
-        : enabledDictionaries.where((d) => d.id == dictId).toList();
+    final sources = dictId != null
+        ? enabledDictionaries.where((d) => d.id == dictId).toList()
+        : (dictIds == null
+            ? enabledDictionaries
+            : enabledDictionaries
+                .where((d) => dictIds.contains(d.id))
+                .toList());
     return lookupSources(word, sources, limitPerSource: limitPerSource);
   }
 
@@ -294,13 +303,20 @@ class DictionaryService {
     String prefix, {
     int limit = 12,
     String? dictId,
+    /// THƯ-52: gợi ý cũng phải thuộc ĐÚNG các bộ của ngôn ngữ đang tra —
+    /// nếu không, danh sách gợi ý toàn từ của bộ ngôn ngữ khác.
+    Iterable<String>? dictIds,
   }) async {
     await ensureInitialized();
     final needle = prefix.trim();
     if (needle.isEmpty || limit <= 0) return const <String>[];
-    final sources = dictId == null
-        ? enabledDictionaries
-        : enabledDictionaries.where((d) => d.id == dictId).toList();
+    final sources = dictId != null
+        ? enabledDictionaries.where((d) => d.id == dictId).toList()
+        : (dictIds == null
+            ? enabledDictionaries
+            : enabledDictionaries
+                .where((d) => dictIds.contains(d.id))
+                .toList());
     final seen = <String>{};
     final out = <String>[];
     for (final dict in sources) {

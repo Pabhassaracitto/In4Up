@@ -14,7 +14,16 @@ String? dictionarySelectionQuery(String text) {
 }
 
 /// User-initiated lookup only. The selected source remains unchanged.
-void openDictionarySelection(BuildContext context, String text, {required String source}) {
+///
+/// [language] — THƯ-52: ngôn ngữ của chữ đã chạm. Có giá trị thì màn Từ điển
+/// chỉ tra các bộ khai `sourceLang` khớp ngôn ngữ đó; `null` giữ hành vi cũ
+/// (mọi bộ đang bật).
+void openDictionarySelection(
+  BuildContext context,
+  String text, {
+  required String source,
+  String? language,
+}) {
   final query = dictionarySelectionQuery(text);
   if (query == null) {
     if (text.trim().isNotEmpty) {
@@ -24,5 +33,5 @@ void openDictionarySelection(BuildContext context, String text, {required String
     }
     return;
   }
-  DictionaryScreen.open(context, query: query, source: source);
+  DictionaryScreen.open(context, query: query, source: source, language: language);
 }

@@ -206,6 +206,19 @@ String _baseLanguage(String language) {
   return dash < 0 ? normalized : normalized.substring(0, dash);
 }
 
+/// Mã ngôn ngữ GỐC để LƯU vào kho từ vựng: bỏ vùng và quy Pāḷi về một mã
+/// (`vi-VN` → `vi`, `pli` → `pi`).
+///
+/// Kho từ vựng so mã ngôn ngữ theo phần gốc nhưng **không** biết `pi` ≡ `pli`,
+/// nên nếu lưu nguyên `pli` thì lần chạm sau (mã `pi`) sẽ bị coi là từ khác
+/// ngôn ngữ và sinh mục trùng. Quy về một mã ngay ở cửa vào là chỗ duy nhất
+/// phân biệt được — sau đó mọi so sánh đều nhất quán.
+String tipitakaBaseLanguage(String language) {
+  final base = _baseLanguage(language);
+  if (base.isEmpty) return 'pi';
+  return base == 'pli' ? 'pi' : base;
+}
+
 /// Pāḷi được ghi bằng nhiều mã (`pi` chuẩn ISO-639-1, `pli` ISO-639-3).
 bool isTipitakaPaliLanguage(String language) {
   final base = _baseLanguage(language);

@@ -35,6 +35,7 @@ import '../../tts/tts_service.dart';
 import '../models/dict_entry.dart';
 import '../models/dict_info.dart';
 import '../services/dict_history.dart';
+import '../services/dict_language_filter.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
@@ -52,12 +53,26 @@ class DictionaryScreen extends StatefulWidget {
   /// `home` · `pdf` · `read` · `deep_link` · `file` · `bubble` · `unknown`.
   final String? source;
 
+  /// THƯ-52: ngôn ngữ của chữ đã chạm (khi mở từ reader Tipiṭaka).
+  ///
+  /// Có giá trị ⇒ màn CHỈ hiện và CHỈ tra các bộ khai `sourceLang` khớp ngôn
+  /// ngữ đó (xem `dict_language_filter.dart`), nên không thể ra nghĩa của một
+  /// bộ ngôn ngữ khác. `null` ⇒ hành vi cũ: mọi bộ đang bật.
+  final String? initialLanguage;
+
   @visibleForTesting
   final Future<List<DictInfo>> Function()? loadDictionariesForTest;
   @visibleForTesting
   final Future<DictLookupReport> Function(String, String?, int)? lookupForTest;
 
+  /// THƯ-52: seam quan sát/tra thay bằng ĐÚNG danh sách nguồn mà màn sẽ dùng —
+  /// để test kiểm lọc theo ngôn ngữ mà không cần dựng DB từ điển thật.
+  @visibleForTesting
+  final Future<DictLookupReport> Function(
+      String word, List<DictInfo> sources, int limit)? lookupSourcesForTest;
+
   const DictionaryScreen({super.key, this.initialQuery, this.initialDictId, this.source,
+    this.initialLanguage, this.lookupSourcesForTest,
     this.loadDictionariesForTest, this.lookupForTest});
 
   /// ĐIỂM VÀO DUY NHẤT của màn Từ điển (ADR-0018).
@@ -69,16 +84,24 @@ class DictionaryScreen extends StatefulWidget {
     String? query,
     String? source,
     String? dictId,
+    String? language,
   }) {
-    return Navigator.of(context).push(route(query: query, source: source, dictId: dictId));
+    return Navigator.of(context).push(
+        route(query: query, source: source, dictId: dictId, language: language));
   }
 
   /// Route dùng chung — cho nơi **không có `BuildContext` bên dưới Navigator**
   /// (cầu nối link `DictDeepLinkRouter` chỉ có `navigatorKey.currentState`).
   /// Vẫn là một định nghĩa màn hình duy nhất, không nhân đôi UI.
-  static Route<void> route({String? query, String? source, String? dictId}) {
+  static Route<void> route({String? query, String? source, String? dictId,
+      String? language}) {
     return MaterialPageRoute<void>(
-      builder: (_) => DictionaryScreen(initialQuery: query, initialDictId: dictId, source: source),
+      builder: (_) => DictionaryScreen(
+        initialQuery: query,
+        initialDictId: dictId,
+        source: source,
+        initialLanguage: language,
+      ),
     );
   }
 
@@ -197,12 +220,15 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         dicts = DictionaryService.instance.enabledDictionaries;
       }
       if (!mounted) return;
+      // THƯ-52: chỉ giữ bộ phù hợp ngôn ngữ của chữ đã chạm. Bộ không khai
+      // ngôn ngữ bị loại (xem lý do trong `dict_language_filter.dart`).
+      final visible = dictionarySourcesForLanguage(dicts, widget.initialLanguage);
       setState(() {
-        _dicts = dicts;
+        _dicts = visible;
         _loadingDicts = false;
         // Bộ đang lọc vừa bị tắt/xoá ⇒ về "tất cả".
         if (_selectedDictId != null &&
-            !dicts.any((d) => d.id == _selectedDictId)) {
+            !visible.any((d) => d.id == _selectedDictId)) {
           _selectedDictId = null;
         }
       });
@@ -214,6 +240,12 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       });
     }
   }
+
+  /// Bộ THẬT SỰ được tra cho truy vấn hiện tại: bộ đang chọn (chip) hoặc tất
+  /// cả bộ còn lại SAU khi đã lọc theo ngôn ngữ.
+  List<DictInfo> _sourcesForLookup() => _selectedDictId == null
+      ? List<DictInfo>.of(_dicts)
+      : _dicts.where((dict) => dict.id == _selectedDictId).toList();
 
   Future<void> _loadHistory() async {
     try {
@@ -283,6 +315,9 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         query,
         limit: 12,
         dictId: _selectedDictId,
+        dictIds: widget.initialLanguage == null
+            ? null
+            : _sourcesForLookup().map((dict) => dict.id).toList(growable: false),
       );
       if (!mounted) return;
       // Người dùng đã gõ tiếp trong lúc chờ ⇒ bỏ kết quả cũ.
@@ -313,16 +348,27 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     });
     if (_searchController.text != word) _searchController.text = word;
 
+    final sources = _sourcesForLookup();
     DictLookupReport report;
     try {
+      final sourcesSeam = widget.lookupSourcesForTest;
       final lookup = widget.lookupForTest;
-      report = lookup == null
-          ? await DictionaryService.instance.lookupWithReport(
-              word,
-              dictId: _selectedDictId,
-              limitPerSource: limit,
-            )
-          : await lookup(word, _selectedDictId, limit);
+      if (sourcesSeam != null) {
+        report = await sourcesSeam(word, sources, limit);
+      } else if (lookup != null) {
+        report = await lookup(word, _selectedDictId, limit);
+      } else {
+        report = await DictionaryService.instance.lookupWithReport(
+          word,
+          dictId: _selectedDictId,
+          // Chỉ khi CÓ lọc theo ngôn ngữ mới truyền danh sách nguồn (mọi lối
+          // vào khác giữ nguyên hành vi cũ: tra trong mọi bộ đang bật).
+          dictIds: widget.initialLanguage == null
+              ? null
+              : sources.map((dict) => dict.id).toList(growable: false),
+          limitPerSource: limit,
+        );
+      }
     } catch (_) {
       report = DictLookupReport(entries: const [],
         failedSources: _dicts.map((d) => d.name).toList());
@@ -646,6 +692,22 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            // THƯ-52: lọc theo ngôn ngữ có thể rỗng dù máy ĐÃ có bộ khác ngôn
+            // ngữ. Nói đúng lý do, đừng để người học tưởng mất hết từ điển.
+            if (widget.initialLanguage != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                context.uiText(
+                  'Chưa có từ điển cho ngôn ngữ này trên máy. Bạn vẫn có thể lưu từ vào Worklist.',
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.grey[400],
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               context.uiText(

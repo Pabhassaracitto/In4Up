@@ -5,10 +5,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/features/mindmap/mind_media_picker.dart';
 import 'package:in4up/features/mindmap/mind_node.dart';
 import 'package:in4up/features/mindmap/mind_node_audio.dart';
 import 'package:in4up/features/mindmap/mind_outline.dart';
+import 'package:in4up/features/mindmap/mind_word_review.dart';
+import 'package:in4up/models/word_entry.dart';
 
 List<String> structureOf(MindNode node) {
   final out = <String>[];
@@ -21,6 +24,23 @@ List<String> structureOf(MindNode node) {
 
   walk(node, 0);
   return out;
+}
+
+WordEntry _s2Entry({
+  String id = 'word-1',
+  double understand = 0,
+  double listen = 0,
+  double read = 0,
+  int reviews = 0,
+}) {
+  return WordEntry(
+    id: id,
+    word: 'serendipity',
+    meaning: 'sự tình cờ may mắn',
+    understandData: SkillReviewData(score: understand, totalReviews: reviews),
+    listenData: SkillReviewData(score: listen, totalReviews: reviews),
+    readData: SkillReviewData(score: read, totalReviews: reviews),
+  );
 }
 
 void main() {
@@ -336,6 +356,96 @@ void main() {
       pickedAudio.first = null;
       expect(await MindMediaPicker.pickImage(), isNull);
       expect(await MindMediaPicker.pickAudio(), isNull);
+    });
+  });
+
+  group('Phase 4b S2 — trạng thái nhớ và liên kết WordEntry', () {
+    test('mới / đang học / đã thuộc và màu lấy từ AppColors', () {
+      final fresh = _s2Entry();
+      final learning = _s2Entry(understand: 0.4, reviews: 1);
+      final mastered = _s2Entry(understand: 1, listen: 1, read: 1, reviews: 3);
+
+      expect(mindReviewStatusOf(fresh), MindReviewStatus.newEntry);
+      expect(mindReviewStatusOf(learning), MindReviewStatus.learning);
+      expect(mindReviewStatusOf(mastered), MindReviewStatus.mastered);
+      expect(
+        mindReviewTokensOf(MindReviewStatus.newEntry).border,
+        AppColors.borderStrong,
+      );
+      expect(
+        mindReviewTokensOf(MindReviewStatus.learning).border,
+        AppColors.warning,
+      );
+      expect(
+        mindReviewTokensOf(MindReviewStatus.mastered).border,
+        AppColors.success,
+      );
+      expect(mindReviewTokensForEntry(null), isNull);
+    });
+
+    test('một lượt Again vẫn là đang học, không reset lịch sử về mới', () {
+      final entry = _s2Entry();
+      entry.reviewSkill(Skill.understand, MindReviewRating.again.quality);
+      expect(entry.totalReviews, 1);
+      expect(mindReviewStatusOf(entry), MindReviewStatus.learning);
+    });
+
+    test('thang bốn mức dùng đúng quality SM-2 sẵn có', () {
+      expect(
+        [for (final rating in MindReviewRating.values) rating.quality],
+        <int>[1, 3, 4, 5],
+      );
+    });
+
+    test('JSON wid round-trip; JSON cũ thiếu wid vẫn đọc được', () {
+      final root = MindNode(
+        id: 'n0',
+        text: 'Gốc',
+        children: [
+          MindNode(id: 'n1', text: 'A', wordId: 'word-1'),
+        ],
+      );
+      final back = mindTreeFromJson(mindTreeToJson(root));
+      expect(back!.children.single.wordId, 'word-1');
+
+      final old = mindTreeFromJson({
+        'v': 1,
+        'root': {
+          't': 'Gốc cũ',
+          'id': 'n0',
+          'k': [
+            {'t': 'A', 'id': 'n1'},
+          ],
+        },
+      });
+      expect(old!.children.single.wordId, isNull);
+    });
+
+    test('dòng phụ @word gắn đúng nút và không tạo nút con', () {
+      final root = parseMindOutline('Gốc', '''
+- A
+  @word word-1
+- B
+''');
+      expect(root.children.first.wordId, 'word-1');
+      expect(root.children.first.children, isEmpty);
+      expect(root.children.last.wordId, isNull);
+
+      final text = mindOutlineText(root);
+      expect(text, contains('@word word-1'));
+      final reparsed = parseMindOutline('Gốc', text);
+      expect(reparsed.children.first.wordId, 'word-1');
+      expect(reparsed.children.first.children, isEmpty);
+    });
+
+    test('attachWord từ chối id rỗng; detachWord chỉ tháo liên kết', () {
+      final node = MindNode(id: 'n0', text: 'A');
+      node.attachWord('   ');
+      expect(node.wordId, isNull);
+      node.attachWord(' word-1 ');
+      expect(node.wordId, 'word-1');
+      node.detachWord();
+      expect(node.wordId, isNull);
     });
   });
 }

@@ -630,6 +630,7 @@ void main() {
         // Sentinel của người dùng không bao giờ bị chạm ở cả hai nhánh.
         expect(File('${sub.path}/bai.mp3').readAsStringSync(), 'GIU NGUYEN');
       }
+      print('::error title=THU43DIAG::interaction-done');
     });
   });
 
@@ -765,4 +766,5 @@ void main() {
       }
     });
   });
+  tearDownAll(() => print('::error title=THU43DIAG::file-complete'));
 }

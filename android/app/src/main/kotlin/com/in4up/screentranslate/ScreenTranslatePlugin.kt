@@ -209,6 +209,41 @@ class ScreenTranslatePlugin(
                 result.success(true)
             }
 
+            /**
+             * PLAN-065 S3 — Dart giơ thẻ Quick Preview (mặt điều khiển của
+             * cùng service mà MainActivity dùng ở đường warm-intent). Thiếu
+             * quyền overlay hoặc tệp không thuộc PDF/Office ⇒ trả false để
+             * nơi gọi mở thẳng, đúng INV "thiếu quyền thì tự ẩn".
+             */
+            "showQuickPreview" -> {
+                val localPath = call.argument<String>("localPath")
+                val displayName = call.argument<String>("displayName")
+                val shown = if (localPath.isNullOrBlank() || displayName.isNullOrBlank()) {
+                    false
+                } else {
+                    QuickPreviewOverlayService.startFromActivity(
+                        context = activity,
+                        localPath = localPath,
+                        displayName = displayName,
+                        mimeType = call.argument<String>("mimeType"),
+                        originalUri = call.argument<String>("originalUri"),
+                    )
+                }
+                result.success(shown)
+            }
+
+            /** PLAN-065 S3 — tắt thẻ đang nổi (nếu có). */
+            "dismissQuickPreview" -> {
+                try {
+                    activity.stopService(
+                        Intent(activity, QuickPreviewOverlayService::class.java),
+                    )
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+                result.success(true)
+            }
+
             else -> result.notImplemented()
         }
     }

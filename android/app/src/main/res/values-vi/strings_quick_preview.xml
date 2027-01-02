@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PLAN-065 S3 — bản tiếng Việt của thẻ Quick Preview. Bản mặc định (English)
+     nằm ở res/values/strings_quick_preview.xml. -->
+<resources>
+    <string name="quick_preview_title">Xem trước tệp</string>
+    <string name="quick_preview_channel">Xem trước tệp</string>
+    <string name="quick_preview_open_hint">Vuốt lên hoặc chạm để mở trong In4Up</string>
+    <string name="quick_preview_close">Đóng xem trước</string>
+</resources>

@@ -306,6 +306,18 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 if (payload == null) return@post
+                // PLAN-065 S3 — Quick Preview: intent WARM (app đang chạy nền,
+                // người dùng vừa chọn "Mở bằng In4Up" trong app khác) + đủ
+                // quyền overlay + tệp PDF/Office ⇒ giơ thẻ kính trên app nguồn
+                // và trả task về nền, CHƯA giao cho Dart router. Vuốt lên/chạm
+                // thẻ mới vào reader qua ACTION_OPEN ở trên. Cold start giữ
+                // nguyên đường mở thẳng (engine còn đang dựng, thẻ chưa có gì
+                // để nổi lên trên). Mọi điều kiện hụt đều rơi xuống đường cũ
+                // ngay dưới đây — INV của lát: thiếu quyền thì tự ẩn, mở thẳng.
+                if (!isInitialLaunch && tryShowQuickPreview(payload)) {
+                    moveTaskToBack(true)
+                    return@post
+                }
                 val ch = filesChannel
                 if (ch != null && incomingFileListenerReady) {
                     ch.invokeMethod("onIncomingFile", payload)
@@ -313,6 +325,71 @@ class MainActivity : FlutterActivity() {
                     pendingIncomingFile = payload
                 }
             }
+        }
+    }
+
+    /**
+     * PLAN-065 S3 — thử giơ thẻ Quick Preview cho một payload tệp đã bền hoá.
+     *
+     * Điều kiện nằm gọn trong [QuickPreviewOverlayService.startFromActivity]:
+     * đủ quyền overlay + đuôi PDF/Office + khởi động service thành công.
+     * Bất kỳ hụt nào (kể cả exception do ROM) cũng trả false để nơi gọi rơi về
+     * đường mở thẳng PSRC-222 — tuyệt đối không vỡ luồng mở file vì thẻ.
+     */
+    private fun tryShowQuickPreview(payload: Map<String, Any?>): Boolean {
+        val displayName = payload["displayName"] as? String ?: return false
+        val localPath = payload["localPath"] as? String ?: return false
+        if (localPath.isBlank() || displayName.isBlank()) return false
+        return try {
+            QuickPreviewOverlayService.startFromActivity(
+                context = applicationContext,
+                localPath = localPath,
+                displayName = displayName,
+                mimeType = payload["mimeType"] as? String,
+                originalUri = payload["originalUri"] as? String,
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    /**
+     * PLAN-065 S3 — dựng payload PSRC-222 từ intent mở thẻ của chính app
+     * (ACTION_OPEN do QuickPreviewOverlayService phát). Chỉ nhận khi có
+     * [QuickPreviewOverlayService.EXTRA_LOCAL_PATH] không rỗng — intent lạ
+     * đội action này không có extra thì bị bỏ qua, không mở tuỳ ý đường dẫn.
+     */
+    private fun quickPreviewOpenPayload(incoming: Intent?): Map<String, Any?>? {
+        if (incoming?.action != QuickPreviewOverlayService.ACTION_OPEN) return null
+        val localPath = incoming
+            .getStringExtra(QuickPreviewOverlayService.EXTRA_LOCAL_PATH)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val displayName = incoming
+            .getStringExtra(QuickPreviewOverlayService.EXTRA_DISPLAY_NAME)
+            ?.takeIf { it.isNotBlank() }
+            ?: File(localPath).name
+        return mapOf(
+            "localPath" to localPath,
+            "displayName" to displayName.take(512),
+            "mimeType" to incoming.getStringExtra(
+                QuickPreviewOverlayService.EXTRA_MIME_TYPE,
+            ),
+            "originalUri" to incoming.getStringExtra(
+                QuickPreviewOverlayService.EXTRA_ORIGINAL_URI,
+            ),
+            "source" to "quick_preview_open",
+        )
+    }
+
+    /** PLAN-065 S3 — giao payload tệp cho Dart ngay nếu listener sẵn sàng,
+     *  ngược lại giữ ở pendingIncomingFile (khuôn cũ của intent lạnh). */
+    private fun deliverIncomingPayload(payload: Map<String, Any?>) {
+        val ch = filesChannel
+        if (ch != null && incomingFileListenerReady) {
+            ch.invokeMethod("onIncomingFile", payload)
+        } else {
+            pendingIncomingFile = payload
         }
     }
 

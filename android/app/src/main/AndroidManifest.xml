@@ -297,6 +297,22 @@
                 android:value="User-enabled floating dictionary lookup while using other apps" />
         </service>
 
+        <!-- PLAN-065 S3 — Quick Preview: thẻ kính nổi trên app nguồn khi mở
+             file PDF/Office lúc In4Up đang ở nền (warm intent). Cùng khuôn
+             bong bóng dịch màn hình: SYSTEM_ALERT_WINDOW đã khai ở trên
+             (user tự bật trong Settings, app không bao giờ tự xin lúc mở
+             app) + FGS `specialUse` (quyền FOREGROUND_SERVICE_SPECIAL_USE
+             đã khai ở trên). exported=false: chỉ MainActivity/plugin của
+             chính app được giơ thẻ. -->
+        <service
+            android:name="com.in4up.screentranslate.QuickPreviewOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Ephemeral floating preview card for a file the user just asked to open, shown over the source app until opened or dismissed" />
+        </service>
+
         <activity
             android:name="com.in4up.screentranslate.ScreenCaptureRequestActivity"
             android:exported="false"

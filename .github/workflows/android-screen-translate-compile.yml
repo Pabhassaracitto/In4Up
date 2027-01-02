@@ -151,7 +151,8 @@ jobs:
             $SRC/ScreenTranslatePlugin.kt \
             $SRC/ScreenCaptureRequestActivity.kt \
             $SRC/RegionSelectView.kt \
-            $SRC/TranslationOverlayView.kt"
+            $SRC/TranslationOverlayView.kt \
+            $SRC/QuickPreviewOverlayService.kt"
           set +e
           kotlinc -classpath "$SDK/platforms/android-36/android.jar" \
             "$STUBS/io/flutter/plugin/common/FlutterCommon.kt" \

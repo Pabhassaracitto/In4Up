@@ -9,10 +9,14 @@ import '../../../models/review_topic_scope.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../controllers/memory_controller.dart';
+import '../models/memory_rail.dart';
+import '../models/memory_stats.dart';
 import '../models/memory_topic_filter.dart';
+import '../models/memory_utility.dart';
 import '../models/review_session.dart';
 import '../services/memory_vocab_audio.dart';
 import '../sheets/memory_stats_sheet.dart';
+import '../sheets/memory_utilities_sheet.dart';
 import '../sheets/review_settings_sheet.dart';
 
 class MemoryTopBar extends StatelessWidget {
@@ -60,92 +64,160 @@ class MemoryTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _ReviewChip(
-                    icon: Icons.water_drop,
-                    label: 'SRS',
-                    color: AppColors.success,
-                    count: scope.isAll
-                        ? stats.dueToday
-                        : controller.countReviewCards(ReviewMode.spaced,
-                            where: inScope),
-                    onTap: () => startReview(ReviewMode.spaced),
+            // Hàng ngoài: ô nào có mặt, xếp thứ nào là do `MemoryRail` quyết
+            // định (ghim + thứ tự, nhớ theo id). Ở đây chỉ dựng rồi vẽ.
+            child: ListenableBuilder(
+              listenable: MemoryRail.instance,
+              builder: (context, _) {
+                final ids = MemoryRail.instance.outsideIds;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < ids.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        _buildUtilityTile(
+                          context,
+                          ids[i],
+                          controller: controller,
+                          stats: stats,
+                          startReview: startReview,
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  _ReviewChip(
-                    icon: Icons.local_fire_department,
-                    label: 'Ôn nhanh',
-                    color: AppColors.warning,
-                    onTap: () => startReview(ReviewMode.cram, maxCards: 20),
-                  ),
-                  const SizedBox(width: 6),
-                  _ReviewChip(
-                    icon: Icons.warning_amber,
-                    label: 'Khó',
-                    color: AppColors.danger,
-                    onTap: () => startReview(ReviewMode.difficult),
-                  ),
-                  const SizedBox(width: 6),
-                  _TopBarIconBtn(
-                    key: const Key('memory-top-stats'),
-                    icon: Icons.bar_chart_rounded,
-                    tooltip: context.uiText('Thống kê Vườn Nhớ'),
-                    onTap: () {
-                      MemoryStatsSheet.show(context, stats: stats);
-                    },
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
           const SizedBox(width: 4),
-          ValueListenableBuilder<bool>(
-            valueListenable: MemoryVocabAudio.instance.autoRead,
-            builder: (context, autoRead, _) {
-              return _TopBarIconBtn(
-                key: const Key('memory-top-auto-read'),
-                icon: autoRead
-                    ? Icons.record_voice_over_rounded
-                    : Icons.voice_over_off_rounded,
-                active: autoRead,
-                tooltip: context.uiText(
-                  autoRead ? 'Tắt tự đọc từ vựng' : 'Bật tự đọc từ vựng',
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  MemoryVocabAudio.instance.toggleAutoRead();
-                },
-              );
-            },
-          ),
-          const SizedBox(width: 4),
-          _TopBarIconBtn(
-            key: const Key('memory-top-review-settings'),
-            icon: Icons.tune_rounded,
-            active: !scope.isAll,
-            tooltip: context.uiText('Cài đặt ôn tập'),
-            onTap: () {
-              ReviewSettingsSheet.show(context, controller);
-            },
-          ),
-          const SizedBox(width: 4),
           const SyncStatusBadge(),
-          const SizedBox(width: 4),
-          _TopBarIconBtn(
-            key: const Key('memory-top-sort'),
-            icon: Icons.sort_rounded,
-            tooltip: context.uiText('Sắp xếp'),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              _showSortMenu(context, controller);
-            },
-          ),
         ],
       ),
     );
+  }
+
+  /// Vẽ MỘT tiện ích theo id. Đây là chỗ duy nhất biết "id này trông thế nào";
+  /// thứ tự và việc có mặt hay không là việc của `MemoryRail`.
+  Widget _buildUtilityTile(
+    BuildContext context,
+    String id, {
+    required MemoryController controller,
+    required MemoryStats stats,
+    required void Function(ReviewMode mode, {int? maxCards}) startReview,
+  }) {
+    switch (id) {
+      case MemoryUtilityId.srs:
+        return _ReviewChip(
+          icon: Icons.water_drop,
+          label: 'SRS',
+          color: AppColors.success,
+          count: stats.dueToday,
+          onTap: () => startReview(ReviewMode.spaced),
+        );
+      case MemoryUtilityId.cram:
+        return _ReviewChip(
+          icon: Icons.local_fire_department,
+          label: 'Ôn nhanh',
+          color: AppColors.warning,
+          onTap: () => startReview(ReviewMode.cram, maxCards: 20),
+        );
+      case MemoryUtilityId.difficult:
+        return _ReviewChip(
+          icon: Icons.warning_amber,
+          label: 'Khó',
+          color: AppColors.danger,
+          onTap: () => startReview(ReviewMode.difficult),
+        );
+      case MemoryUtilityId.stats:
+        return _TopBarIconBtn(
+          key: const Key('memory-top-stats'),
+          icon: Icons.bar_chart_rounded,
+          tooltip: context.uiText('Thống kê Vườn Nhớ'),
+          onTap: () => MemoryStatsSheet.show(context, stats: stats),
+        );
+      case MemoryUtilityId.autoRead:
+        return ValueListenableBuilder<bool>(
+          valueListenable: MemoryVocabAudio.instance.autoRead,
+          builder: (context, autoRead, _) {
+            return _TopBarIconBtn(
+              key: const Key('memory-top-auto-read'),
+              icon: autoRead
+                  ? Icons.record_voice_over_rounded
+                  : Icons.voice_over_off_rounded,
+              active: autoRead,
+              tooltip: context.uiText(
+                autoRead ? 'Tắt tự đọc từ vựng' : 'Bật tự đọc từ vựng',
+              ),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                MemoryVocabAudio.instance.toggleAutoRead();
+              },
+            );
+          },
+        );
+      case MemoryUtilityId.reviewSettings:
+        return _TopBarIconBtn(
+          key: const Key('memory-top-review-settings'),
+          icon: Icons.tune_rounded,
+          tooltip: context.uiText('Cài đặt ôn tập'),
+          onTap: () => ReviewSettingsSheet.show(context, controller),
+        );
+      case MemoryUtilityId.sort:
+        return _TopBarIconBtn(
+          key: const Key('memory-top-sort'),
+          icon: Icons.sort_rounded,
+          tooltip: context.uiText('Sắp xếp'),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _showSortMenu(context, controller);
+          },
+        );
+      case MemoryUtilityId.more:
+        return _TopBarIconBtn(
+          key: const Key('memory-top-more'),
+          icon: Icons.more_horiz_rounded,
+          tooltip: context.uiText('Tiện ích Vườn Nhớ'),
+          onTap: () => showMemoryUtilitiesSheet(
+            context,
+            actions: _utilityActions(
+              context,
+              controller: controller,
+              stats: stats,
+              startReview: startReview,
+            ),
+          ),
+        );
+      default:
+        // Id lạ (dữ liệu đĩa cũ): không vẽ gì, không ném — rail vẫn cho gỡ nó.
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// Bảng hành động cho ngăn tổng: phải phủ **mọi** tiện ích, kể cả ô đã gỡ
+  /// khỏi hàng ngoài — đó là điều kiện để "gỡ" không đồng nghĩa với "mất".
+  Map<String, VoidCallback> _utilityActions(
+    BuildContext context, {
+    required MemoryController controller,
+    required MemoryStats stats,
+    required void Function(ReviewMode mode, {int? maxCards}) startReview,
+  }) {
+    return <String, VoidCallback>{
+      MemoryUtilityId.srs: () => startReview(ReviewMode.spaced),
+      MemoryUtilityId.cram: () => startReview(ReviewMode.cram, maxCards: 20),
+      MemoryUtilityId.difficult: () => startReview(ReviewMode.difficult),
+      MemoryUtilityId.stats: () => MemoryStatsSheet.show(context, stats: stats),
+      MemoryUtilityId.autoRead: () {
+        HapticFeedback.selectionClick();
+        MemoryVocabAudio.instance.toggleAutoRead();
+      },
+      MemoryUtilityId.reviewSettings: () =>
+          ReviewSettingsSheet.show(context, controller),
+      MemoryUtilityId.sort: () {
+        HapticFeedback.selectionClick();
+        _showSortMenu(context, controller);
+      },
+    };
   }
 
   void _showSortMenu(BuildContext context, MemoryController controller) {

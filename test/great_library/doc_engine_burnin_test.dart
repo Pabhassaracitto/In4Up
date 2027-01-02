@@ -22,20 +22,25 @@
 //   B18 tạo bản nén (doc_reduce) trên fixture phình.
 //   B19 bỏ mật khẩu (doc_unprotect): chuỗi bảo vệ→gỡ bằng mật khẩu quyền.
 //   B20 ghi chú hai chiều: comment_add + comment_reply rồi lưu, đọc lại.
+//   B27 đọc certificate, sai mật khẩu, ký bản sao và sign_list trên file đích.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
 import 'package:in4up_docs/in4up_docs.dart';
+import 'package:in4up_docs/src/document_engine_bindings.dart';
 
 const _marker = 'IN4UPMARKER';
+const _b27Password = 'b27-test-only';
 
 final _ffiLib = Platform.environment['IN4UP_DOC_FFI'];
 
@@ -63,7 +68,7 @@ class _LiveTestSession implements DocToolSession {
 }
 
 // Adapter ghi cho burn-in: bọc DocumentSession trực tiếp như đường đọc.
-class _LiveWriteTestSession implements DocWriteSession {
+class _LiveWriteTestSession implements DocWriteSession, DocDigitalIdSession {
   _LiveWriteTestSession(this._session);
 
   final DocumentSession _session;
@@ -81,6 +86,10 @@ class _LiveWriteTestSession implements DocWriteSession {
       _session.executeWrite(name, args);
 
   @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) =>
+      _session.digitalIdInfo(path, password);
+
+  @override
   RenderedDocPage renderPage(int doc, int page, double scale) =>
       _session.renderPage(doc, page, scale: scale);
 
@@ -90,6 +99,53 @@ class _LiveWriteTestSession implements DocWriteSession {
 
   @override
   void dispose() => _session.dispose();
+}
+
+/// Raw FFI chỉ dùng để mint fixture trong B27. Production vẫn đi qua
+/// DocumentSession.executeWrite và whitelist; test không thêm sign_id_create
+/// vào whitelist hay UI.
+class _RawMintSession {
+  _RawMintSession(String libraryPath)
+    : _native = In4UpDocNative(DynamicLibrary.open(libraryPath));
+
+  final In4UpDocNative _native;
+  Pointer<Void>? _handle;
+
+  void create() {
+    final out = malloc<Pointer<Void>>();
+    try {
+      checkDocStatus(_native, _native.createSession(out));
+      _handle = out.value;
+    } finally {
+      malloc.free(out);
+    }
+  }
+
+  Object? execute(String name, Map<String, Object?> args) {
+    final handle = _handle;
+    if (handle == null) throw StateError('raw mint session is not open');
+    final namePtr = allocString(name);
+    final argsPtr = allocString(jsonEncode(args));
+    final out = malloc<Pointer<Char>>();
+    try {
+      checkDocStatus(
+        _native,
+        _native.execute(handle, namePtr, argsPtr, out),
+      );
+      return jsonDecode(_native.takeString(out.value));
+    } finally {
+      freeInput(namePtr);
+      freeInput(argsPtr);
+      malloc.free(out);
+    }
+  }
+
+  void dispose() {
+    final handle = _handle;
+    if (handle == null) return;
+    _handle = null;
+    _native.destroySession(handle);
+  }
 }
 
 String _box(List<num> b) => '[${b.join(' ')}]';
@@ -895,6 +951,89 @@ void main() {
           hasLength(1),
           reason: 'B20 file gốc nguyên vẹn (chưa lưu đè)',
         );
+      });
+
+      test('B27 đọc certificate, sai mật khẩu và ký bản sao không đụng gốc', () async {
+        final dir = Directory.systemTemp.createTempSync('in4up_b27_');
+        addTearDown(() {
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        });
+        final source = File('${dir.path}/source.pdf')
+          ..writeAsBytesSync(File(twoPagePath).readAsBytesSync());
+        final digitalId = File('${dir.path}/me.p12');
+        final out = File('${dir.path}/source-da-ky.pdf');
+        final original = source.readAsBytesSync();
+
+        final mint = _RawMintSession(_ffiLib!);
+        mint.create();
+        addTearDown(mint.dispose);
+        mint.execute('sign_id_create', {
+          'name': 'B27 Test Signer',
+          'email': 'b27@example.com',
+          'password': _b27Password,
+          'path': digitalId.absolute.path,
+          'key': 'p256',
+        });
+        mint.dispose();
+
+        final info = await writeService.readDigitalId(
+          digitalId.absolute.path,
+          _b27Password,
+        );
+        expect(info?.name, 'B27 Test Signer');
+        expect(info?.issuer.isNotEmpty, isTrue);
+        expect(info?.selfSigned, isTrue);
+        final validFrom = info?.validFrom;
+        final validTo = info?.validTo;
+        expect(validTo, greaterThan(validFrom!));
+
+        await expectLater(
+          writeService.readDigitalId(digitalId.absolute.path, 'wrong'),
+          throwsA(
+            isA<DocEngineException>().having(
+              (e) => e.kind,
+              'kind',
+              DocEngineErrorKind.wrongPassword,
+            ),
+          ),
+        );
+        expect(source.readAsBytesSync(), orderedEquals(original));
+
+        await expectLater(
+          writeService.signDocumentCopy(
+            sourcePath: source.absolute.path,
+            digitalIdPath: digitalId.absolute.path,
+            outPath: out.absolute.path,
+            password: 'wrong',
+          ),
+          throwsA(isA<DocEngineException>()),
+        );
+        expect(out.existsSync(), isFalse, reason: 'sai mật khẩu không tạo đích');
+        expect(source.readAsBytesSync(), orderedEquals(original));
+
+        final result = await writeService.signDocumentCopy(
+          sourcePath: source.absolute.path,
+          digitalIdPath: digitalId.absolute.path,
+          outPath: out.absolute.path,
+          password: _b27Password,
+        );
+        expect(result, isA<Map>());
+        expect(out.existsSync(), isTrue);
+
+        // Mở lại file đích: sign_list phải thấy chữ ký trong bytes đã lưu.
+        final list = await runner.runReadOnlyTool(
+          path: out.absolute.path,
+          tool: 'sign_list',
+          argsFor: (doc) => {'doc': doc},
+        );
+        final signatures = (list! as Map)['signatures'] as List;
+        expect((list as Map)['signed'], 1);
+        expect(signatures, hasLength(1));
+        expect(
+          (signatures.first as Map)['certificate']['name'],
+          'B27 Test Signer',
+        );
+        expect(source.readAsBytesSync(), orderedEquals(original));
       });
     },
   );

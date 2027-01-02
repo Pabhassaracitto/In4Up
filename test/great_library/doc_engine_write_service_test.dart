@@ -172,6 +172,54 @@ class _FakeWriteSession implements DocWriteSession {
   }
 }
 
+class _FakeDigitalWriteSession extends _FakeWriteSession
+    implements DocDigitalIdSession {
+  DigitalIdInfo? info;
+  Object? readError;
+  Object? signError;
+  String? readPath;
+  bool? readPasswordMatches;
+  String? openedPath;
+  bool? sourcePasswordMatches;
+  Map<String, Object?>? signArgs;
+  bool? signingPasswordMatches;
+  bool? lastDiscard;
+
+  @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) {
+    readPath = path;
+    readPasswordMatches = password == 'cert-secret';
+    final error = readError;
+    if (error != null) throw error;
+    return info;
+  }
+
+  @override
+  int open(String path, {String? password}) {
+    openedPath = path;
+    sourcePasswordMatches = password == 'pdf-secret';
+    return super.open(path, password: password);
+  }
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) {
+    if (name == 'sign_document') {
+      signingPasswordMatches = args['password'] == 'cert-secret';
+      signArgs = Map<String, Object?>.of(args)..remove('password');
+      final error = signError;
+      if (error != null) throw error;
+      return jsonEncode({'path': args['out'], 'bytes': 123});
+    }
+    return super.executeWrite(name, args);
+  }
+
+  @override
+  void close(int doc, {bool discardChanges = false}) {
+    lastDiscard = discardChanges;
+    super.close(doc, discardChanges: discardChanges);
+  }
+}
+
 void main() {
   group('DocEngineWriteService', () {
     test('engine vắng (opener null) → handle null', () async {
@@ -380,6 +428,141 @@ void main() {
       final handle = (await service.openHandle('/tmp/x.pdf'))!;
       handle.close(discardUnsavedChanges: true);
       expect(fake.calls, contains('close:5:true'));
+    });
+
+    test('S4a default destination và absolute path fail-closed', () {
+      expect(
+        defaultDigitalSignaturePath('/tmp/bao cao.pdf'),
+        '/tmp/bao cao-da-ky.pdf',
+      );
+      expect(
+        () => defaultDigitalSignaturePath('relative.pdf'),
+        throwsArgumentError,
+      );
+    });
+
+    test('S4a đọc certificate: null khi vắng, wrongPassword được giữ', () async {
+      final absent = DocEngineWriteService(opener: () async => null);
+      expect(await absent.readDigitalId('/tmp/me.p12', 'x'), isNull);
+
+      final fake = _FakeDigitalWriteSession()
+        ..info = const DigitalIdInfo(
+          name: 'Test Signer',
+          issuer: 'Test CA',
+          validFrom: 10,
+          validTo: 20,
+          selfSigned: true,
+          sha256: 'AA:BB',
+        );
+      final service = DocEngineWriteService(opener: () async => fake);
+      final info = await service.readDigitalId('/tmp/me.p12', 'cert-secret');
+      expect(info?.name, 'Test Signer');
+      expect(fake.readPath, '/tmp/me.p12');
+      expect(fake.readPasswordMatches, isTrue);
+      expect(fake.disposeCount, 1);
+
+      final wrong = _FakeDigitalWriteSession()
+        ..readError = const DocEngineException(
+          kind: DocEngineErrorKind.wrongPassword,
+        );
+      final wrongService = DocEngineWriteService(opener: () async => wrong);
+      await expectLater(
+        wrongService.readDigitalId('/tmp/me.p12', 'wrong'),
+        throwsA(
+          isA<DocEngineException>().having(
+            (e) => e.kind,
+            'kind',
+            DocEngineErrorKind.wrongPassword,
+          ),
+        ),
+      );
+      expect(wrong.disposeCount, 1);
+    });
+
+    test('S4a ký bản sao dùng phiên riêng và đúng absolute id/out', () async {
+      final fake = _FakeDigitalWriteSession();
+      final service = DocEngineWriteService(opener: () async => fake);
+      final result = await service.signDocumentCopy(
+        sourcePath: '/tmp/x.pdf',
+        digitalIdPath: '/tmp/me.p12',
+        outPath: '/tmp/x-da-ky.pdf',
+        password: 'cert-secret',
+        sourcePassword: 'pdf-secret',
+      );
+      expect(result, isA<Map>());
+      expect(fake.openedPath, '/tmp/x.pdf');
+      expect(fake.sourcePasswordMatches, isTrue);
+      expect(fake.signArgs?['doc'], 5);
+      expect(fake.signArgs?['id'], '/tmp/me.p12');
+      expect(fake.signArgs?['out'], '/tmp/x-da-ky.pdf');
+      expect(fake.signingPasswordMatches, isTrue);
+      expect(fake.signArgs, isNot(contains('password')));
+      expect(fake.lastDiscard, isTrue);
+      expect(fake.disposeCount, 1);
+    });
+
+    test('S4a map sai mật khẩu P12 khi sign_document về wrongPassword', () async {
+      final fake = _FakeDigitalWriteSession()
+        ..signError = const DocEngineException(
+          kind: DocEngineErrorKind.engine,
+          engineMessage: 'the digital ID password is incorrect',
+        );
+      final service = DocEngineWriteService(opener: () async => fake);
+      await expectLater(
+        service.signDocumentCopy(
+          sourcePath: '/tmp/x.pdf',
+          digitalIdPath: '/tmp/me.p12',
+          outPath: '/tmp/x-da-ky.pdf',
+          password: 'wrong',
+        ),
+        throwsA(
+          isA<DocEngineException>().having(
+            (e) => e.kind,
+            'kind',
+            DocEngineErrorKind.wrongPassword,
+          ),
+        ),
+      );
+      expect(fake.lastDiscard, isTrue);
+      expect(fake.disposeCount, 1);
+    });
+
+    test('S4a không cho out trùng nguồn/chứng chỉ hoặc path tương đối', () async {
+      var openerCalls = 0;
+      final service = DocEngineWriteService(
+        opener: () async {
+          openerCalls++;
+          return _FakeWriteSession();
+        },
+      );
+      await expectLater(
+        service.signDocumentCopy(
+          sourcePath: '/tmp/x.pdf',
+          digitalIdPath: '/tmp/me.p12',
+          outPath: '/tmp/x.pdf',
+          password: 'x',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        service.signDocumentCopy(
+          sourcePath: '/tmp/x.pdf',
+          digitalIdPath: '/tmp/me.p12',
+          outPath: '/tmp/me.p12',
+          password: 'x',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        service.signDocumentCopy(
+          sourcePath: 'relative.pdf',
+          digitalIdPath: '/tmp/me.p12',
+          outPath: '/tmp/x-da-ky.pdf',
+          password: 'x',
+        ),
+        throwsArgumentError,
+      );
+      expect(openerCalls, 0);
     });
   });
 }

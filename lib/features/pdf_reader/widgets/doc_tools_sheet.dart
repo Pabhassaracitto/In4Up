@@ -213,6 +213,56 @@ class _ProtectDialogState extends State<_ProtectDialog> {
   }
 }
 
+/// Dialog mật khẩu chứng chỉ S4a. Controller chỉ sống trong dialog; password
+/// được trả qua pop rồi dùng cho một lần đọc/sign, không lưu vào sheet state.
+class _DigitalIdPasswordDialog extends StatefulWidget {
+  const _DigitalIdPasswordDialog();
+
+  @override
+  State<_DigitalIdPasswordDialog> createState() =>
+      _DigitalIdPasswordDialogState();
+}
+
+class _DigitalIdPasswordDialogState
+    extends State<_DigitalIdPasswordDialog> {
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Mật khẩu chứng chỉ')),
+      content: TextField(
+        controller: _passwordController,
+        obscureText: true,
+        enableSuggestions: false,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: context.uiText('Mật khẩu'),
+        ),
+        onSubmitted: (_) =>
+            Navigator.of(context).pop(_passwordController.text),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(context.uiText('Huỷ')),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop(_passwordController.text),
+          child: Text(context.uiText('Xác nhận')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Hộp thoại chọn số trang trong mỗi file khi tách tài liệu. Controller
 /// thuộc vòng đời của dialog (dispose trong State.dispose) — không huỷ
 /// controller ngay sau khi showDialog trả về vì TextField còn sống
@@ -284,6 +334,7 @@ Future<void> showDocToolsSheet(
   int? currentPage,
   DocEngineToolRunner? runner,
   DocEngineWriteService? writeService,
+  Future<String?> Function()? pickDigitalIdFile,
 }) {
   final service = DocEngineToolsService(runner ?? DocEngineToolRunner());
   return showAppGlassModalSheet<void>(
@@ -299,6 +350,7 @@ Future<void> showDocToolsSheet(
       writeService: writeService ?? DocEngineWriteService(),
       absolutePath: p.absolute(filePath),
       currentPage: currentPage,
+      pickDigitalIdFile: pickDigitalIdFile,
     ),
   );
 }
@@ -310,6 +362,7 @@ class DocToolsSheet extends StatefulWidget {
     required this.writeService,
     required this.absolutePath,
     this.currentPage,
+    this.pickDigitalIdFile,
   });
 
   final DocEngineToolsService service;
@@ -322,6 +375,9 @@ class DocToolsSheet extends StatefulWidget {
 
   /// Trang đang xem (1-based) hoặc null khi không rõ.
   final int? currentPage;
+
+  /// Seam picker cho widget test; production dùng FilePicker `.p12/.pfx`.
+  final Future<String?> Function()? pickDigitalIdFile;
 
   @override
   State<DocToolsSheet> createState() => _DocToolsSheetState();
@@ -877,6 +933,231 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
       (handle) => handle.unprotect(),
       doneMessageKey: 'Đã gỡ mật khẩu (áp dụng khi lưu)',
     );
+  }
+
+  String _formatDigitalIdDate(int seconds) {
+    final value = DateTime.fromMillisecondsSinceEpoch(
+      seconds * 1000,
+      isUtc: true,
+    ).toLocal();
+    return '${value.day.toString().padLeft(2, '0')}/'
+        '${value.month.toString().padLeft(2, '0')}/${value.year}';
+  }
+
+  Future<String?> _pickDigitalIdFile() async {
+    final customPicker = widget.pickDigitalIdFile;
+    final picked = customPicker != null
+        ? await customPicker()
+        : await () async {
+            final result = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: const ['p12', 'pfx'],
+              allowMultiple: false,
+              dialogTitle: context.uiText('Chọn chứng chỉ .p12 hoặc .pfx'),
+            );
+            return result?.files.isEmpty == false
+                ? result!.files.first.path
+                : null;
+          }();
+    if (picked == null || picked.isEmpty) return null;
+    return p.absolute(picked);
+  }
+
+  void _showSignatureMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Luồng S4a: picker → password tạm → certificate → trust warning →
+  /// overwrite confirmation (nếu cần) → ký bản sao. Không dùng handle ghi
+  /// của tài liệu đang mở và không giữ password sau lần gọi engine.
+  Future<void> _confirmDigitalSignature() async {
+    if (_writeBusy) return;
+    setState(() => _writeBusy = true);
+    var readingCertificate = false;
+    String? signedName;
+    try {
+      final digitalIdPath = await _pickDigitalIdFile();
+      if (digitalIdPath == null || !mounted) return;
+      final password = await showDialog<String>(
+        context: context,
+        builder: (_) => const _DigitalIdPasswordDialog(),
+      );
+      if (password == null || !mounted) return;
+
+      readingCertificate = true;
+      final info = await widget.writeService.readDigitalId(
+        digitalIdPath,
+        password,
+      );
+      readingCertificate = false;
+      if (!mounted) return;
+      if (info == null) {
+        _showSignatureMessage(
+          context.uiText('Document Engine chưa được cài trên máy này.'),
+        );
+        return;
+      }
+      final certificate = info;
+      final out = defaultDigitalSignaturePath(widget.absolutePath);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(dialogContext.uiText('Thông tin chứng chỉ')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${dialogContext.uiText('Người ký')}: ${certificate.name}'),
+                const SizedBox(height: 8),
+                Text(
+                  '${dialogContext.uiText('Người cấp')}: ${certificate.issuer}',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${dialogContext.uiText('Hiệu lực')}: '
+                  '${_formatDigitalIdDate(certificate.validFrom)} – '
+                  '${_formatDigitalIdDate(certificate.validTo)}',
+                ),
+                if (certificate.problem != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    dialogContext.uiText(
+                      'Chứng chỉ không đủ quyền để ký tài liệu.',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  p.basename(out),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.uiText('Huỷ')),
+            ),
+            FilledButton(
+              onPressed: certificate.problem == null
+                  ? () => Navigator.of(dialogContext).pop(true)
+                  : null,
+              child: Text(dialogContext.uiText('Ký bản sao…')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      final trustConfirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(dialogContext.uiText('Cảnh báo chữ ký số')),
+          content: Text(
+            dialogContext.uiText(
+              'Chữ ký gắn với danh tính chứng chỉ. File đã ký không nên sửa tiếp; mọi sửa đổi về sau có thể làm mất hiệu lực chữ ký.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.uiText('Huỷ')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(dialogContext.uiText('Tiếp tục')),
+            ),
+          ],
+        ),
+      );
+      if (trustConfirmed != true || !mounted) return;
+
+      if (File(out).existsSync()) {
+        final overwriteConfirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(dialogContext.uiText('Ghi đè')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dialogContext.uiText(
+                    'File đích đã tồn tại. Ghi đè bản sao này?',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(p.basename(out)),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(dialogContext.uiText('Huỷ')),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(dialogContext.uiText('Ghi đè')),
+              ),
+            ],
+          ),
+        );
+        if (overwriteConfirmed != true || !mounted) return;
+      }
+
+      final result = await widget.writeService.signDocumentCopy(
+        sourcePath: widget.absolutePath,
+        digitalIdPath: digitalIdPath,
+        outPath: out,
+        password: password,
+        sourcePassword: _password,
+      );
+      if (!mounted) return;
+      if (result == null) {
+        _showSignatureMessage(
+          context.uiText('Document Engine chưa được cài trên máy này.'),
+        );
+        return;
+      }
+      signedName = p.basename(out);
+    } on DocEngineException catch (error) {
+      if (!mounted) return;
+      final message = readingCertificate
+          ? error.kind == DocEngineErrorKind.wrongPassword
+              ? context.uiText(error.messageKey)
+              : context.uiText('Không đọc được chứng chỉ.')
+          : error.kind == DocEngineErrorKind.wrongPassword ||
+                    error.kind == DocEngineErrorKind.needsPassword
+              ? context.uiText(error.messageKey)
+              : context.uiText('Không ký được bản sao.');
+      _showSignatureMessage(message);
+    } on Object {
+      if (!mounted) return;
+      _showSignatureMessage(
+        context.uiText(
+          readingCertificate
+              ? 'Không đọc được chứng chỉ.'
+              : 'Không ký được bản sao.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _writeBusy = false);
+    }
+    final name = signedName;
+    if (name != null && mounted) {
+      _showSignatureMessage(
+        context
+            .uiText('Đã ký bản sao: {value0}')
+            .replaceAll('{value0}', name),
+      );
+    }
   }
 
   /// Nạp danh sách ghi chú trong file sau khi sheet sẵn sàng (và
@@ -1543,6 +1824,28 @@ class _DocToolsSheetState extends State<DocToolsSheet> {
           icon: const Icon(Icons.archive_outlined, size: 18),
           label: Text(context.uiText('Tạo bản nén…')),
           onPressed: _writeBusy ? null : _createReducedCopy,
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            context.uiText('Chữ ký số'),
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Text(
+          context.uiText('File gốc được giữ nguyên; bản ký được tạo riêng.'),
+          style: const TextStyle(color: Colors.white38, fontSize: 11),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.approval_outlined, size: 18),
+          label: Text(context.uiText('Ký bản sao…')),
+          onPressed: _writeBusy ? null : _confirmDigitalSignature,
         ),
         const SizedBox(height: 20),
         Padding(

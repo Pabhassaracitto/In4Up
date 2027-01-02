@@ -218,11 +218,51 @@ class _FakeWriteSession implements DocWriteSession {
   void dispose() {}
 }
 
+class _FakeDigitalSheetSession extends _FakeWriteSession
+    implements DocDigitalIdSession {
+  DigitalIdInfo? info;
+  Object? readError;
+  int readCount = 0;
+  int signCount = 0;
+  bool? certificatePasswordMatches;
+  bool? signingPasswordMatches;
+  Map<String, Object?>? signArgs;
+  bool? lastDiscard;
+
+  @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) {
+    readCount++;
+    certificatePasswordMatches = password == 'cert-secret';
+    final error = readError;
+    if (error != null) throw error;
+    return info;
+  }
+
+  @override
+  String executeWrite(String name, Map<String, Object?> args) {
+    if (name == 'sign_document') {
+      signCount++;
+      signingPasswordMatches = args['password'] == 'cert-secret';
+      signArgs = Map<String, Object?>.of(args)..remove('password');
+      return jsonEncode({'path': args['out'], 'bytes': 123});
+    }
+    return super.executeWrite(name, args);
+  }
+
+  @override
+  void close(int doc, {bool discardChanges = false}) {
+    lastDiscard = discardChanges;
+    super.close(doc, discardChanges: discardChanges);
+  }
+}
+
 Future<void> _openSheet(
   WidgetTester tester, {
   required DocEngineToolRunner runner,
   int? currentPage,
   DocEngineWriteService? writeService,
+  String? filePath,
+  Future<String?> Function()? pickDigitalIdFile,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -239,10 +279,11 @@ Future<void> _openSheet(
             child: TextButton(
               onPressed: () => showDocToolsSheet(
                 context,
-                filePath: '/tmp/x.pdf',
+                filePath: filePath ?? '/tmp/x.pdf',
                 currentPage: currentPage,
                 runner: runner,
                 writeService: writeService,
+                pickDigitalIdFile: pickDigitalIdFile,
               ),
               child: const Text('MỞ'),
             ),
@@ -253,6 +294,14 @@ Future<void> _openSheet(
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('MỞ'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollTap(WidgetTester tester, String label) async {
+  await tester.scrollUntilVisible(find.text(label), 100);
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
 
@@ -738,5 +787,144 @@ void main() {
       reason: 'thêm ghi chú làm bẩn phiên (banner hiện)',
     );
     expect(find.text('Đã thêm ghi chú'), findsOneWidget);
+  });
+
+  testWidgets('S4a đọc certificate rồi ký bản sao qua đủ xác nhận', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('in4up_s4a_widget_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final source = File('${dir.path}/source.pdf')
+      ..writeAsBytesSync(<int>[1, 2, 3, 4]);
+    final digitalId = File('${dir.path}/me.p12')..writeAsBytesSync(<int>[5]);
+    final original = source.readAsBytesSync();
+    final fake = _FakeDigitalSheetSession()
+      ..info = const DigitalIdInfo(
+        name: 'Test Signer',
+        issuer: 'Test CA',
+        validFrom: 0,
+        validTo: 2000000000,
+        selfSigned: true,
+        sha256: 'AA:BB',
+      );
+    final service = DocEngineWriteService(opener: () async => fake);
+    await _openSheet(
+      tester,
+      runner: DocEngineToolRunner(opener: () async => _FakeSession()),
+      writeService: service,
+      filePath: source.path,
+      pickDigitalIdFile: () async => digitalId.path,
+    );
+
+    await _scrollTap(tester, 'Ký bản sao…');
+    expect(find.text('Mật khẩu chứng chỉ'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'cert-secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thông tin chứng chỉ'), findsOneWidget);
+    expect(find.textContaining('Test Signer'), findsOneWidget);
+    expect(find.textContaining('Test CA'), findsOneWidget);
+    expect(find.textContaining('2033'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Ký bản sao…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cảnh báo chữ ký số'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Đã ký bản sao: source-da-ky.pdf'), findsOneWidget);
+    expect(fake.readCount, 1);
+    expect(fake.signCount, 1);
+    expect(fake.certificatePasswordMatches, isTrue);
+    expect(fake.signingPasswordMatches, isTrue);
+    expect(fake.signArgs?['doc'], 5);
+    expect(fake.signArgs?['id'], digitalId.absolute.path);
+    expect(fake.signArgs?['out'], '${dir.path}/source-da-ky.pdf');
+    expect(fake.lastDiscard, isTrue);
+    expect(source.readAsBytesSync(), orderedEquals(original));
+  });
+
+  testWidgets('S4a huỷ sau khi xem certificate không gọi ký', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('in4up_s4a_cancel_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final source = File('${dir.path}/source.pdf')..writeAsBytesSync(<int>[1]);
+    final digitalId = File('${dir.path}/me.p12')..writeAsBytesSync(<int>[2]);
+    final fake = _FakeDigitalSheetSession()
+      ..info = const DigitalIdInfo(
+        name: 'Test Signer',
+        issuer: 'Test CA',
+        validFrom: 0,
+        validTo: 2000000000,
+        selfSigned: true,
+        sha256: 'AA:BB',
+      );
+    await _openSheet(
+      tester,
+      runner: DocEngineToolRunner(opener: () async => _FakeSession()),
+      writeService: DocEngineWriteService(opener: () async => fake),
+      filePath: source.path,
+      pickDigitalIdFile: () async => digitalId.path,
+    );
+
+    await _scrollTap(tester, 'Ký bản sao…');
+    await tester.enterText(find.byType(TextField), 'cert-secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thông tin chứng chỉ'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Huỷ'));
+    await tester.pumpAndSettle();
+
+    expect(fake.readCount, 1);
+    expect(fake.signCount, 0);
+    expect(find.text('Thông tin chứng chỉ'), findsNothing);
+  });
+
+  testWidgets('S4a hỏi ghi đè và huỷ giữ nguyên file đích', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('in4up_s4a_overwrite_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final source = File('${dir.path}/source.pdf')..writeAsBytesSync(<int>[1]);
+    final digitalId = File('${dir.path}/me.p12')..writeAsBytesSync(<int>[2]);
+    final out = File('${dir.path}/source-da-ky.pdf')
+      ..writeAsBytesSync(<int>[9, 9]);
+    final fake = _FakeDigitalSheetSession()
+      ..info = const DigitalIdInfo(
+        name: 'Test Signer',
+        issuer: 'Test CA',
+        validFrom: 0,
+        validTo: 2000000000,
+        selfSigned: true,
+        sha256: 'AA:BB',
+      );
+    await _openSheet(
+      tester,
+      runner: DocEngineToolRunner(opener: () async => _FakeSession()),
+      writeService: DocEngineWriteService(opener: () async => fake),
+      filePath: source.path,
+      pickDigitalIdFile: () async => digitalId.path,
+    );
+
+    await _scrollTap(tester, 'Ký bản sao…');
+    await tester.enterText(find.byType(TextField), 'cert-secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Ký bản sao…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Tiếp tục'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('File đích đã tồn tại. Ghi đè bản sao này?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Huỷ'));
+    await tester.pumpAndSettle();
+    expect(fake.signCount, 0);
+    expect(out.readAsBytesSync(), orderedEquals(<int>[9, 9]));
   });
 }

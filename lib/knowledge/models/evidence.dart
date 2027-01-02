@@ -19,6 +19,30 @@ import 'package:uuid/uuid.dart';
 /// Nguồn nơi gặp unit.
 enum EvidenceSourceType { pdf, web, audio, youtube, text, clipboard }
 
+/// Loại tài liệu gốc (PLAN-065 Phase 2 · S1). Tên wire khớp đúng
+/// `DocumentKind` phía engine (`doc_info.kind` trong shim Rust: "pdf",
+/// "word", "slides", "sheets"). Định nghĩa ở đây — KHÔNG import
+/// `package:in4up_docs` — vì barrel của package kéo theo FFI, không được
+/// đi vào tầng model dùng chung (web cũng biên dịch tầng này).
+enum DocumentKind {
+  pdf,
+  word,
+  slides,
+  sheets;
+
+  /// Tên wire (chính là `name`), dùng trong JSON locator.
+  String get wire => name;
+
+  /// Parse tên wire; giá trị lạ ⇒ FormatException (fail-closed, không
+  /// đoán kiểu).
+  static DocumentKind parse(String raw) {
+    for (final k in DocumentKind.values) {
+      if (k.wire == raw) return k;
+    }
+    throw FormatException('DocumentKind không hợp lệ: $raw');
+  }
+}
+
 /// Hình chữ nhật tọa độ chuẩn hóa [0..1] trên trang PDF
 /// (để reopen highlight đúng vị trí độc lập kích thước render).
 class LocatorRect {
@@ -65,20 +89,23 @@ class LocatorRect {
 ///  * PDF: `page`, `rect`, `offset`
 ///  * Web: `url`, `scrollPercent`
 ///  * Audio: `timestampStart`, `timestampEnd` (giây)
-///  * Office nguyên bản (PLAN-065 Phase 2): `kind` = 'slides' (slide lấy
-///    `page` làm số slide 1-based) / 'word' / 'sheets' — trục OPTIONAL,
-///    thiếu ⇒ [docKind] mặc định 'pdf' như mọi locator cũ.
+///  * Office nguyên bản (PLAN-065 Phase 2): `kind` = 'word' / 'slides' /
+///    'sheets'; với slides `page` là số slide 1-based.
+///
+/// `kind` là trục OPTIONAL, lưu dạng chuỗi wire (xem [DocumentKind]).
+/// null ⇒ PDF, nên JSON locator PDF cũ không đổi và không có khóa `kind`.
 class EvidenceLocator {
-  /// PLAN-065 Phase 2 — loại tài liệu của locator: 'pdf' | 'word' |
-  /// 'slides' | 'sheets'. OPTIONAL để JSON cũ (chưa có khóa này) vẫn
-  /// parse và round-trip nguyên trạng; chỉ ghi xuống khi khác null.
+  /// Loại tài liệu gốc dạng wire: 'pdf' | 'word' | 'slides' | 'sheets'.
+  /// null = PDF (locator cũ). Chỉ ghi xuống JSON khi khác null.
   final String? kind;
 
-  /// Loại tài liệu hiệu lực — locator cũ thiếu [kind] được hiểu là PDF.
+  /// Loại hiệu lực dạng wire — locator thiếu [kind] là 'pdf'.
   String get docKind => kind ?? 'pdf';
 
-  /// PDF — số trang hiển thị cho người dùng (1-based). Với slides:
-  /// số slide (1-based).
+  /// Loại hiệu lực dạng enum. Ném FormatException nếu [kind] không hợp lệ.
+  DocumentKind get documentKind => DocumentKind.parse(docKind);
+
+  /// PDF — số trang hiển thị cho người dùng (1-based). Với slides: số slide.
   final int? page;
 
   /// PDF — vùng chữ trên trang.

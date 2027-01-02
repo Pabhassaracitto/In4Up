@@ -1,0 +1,78 @@
+name: PLAN-065 Phase 4 S4 — home widget thẻ SRS tests
+
+# Lát S4 (Phase 4): thẻ SRS đến hạn trên widget màn hình chính.
+# Chạy snapshot/đồng bộ sau duyệt thẻ + invariant đăng ký AppWidget trong
+# Manifest, cùng bộ hồi quy home_widgets hiện có. Không build/phát hành gì.
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'lib/features/home_widgets/**'
+      - 'lib/providers/vocabulary_provider.dart'
+      - 'android/app/src/main/kotlin/com/in4up/widgets/**'
+      - 'android/app/src/main/res/layout/widget_flashcard_srs.xml'
+      - 'android/app/src/main/res/xml/widget_flashcard_srs_info.xml'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - 'test/home_widgets/**'
+      - 'test/files/home_widgets_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/home_widget_s4_tests.yml'
+  pull_request:
+    paths:
+      - 'lib/features/home_widgets/**'
+      - 'lib/providers/vocabulary_provider.dart'
+      - 'android/app/src/main/kotlin/com/in4up/widgets/**'
+      - 'android/app/src/main/res/layout/widget_flashcard_srs.xml'
+      - 'android/app/src/main/res/xml/widget_flashcard_srs_info.xml'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - 'test/home_widgets/**'
+      - 'test/files/home_widgets_test.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/home_widget_s4_tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: home-widget-s4-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  home-widget-s4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: S4 snapshot/sync + Manifest invariant + home_widgets regression
+        id: s4-tests
+        timeout-minutes: 6
+        run: |
+          set +e
+          flutter test test/home_widgets/flashcard_srs_s4_test.dart \
+            test/home_widgets/quick_add_word_contract_test.dart \
+            test/files/home_widgets_test.dart \
+            --concurrency=1 -r expanded > home_widget_s4_test.log 2>&1
+          code=$?
+          cat home_widget_s4_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py home_widget_s4_test.log "PLAN-065 S4 home widget" 8
+          fi
+          exit $code
+
+      - name: Upload S4 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-widget-s4-test-log
+          path: home_widget_s4_test.log
+          if-no-files-found: ignore

@@ -10,7 +10,7 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **355** dòng; **155** xong, **125** đang làm, **68** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1192** file Dart; **493.725** dòng trong `lib/`; **653** file `*_test.dart`.
+- **1194** file Dart; **495.628** dòng trong `lib/`; **654** file `*_test.dart`.
 - **127** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **33** module nghiệp vụ; **715 file** trong features; **7.822** dòng native; 36 workflow.
 - Lộ trình: **125** thẻ đang làm; CI/review/QA theo từng thẻ.
@@ -26,7 +26,7 @@ Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) �
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.41.1%2B54-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.41.1%2B55-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -86,10 +86,10 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 |---|---|
 | Thẻ việc trên bảng | **355** dòng — ✅ **155** xong · 🔨 **125** đang làm · 📋 **68** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| Phiên bản trong `pubspec.yaml` | `1.41.1+54` (beta; `versionCode 54`, cần kiểm khả năng nâng cấp) |
+| Phiên bản trong `pubspec.yaml` | `1.41.1+55` (beta; `versionCode 55`, cần kiểm khả năng nâng cấp) |
 | Quyết định kiến trúc | **127** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1192** file Dart · **493.725** dòng trong `lib/` · **653** file `*_test.dart` |
+| Quy mô mã nguồn | **1194** file Dart · **495.628** dòng trong `lib/` · **654** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (20 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release), `pr_identity.yml` (danh tính mã việc + nhánh cho từng PR), `nam_cham.yml` (file nam châm: agent không được sửa README/KANBAN/workflow/chính các cổng) |
@@ -450,7 +450,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
 | `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **127** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **653** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `test/`, `tool/`, `scripts/` | **654** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

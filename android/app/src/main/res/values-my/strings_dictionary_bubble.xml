@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">အစမ်းမြင်ကွင်း မပြည့်စုံပါ။ အဘိဓာန်အပြည့်ဖွင့်ပါ။</string>
     <string name="dict_bubble_no_result">ရလဒ်မရှိပါ။</string>
     <string name="dict_bubble_open_failed">အက်ပ်ကို ဖွင့်၍မရပါ။ In4Up ကို ကိုယ်တိုင်ဖွင့်ပါ။</string>
+    <string name="dict_bubble_show_more">နောက်ထပ် ပြရန်</string>
+    <string name="dict_bubble_show_less">ချုံ့ ပြရန်</string>
 </resources>

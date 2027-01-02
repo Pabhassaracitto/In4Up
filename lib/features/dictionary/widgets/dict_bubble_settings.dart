@@ -78,18 +78,28 @@ class _DictBubbleSettingsState extends State<DictBubbleSettings> with WidgetsBin
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(context.uiText('Bong bóng tra từ')),
-    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+    // Scrollable, and the control buttons live in the content at full width:
+    // on a narrow dialog with large system text a single long button label
+    // ("Mở cài đặt quyền" at 2x) is wider than the actions bar and would
+    // overflow it. Full-width buttons let the label wrap instead (THƯ-50).
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(context.uiText('Bật bong bóng để nhập và tra từ trên ứng dụng khác. Cần quyền hiển thị trên ứng dụng khác; không đọc clipboard hoặc chụp màn hình.')),
         const SizedBox(height: 12),
         Text(_running ? context.uiText('Bong bóng đang bật.') : context.uiText('Bong bóng đang tắt.')),
         if (_error) Text(context.uiText('Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.')),
-      ]),
+        if (!_permission) ...[
+          const SizedBox(height: 12),
+          TextButton(onPressed: _busy ? null : _permissionSettings,
+            child: Text(context.uiText('Mở cài đặt quyền'))),
+        ],
+        if (_permission || _running) ...[
+          const SizedBox(height: 8),
+          TextButton(onPressed: _busy ? null : () => _change(!_running),
+            child: Text(_running ? context.uiText('Tắt bong bóng') : context.uiText('Bật bong bóng'))),
+        ],
+      ])),
     actions: [
-      if (!_permission) TextButton(onPressed: _busy ? null : _permissionSettings,
-        child: Text(context.uiText('Mở cài đặt quyền'))),
-      if (_permission || _running) TextButton(onPressed: _busy ? null : () => _change(!_running),
-        child: Text(_running ? context.uiText('Tắt bong bóng') : context.uiText('Bật bong bóng'))),
       TextButton(onPressed: () => Navigator.pop(context), child: Text(context.uiText('Đóng'))),
     ],
   );

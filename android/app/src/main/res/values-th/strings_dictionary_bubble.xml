@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">ตัวอย่างไม่ครบ โปรดเปิดพจนานุกรมฉบับเต็ม</string>
     <string name="dict_bubble_no_result">ไม่พบผลลัพธ์</string>
     <string name="dict_bubble_open_failed">เปิดแอปไม่ได้ โปรดเปิด In4Up เอง</string>
+    <string name="dict_bubble_show_more">แสดงเพิ่มเติม</string>
+    <string name="dict_bubble_show_less">แสดงน้อยลง</string>
 </resources>

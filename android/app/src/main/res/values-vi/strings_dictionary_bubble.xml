@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">Bản xem nhanh chưa đầy đủ. Hãy mở từ điển.</string>
     <string name="dict_bubble_no_result">Không tìm thấy kết quả.</string>
     <string name="dict_bubble_open_failed">Không mở được ứng dụng. Hãy mở In4Up thủ công.</string>
+    <string name="dict_bubble_show_more">Xem thêm</string>
+    <string name="dict_bubble_show_less">Thu gọn</string>
 </resources>

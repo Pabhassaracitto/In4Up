@@ -16,4 +16,6 @@
     <string name="dict_bubble_incomplete">预览不完整，请打开完整词典。</string>
     <string name="dict_bubble_no_result">没有结果。</string>
     <string name="dict_bubble_open_failed">无法打开应用，请手动打开 In4Up。</string>
+    <string name="dict_bubble_show_more">显示更多</string>
+    <string name="dict_bubble_show_less">收起</string>
 </resources>

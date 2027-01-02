@@ -256,4 +256,8 @@ dependencies {
     // đọc. Cùng bản với webview_flutter_android 4.12 (plugin khai `implementation`
     // nên app phải tự khai để biên dịch được `WebPopupPlugin.kt`).
     implementation("androidx.webkit:webkit:1.15.0")
+    // THƯ-50 — JVM unit tests cho seam thuần native (vd DictBubbleLookupGuard).
+    // Chỉ chạy khi có job Gradle test (qua `:app:testDebugUnitTest`); không
+    // nằm trong APK.
+    testImplementation("junit:junit:4.13.2")
 }

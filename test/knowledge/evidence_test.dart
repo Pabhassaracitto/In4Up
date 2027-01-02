@@ -74,6 +74,36 @@ void main() {
       expect(clone, equals(locator));
     });
 
+    // PLAN-065 Phase 2 (nền kind cho S3): trục kind OPTIONAL trên locator —
+    // JSON cũ thiếu kind vẫn parse (mặc định pdf), round-trip đủ bốn kind.
+    test('locator legacy thiếu kind: parse được, mặc định pdf, không ghi kind', () {
+      final locator = EvidenceLocator.fromJson(
+        {'page': 3, 'offset': 42},
+      );
+      expect(locator.kind, isNull);
+      expect(locator.docKind, 'pdf');
+      expect(locator.page, 3);
+      // Round-trip nguyên trạng: không bịa thêm khóa kind vào JSON cũ.
+      expect(locator.toJson().keys, unorderedEquals(['page', 'offset']));
+    });
+
+    test('locator đủ bốn kind round-trip (pdf/word/slides/sheets)', () {
+      for (final kind in ['pdf', 'word', 'slides', 'sheets']) {
+        final locator = EvidenceLocator(kind: kind, page: 2, offset: 7);
+        final clone = EvidenceLocator.fromJson(locator.toJson());
+        expect(clone, equals(locator), reason: kind);
+        expect(clone.docKind, kind, reason: kind);
+        expect(clone.toJson()['kind'], kind, reason: kind);
+      }
+    });
+
+    test('locator slides: page là số slide 1-based', () {
+      const locator = EvidenceLocator(kind: 'slides', page: 5);
+      final clone = EvidenceLocator.fromJson(locator.toJson());
+      expect(clone.kind, 'slides');
+      expect(clone.page, 5);
+    });
+
     test('6 loại nguồn đều serialize/parse được', () {
       for (final type in EvidenceSourceType.values) {
         final e = Evidence.record(

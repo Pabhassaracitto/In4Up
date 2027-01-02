@@ -204,6 +204,10 @@ class _ShareHarness implements IncomingFileOpenHost {
           {required String localPath, required String displayName}) =>
       _relay(localPath, displayName);
   @override
+  Future<void> openSlides(
+          {required String localPath, required String displayName}) =>
+      _relay(localPath, displayName);
+  @override
   void showUnsupportedMessage({
     required IncomingUnsupportedReason reason,
     required String displayName,

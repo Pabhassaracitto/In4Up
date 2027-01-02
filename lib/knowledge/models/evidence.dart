@@ -65,8 +65,20 @@ class LocatorRect {
 ///  * PDF: `page`, `rect`, `offset`
 ///  * Web: `url`, `scrollPercent`
 ///  * Audio: `timestampStart`, `timestampEnd` (giây)
+///  * Office nguyên bản (PLAN-065 Phase 2): `kind` = 'slides' (slide lấy
+///    `page` làm số slide 1-based) / 'word' / 'sheets' — trục OPTIONAL,
+///    thiếu ⇒ [docKind] mặc định 'pdf' như mọi locator cũ.
 class EvidenceLocator {
-  /// PDF — số trang hiển thị cho người dùng (1-based).
+  /// PLAN-065 Phase 2 — loại tài liệu của locator: 'pdf' | 'word' |
+  /// 'slides' | 'sheets'. OPTIONAL để JSON cũ (chưa có khóa này) vẫn
+  /// parse và round-trip nguyên trạng; chỉ ghi xuống khi khác null.
+  final String? kind;
+
+  /// Loại tài liệu hiệu lực — locator cũ thiếu [kind] được hiểu là PDF.
+  String get docKind => kind ?? 'pdf';
+
+  /// PDF — số trang hiển thị cho người dùng (1-based). Với slides:
+  /// số slide (1-based).
   final int? page;
 
   /// PDF — vùng chữ trên trang.
@@ -88,6 +100,7 @@ class EvidenceLocator {
   final double? timestampEnd;
 
   const EvidenceLocator({
+    this.kind,
     this.page,
     this.rect,
     this.offset,
@@ -100,6 +113,7 @@ class EvidenceLocator {
   /// Chỉ xuất các key khác null — JSON gọn, dễ diff giữa các loại nguồn.
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
+    if (kind != null) map['kind'] = kind;
     if (page != null) map['page'] = page;
     if (rect != null) map['rect'] = rect!.toJson();
     if (offset != null) map['offset'] = offset;
@@ -113,6 +127,7 @@ class EvidenceLocator {
   factory EvidenceLocator.fromJson(Map<String, dynamic> json) {
     final rectJson = json['rect'];
     return EvidenceLocator(
+      kind: json['kind'] as String?,
       page: json['page'] as int?,
       rect: rectJson == null
           ? null
@@ -128,6 +143,7 @@ class EvidenceLocator {
   @override
   bool operator ==(Object other) {
     return other is EvidenceLocator &&
+        other.kind == kind &&
         other.page == page &&
         other.rect == rect &&
         other.offset == offset &&
@@ -139,6 +155,7 @@ class EvidenceLocator {
 
   @override
   int get hashCode => Object.hash(
+        kind,
         page,
         rect,
         offset,

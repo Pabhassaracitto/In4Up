@@ -27,6 +27,11 @@
 //      comment không lộ), kèm undo-trước-lưu; chuỗi nhạy cảm chỉ nằm
 //      trong fixture cố định, mọi khẳng định dùng bool để thông điệp
 //      lỗi không bao giờ in chuỗi đó ra log.
+//   B22 (PLAN-065 Phase 2 S3 — spike pptx): fixture .pptx 3 slide dựng
+//      trong code (ZIP OOXML tối thiểu) — engine mở kind=slides, đủ 3
+//      slide 960x540, text từng slide chứa marker riêng, render từng
+//      slide ra RGBA đúng khổ theo scale và có mực. Đo qua SlidesAdapter
+//      (đường UI sẽ dùng) chứ không qua shim trần.
 //
 // Chỉ chạy trong lane plan065_corpus.yml (cần IN4UP_DOC_FFI); lane khác
 // skip sạch. setUpAll nằm TRONG group (bài học 8c5ab7a).
@@ -41,6 +46,7 @@ import 'package:image/image.dart' as img;
 import 'package:in4up/features/great_library/services/doc_engine_check_service.dart';
 import 'package:in4up/features/great_library/services/doc_engine_tool_runner.dart';
 import 'package:in4up/features/great_library/services/doc_engine_write_service.dart';
+import 'package:in4up/features/slides/services/slides_adapter.dart';
 import 'package:in4up_docs/in4up_docs.dart';
 
 const _marker = 'IN4UPMARKER';
@@ -62,6 +68,32 @@ class _LiveTestSession implements DocToolSession {
   @override
   String executeReadOnly(String name, Map<String, Object?> args) =>
       _session.executeReadOnly(name, args);
+
+  @override
+  void close(int doc) => _session.close(doc);
+
+  @override
+  void dispose() => _session.dispose();
+}
+
+// Adapter slide cho spike B22: bọc DocumentSession trực tiếp, bỏ qua
+// gate Tier 2 (đường đóng gói đã có test riêng).
+class _LiveSlidesTestSession implements SlidesSession {
+  _LiveSlidesTestSession(this._session);
+
+  final DocumentSession _session;
+
+  @override
+  DocInfo open(String path, {String? password}) =>
+      _session.open(path, password: password);
+
+  @override
+  RenderedDocPage renderSlide(int doc, int slide, double scale) =>
+      _session.renderPage(doc, slide, scale: scale);
+
+  @override
+  String slideText(int doc, int slide) =>
+      _session.pagePlainText(doc, slide);
 
   @override
   void close(int doc) => _session.close(doc);
@@ -417,6 +449,100 @@ Uint8List _buildSimplePdf(List<String> lines) {
   return latin1.encode(pdf);
 }
 
+
+/// Fixture `.pptx` tối thiểu cho spike B22 (PLAN-065 S3): gói OOXML
+/// dựng trong code như tiền lệ fixture PDF — presentation + 3 slide, mỗi
+/// slide một textbox chứa marker riêng (`[marker]`) và một câu phụ.
+/// Khổ slide 12192000×6858000 EMU = 960×540 pt. DeckCraft chỉ cần
+/// `ppt/presentation.xml` + rels tới từng `ppt/slides/slideN.xml`.
+Uint8List _buildPptxFixture(List<String> slideTitles) {
+  const a = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+  const r =
+      'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const p = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+
+  String slideXml(String title, String sentence, int shapeId) {
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<p:sld xmlns:a="$a" xmlns:r="$r" xmlns:p="$p">'
+        '<p:cSld><p:spTree>'
+        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/>'
+        '<p:nvPr/></p:nvGrpSpPr>'
+        '<p:grpSpPr/>'
+        '<p:sp>'
+        '<p:nvSpPr><p:cNvPr id="$shapeId" name="Title"/>'
+        '<p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+        '<p:spPr><a:xfrm><a:off x="457200" y="274638"/>'
+        '<a:ext cx="8229600" cy="1143000"/></a:xfrm>'
+        '<a:prstGeom prst="rect"/></p:spPr>'
+        '<p:txBody><a:bodyPr/><a:lstStyle/>'
+        '<a:p><a:r><a:rPr lang="en-US" sz="2800" b="1"/>'
+        '<a:t>$title</a:t></a:r></a:p>'
+        '<a:p><a:r><a:rPr lang="en-US" sz="1800"/>'
+        '<a:t>$sentence</a:t></a:r></a:p>'
+        '</p:txBody></p:sp>'
+        '</p:spTree></p:cSld></p:sld>';
+  }
+
+  final slideIds = [
+    for (var i = 0; i < slideTitles.length; i++)
+      '<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>',
+  ].join();
+  final presentationXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<p:presentation xmlns:a="$a" xmlns:r="$r" xmlns:p="$p">'
+      '<p:sldSz cx="12192000" cy="6858000" type="screen16x9"/>'
+      '<p:sldIdLst>$slideIds</p:sldIdLst>'
+      '</p:presentation>';
+  final presentationRels = [
+    for (var i = 0; i < slideTitles.length; i++)
+      '<Relationship Id="rId${i + 1}" '
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+          'relationships/slide" Target="slides/slide${i + 1}.xml"/>',
+  ].join();
+  final contentTypes = [
+    for (var i = 0; i < slideTitles.length; i++)
+      '<Override PartName="/ppt/slides/slide${i + 1}.xml" '
+          'ContentType="application/vnd.openxmlformats-officedocument'
+          '.presentationml.slide+xml"/>',
+  ].join();
+
+  final files = <String, String>{
+    '[Content_Types].xml':
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/'
+        'content-types">'
+        '<Default Extension="rels" ContentType="application/vnd'
+        '.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/ppt/presentation.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument'
+        '.presentationml.presentation.main+xml"/>'
+        '$contentTypes</Types>',
+    '_rels/.rels':
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package'
+        '/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+        'relationships/officeDocument" Target="ppt/presentation.xml"/>'
+        '</Relationships>',
+    'ppt/presentation.xml': presentationXml,
+    'ppt/_rels/presentation.xml.rels':
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package'
+        '/2006/relationships">$presentationRels</Relationships>',
+    for (var i = 0; i < slideTitles.length; i++)
+      'ppt/slides/slide${i + 1}.xml':
+          slideXml(slideTitles[i], 'Alpha beta slide ${i + 1}.', 2 + i),
+  };
+
+  final archive = Archive();
+  for (final entry in files.entries) {
+    final bytes = utf8.encode(entry.value);
+    archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
+  }
+  return Uint8List.fromList(ZipEncoder().encode(archive));
+}
 
 void main() {
   group(
@@ -1620,6 +1746,69 @@ void main() {
         expect(report.pagesDiffer, isFalse);
         expect(report.changedPages, isEmpty);
         expect(report.replaced + report.inserted + report.deleted, 0);
+      // ——— PLAN-065 Phase 2 S3 spike: pptx qua SlidesAdapter (đường UI).
+      test('B22 pptx: mở kind=slides đủ 3 slide, marker từng slide, render có mực', () async {
+        const titles = <String>[
+          'IN4UPMARKER ONE',
+          'IN4UPMARKER TWO',
+          'IN4UPMARKER THREE',
+        ];
+        final path =
+            '${Directory.systemTemp.path}/in4up_burnin_deck.pptx';
+        File(path).writeAsBytesSync(_buildPptxFixture(titles));
+
+        final adapter = SlidesAdapter(
+          opener: () async =>
+              _LiveSlidesTestSession(engine.createSession()),
+        );
+        final handle = await adapter.open(File(path).absolute.path);
+        expect(handle, isNotNull, reason: 'B22 engine phải mở được fixture');
+        final deck = handle!;
+        addTearDown(deck.close);
+
+        expect(deck.info.kind, DocKind.slides, reason: 'B22 kind');
+        expect(deck.slideCount, 3, reason: 'B22 đủ số slide');
+        for (final page in deck.info.pages) {
+          expect(page.width, closeTo(960, 1.5), reason: 'B22 khổ rộng pt');
+          expect(page.height, closeTo(540, 1.5), reason: 'B22 khổ cao pt');
+        }
+
+        for (var i = 0; i < titles.length; i++) {
+          expect(
+            deck.slideText(i),
+            contains(titles[i]),
+            reason: 'B22 text slide ${i + 1} chứa marker riêng',
+          );
+          final cues = deck.cuesForSlide(i);
+          expect(
+            cues.map((c) => c.speakText).join(' '),
+            contains(titles[i]),
+            reason: 'B22 cue đọc-aloud slide ${i + 1}',
+          );
+
+          final image = deck.renderSlide(i, scale: 0.5);
+          expect(image.width, closeTo(480, 1), reason: 'B22 slide ${i + 1} rộng @0.5');
+          expect(image.height, closeTo(270, 1), reason: 'B22 slide ${i + 1} cao @0.5');
+          expect(
+            image.rgba.length,
+            image.width * image.height * 4,
+            reason: 'B22 slide ${i + 1} RGBA đủ kích thước',
+          );
+          var ink = 0;
+          for (var p = 0; p + 3 < image.rgba.length; p += 4) {
+            if (image.rgba[p + 3] > 16 &&
+                image.rgba[p] < 200 &&
+                image.rgba[p + 1] < 200 &&
+                image.rgba[p + 2] < 200) {
+              ink++;
+            }
+          }
+          expect(
+            ink,
+            greaterThan(50),
+            reason: 'B22 slide ${i + 1} render thiếu mực (ink=$ink)',
+          );
+        }
       });
     },
   );

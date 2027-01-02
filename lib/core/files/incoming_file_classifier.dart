@@ -19,6 +19,10 @@ enum IncomingFileCategory {
   video,
   dictionary,
   webBundle,
+
+  /// PLAN-065 Phase 2 (S3) — bản trình chiếu `.pptx` mở bằng Document
+  /// Engine (slide viewer riêng; PDF/pdfrx không liên quan).
+  slides,
   unsupported,
 }
 
@@ -101,6 +105,8 @@ class IncomingFileClassification {
         return 'in4up_dicts';
       case IncomingFileCategory.webBundle:
         return 'in4up_web_bundles';
+      case IncomingFileCategory.slides:
+        return 'in4up_slides';
       case IncomingFileCategory.unsupported:
         return 'in4up_incoming';
     }
@@ -111,6 +117,17 @@ class IncomingFileClassifier {
   const IncomingFileClassifier._();
 
   static const Set<String> pdfExtensions = <String>{'pdf'};
+
+  /// PLAN-065 S3 — đúng danh sách đuôi slide của engine (office.rs
+  /// `SLIDE_EXTENSIONS`): pptx + các biến thể macro/show/template.
+  static const Set<String> slidesExtensions = <String>{
+    'pptx',
+    'pptm',
+    'ppsx',
+    'ppsm',
+    'potx',
+    'potm',
+  };
 
   static const Set<String> textDocumentExtensions = <String>{
     'txt',
@@ -285,6 +302,12 @@ class IncomingFileClassifier {
       final asciiWindow = String.fromCharCodes(
         bytes.take(4096).map((b) => (b >= 32 && b < 127) ? b : 0x20),
       );
+      if (asciiWindow.contains('ppt/presentation.xml')) {
+        return const IncomingFileClassification(
+          category: IncomingFileCategory.slides,
+          canonicalExtension: 'pptx',
+        );
+      }
       if (asciiWindow.contains('word/')) {
         return const IncomingFileClassification(
           category: IncomingFileCategory.textDocument,
@@ -364,6 +387,12 @@ class IncomingFileClassifier {
         canonicalExtension: ext,
       );
     }
+    if (slidesExtensions.contains(ext)) {
+      return IncomingFileClassification(
+        category: IncomingFileCategory.slides,
+        canonicalExtension: ext,
+      );
+    }
     if (textDocumentExtensions.contains(ext)) {
       return IncomingFileClassification(
         category: IncomingFileCategory.textDocument,
@@ -420,6 +449,13 @@ class IncomingFileClassifier {
       return const IncomingFileClassification(
         category: IncomingFileCategory.textDocument,
         canonicalExtension: 'docx',
+      );
+    }
+    if (mime ==
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+      return const IncomingFileClassification(
+        category: IncomingFileCategory.slides,
+        canonicalExtension: 'pptx',
       );
     }
     if (mime == 'text/markdown' || mime == 'text/x-markdown') {

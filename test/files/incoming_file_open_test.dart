@@ -128,6 +128,14 @@ class _FakeOpenHost implements IncomingFileOpenHost {
   }
 
   @override
+  Future<void> openSlides({
+    required String localPath,
+    required String displayName,
+  }) async {
+    opened.add(_RecordedOpen('slides', localPath, displayName));
+  }
+
+  @override
   void showUnsupportedMessage({
     required IncomingUnsupportedReason reason,
     required String displayName,
@@ -187,6 +195,43 @@ void main() {
         IncomingFileClassifier.classify(displayName: 'anh_viet.mdx').category,
         IncomingFileCategory.dictionary,
       );
+    });
+
+    test('PLAN-065 S3: nhận diện bản trình chiếu (.pptx) mọi đường', () {
+      for (final deck in <String>['bai_giang.pptx', 'show.ppsx', 'mau.potx']) {
+        final c = IncomingFileClassifier.classify(displayName: deck);
+        expect(c.category, IncomingFileCategory.slides, reason: deck);
+        expect(c.appStorageSubfolder, 'in4up_slides', reason: deck);
+      }
+      final byMime = IncomingFileClassifier.classify(
+        displayName: 'shared_deck',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      );
+      expect(byMime.category, IncomingFileCategory.slides);
+      expect(byMime.canonicalExtension, 'pptx');
+      expect(
+        IncomingFileClassifier.ensureFileNameHasExtension(
+          'shared_deck',
+          byMime.canonicalExtension,
+        ),
+        'shared_deck.pptx',
+      );
+
+      final fakePptxZip = <int>[
+        0x50,
+        0x4B,
+        0x03,
+        0x04,
+        ...List<int>.filled(26, 0),
+        ...ascii.encode('ppt/presentation.xml'),
+      ];
+      final byMagic = IncomingFileClassifier.classify(
+        displayName: 'shared_stream',
+        headerBytes: fakePptxZip,
+      );
+      expect(byMagic.category, IncomingFileCategory.slides);
+      expect(byMagic.canonicalExtension, 'pptx');
     });
 
     test('nhận diện gói web offline theo đuôi tệp (.i4ubnd/.zip/.chm)', () {

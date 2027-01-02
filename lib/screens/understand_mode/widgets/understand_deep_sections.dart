@@ -7,6 +7,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import '../models/sentence_inspector_logic.dart';
 import '../models/understand_deep_sections.dart';
 import '../models/understand_recognition_probe.dart';
+import '../models/understand_result_store.dart';
 
 /// Hai mục **còn thiếu** của tab Hiểu — «Chứng cứ» và «Kết tinh» — dựng từ
 /// dữ liệu đã có của câu đang mổ xẻ.
@@ -42,11 +43,6 @@ class UnderstandDeepSections extends StatelessWidget {
       sourceRef: sentence.sourceRef,
       sourceLineIndex: sentence.sourceLineIndex,
     );
-    // Số đo THẬT của phiên này cho từng cổng (khác `meter` = tên máy đo).
-    final readings = <UnderstandGate, UnderstandGateReading>{
-      for (final reading in buildGateReadings(sentenceText: sentence.text))
-        reading.gate: reading,
-    };
     return Column(
       key: const Key('understand-deep-sections'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,8 +67,30 @@ class UnderstandDeepSections extends StatelessWidget {
           style: TextStyle(color: Colors.grey[400], fontSize: 11.5),
         ),
         const SizedBox(height: 8),
-        for (final gate in kUnderstandGates)
-          _GateTile(info: gate, reading: readings[gate.gate]),
+        // Số đo THẬT của phiên này (khác `meter` = tên máy đo). Bọc trong
+        // `ListenableBuilder` để khi người học vừa shadowing / vừa luyện dịch
+        // xong ở màn khác thì con số ở đây tự cập nhật, không cần mở lại câu.
+        ListenableBuilder(
+          listenable: UnderstandResultStore.instance,
+          builder: (context, _) {
+            final store = UnderstandResultStore.instance;
+            final readings = <UnderstandGate, UnderstandGateReading>{
+              for (final reading in buildGateReadings(
+                sentenceText: sentence.text,
+                paraphraseScore: store.paraphraseFor(sentence.text),
+                retranslateScore: store.retranslateFor(sentence.text),
+              ))
+                reading.gate: reading,
+            };
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final gate in kUnderstandGates)
+                  _GateTile(info: gate, reading: readings[gate.gate]),
+              ],
+            );
+          },
+        ),
         // Cổng «Nhận diện» — máy đo thật, chấm ngay tại chỗ.
         _RecognitionGateCard(sentence: sentence.text),
         _RecallGateCard(sentence: sentence.text),

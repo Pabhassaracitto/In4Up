@@ -1,5 +1,6 @@
 #include "nano_ort_session.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -16,6 +17,15 @@ static bool failed(const OrtApi* api, OrtStatus* st) {
   if (st == nullptr) return false;
   api->ReleaseStatus(st);
   return true;
+}
+
+static bool dtype_info(NanoOrtDtype dt, ONNXTensorElementDataType* ort_dt, size_t* size) {
+  switch (dt) {
+    case NANO_DT_FLOAT: *ort_dt = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT; *size = sizeof(float); return true;
+    case NANO_DT_INT64: *ort_dt = ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64; *size = sizeof(int64_t); return true;
+    case NANO_DT_BOOL:  *ort_dt = ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL; *size = sizeof(uint8_t); return true;
+  }
+  return false;
 }
 
 extern "C" NanoOrtStatus nano_session_create(const OrtApi* api,
@@ -60,22 +70,39 @@ extern "C" NanoOrtStatus nano_session_run(NanoOrtSession* s,
 
   for (size_t i = 0; i < n_inputs && result == NANO_ORT_OK; ++i) {
     const NanoOrtInput& in = inputs[i];
-    size_t count = 1;
-    for (size_t d = 0; d < in.rank; ++d) {
-      if (in.dims == nullptr || in.dims[d] <= 0) { result = NANO_ORT_ERR_ARG; break; }
-      count *= static_cast<size_t>(in.dims[d]);
-    }
-    if (result != NANO_ORT_OK || in.data == nullptr || in.name == nullptr ||
-        count != in.element_count) {
+    ONNXTensorElementDataType ort_dt;
+    size_t elem_size = 0;
+    if (!dtype_info(in.dtype, &ort_dt, &elem_size) || in.name == nullptr ||
+        in.data == nullptr || in.dims == nullptr || in.rank == 0 || in.rank > 8) {
       result = NANO_ORT_ERR_ARG;
       break;
+    }
+    // Tính số phần tử, kiểm tràn số.
+    size_t count = 1;
+    for (size_t d = 0; d < in.rank; ++d) {
+      if (in.dims[d] <= 0) { result = NANO_ORT_ERR_ARG; break; }
+      size_t dv = static_cast<size_t>(in.dims[d]);
+      if (count > SIZE_MAX / dv) { result = NANO_ORT_ERR_ARG; break; }
+      count *= dv;
+    }
+    if (result != NANO_ORT_OK || count != in.element_count ||
+        count > SIZE_MAX / elem_size) {
+      result = NANO_ORT_ERR_ARG;
+      break;
+    }
+    if (in.dtype == NANO_DT_BOOL) {
+      // BOOL phải là 0 hoặc 1; ORT không kiểm tra giá trị nên ta kiểm ở đây.
+      const uint8_t* b = static_cast<const uint8_t*>(in.data);
+      for (size_t k = 0; k < count; ++k) {
+        if (b[k] > 1) { result = NANO_ORT_ERR_ARG; break; }
+      }
+      if (result != NANO_ORT_OK) break;
     }
     in_names[i] = in.name;
     // Không sao chép dữ liệu: buffer đầu vào phải sống đến khi Run xong.
     if (failed(api, api->CreateTensorWithDataAsOrtValue(
-                        s->mem, const_cast<float*>(in.data), count * sizeof(float),
-                        in.dims, in.rank, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
-                        &in_vals[i]))) {
+                        s->mem, const_cast<void*>(in.data), count * elem_size,
+                        in.dims, in.rank, ort_dt, &in_vals[i]))) {
       result = NANO_ORT_ERR_ARG;
     }
   }
@@ -94,11 +121,14 @@ extern "C" NanoOrtStatus nano_session_run(NanoOrtSession* s,
     void* data = nullptr;
     OrtTensorTypeAndShapeInfo* info = nullptr;
     size_t count = 0;
+    ONNXTensorElementDataType out_dt;
     bool err = failed(api, api->GetTensorMutableData(out_vals[i], &data)) ||
                failed(api, api->GetTensorTypeAndShape(out_vals[i], &info)) ||
-               failed(api, api->GetTensorShapeElementCount(info, &count));
+               failed(api, api->GetTensorShapeElementCount(info, &count)) ||
+               failed(api, api->GetTensorElementType(info, &out_dt));
     if (info) api->ReleaseTensorTypeAndShapeInfo(info);
-    if (err || count > outputs[i].capacity) {
+    if (err || out_dt != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        count > outputs[i].capacity) {
       result = NANO_ORT_ERR_ARG;
       break;
     }

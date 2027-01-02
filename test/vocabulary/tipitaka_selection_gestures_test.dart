@@ -7,6 +7,7 @@
 // chạm dọn vùng chọn KHÔNG được mở sheet; cuộn không bị hiểu thành chạm.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_lookup_target.dart';
 import 'package:in4up/features/tipitaka/widgets/tipitaka_selectable_text.dart';
 import 'package:in4up/features/tipitaka/widgets/tipitaka_word_lookup_sheet.dart';
@@ -214,15 +215,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // Mỗi hành động là một mục CÓ NHÃN CHỮ và bấm được — trình đọc màn hình
-    // đọc đúng nhãn đó, không phải icon trần vô nghĩa.
-    for (final label in <String>['Lưu từ vào Worklist', 'Sao chép kèm trích dẫn']) {
+    // đọc đúng nhãn đó, không phải icon trần vô nghĩa. Locale của test là `en`
+    // (xem `tipitaka_tap_wordlist_test.dart`), nên đối chiếu bản dịch thật.
+    for (final key in <String>['Lưu từ vào Worklist', 'Sao chép kèm trích dẫn']) {
+      final label = AppUITranslations.translate(key, 'en');
       final finder = find.widgetWithText(ListTile, label);
-      expect(finder, findsOneWidget, reason: 'thiếu hành động "$label"');
+      expect(finder, findsOneWidget, reason: 'thiếu hành động "$key"');
       expect(tester.widget<ListTile>(finder).onTap, isNotNull,
-          reason: '"$label" phải bấm được (TalkBack cần hành động, không chỉ chữ)');
+          reason: '"$key" phải bấm được (TalkBack cần hành động, không chỉ chữ)');
     }
     // Nguồn không có ⇒ KHÔNG có nút tra giả.
-    expect(find.widgetWithText(ListTile, 'Tra từ điển'), findsNothing);
+    expect(
+      find.widgetWithText(
+          ListTile, AppUITranslations.translate('Tra từ điển', 'en')),
+      findsNothing,
+    );
     semantics.dispose();
   });
 }

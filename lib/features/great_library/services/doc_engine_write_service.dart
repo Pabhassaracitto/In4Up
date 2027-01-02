@@ -42,6 +42,10 @@ abstract interface class DocWriteSession {
 
   String executeWrite(String name, Map<String, Object?> args);
 
+  /// Đọc certificate `.p12`/`.pfx` qua phiên engine. Trả `null` khi native
+  /// symbol S4a vắng mặt; sai mật khẩu ném [DocEngineErrorKind.wrongPassword].
+  DigitalIdInfo? digitalIdInfo(String path, String password);
+
   /// Đường render trực tiếp của shim: RGBA thô của trang [page]
   /// (0-based) ở [scale] (pixel/point).
   RenderedDocPage renderPage(int doc, int page, double scale);
@@ -53,13 +57,7 @@ abstract interface class DocWriteSession {
   void dispose();
 }
 
-/// Capability đọc certificate của S4a. Tách interface để các adapter ghi cũ
-/// vẫn biên dịch; service chỉ dùng khi adapter thật hỗ trợ symbol mới.
-abstract interface class DocDigitalIdSession {
-  DigitalIdInfo? digitalIdInfo(String path, String password);
-}
-
-class _LiveDocWriteSession implements DocWriteSession, DocDigitalIdSession {
+class _LiveDocWriteSession implements DocWriteSession {
   _LiveDocWriteSession(this._session);
 
   final DocumentSession _session;
@@ -354,8 +352,8 @@ class DocEngineWriteService {
   }
 
   /// Đọc certificate tại [absolutePath] trong một phiên riêng. Trả null khi
-  /// engine vắng mặt hoặc adapter/gói shim chưa hỗ trợ S4a. Password chỉ đi
-  /// qua lần gọi này; không lưu vào handle, log hay kết quả.
+  /// engine vắng mặt hoặc native symbol S4a chưa hỗ trợ. Password chỉ đi qua
+  /// lần gọi này; không lưu vào handle, log hay kết quả.
   Future<DigitalIdInfo?> readDigitalId(
     String absolutePath,
     String password,
@@ -364,11 +362,7 @@ class DocEngineWriteService {
     final session = await _opener();
     if (session == null) return null;
     try {
-      if (session is! DocDigitalIdSession) return null;
-      // Giữ cast tường minh cho language version 3.0 của package/app;
-      // một số compiler không promote biến sau await qua interface kép.
-      return (session as DocDigitalIdSession)
-          .digitalIdInfo(absolutePath, password);
+      return session.digitalIdInfo(absolutePath, password);
     } finally {
       session.dispose();
     }

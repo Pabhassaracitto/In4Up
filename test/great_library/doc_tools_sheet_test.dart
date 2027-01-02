@@ -92,6 +92,9 @@ class _FakeWriteSession implements DocWriteSession {
   int open(String path, {String? password}) => 5;
 
   @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) => null;
+
+  @override
   String executeReadOnly(String name, Map<String, Object?> args) {
     if (name != 'doc_info') throw StateError('tool không ngờ: $name');
     return jsonEncode({
@@ -218,8 +221,7 @@ class _FakeWriteSession implements DocWriteSession {
   void dispose() {}
 }
 
-class _FakeDigitalSheetSession extends _FakeWriteSession
-    implements DocDigitalIdSession {
+class _FakeDigitalSheetSession extends _FakeWriteSession {
   DigitalIdInfo? info;
   Object? readError;
   int readCount = 0;

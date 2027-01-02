@@ -68,7 +68,7 @@ class _LiveTestSession implements DocToolSession {
 }
 
 // Adapter ghi cho burn-in: bọc DocumentSession trực tiếp như đường đọc.
-class _LiveWriteTestSession implements DocWriteSession, DocDigitalIdSession {
+class _LiveWriteTestSession implements DocWriteSession {
   _LiveWriteTestSession(this._session);
 
   final DocumentSession _session;

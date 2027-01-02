@@ -39,6 +39,9 @@ class _FakeWriteSession implements DocWriteSession {
   }
 
   @override
+  DigitalIdInfo? digitalIdInfo(String path, String password) => null;
+
+  @override
   String executeReadOnly(String name, Map<String, Object?> args) {
     if (name != 'doc_info') throw StateError('tool không ngờ: $name');
     return jsonEncode({
@@ -172,8 +175,7 @@ class _FakeWriteSession implements DocWriteSession {
   }
 }
 
-class _FakeDigitalWriteSession extends _FakeWriteSession
-    implements DocDigitalIdSession {
+class _FakeDigitalWriteSession extends _FakeWriteSession {
   DigitalIdInfo? info;
   Object? readError;
   Object? signError;

@@ -1109,30 +1109,6 @@ void main() {
     await _reveal(tester, find.text('Tệp này không có biểu mẫu điền được.'));
     expect(find.text('Tệp này không có biểu mẫu điền được.'), findsOneWidget);
   });
-}
-
-/// Phiên giả cho đường ĐỌC của sheet: không có field biểu mẫu nào.
-class _EmptyFormSession implements DocToolSession {
-  @override
-  int open(String path, {String? password}) => 3;
-
-  @override
-  String executeReadOnly(String name, Map<String, Object?> args) {
-    if (name == 'doc_info') return jsonEncode(_infoJson);
-    if (name == 'form_fields') return jsonEncode({'count': 0, 'fields': []});
-    if (name == 'comment_list') {
-      return jsonEncode({'count': 0, 'comments': []});
-    }
-    throw StateError('tool không ngờ: $name');
-  }
-
-  @override
-  void close(int doc) {}
-
-  @override
-  void dispose() {}
-  });
-
   testWidgets('che vùng nhạy cảm: nhập vùng → xác nhận đỏ → báo đã che', (
     tester,
   ) async {
@@ -1324,4 +1300,28 @@ class _EmptyFormSession implements DocToolSession {
     await tester.pumpAndSettle();
     expect(find.text('Thay đổi chưa lưu'), findsNothing);
   });
+}
+
+/// Phiên giả cho đường ĐỌC của sheet: không có field biểu mẫu nào.
+class _EmptyFormSession implements DocToolSession {
+  @override
+  int open(String path, {String? password}) => 3;
+
+  @override
+  String executeReadOnly(String name, Map<String, Object?> args) {
+    if (name == 'doc_info') return jsonEncode(_infoJson);
+    if (name == 'form_fields') return jsonEncode({'count': 0, 'fields': []});
+    if (name == 'comment_list') {
+      return jsonEncode({'count': 0, 'comments': []});
+    }
+    throw StateError('tool không ngờ: $name');
+  }
+
+  @override
+  void close(int doc) {}
+
+  @override
+  void dispose() {}
+  });
+
 }

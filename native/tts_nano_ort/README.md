@@ -23,3 +23,10 @@ g++ -std=c++17 -Wall -Wextra -o loader_test nano_ort_loader.cpp test/loader_test
 - Runtime trong APK (Sherpa 1.13.8, ORT 1.28.2 theo tài liệu) chưa được gọi GetApi trên thiết bị.
 - Lõi Nano chưa dùng cầu nối. Không có synth, không có RTF.
 - Binary ORT test là 1.28.0 (PyPI), không phải 1.28.2.
+
+## Session (lớp trên cầu nối)
+
+- `nano_ort_session.{h,cpp}`: tạo session từ `.onnx`, chạy với tensor float32 có tên, kiểm kích thước, giải phóng đầy đủ.
+- `test/session_test.cpp`: model tổng hợp `y = x + x` (không phải graph Nano), chạy với ORT 1.28.0 từ PyPI.
+- Đã chạy (host): `-Wall -Wextra -Werror` sạch; ĐẠT 0 lỗi (đầu ra đúng, sai kích thước và buffer nhỏ báo lỗi đúng).
+- AddressSanitizer: báo 80 byte rò, cấp phát bằng `operator new` bên trong thư viện ORT (không symbol); các cấp phát của mã này dùng `calloc`/`malloc` và không nằm trong báo cáo. Chưa xác định nguyên nhân cụ thể trong ORT.

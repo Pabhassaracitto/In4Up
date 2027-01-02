@@ -257,3 +257,11 @@ Test verifier cục bộ dùng fixture, không chứng minh download hay inferen
 - Chưa có tên tensor, kích thước, hay kết quả loader trên CI của commit sửa test (`24631739`) từ job này.
 - Chưa có kết quả Android, graph inference, synth, RTF, chất lượng.
 - Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.
+
+## 28. Lớp session ORT trên host (việc làm trong lúc chờ CI) — 2026-01-01
+
+- Thêm `native/tts_nano_ort/nano_ort_session.{h,cpp}`: tạo session từ `.onnx`, chạy tensor float32 có tên, kiểm kích thước, giải phóng session/env/memory info.
+- **Test host** với model tổng hợp `y = x + x` (không phải graph Nano), ORT **1.28.0** từ PyPI: ĐẠT 0 lỗi (đầu ra đúng `[2,4,6,8]`; sai kích thước và buffer nhỏ báo ERR_ARG).
+- `-Wall -Wextra -Werror` sạch. AddressSanitizer báo 80 byte rò bằng `operator new` trong thư viện ORT (không symbol); mã của ta dùng `calloc`/`malloc` và không nằm trong báo cáo. Chưa xác định nguyên nhân trong ORT.
+- **Chưa kiểm**: graph Nano thật và tensor I/O (job CI đỏ, mục 27); Android; `GetApi` trên runtime APK; chất lượng và RTF.
+- Không thêm `.so` vào app. Turbo vẫn là mặc định. Spike 16 bước, RTF, chất lượng: chưa đạt, chưa đo.

@@ -7,7 +7,12 @@
 //     Cabin không pump được, nên phần quyết định nằm ở đây và chạy bằng test
 //     thuần Dart trong CI (`flutter test test/cabin/`).
 //
-// File này KHÔNG import Flutter ⇒ không plugin, không thiết bị.
+// File này chỉ import **model dữ liệu thuần** (`cabin_session.dart` →
+// `flutter/foundation` để `@immutable`): không plugin, không platform channel,
+// không thiết bị ⇒ `flutter test test/cabin/` chạy trực tiếp, kể cả với store và
+// recorder thật (round 5, HUB: "test tương tác với phần đã nhập, không chỉ kiểm
+// source hoặc analyze").
+import '../models/cabin_session.dart';
 
 /// Lựa chọn của người dùng trong dialog «Bắt đầu phiên mới?».
 enum CabinNewSessionChoice { cancel, startNow, saveFirst }
@@ -115,6 +120,25 @@ enum CabinDiskRecord {
 /// HUB mục 2: "việc không tìm thấy không tự chứng minh có thao tác Bỏ".
 class CabinSaveEvidence {
   const CabinSaveEvidence._();
+
+  /// Ánh xạ "đĩa nói gì về phiên này" → [CabinDiskRecord].
+  ///
+  /// Đặt ở file thuần để **cả UI lẫn test integration dùng chung một chính sách**
+  /// (round 5): test chạy `CabinSessionStore.list()` thật rồi đưa kết quả vào đây,
+  /// không sao chép logic sang chỗ khác.
+  static CabinDiskRecord diskRecordFor(
+      CabinSession closing, Iterable<CabinSession> onDisk) {
+    for (final session in onDisk) {
+      if (session.id != closing.id) continue;
+      return switch (session.status) {
+        CabinSessionStatus.saved => CabinDiskRecord.saved,
+        CabinSessionStatus.unsaved => CabinDiskRecord.stillUnsaved,
+        // Chưa đóng thật ⇒ chưa có bản ổn định trên đĩa.
+        CabinSessionStatus.recording => CabinDiskRecord.notClosed,
+      };
+    }
+    return CabinDiskRecord.absent;
+  }
 
   /// `provenPerSession` = kết quả luồng lưu ghi **theo đúng session id**
   /// (`discarded`/`failed`…); `null` = không có kết quả nào cho phiên này.

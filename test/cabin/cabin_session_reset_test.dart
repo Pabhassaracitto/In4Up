@@ -600,6 +600,240 @@ void main() {
     });
   });
 
+  // Round 5 (HUB: "cần bổ sung test tương tác với phần đã nhập, không chỉ kiểm
+  // source hoặc analyze"). Ở đây chạy **store + recorder THẬT** của CABIN-SAVE-001
+  // / #386 (bảng lưu + journal) đặt cạnh **flow + runner THẬT** của THƯ-48, để
+  // chứng minh hợp nhất không ăn mất chức năng cũ:
+  //   • trạng thái TRÊN ĐĨA THẬT quyết định ánh xạ (saved / stillUnsaved /
+  //     notClosed / absent) — UI không đoán, không tin lời sheet một mình;
+  //   • A lưu thật vẫn còn nguyên + đọc lại đúng entry khi B đã bắt đầu;
+  //   • record biến mất mà không có bằng chứng ⇒ KHÔNG im lặng xóa chữ.
+  group('Round 5 — tương tác với bảng lưu/journal đã nhập (store thật)', () {
+    late Directory root;
+    late CabinSessionStore store;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('cabin_session_reset_real_');
+      store = CabinSessionStore.instance..debugRootOverride = root.path;
+    });
+    tearDown(() {
+      store.debugRootOverride = null;
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+
+    // Cùng chính sách dựng bằng chứng với UI (`_saveEvidenceFor`): hàm thuần
+    // `CabinSaveEvidence.from`, đĩa đọc từ `store.list()` thật.
+    CabinSaveOutcome evidenceFor(
+      CabinDiskRecord disk, {
+      CabinSaveOutcome? proven,
+      CabinSaveOutcome flow = CabinSaveOutcome.none,
+      bool backed = false,
+    }) =>
+        CabinSaveEvidence.from(
+          hasClosingSession: true,
+          disk: disk,
+          provenPerSession: proven,
+          flowOutcome: flow,
+          captionsBackedOnDisk: backed,
+        );
+
+    CabinNewSessionAction go(CabinNewSessionChoice c, CabinSaveOutcome outcome) =>
+        CabinNewSessionFlow.decide(
+          choice: c,
+          hasVisibleContent: true,
+          outcome: outcome,
+          captionsBackedOnDisk: false,
+        );
+
+    // Một phiên đã finish(): status `unsaved`, meta + transcripts đã ghi đĩa.
+    Future<CabinSession> finishOne(String id, String text) async {
+      final r = await CabinSessionRecorder.begin(
+        sourceLang: 'vi',
+        targetLang: 'en',
+        engine: 'test',
+        recordAudio: false,
+      );
+      r.addEntry(CabinTranscriptEntry(
+        id: id,
+        offset: const Duration(seconds: 1),
+        sourceText: text,
+        translatedText: text,
+        sourceLang: 'vi',
+        targetLang: 'en',
+      ));
+      final session = await r.finish();
+      expect(session, isNotNull, reason: 'phiên có câu thì finish() phải trả về');
+      return session!;
+    }
+
+    test('A lưu THẬT qua store ⇒ saved ⇒ proceed; mở B rồi đọc lại A vẫn nguyên', () async {
+      final a = await finishOne('a1', 'ban A');
+      final persisted =
+          await store.save(a, title: 'Phien A', textMode: CabinTextMode.bilingual);
+      expect(persisted, isNotNull);
+
+      final disk = CabinSaveEvidence.diskRecordFor(persisted!, await store.list());
+      expect(disk, CabinDiskRecord.saved,
+          reason: 'đĩa nói saved — nguồn sự thật, không tin lời sheet');
+      final outcome = evidenceFor(disk, proven: CabinSaveOutcome.saved);
+      expect(outcome, CabinSaveOutcome.saved);
+      expect(go(CabinNewSessionChoice.saveFirst, outcome),
+          CabinNewSessionAction.proceed);
+      expect(go(CabinNewSessionChoice.startNow, outcome),
+          CabinNewSessionAction.proceed);
+
+      // Anti-Sara: B mở sau không được ăn mất dữ liệu A.
+      final b = await finishOne('b1', 'ban B');
+      expect(b.id, isNot(a.id));
+      expect((await store.loadEntries(a)).map((e) => e.id), <String>['a1']);
+      expect((await store.loadEntries(b)).map((e) => e.id), <String>['b1']);
+      expect((await store.list()).map((e) => e.id),
+          containsAll(<String>[a.id, b.id]));
+    });
+
+    test('A vừa finish(), chưa bấm Lưu ⇒ stillUnsaved ⇒ startNow đi tiếp, saveFirst giữ', () async {
+      final a = await finishOne('a1', 'ban A chua luu');
+      final disk = CabinSaveEvidence.diskRecordFor(a, await store.list());
+      expect(disk, CabinDiskRecord.stillUnsaved,
+          reason: 'meta + transcripts bản nháp đã nằm trên đĩa');
+      final outcome = evidenceFor(disk);
+      expect(outcome, CabinSaveOutcome.keptUnsaved);
+      expect(go(CabinNewSessionChoice.startNow, outcome),
+          CabinNewSessionAction.proceed,
+          reason: 'nội dung đã bền trên Thư viện ⇒ dọn màn hình không mất gì');
+      expect(go(CabinNewSessionChoice.saveFirst, outcome),
+          CabinNewSessionAction.keepContent,
+          reason: 'bấm "Lưu trước" mà chưa lưu xong ⇒ giữ để lưu lại');
+    });
+
+    test('sheet BỎ THẬT (store xóa record) ⇒ absent + proven discarded ⇒ proceed sạch', () async {
+      final a = await finishOne('a1', 'ban A bi bo');
+      final discarded = await store.save(
+        a,
+        title: 'A',
+        textMode: CabinTextMode.bilingual,
+        keepAudio: false,
+        keepText: false,
+      );
+      expect(discarded, isNull,
+          reason: 'bỏ cả audio + text ⇒ chính store.save xóa record');
+      final disk = CabinSaveEvidence.diskRecordFor(a, await store.list());
+      expect(disk, CabinDiskRecord.absent);
+      final outcome =
+          evidenceFor(disk, proven: CabinSaveOutcome.discarded);
+      expect(outcome, CabinSaveOutcome.discarded);
+      expect(go(CabinNewSessionChoice.startNow, outcome),
+          CabinNewSessionAction.proceed,
+          reason: 'user bấm Bỏ cho ĐÚNG id này + đĩa sạch ⇒ bắt đầu lại');
+      expect(go(CabinNewSessionChoice.saveFirst, outcome),
+          CabinNewSessionAction.keepContent,
+          reason: 'hai ý định mâu thuẫn (muốn lưu mà lại Bỏ) ⇒ đường an toàn');
+    });
+
+    test('record MẤT không có bằng chứng (sheet cũ / lưu hỏng) ⇒ none ⇒ keepContent', () async {
+      final a = await finishOne('a1', 'ban A mo coi');
+      await store.delete(a); // mô phỏng record biến mất, luồng lưu không báo gì
+      final disk = CabinSaveEvidence.diskRecordFor(a, await store.list());
+      expect(disk, CabinDiskRecord.absent);
+      final outcome = evidenceFor(disk);
+      expect(outcome, CabinSaveOutcome.none,
+          reason: 'absent một mình KHÔNG được suy ra discarded (HUB round 4)');
+      expect(go(CabinNewSessionChoice.startNow, outcome),
+          CabinNewSessionAction.keepContent);
+      expect(go(CabinNewSessionChoice.saveFirst, outcome),
+          CabinNewSessionAction.keepContent);
+    });
+
+    test('phiên ĐANG ghi (meta recording) ⇒ notClosed: failed ⇒ giữ, none ⇒ giữ', () async {
+      final r = await CabinSessionRecorder.begin(
+        sourceLang: 'vi', targetLang: 'en', engine: 'test', recordAudio: false,
+      );
+      r.addEntry(const CabinTranscriptEntry(
+        id: 'live', offset: Duration(seconds: 1), sourceText: 'dang ghi',
+        translatedText: 'recording', sourceLang: 'vi', targetLang: 'en',
+      ));
+      final disk =
+          CabinSaveEvidence.diskRecordFor(r.session, await store.list());
+      expect(disk, CabinDiskRecord.notClosed,
+          reason: 'record còn recording ⇒ chưa có bản ổn định');
+      expect(
+          evidenceFor(disk,
+              proven: CabinSaveOutcome.failed, flow: CabinSaveOutcome.failed),
+          CabinSaveOutcome.failed);
+      expect(go(CabinNewSessionChoice.startNow, evidenceFor(disk,
+              proven: CabinSaveOutcome.failed)),
+          CabinNewSessionAction.keepContent);
+      expect(evidenceFor(disk), CabinSaveOutcome.none,
+          reason: 'không có bằng chứng cho id này ⇒ không đoán đã lưu');
+      expect(go(CabinNewSessionChoice.saveFirst, evidenceFor(disk)),
+          CabinNewSessionAction.keepContent);
+    });
+
+    test('runner + store thật: «Lưu trước» A→B ghi đúng đĩa, đúng thứ tự', () async {
+      final a = await finishOne('a1', 'ban A');
+      final calls = <String>[];
+      CabinSession? closing = a;
+      // KHÔNG dùng _FlowFake: mọi closure ở đây chạm store + recorder THẬT.
+      final res = await CabinNewSessionRunner.run(
+        live: false, // đã finish() rồi ⇒ không còn pipeline sống
+        hasVisibleContent: true,
+        askChoice: () async {
+          calls.add('ask');
+          return CabinNewSessionChoice.saveFirst;
+        },
+        stopRecording: () async => calls.add('stop'),
+        runSaveFlow: () async {
+          final persisted = await store.save(closing!,
+              title: 'Phien A', textMode: CabinTextMode.bilingual);
+          expect(persisted, isNotNull, reason: 'bảng lưu thật phải ghi được');
+          closing = persisted;
+          calls.add('save:real');
+          return persisted == null
+              ? CabinSaveOutcome.discarded
+              : CabinSaveOutcome.saved;
+        },
+        readEvidence: (flowOutcome) async {
+          final disk =
+              CabinSaveEvidence.diskRecordFor(closing!, await store.list());
+          calls.add('evidence:${flowOutcome.name}/${disk.name}');
+          return CabinSaveEvidence.from(
+            hasClosingSession: true,
+            disk: disk,
+            provenPerSession: flowOutcome,
+            flowOutcome: flowOutcome,
+            captionsBackedOnDisk: false,
+          );
+        },
+        captionsBackedOnDisk: () => false,
+        stillMounted: () => true,
+        ensurePermission: () async {
+          calls.add('permission');
+          return true;
+        },
+        startNewSession: () async {
+          calls.add('start');
+          return true;
+        },
+        onKeepContent: () => calls.add('keepNotice'),
+        onStarted: () => calls.add('startedNotice'),
+      );
+      expect(res, CabinNewSessionResult.started);
+      expect(calls, <String>[
+        'ask', 'save:real', 'evidence:saved/saved',
+        'permission', 'start', 'startedNotice',
+      ]);
+      expect(calls, isNot(contains('stop')),
+          reason: 'không live ⇒ đừng đụng pipeline');
+      expect(calls, isNot(contains('keepNotice')),
+          reason: 'đã lưu thật thì không báo "giữ nguyên nội dung"');
+      // Dữ liệu A còn nguyên sau khi luồng «Phiên mới» chạy xong.
+      expect((await store.loadEntries(a)).map((e) => e.id), <String>['a1']);
+      final stored = (await store.list()).where((e) => e.id == a.id).single;
+      expect(stored.status, CabinSessionStatus.saved);
+      expect(stored.title, 'Phien A');
+    });
+  });
+
   group('SttsCabinService — ranh giới phiên (source-scan)', () {
     test('start mới chỉ dọn SAU khi phiên chắc chắn mở được', () {
       final early = _body(_service, 'Future<bool> _startCabin({',
@@ -787,15 +1021,22 @@ void main() {
       final body = _body(_screen, 'Future<CabinSaveOutcome> _saveEvidenceFor(',
           '  Future<CabinNewSessionChoice?> _askNewSessionChoice()');
       expect(body, contains('CabinSessionStore.instance.list()'));
-      expect(body, contains('CabinSessionStatus.saved'));
-      expect(body, contains('CabinSessionStatus.unsaved'));
-      expect(body, contains('CabinDiskRecord.absent'),
-          reason: 'không thấy record ⇒ absent, KHÔNG phải discarded');
+      expect(body, contains('CabinSaveEvidence.diskRecordFor(closing, onDisk)'),
+          reason: 'chính sách ánh xạ dùng chung với test integration (round 5)');
       expect(body, contains('disk = CabinDiskRecord.unreadable;'),
           reason: 'đọc đĩa lỗi ⇒ không có bằng chứng');
       expect(body, contains('CabinSaveEvidence.from('));
       expect(body, isNot(contains('CabinSaveOutcome.discarded')),
           reason: 'UI không còn tự tạo discarded');
+      // Map model → record nằm ở file thuần, test chạy với store thật được.
+      final mapper = _body(_flow, 'static CabinDiskRecord diskRecordFor(',
+          '  static CabinSaveOutcome from({');
+      expect(mapper, contains('CabinSessionStatus.saved => CabinDiskRecord.saved'));
+      expect(mapper,
+          contains('CabinSessionStatus.unsaved => CabinDiskRecord.stillUnsaved'));
+      expect(mapper,
+          contains('CabinSessionStatus.recording => CabinDiskRecord.notClosed'));
+      expect(mapper, contains('return CabinDiskRecord.absent;'));
     });
 
     test('save sheet trả kết quả thật cho caller (HUB mục 1)', () {

@@ -554,15 +554,8 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     CabinDiskRecord disk;
     try {
       final onDisk = await CabinSessionStore.instance.list();
-      final match = onDisk.where((s) => s.id == closing.id);
-      disk = match.isEmpty
-          ? CabinDiskRecord.absent
-          : switch (match.first.status) {
-              CabinSessionStatus.saved => CabinDiskRecord.saved,
-              CabinSessionStatus.unsaved => CabinDiskRecord.stillUnsaved,
-              // Chưa đóng thật ⇒ chưa có bản ổn định trên đĩa.
-              CabinSessionStatus.recording => CabinDiskRecord.notClosed,
-            };
+      // Chính sách ánh xạ dùng chung với test integration (round 5).
+      disk = CabinSaveEvidence.diskRecordFor(closing, onDisk);
     } catch (_) {
       disk = CabinDiskRecord.unreadable;
     }

@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**348 card** — 🔨 **122** đang làm · 📋 **65** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**355 card** — 🔨 **125** đang làm · 📋 **68** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (107) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -119,10 +119,13 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (122)
+### 🔨 Đang làm (125)
 
+- **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
 - **OCR-SCAN-MULTIPAGE-001** — Quét OCR hơn 10 trang an toàn
 - **LISTEN-AB-CONTEXT-001** — Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian
+- **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
+- **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
 - **VOCAB-TOPIC-REVIEW-001** — Ôn wordlist theo chủ đề — nhóm 1 Owner
 - **READ-EDGE-AUDIT-001** — Đọc: nội dung chìm dưới thanh điều hướng — audit Owner 1.40.7+52
 - **SHELL-LANDING-001** — Khôi phục tab chính của phiên trước, ưu tiên intent
@@ -244,22 +247,26 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (65)
+### 📋 Đề xuất (chưa nhận) (68)
 
+- **PDF-DOCENGINE-QA-001** — QA đóng băng Document Engine, Mindmap và XFDF
+- **WEB-THUA-TU-PHAP-001** — Tích hợp Thừa Tự Pháp vào Web Reader
+- **DICT-SKYPEDIA-001** — Tải từ điển Anh–Việt Skypedia để tra offline
+- **STREAM-002-PLAYLIST** — Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX
+- **PODCAST-RSS-001** — Podcast/RSS P1 clean-room: feed, OPML và stream
+- **VOCAB-TOPIC-MANAGE-001** — Xóa và gộp chủ đề Wordlist an toàn
+- **LISTEN-LYRICS-EFFECTS-001** — Khảo sát và làm hiệu ứng lời bài hát động
 - **TIPI-DB-DELETE-AUDIT-001** — Tipiṭaka: xóa cơ sở dữ liệu không phản ứng
 - **TIPI-TAP-WORDLIST-001** — Tipiṭaka: chạm tra từ và thêm vào Wordlist
 - **DICT-BUBBLE-AUDIT-001** — Nâng cấp bong bóng tra từ Android
 - **WEB-TRANSLATION-TARGET-001** — Web Reader chọn ngôn ngữ dịch riêng
 - **CABIN-SESSION-RESET-001** — Cabin bắt đầu phiên mới không lẫn chữ phiên cũ
 - **I4U-VIDEO-FLOW-001** — Video tạo lời không khóa trải nghiệm
-- **VIENEU-NANO-001** — Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm
 - **VIENEU-VOICE-INFO-001** — Thông tin giới tính, miền và phong cách để chọn giọng đọc
 - **SHERPA-CLONE-001** — Thẩm định clone giọng sherpa-onnx ZipVoice trên Android
 - **TTS-MP3-EXPORT-001** — Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp
 - **WORD-READ-EXPORT-001** — Đọc Word gần nguyên bản và xuất Word
 - **PDF-STUDY-EXPORT-001** — Xuất PDF phục vụ đọc và học
-- **LISTEN-MULTI-FILE-001** — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner
-- **READER-EPUB-001** — Đọc sách EPUB cơ bản — nhóm 1 Owner
 - **VOCAB-CONTEXT-LINK-001** — Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner
 - **VOCAB-LEARN-FIRST-001** — Học thẻ trước khi kiểm tra — nhóm 1 Owner
 - **BACKUP-LOCAL-SAFE-001** — Sao lưu và khôi phục cục bộ an toàn — nhóm 1 Owner
@@ -279,7 +286,6 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **READ-MIX-FIX-001** — Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0)
 - **VOCAB-CUTOUT-001** — Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1)
 - **LHB-QUICK-FLOW-001** — Khảo sát rút thao tác tạo lời và OCR — audit Owner 1.40.1 (P1)
-- **SARA-DEVICE-AUDIT-001** — Khảo sát linh vật toàn thiết bị — audit Owner 1.40.1 (P2)
 - **VOCAB-EXP-001** — Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength
 - **READ-BG-001** — Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp
 - **READ-COLOR-004** — Đọc — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một AnimatedContainer nền alpha 0.12 + padding riêng + bo…
@@ -320,9 +326,9 @@ Cờ ⏳ **107** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (154)</summary>
+<details><summary>✅ <b>Đã xong</b> (155)</summary>
 
-WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · MAIN-GUARD-002 · ORCH-001 · VOCAB-UNDO-001 · SARA-MESH-001 · DPD-PALI-001 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+SARA-DEVICE-AUDIT-001 · WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · MAIN-GUARD-002 · ORCH-001 · VOCAB-UNDO-001 · SARA-MESH-001 · DPD-PALI-001 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
 
 </details>
 
@@ -334,13 +340,20 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| PDF-DOCENGINE-QA-001 | QA đóng băng Document Engine, Mindmap và XFDF | 📋 proposed — THƯ-59 · mã nhập beta chung; chờ CI cây hợp và QA beta | [THU-59](../Bangiao/THU-59-PDF-DOCENGINE-QA-001.md) |
+| WEB-THUA-TU-PHAP-001 | Tích hợp Thừa Tự Pháp vào Web Reader | 📋 proposed — THU-58 · mã nhập beta chung; chờ CI cây hợp và QA | [THU-58](../Bangiao/THU-58-WEB-THUA-TU-PHAP-001.md) |
+| DICT-SKYPEDIA-001 | Tải từ điển Anh–Việt Skypedia để tra offline | 📋 proposed — chờ nhận THU-57, sau lỗi | [THU-57](../Bangiao/THU-57-DICT-SKYPEDIA-001.md) |
+| STREAM-002-PLAYLIST | Đài phát thanh: phân giải playlist PLS/M3U/XSPF/ASX | 📋 proposed — THƯ-55 · nhánh arena/7de0348c-in4up | [THƯ-55 STREAM](../Bangiao/THU-55-STREAM-002-PLAYLIST.md) · PLAN-065 §7 · ADR-0103 (nhánh `a424b0d`) · commit `a424b0d` |
+| PODCAST-RSS-001 | Podcast/RSS P1 clean-room: feed, OPML và stream | 📋 proposed — chờ nhận THU-56, sau lỗi | [THU-56](../Bangiao/THU-56-PODCAST-RSS-001.md) |
+| VOCAB-TOPIC-MANAGE-001 | Xóa và gộp chủ đề Wordlist an toàn | 📋 proposed — chờ nhận THU-54, sau lỗi | [THU-54](../Bangiao/THU-54-VOCAB-TOPIC-MANAGE-001.md) |
+| LISTEN-LYRICS-EFFECTS-001 | Khảo sát và làm hiệu ứng lời bài hát động | 📋 proposed — chờ nhận THU-53, ý tưởng sau lỗi | [THU-53](../Bangiao/THU-53-LISTEN-LYRICS-EFFECTS-001.md), #409 riêng |
 | TIPI-DB-DELETE-AUDIT-001 | Tipiṭaka: xóa cơ sở dữ liệu không phản ứng | 📋 proposed — chờ nhận THU-51; ưu tiên lỗi | [THU-51](../Bangiao/THU-51-TIPI-DB-DELETE-AUDIT-001.md), #412 |
 | TIPI-TAP-WORDLIST-001 | Tipiṭaka: chạm tra từ và thêm vào Wordlist | 📋 proposed — chờ nhận THU-52; sau lỗi | [THU-52](../Bangiao/THU-52-TIPI-TAP-WORDLIST-001.md), #413 |
 | DICT-BUBBLE-AUDIT-001 | Nâng cấp bong bóng tra từ Android | 📋 proposed — chờ nhận THU-50 | [THU-50](../Bangiao/THU-50-DICT-BUBBLE-AUDIT-001.md) |
 | WEB-TRANSLATION-TARGET-001 | Web Reader chọn ngôn ngữ dịch riêng | 📋 proposed — chờ nhận THU-49 | [THU-49](../Bangiao/THU-49-WEB-TRANSLATION-TARGET-001.md) |
 | CABIN-SESSION-RESET-001 | Cabin bắt đầu phiên mới không lẫn chữ phiên cũ | 📋 proposed — chờ nhận THU-48 | [THU-48](../Bangiao/THU-48-CABIN-SESSION-RESET-001.md) |
 | I4U-VIDEO-FLOW-001 | Video tạo lời không khóa trải nghiệm | 📋 proposed — chờ nhận THU-47 | [THU-47](../Bangiao/THU-47-I4U-VIDEO-FLOW-001.md) |
-| VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 📋 proposed — chờ nhận THU-46; WP0 Go/No-Go | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) |
+| VIENEU-NANO-001 | Thẩm định VieNeu v3 Nano profile nhanh cho máy chậm | 🔨 doing — THƯ-46 WP1 Go có điều kiện; parser thử nghiệm nhập riêng, chưa nghiệm thu WP1 | [THU-46](../Bangiao/THU-46-VIENEU-NANO-001.md) · PR #402 `1fae1958` |
 | VIENEU-VOICE-INFO-001 | Thông tin giới tính, miền và phong cách để chọn giọng đọc | 📋 proposed — chờ nhận THU-45; thử qua beta | [THU-45](../Bangiao/THU-45-VIENEU-VOICE-INFO-001.md) |
 | SHERPA-CLONE-001 | Thẩm định clone giọng sherpa-onnx ZipVoice trên Android | 📋 proposed — chờ nhận THU-44; WP0 Go/No-Go | [THU-44](../Bangiao/THU-44-SHERPA-CLONE-001.md) |
 | TTS-MP3-EXPORT-001 | Xuất âm thanh MP3 cho bản đọc và các luồng phù hợp | 📋 proposed — chờ nhận THU-43; thử qua beta | [THU-43](../Bangiao/THU-43-TTS-MP3-EXPORT-001.md) |
@@ -348,8 +361,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | PDF-STUDY-EXPORT-001 | Xuất PDF phục vụ đọc và học | 📋 proposed — chờ nhận THU-41 | [THU-41](../Bangiao/THU-41-PDF-STUDY-EXPORT-001.md) |
 | OCR-SCAN-MULTIPAGE-001 | Quét OCR hơn 10 trang an toàn | 🔨 doing — đã nhập #393; chờ QA Android trước release | [THU-40](../Bangiao/THU-40-OCR-SCAN-MULTIPAGE-001.md), `71bbeb7` |
 | LISTEN-AB-CONTEXT-001 | Lặp A–B: tự chọn câu tiếp hoặc khoảng thời gian | 🔨 doing — đã nhập PR #392; chờ QA Android | [THU-39](../Bangiao/THU-39-LISTEN-AB-CONTEXT-001.md), `997501c` |
-| LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 📋 proposed — chờ nhận THU-38 | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
-| READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 📋 proposed — chờ nhận THU-37 | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
+| LISTEN-MULTI-FILE-001 | Tab Nghe: chọn nhiều tệp và khảo sát song ngữ — nhóm 1 Owner | 🔨 doing — code #386 nhập HUB, QA gộp beta; song ngữ chờ quyết | [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md) |
+| READER-EPUB-001 | Đọc sách EPUB cơ bản — nhóm 1 Owner | 🔨 doing — PR #387 sửa race nhập EPUB đồng thời | [THU-37](../Bangiao/THU-37-READER-EPUB-001.md) |
 | VOCAB-CONTEXT-LINK-001 | Lưu từ và cụm câu kèm ngữ cảnh — nhóm 1 Owner | 📋 proposed — chờ nhận THU-36 | [THU-36](../Bangiao/THU-36-VOCAB-CONTEXT-LINK-001.md) |
 | VOCAB-LEARN-FIRST-001 | Học thẻ trước khi kiểm tra — nhóm 1 Owner | 📋 proposed — chờ nhận THU-35 | [THU-35](../Bangiao/THU-35-VOCAB-LEARN-FIRST-001.md) |
 | VOCAB-TOPIC-REVIEW-001 | Ôn wordlist theo chủ đề — nhóm 1 Owner | 🔨 doing — đã nhập #385, chờ QA Android | [THU-34](../Bangiao/THU-34-VOCAB-TOPIC-REVIEW-001.md) |
@@ -373,7 +386,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-MIX-FIX-001 | Khôi phục hiển thị trộn ngôn ngữ — audit Owner 1.40.1 (P0) | 📋 proposed — chờ nhận THU-14 | [THU-14](../Bangiao/THU-14-READ-MIX-FIX-001.md) |
 | VOCAB-CUTOUT-001 | Around Me chọn vật và tách nền — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-15 | [THU-15](../Bangiao/THU-15-VOCAB-CUTOUT-001.md) |
 | LHB-QUICK-FLOW-001 | Khảo sát rút thao tác tạo lời và OCR — audit Owner 1.40.1 (P1) | 📋 proposed — chờ nhận THU-16 | [THU-16](../Bangiao/THU-16-LHB-QUICK-FLOW-001.md) |
-| SARA-DEVICE-AUDIT-001 | Khảo sát linh vật toàn thiết bị — audit Owner 1.40.1 (P2) | 📋 proposed — chờ nhận THU-17 | [THU-17](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md) |
+| SARA-DEVICE-AUDIT-001 | Khảo sát linh vật toàn thiết bị — audit Owner 1.40.1 (P2) | ✅ done — tiếp nhận báo cáo tĩnh #360; quyền riêng tư theo dõi #417 | [THU-17](../Bangiao/THU-17-SARA-DEVICE-AUDIT-001.md), [báo cáo](../reports/SARA-DEVICE-AUDIT-001.md) |
 | VOCAB-EXP-001 | Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength | 📋 proposed — chờ nhận THU-11 | [THU-11](../Bangiao/THU-11-VOCAB-EXP-001.md); HUB `023581b` |
 | READ-BG-001 | Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp | 📋 proposed — chờ agent nhận THU-10 | [THU-10](../Bangiao/THU-10-READ-BG-001.md), issue #354 |
 | READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | 🔨 **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** (cuộn mượt, ảnh trước/sau, nút câu trên tablet) · trước: 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc 
@@ -12415,15 +12428,15 @@ rename class công khai vì private identifier là library-scoped:
 
 ### READER-EPUB-001 — Đọc sách EPUB cơ bản
 
-- **Trạng thái:** 📋 proposed — chưa nhận.
-- **Yêu cầu và nghiệm thu:** [THU-37](../Bangiao/THU-37-READER-EPUB-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
-- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+- **Trạng thái:** 🔨 doing — PR #387 đã có code/test, chưa nhập; cần sửa race nhập đồng thời.
+- **Yêu cầu và nghiệm thu:** [THU-37](../Bangiao/THU-37-READER-EPUB-001.md); QA thiết bị gom beta.
+- **Lịch sử:** PR #387 head `777dc22f`; test Agent F success `52165304767`. HUB yêu cầu bảo vệ dữ liệu khi nhập cùng tên đồng thời; chưa nghiệm thu cây hợp.
 
 ### LISTEN-MULTI-FILE-001 — Tab Nghe: chọn nhiều tệp và khảo sát song ngữ
 
-- **Trạng thái:** 📋 proposed — chưa nhận.
-- **Yêu cầu và nghiệm thu:** [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md); Owner giao nhóm 1, ưu tiên xử lý lỗi trước.
-- **Lịch sử:** HUB cấp việc; chưa có code, CI hay QA thiết bị cho thư này.
+- **Trạng thái:** 🔨 doing — phần chọn nhiều tệp đã nghiệm thu code; QA gộp beta, song ngữ chờ quyết định.
+- **Yêu cầu và nghiệm thu:** [THU-38](../Bangiao/THU-38-LISTEN-MULTI-FILE-001.md); phần độc lập không chờ quyết định song ngữ.
+- **Lịch sử:** PR #386 head `f32912f5` nhập chọn lọc HUB `8ea80573`; Listen queue `52842693616`, Analyze `52842693632`, Docs stats `52842703307` success trên cây hợp; QA Android/iOS chưa kiểm. Khảo sát song ngữ có trong PR, chưa áp UX hay cách phát mới.
 
 ### LISTEN-AB-CONTEXT-001 — Lặp A–B tự chọn câu hoặc khoảng
 

@@ -25,6 +25,7 @@ import '../../services/syntax_highlighter_service.dart';
 import '../curated/services/curated_feed.dart';
 import 'models/web_collection.dart';
 import 'services/reader_cues.dart';
+import 'services/thua_tu_phap_site.dart';
 import '../pdf_reader/services/reader_follow_policy.dart';
 import '../pdf_reader/services/reader_speed.dart';
 import '../../services/vocab_batch/vocab_batch_extractor.dart';
@@ -1816,6 +1817,9 @@ class WebReaderController extends ChangeNotifier {
 
   List<WebCollection> _buildPresetCollections() {
     return const [
+      // WEB-THUA-TU-PHAP-001 (THƯ-58): lối vào Thừa Tự Pháp đặt đầu danh
+      // sách preset để thấy ngay; dữ kiện ở services/thua_tu_phap_site.dart.
+      ThuaTuPhapSite.collection,
       WebCollection(
         id: 'preset-dharma',
         title: 'Pháp thoại & Dharma',

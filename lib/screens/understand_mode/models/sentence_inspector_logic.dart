@@ -161,3 +161,63 @@ KaraokeStyle resolveUnderstandKaraokeStyle(
         showTranslation ? SubtitleVisibility.clear : SubtitleVisibility.hidden,
   );
 }
+
+/// ─────────────────────────────────────────────────────────────────────────
+/// PLAN-063 (P2.2) · «Neo 1 chạm» từ Tab Đọc sang Tab Hiểu
+/// (UNDERSTAND-ANCHOR-P2)
+///
+/// Tab Hiểu có HAI bề mặt nội dung: Karaoke LRC (`UnderstandProvider.lrcLines`)
+/// và Văn bản độc lập (`TextProvider.lines`). Câu người dùng đang đứng bên Tab
+/// Đọc có thể rơi vào bề mặt này hoặc bề mặt kia, nên neo phải TỰ PHÂN GIẢI
+/// chứ không đoán.
+///
+/// Nguyên tắc: thà KHÔNG mở ngăn «Giải phẫu câu» còn hơn mở nó ở câu sai.
+/// Vì vậy chỉ số ngoài dải ⇒ [InspectorAnchorSurface.none], không kẹp về 0
+/// (kẹp về 0 là im lặng chỉ vào câu đầu — đúng kiểu lỗi khó phát hiện).
+enum InspectorAnchorSurface {
+  /// Câu neo nằm trong lời bài hát đã có mốc thời gian.
+  lrc,
+
+  /// Câu neo nằm trong văn bản (chưa có lời / chưa khớp mốc).
+  text,
+
+  /// Không neo được — màn hình phải giữ nguyên trạng thái, và nơi gọi phải
+  /// nói rõ lý do thay vì mở tab Hiểu trống.
+  none,
+}
+
+/// Kết quả phân giải một yêu cầu neo.
+class InspectorAnchor {
+  final InspectorAnchorSurface surface;
+  final int lineIndex;
+
+  const InspectorAnchor(this.surface, this.lineIndex);
+
+  bool get isResolved => surface != InspectorAnchorSurface.none;
+
+  @override
+  String toString() => 'InspectorAnchor($surface, $lineIndex)';
+}
+
+/// Phân giải chỉ số dòng được yêu cầu vào đúng bề mặt của Tab Hiểu.
+///
+/// Ưu tiên LRC khi chỉ số còn nằm trong dải LRC (để ngăn «Giải phẫu câu» có
+/// audio clip + mốc thời gian). Nếu LRC ngắn hơn văn bản (lời chưa đủ) thì rơi
+/// xuống bề mặt văn bản — vẫn đúng câu, chỉ mất phần audio.
+InspectorAnchor resolveInspectorAnchor({
+  required int? requestedLineIndex,
+  required int lrcLineCount,
+  required int textLineCount,
+}) {
+  final requested = requestedLineIndex;
+  if (requested == null || requested < 0) {
+    return const InspectorAnchor(InspectorAnchorSurface.none, -1);
+  }
+  if (lrcLineCount > 0 && requested < lrcLineCount) {
+    return InspectorAnchor(InspectorAnchorSurface.lrc, requested);
+  }
+  if (textLineCount > 0 && requested < textLineCount) {
+    return InspectorAnchor(InspectorAnchorSurface.text, requested);
+  }
+  return const InspectorAnchor(InspectorAnchorSurface.none, -1);
+}

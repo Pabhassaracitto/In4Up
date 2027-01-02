@@ -1293,16 +1293,9 @@ Hãy trả về JSON hợp lệ với:
                       _buildReferenceContextCard(assignment!),
                     ],
                     const SizedBox(height: 12),
-                    if (_exerciseType == _WriteExerciseType.dictation)
-                      _buildDictationCard(textProvider, currentLine!)
-                    else if (_exerciseType == _WriteExerciseType.rewrite)
-                      _buildRewriteCard(textProvider, currentLine!)
-                    else if (_exerciseType == _WriteExerciseType.summary)
-                      _buildSummaryCard(textProvider, currentLine!)
-                    else if (_exerciseType == _WriteExerciseType.translate)
-                      _buildTranslationCard(textProvider, currentLine!)
-                    else
-                      _buildClozeCard(textProvider, currentLine!),
+                    // Kiểu bài chọn thẻ bằng `switch` trên đối tượng kiểu, không
+                    // bằng chuỗi `if/else` (mỗi kiểu là một nhánh dữ liệu).
+                    _buildExerciseCard(textProvider, currentLine!),
                   ],
                 ],
               ),
@@ -1624,6 +1617,22 @@ Hãy trả về JSON hợp lệ với:
       ),
     );
   }
+
+  /// Chọn thẻ bài theo **kiểu bài**. Thay chuỗi 5 nhánh `if/else` cũ: ở đây
+  /// mỗi kiểu là một nhánh của một biểu thức `switch`, đủ kiểu nên không cần
+  /// nhánh dự phòng — thêm kiểu mới mà quên thẻ thì `switch` báo ngay.
+  Widget _buildExerciseCard(TextProvider textProvider, TextItem currentLine) =>
+      switch (_exerciseType) {
+        _WriteExerciseType.dictation =>
+          _buildDictationCard(textProvider, currentLine),
+        _WriteExerciseType.rewrite => _buildRewriteCard(textProvider, currentLine),
+        _WriteExerciseType.summary => _buildSummaryCard(textProvider, currentLine),
+        _WriteExerciseType.translate =>
+          _buildTranslationCard(textProvider, currentLine),
+        _WriteExerciseType.clozeInput ||
+        _WriteExerciseType.clozeChoice =>
+          _buildClozeCard(textProvider, currentLine),
+      };
 
   Widget _buildDictationCard(TextProvider textProvider, TextItem currentLine) {
     final result = _dictationResult;

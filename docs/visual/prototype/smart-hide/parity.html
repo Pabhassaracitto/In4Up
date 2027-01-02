@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In4Up — Không mất gì: đối chiếu 35 chức năng tab Đọc</title>
+<style>
+:root{--bg:#090D16;--line:rgba(255,255,255,.09);--ink:#E8EEF9;--ink2:#9AA9C0;--ink3:#6B7A92;
+--read:#419DE2;--listen:#A886E1;--understand:#C38D17;--remember:#4BA964;--s05:#E0843E;--s025:#EF5350;--ok:#14A9CA;
+--alpha:.75;--navh:60px;--hdr:54px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased;
+background:radial-gradient(1100px 560px at 18% -10%,#13243c 0,transparent 62%),radial-gradient(820px 460px at 92% 6%,#141d31 0,transparent 58%),var(--bg)}
+.banner{display:flex;gap:10px;padding:11px 18px;background:linear-gradient(90deg,rgba(20,169,202,.16),rgba(20,169,202,.03));border-bottom:1px solid rgba(20,169,202,.35);font-size:12.5px;line-height:1.5;color:#CFF0F8}
+.banner .tag{flex:0 0 auto;font-weight:700;letter-spacing:.07em;font-size:10px;padding:3px 7px;border-radius:5px;background:var(--ok);color:#04181d;margin-top:1px}
+.banner b{color:#fff}
+.stage{display:grid;grid-template-columns:minmax(320px,400px) minmax(340px,1fr);gap:30px;padding:24px 22px 60px;max-width:1180px;margin:0 auto;align-items:start}
+@media(max-width:940px){.stage{grid-template-columns:1fr;padding:16px 12px 44px}}
+.phone{position:relative;width:100%;max-width:390px;margin:0 auto;aspect-ratio:390/844;border-radius:44px;padding:10px;background:linear-gradient(160deg,#242c3e,#0d1320 60%);box-shadow:0 40px 80px -32px #000,0 0 0 1px #2c3648 inset}
+.screen{position:relative;height:100%;border-radius:35px;overflow:hidden;background:#0C1220}
+.statusbar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;font-weight:600;color:#cfd9ea;position:relative;z-index:3}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:100px;height:21px;border-radius:13px;background:#05070C;z-index:12}
+.batt{width:19px;height:9px;border:1px solid #cfd9ea;border-radius:3px;position:relative}.batt::after{content:"";position:absolute;inset:1.5px;right:6px;background:#cfd9ea;border-radius:1px}
+.hdr{position:absolute;top:0;left:0;right:0;z-index:5;padding:0 12px;height:var(--hdr);display:flex;align-items:center;gap:7px;background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line);transition:transform .26s cubic-bezier(.32,.72,0,1),opacity .2s}
+.hdr.hide{transform:translateY(-100%);opacity:0}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--read);box-shadow:0 0 0 4px rgba(65,157,226,.16);flex:0 0 auto}
+.hdr h1{font-size:14px;margin:0;font-weight:650;white-space:nowrap}
+.ico{width:32px;height:32px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:13px;flex:0 0 auto}
+.ico:hover{background:rgba(255,255,255,.11);color:#fff}
+.scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(var(--hdr) + 6px) 18px calc(var(--navh) + 74px);transition:padding-top .26s}
+.scroller::-webkit-scrollbar{display:none}
+.scroller.wide{padding-top:38px}
+.art h2{font-size:20px;line-height:1.3;margin:10px 0 4px}
+.art .meta{font-size:10.5px;color:var(--ink3);margin-bottom:14px}
+.art p{font-size:14.6px;line-height:1.76;color:#D6DEEE;margin:0 0 15px;position:relative;transition:.25s}
+body.focus .art p{opacity:.3}
+body.focus .art p.cur{opacity:1}
+.rl{border-bottom:2px solid var(--remember)}
+.rl.mid{border-color:var(--s05)}.rl.low{border-color:var(--s025)}
+body.no-vocab .rl{border-color:transparent}
+.pin{display:none;position:absolute;right:-6px;top:0;width:19px;height:19px;border-radius:50%;background:rgba(20,169,202,.22);border:1px solid rgba(20,169,202,.7);color:#8FE6F6;font-size:9.5px;place-items:center}
+body.on-notes .pin{display:grid}
+.bar{position:absolute;left:10px;right:10px;bottom:calc(var(--navh) + 6px);z-index:6;display:flex;gap:4px;padding:6px;border-radius:15px;
+background:rgba(14,20,33,.86);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid rgba(255,255,255,.13);
+box-shadow:0 12px 30px -14px #000;transform:translateY(12px);opacity:0;pointer-events:none;transition:.22s cubic-bezier(.32,.72,0,1)}
+.bar.on{transform:none;opacity:1;pointer-events:auto}
+.bar button{flex:1;border:0;background:none;color:#C9D6E8;font:inherit;font-size:9.5px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 1px;border-radius:10px;cursor:pointer}
+.bar button:hover{background:rgba(255,255,255,.08)}
+.bar button b{font-size:14px;font-weight:400;line-height:1}
+.bar button.on{color:#BCE1FA;background:rgba(65,157,226,.16)}
+.nav{position:absolute;left:0;right:0;bottom:0;z-index:5;height:var(--navh);display:flex;align-items:center;justify-content:space-around;padding:0 4px 6px;
+background:rgba(11,16,27,var(--alpha));backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);
+background-image:linear-gradient(180deg,rgba(9,13,22,.05),rgba(9,13,22,.62));transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .22s}
+.nav.hide{transform:translateY(110%);opacity:0}
+.nav button{background:none;border:0;flex:1;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink2);font:inherit;font-size:10px;padding:6px 2px;border-radius:12px}
+.nav button.on{color:var(--tabc);background:rgba(255,255,255,.055)}
+.nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.handle{position:absolute;left:50%;bottom:8px;transform:translate(-50%,26px);z-index:7;width:92px;height:28px;border:0;background:transparent;cursor:grab;opacity:0;pointer-events:none;display:grid;place-items:center;transition:.28s}
+.handle.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.handle span{display:block;width:42px;height:4px;border-radius:3px;background:rgba(255,255,255,.55)}
+.sheet{position:absolute;inset:0;z-index:9;display:grid;align-items:end;background:rgba(4,7,12,.5);opacity:0;pointer-events:none;transition:.2s}
+.sheet.on{opacity:1;pointer-events:auto}
+.px{background:rgba(14,20,33,.95);backdrop-filter:blur(22px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 14px 20px;max-height:80%;overflow-y:auto;transform:translateY(22px);transition:.25s}
+.sheet.on .px{transform:none}
+.grab{width:36px;height:4px;border-radius:2px;background:#2C3A52;margin:0 auto 10px}
+.px h3{margin:0 0 2px;font-size:12.5px}
+.px .sub{margin:0 0 10px;font-size:10px;color:var(--ink3)}
+.grp{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#55637a;margin:12px 0 6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tool{border:1px solid var(--line);background:rgba(255,255,255,.035);border-radius:10px;padding:8px 9px;font:inherit;font-size:11px;color:#CFDBEC;text-align:left;cursor:pointer}
+.tool:hover{background:rgba(255,255,255,.09)}
+.tool small{display:block;font-size:9px;color:#5f6e86;margin-top:2px}
+.caption{text-align:center;font-size:11.5px;color:var(--ink3);margin:12px 0 0;line-height:1.6}
+h2.pt{font-size:19px;margin:0 0 4px}
+.lead{font-size:12.5px;color:var(--ink2);line-height:1.65;margin:0 0 14px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:15px;padding:12px 14px;margin-bottom:12px}
+.card h3{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin:0 0 9px}
+.counts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.cnt{border:1px solid var(--line);border-radius:10px;padding:7px 4px;text-align:center;cursor:pointer;background:rgba(255,255,255,.025)}
+.cnt.on{box-shadow:0 0 0 1px currentColor inset}
+.cnt b{display:block;font-size:16px;line-height:1.1}
+.cnt span{font-size:8.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{text-align:left;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#55637a;padding:0 4px 6px;font-weight:600}
+td{padding:6px 4px;border-top:1px solid rgba(255,255,255,.055);color:var(--ink2);vertical-align:top}
+td.n{color:#EAF1FB}
+td.ref{font-family:ui-monospace,monospace;font-size:9.5px;color:#5f7492}
+.tag{font-size:9px;padding:1px 6px;border-radius:20px;white-space:nowrap;border:1px solid}
+.t-keep{color:#9BE0B0;border-color:rgba(75,169,100,.5);background:rgba(75,169,100,.12)}
+.t-move{color:#A9D4F5;border-color:rgba(65,157,226,.5);background:rgba(65,157,226,.12)}
+.t-merge{color:#E7CE96;border-color:rgba(195,141,23,.5);background:rgba(195,141,23,.12)}
+.t-risk{color:#F3B4A8;border-color:rgba(239,83,80,.5);background:rgba(239,83,80,.12)}
+.t-gone{color:#C9B8D8;border-color:rgba(168,134,225,.5);background:rgba(168,134,225,.12)}
+.note{font-size:11.5px;line-height:1.7;color:var(--ink3)}.note b{color:var(--ink2)}
+code{background:rgba(9,13,22,.8);border:1px solid var(--line);border-radius:4px;padding:1px 4px;font-size:10px;color:#A9C2DF;font-family:ui-monospace,monospace}
+.risk{border-left:2px solid var(--s025);padding:7px 0 7px 10px;font-size:11.5px;color:#E9C7C2;line-height:1.6;margin-bottom:9px}
+.risk b{color:#FFD9D2}
+.ok{border-left:2px solid var(--remember);padding:7px 0 7px 10px;font-size:11.5px;color:#C6E6D1;line-height:1.6;margin-bottom:9px}
+.ok b{color:#DFF7E6}
+</style>
+</head>
+<body>
+<div class="banner"><span class="tag">ĐỐI CHIẾU</span>
+<div><b>Không xoá chức năng nào của tab Đọc.</b> Kiểm kê từ code: <b>35 mục</b> trong <code>read_top_bar.dart</code> · <code>read_bottom_dock.dart</code> · <code>read_bottom_bar.dart</code>.
+Bảng bên phải đối chiếu <b>từng mục</b>; bản mẫu bên trái để anh tự bấm tới nó. Chỉ <b>1 thứ</b> mất — tab Home, và đó là mục tiêu.</div></div>
+
+<main class="stage">
+<section>
+  <div class="phone"><div class="screen">
+    <div class="notch"></div>
+    <div class="statusbar"><span>22:41</span><span class="batt"></span></div>
+
+    <div class="hdr" id="hdr">
+      <span class="dot"></span><h1>Đọc</h1>
+      <span style="flex:1"></span>
+      <button class="ico" id="libbtn" title="Thư viện">☰</button>
+      <button class="ico" id="gear" title="Cài đặt">⚙</button>
+    </div>
+
+    <div class="scroller" id="scroller">
+      <div class="art" id="art">
+        <h2>Vì sao khoảng trắng làm mắt đọc nhanh hơn</h2>
+        <div class="meta">Chương 3 · 1.240 từ · <b id="cnt">0</b> ghi chú · <b id="taps">0</b> chạm</div>
+        <p class="cur">Mắt không đọc từng chữ. Nó nhảy thành từng cụm, dừng ở vài điểm neo, rồi tự dựng nghĩa từ những gì vừa lướt qua.<span class="pin">1</span></p>
+        <p>Vì thế <span class="rl">khoảng trắng không phải chỗ trống</span>. Nó là vật liệu. Màn hình càng ít thứ tranh chấp với chữ, mắt càng ở lâu.</p>
+        <p>Thanh điều hướng dưới đáy là thứ đắt nhất: nó chiếm chỗ theo chiều dọc, đúng chiều mà chữ cần.<span class="pin">2</span></p>
+        <p>Có hai cách: thu nhỏ nó, hoặc <span class="rl mid">để nó biến mất khi không cần</span> và quay lại khi kéo ngược lên.</p>
+        <p>Cách thứ hai đòi một điều kiện: phải có đường về. Một tay nắm nhỏ ở đáy đủ để nói: vẫn còn cửa.</p>
+        <p>Điều thú vị là ngưỡng. Một cú kéo <b>12 pixel</b> đã đủ để mắt nhận ra đang đi ngược lên.</p>
+        <p>Nhưng ngưỡng chỉ đúng khi biết ai đang cuộn. Cuộn do máy tự chạy không được phép ẩn thanh.</p>
+        <p>Ba quy tắc: <span class="rl low">ẩn khi đi xuống</span>, hiện khi đi lên, và luôn để lại một tay nắm.</p>
+      </div>
+    </div>
+
+    <div class="bar" id="bar">
+      <button data-k="play"><b>▶</b>Phát</button>
+      <button data-k="speed"><b>1.0×</b>Tốc độ</button>
+      <button data-k="trans"><b>⇄</b>Dịch</button>
+      <button data-k="ipa"><b>ɑ</b>IPA</button>
+      <button data-k="focus"><b>◎</b>Focus</button>
+      <button data-k="words"><b>⌗</b>Từ</button>
+      <button data-k="aa"><b>Aa</b>Cỡ chữ</button>
+      <button data-k="more"><b>⋯</b>Tất cả</button>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="4 pha"></nav>
+    <button class="handle" id="handle" aria-label="Hiện thanh"><span></span></button>
+
+    <div class="sheet" id="shTools"><div class="px">
+      <div class="grab"></div><h3>Tất cả công cụ đọc</h3>
+      <p class="sub">Mọi nút cũ đều ở đây. Không mục nào bị xoá — chỉ đổi tầng.</p>
+      <div class="grp">Hiển thị</div>
+      <div class="grid">
+        <button class="tool">Chế độ màu<small>xem trước · 3 kiểu</small></button>
+        <button class="tool">Thông tin màu<small>chú giải</small></button>
+        <button class="tool">Box từng từ</button>
+        <button class="tool">Màu IPA + chú giải</button>
+        <button class="tool">Cấu trúc câu</button>
+        <button class="tool">Bố cục đọc<small>cỡ chữ · dòng · nền</small></button>
+      </div>
+      <div class="grp">Văn bản</div>
+      <div class="grid">
+        <button class="tool">Tách dòng tự động</button>
+        <button class="tool">Hướng dẫn đọc theo dòng</button>
+        <button class="tool">Đồng bộ tự động</button>
+        <button class="tool">Danh sách đoạn</button>
+        <button class="tool">Thống kê từ vựng</button>
+        <button class="tool">Phạm vi phát<small>dòng hiện tại · cả bài</small></button>
+      </div>
+      <div class="grp">Nguồn</div>
+      <div class="grid">
+        <button class="tool">Mở nguồn</button>
+        <button class="tool">Thư viện đọc</button>
+        <button class="tool">Nhập PDF / Cloud</button>
+        <button class="tool">Tạo bản đọc<small>TTS riêng</small></button>
+        <button class="tool">Từ đã lưu</button>
+        <button class="tool">Viết<small>Write Studio</small></button>
+      </div>
+    </div></div>
+
+    <div class="sheet" id="shGear"><div class="px">
+      <div class="grab"></div><h3>Cài đặt đọc</h3>
+      <p class="sub">Giữ nguyên toàn bộ mục cũ.</p>
+      <div class="grid">
+        <button class="tool">Vị trí công cụ<small>trên · dưới (như cũ)</small></button>
+        <button class="tool">Cỡ chữ · Kiểu chữ</button>
+        <button class="tool">Tự động dịch</button>
+        <button class="tool">Khôi phục mặc định</button>
+      </div>
+    </div></div>
+
+    <div class="sheet" id="shLib"><div class="px">
+      <div class="grab"></div><h3>Thư viện đọc</h3>
+      <p class="sub">Trước đây mở từ menu ⋯, nay là ☰ trên header — vẫn một chỗ.</p>
+      <div class="grid">
+        <button class="tool">Sách &amp; bài<small>12 đang đọc</small></button>
+        <button class="tool">Gần đây</button>
+        <button class="tool">Nhập PDF / Cloud</button>
+        <button class="tool">Từ đã lưu</button>
+      </div>
+    </div></div>
+  </div></div>
+  <p class="caption"><b>Chạm vào chữ</b> để hiện thanh 8 nút · <b>⋯ Tất cả</b> mở 18 công cụ còn lại.<br>Chạm lần nữa để ẩn. Cuộn để thấy smart-hide.</p>
+</section>
+
+<section>
+  <h2 class="pt">35 mục — và chỗ của từng mục</h2>
+  <p class="lead">Bấm số để lọc. Cột <b>Chỗ cũ</b> là dòng trong code hiện tại; nếu nó không còn trong bảng này thì tôi đã bỏ sót — anh chỉ ra, tôi sửa.</p>
+
+  <div class="card">
+    <div class="counts" id="counts"></div>
+    <table><thead><tr><th style="width:34%">Chức năng</th><th style="width:22%">Chỗ cũ</th><th style="width:30%">Chỗ mới</th><th style="width:14%">Trạng thái</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h3>Bốn chỗ tôi KHÔNG dám nói là an toàn</h3>
+    <div class="risk"><b>Phạm vi phát (dòng hiện tại / cả bài).</b> Hiện là hai mục nổi trong dock. Đưa vào ⋯ là dễ chôn. <b>Cách xử:</b> giữ nó thành segmented ngay trong thanh phát, không nằm trong menu.</div>
+    <div class="risk"><b>Wordlist chia đôi 65/35.</b> Trên máy 360dp, cột 35% còn ~126dp — chữ vỡ. <b>Cách xử:</b> dưới 400dp thì wordlist thành tấm trượt từ đáy, không chia cột.</div>
+    <div class="risk"><b>Chế độ Một dòng + điều hướng câu.</b> Là chế độ đọc thật, không phải tuỳ chọn hiển thị. <b>Cách xử:</b> nó phải nằm ở thanh hành động (◎), không nằm trong ⋯.</div>
+    <div class="risk"><b>Radial menu preset.</b> Ít dùng nhưng có người dùng thật. <b>Cách xử:</b> giữ nguyên đường vào cũ, đừng "dọn" nó trong đợt này.</div>
+  </div>
+
+  <div class="card">
+    <h3>Cam kết để anh không phải tin tôi</h3>
+    <div class="ok"><b>Điều kiện xoá Home:</b> 35 mục trên phải có đủ <b>35 test widget</b> gắn thẻ <code>READ-PARITY-001…035</code>, mỗi test mở đúng một chức năng từ màn Đọc. Thiếu một test ⇒ <b>không xoá tab</b>.</div>
+    <div class="ok"><b>Không đổi hành vi trong cùng PR:</b> PR bố cục chỉ <b>dời cửa</b>. Mọi thay đổi hành vi (ngưỡng, phạm vi phát, wordlist) đi PR riêng, có test trước.</div>
+    <div class="ok"><b>Đường lùi:</b> cờ <code>shell.fourTabs</code> tắt được trong 1 commit — bật lại Home mà không revert code.</div>
+  </div>
+
+  <div class="card">
+    <h3>Một thứ mất — và tôi không giả vờ</h3>
+    <p class="note"><b>Tab Home.</b> Bốn công cụ của nó (tìm · model · đăng nhập · cài đặt) dồn vào <b>⚙</b>; thẻ “Tiếp tục học” thành dải <b>Đang dở</b> ở đầu Đọc. Đó là <b>toàn bộ</b> nội dung Home — không có mục nào khác bị bỏ. Nếu anh thấy còn thứ gì ở Home mà bảng này không nhắc, nói tôi, tôi thêm vào trước khi làm.</p>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+
+/* ── dữ liệu: tên | chỗ cũ | chỗ mới | trạng thái ── */
+var D=[
+["Từ vựng (danh sách)","read_top_bar.dart:53","Thanh hành động › ⌗ Từ","move"],
+["Chế độ màu (mức nhớ / ngữ pháp)","read_top_bar.dart:64","Chips lớp trên header","keep"],
+["Thông tin màu (chú giải)","read_top_bar.dart:96","⋯ › Hiển thị","merge"],
+["Box từng từ","read_top_bar.dart:107","⋯ › Hiển thị","move"],
+["Màu IPA + chú giải IPA","read_top_bar.dart:126","⋯ › Hiển thị","merge"],
+["Đồng bộ tự động","read_top_bar.dart:134","⋯ › Văn bản","move"],
+["Hướng dẫn đọc theo dòng","read_top_bar.dart:144","⋯ › Văn bản","move"],
+["Tách dòng tự động","read_top_bar.dart:151","⋯ › Văn bản","move"],
+["Bố cục đọc (cỡ chữ, dòng, nền)","read_top_bar.dart:156","⚙ › Cài đặt đọc","move"],
+["Tạo bản đọc (TTS riêng)","read_top_bar.dart:164","⋯ › Nguồn","move"],
+["Cài đặt đọc","read_top_bar.dart:174","⚙ (một cửa)","keep"],
+["Chế độ Focus","read_top_bar.dart:180","Thanh hành động › ◎","keep"],
+["Dịch (hiện/ẩn bản dịch)","read_bottom_dock.dart:192","Thanh hành động › ⇄","keep"],
+["Thống kê từ vựng","read_bottom_dock.dart:910","⋯ › Văn bản","merge"],
+["Phiên âm / IPA (bật tắt)","read_bottom_dock.dart:252","Thanh hành động › ɑ","keep"],
+["Tùy biến cỡ chữ nhanh","read_bottom_dock.dart:265","Thanh hành động › Aa","keep"],
+["Công cụ đọc (menu ⋯)","read_bottom_dock.dart:281","Thanh hành động › ⋯","keep"],
+["Danh sách đoạn (segments)","read_bottom_dock.dart:927","⋯ › Văn bản","move"],
+["Từ đã lưu","read_bottom_dock.dart:940","Nhớ › Đã lưu","move"],
+["Về thư viện đọc","read_bottom_dock.dart:949","☰ trên header","move"],
+["Mở nguồn","read_bottom_dock.dart:956","⋯ › Nguồn","move"],
+["Đọc dòng hiện tại / Cả bài","read_bottom_dock.dart:686","Segmented trong thanh phát","risk"],
+["TTS phát + tốc độ (smart bar)","read_bottom_bar.dart:149","Thanh hành động › ▶ / 1.0×","keep"],
+["Cấu trúc câu","read_bottom_bar.dart:115","⋯ › Hiển thị","merge"],
+["Chọn nhiều từ + menu nổi","read_selection_sheets.dart","Giữ nguyên (chạm-giữ)","keep"],
+["Chạm từ: popup nhỏ","word_mini_pop.dart","Giữ nguyên","keep"],
+["Grammar legend strip","read_mode_screen.dart:885","Gộp vào chips lớp","merge"],
+["Role swap strip (PSRC-237)","read_mode_screen.dart:521","Giữ nguyên, vẫn tự ẩn","keep"],
+["Chế độ Một dòng (ReadFocusView)","read_focus_view.dart","Thanh hành động › ◎","keep"],
+["Wordlist chia đôi 65/35","read_mode_screen:800","Tấm trượt khi <400dp","risk"],
+["Vị trí công cụ: trên / dưới","read_chrome_layout.dart","⚙ › Vị trí công cụ","keep"],
+["Radial menu preset","preset_radial_menu.dart","Giữ đường vào cũ","risk"],
+["Empty state + chọn nguồn đầu","empty_state_widget.dart","Giữ nguyên","keep"],
+["Thư viện + PDF + Cloud + gần đây","library_screen.dart","☰ Thư viện (một cửa)","merge"],
+["Tab Home (4 công cụ + tiếp tục học)","main_shell.dart:263","⚙ + dải Đang dở","gone"]
+];
+var LBL={keep:"Giữ",move:"Đổi chỗ",merge:"Gộp",risk:"Nguy cơ",gone:"Mất (chủ đích)"};
+var CO={keep:"#9BE0B0",move:"#A9D4F5",merge:"#E7CE96",risk:"#F3B4A8",gone:"#C9B8D8"};
+var filt=null;
+
+function counts(){
+  var c={keep:0,move:0,merge:0,risk:0,gone:0};
+  D.forEach(function(r){c[r[3]]++});
+  var el=$('#counts');el.innerHTML='';
+  [["all","Tất cả",D.length,"#E8EEF9"],["keep"],["move"],["merge"],["risk"],["gone"]].forEach(function(k){
+    var key=k[0], n=key==='all'?D.length:c[key];
+    var d=document.createElement('div');
+    d.className='cnt'+(filt===key||(filt===null&&key==='all')?' on':'');
+    d.style.color=CO[key]||'#E8EEF9';
+    d.innerHTML='<b>'+n+'</b><span>'+(k[1]||LBL[key])+'</span>';
+    d.onclick=function(){filt=(key==='all'?null:key);counts();rows();};
+    el.appendChild(d);
+  });
+}
+function rows(){
+  var t=$('#rows');t.innerHTML='';
+  D.filter(function(r){return !filt||r[3]===filt}).forEach(function(r){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td class="n">'+r[0]+'</td><td class="ref">'+r[1]+'</td><td>'+r[2]+'</td>'+
+      '<td><span class="tag t-'+r[3]+'">'+LBL[r[3]]+'</span></td>';
+    t.appendChild(tr);
+  });
+}
+
+/* ── điện thoại ── */
+var TABS=[
+ {id:'read',n:'Đọc',c:'#419DE2',i:'<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>'},
+ {id:'listen',n:'Nghe',c:'#A886E1',i:'<path d="M6.5 9a5.5 5.5 0 0 1 11 0v4.5a3.2 3.2 0 0 1-3.2 3.2H13"/><path d="M6.5 10.5v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-4 0Z"/>'},
+ {id:'understand',n:'Hiểu',c:'#C38D17',i:'<path d="M9.5 17.5V19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-1.5"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.7h5.6c0-.7.3-1.3.8-1.7A6 6 0 0 0 12 3Z"/>'},
+ {id:'remember',n:'Nhớ',c:'#4BA964',i:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v5l3.2 1.9"/>'}];
+var nav=$('#nav');
+nav.innerHTML=TABS.map(function(t,i){return '<button class="'+(i===0?'on':'')+'" style="--tabc:'+t.c+'"><svg viewBox="0 0 24 24">'+t.i+'</svg><span>'+t.n+'</span></button>'}).join('');
+
+var bar=$('#bar'), scroller=$('#scroller'), hdr=$('#hdr'), handle=$('#handle');
+var st={visible:true,last:0,th:12,barOn:true,count:0,taps:0,focus:false,play:false,trans:false,ipa:false,notes:false,vocab:true};
+function showBar(v){st.barOn=v;bar.classList.toggle('on',v);}
+function setChrome(v){if(st.visible===v)return;st.visible=v;
+  hdr.classList.toggle('hide',!v);nav.classList.toggle('hide',!v);handle.classList.toggle('show',!v);scroller.classList.toggle('wide',!v);}
+var tick=false;
+scroller.addEventListener('scroll',function(){if(tick)return;tick=true;requestAnimationFrame(function(){
+  tick=false;var stt=scroller.scrollTop,dy=stt-st.last;
+  if(dy>st.th&&st.visible&&stt>6)setChrome(false);
+  else if(dy<-st.th&&!st.visible)setChrome(true);
+  else if(stt<=2&&!st.visible)setChrome(true);
+  st.last=stt;
+  /* Focus: đoạn giữa màn là đoạn "đang đọc" */
+  if(st.focus){[].forEach.call(document.querySelectorAll('.art p'),function(p){
+    var b=p.getBoundingClientRect(), sc=scroller.getBoundingClientRect();
+    p.classList.toggle('cur', b.top<sc.top+sc.height*0.45 && b.bottom>sc.top);});}
+});},{passive:true});
+handle.onclick=function(){setChrome(true)};
+$('#scroller').addEventListener('click',function(e){
+  if(e.target.closest('.pin'))return;
+  st.taps++;$('#taps').textContent=st.taps;
+  showBar(!st.barOn);
+});
+$('#libbtn').onclick=function(){$('#shLib').classList.add('on')};
+$('#gear').onclick=function(){$('#shGear').classList.add('on')};
+[].forEach.call(document.querySelectorAll('.sheet'),function(s){
+  s.onclick=function(e){if(e.target===s||e.target.closest('.tool'))s.classList.remove('on')}});
+
+[].forEach.call(bar.querySelectorAll('button'),function(b){
+  b.onclick=function(e){e.stopPropagation();
+    var k=b.dataset.k;
+    if(k==='play'){st.play=!st.play;b.querySelector('b').textContent=st.play?'❚❚':'▶';b.classList.toggle('on',st.play);}
+    if(k==='speed'){var v=[1,1.25,1.5,0.8],i=v.indexOf(parseFloat(b.querySelector('b').textContent))||0;var nx=v[(i+1)%4];b.querySelector('b').textContent=nx.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+'×';b.classList.toggle('on',nx!==1);}
+    if(k==='trans'){st.trans=!st.trans;b.classList.toggle('on',st.trans);}
+    if(k==='ipa'){st.ipa=!st.ipa;b.classList.toggle('on',st.ipa);}
+    if(k==='focus'){st.focus=!st.focus;document.body.classList.toggle('focus',st.focus);b.classList.toggle('on',st.focus);
+      if(!st.focus)[].forEach.call(document.querySelectorAll('.art p'),function(p){p.classList.remove('cur')});}
+    if(k==='words'){b.classList.toggle('on');}
+    if(k==='aa'){b.classList.toggle('on');}
+    if(k==='more'){$('#shTools').classList.add('on');}
+    st.taps++;$('#taps').textContent=st.taps;
+  };
+});
+/* ghi chú demo */
+[].forEach.call(document.querySelectorAll('.pin'),function(p){p.onclick=function(e){e.stopPropagation();}});
+setTimeout(function(){},0);
+
+counts();rows();
+showBar(true);
+})();
+</script>
+</body>
+</html>

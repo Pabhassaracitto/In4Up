@@ -36,10 +36,10 @@ on:
         type: boolean
         default: false
       face_to_face_beta:
-        description: 'Bật Sara mặt đối mặt (chỉ cho Android beta thử nghiệm)'
+        description: 'Bật chế độ Sara và diện mạo mở rộng trong beta (mọi nền tảng)'
         required: true
         type: boolean
-        default: false
+        default: true
       build_android:
         description: 'Build Android APK?'
         required: true
@@ -336,17 +336,10 @@ jobs:
       - name: Build APK (arm64-v8a only — IN4-73)
         shell: bash
         env:
-          FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta == true && 'true' || 'false' }}
-          BETA_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
-          # Explicit opt-in only, and never silently enable the experiment on
-          # tag-triggered or non-beta releases. No runtime default is changed.
-          if [ "$FACE_TO_FACE_BETA" = true ]; then
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$BETA_VERSION_NAME" == *beta* ]] || {
-              echo '::error::Sara face-to-face is only available for an explicitly requested beta build.'
-              exit 1
-            }
-          fi
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
           echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           echo "Building arm64-v8a-only APK (IN4-73)..."
           # Provider có sẵn OpenRouter (2026-10-17): key đến từ SECRET CI
@@ -435,7 +428,19 @@ jobs:
           old_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/old-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           new_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/new-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           [ -n "$old_sha" ] && [ "$old_sha" = "$new_sha" ] || { echo '::error::Android APK signer differs from the previously published beta.'; exit 1; }
-          echo 'Verified: same application ID and signer, increased versionCode.'
+          # So sánh cả stable mới nhất, không chỉ beta 1.40.7 (versionCode 52).
+          gh release download 1.41.0 --pattern 'in4up-Android-arm64-v8a-1.41.0-4d055.apk' --dir "$RUNNER_TEMP/previous-beta"
+          stable="$RUNNER_TEMP/previous-beta/in4up-Android-arm64-v8a-1.41.0-4d055.apk"
+          echo '1ac3483f227772f4ba2fa613065568fbff837b88def214cb6a9c0c0e777002cf  '"$stable" | sha256sum -c -
+          stable_badge=$("$tools/aapt" dump badging "$stable" | head -1)
+          echo "Previous stable: $stable_badge"
+          [[ "$stable_badge" == *"name='com.in4up'"* ]] || { echo '::error::Stable application ID mismatch.'; exit 1; }
+          stable_code=$(printf '%s\n' "$stable_badge" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ -n "$stable_code" ] && [ "$new_code" -gt "$stable_code" ] || { echo '::error::Android versionCode does not increase over stable.'; exit 1; }
+          "$tools/apksigner" verify --print-certs "$stable" > "$RUNNER_TEMP/stable-cert.txt"
+          stable_sha=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/stable-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [ -n "$stable_sha" ] && [ "$stable_sha" = "$new_sha" ] || { echo '::error::Android APK signer differs from last stable.'; exit 1; }
+          echo 'Verified: same application ID and signer, increased versionCode versus beta and stable.'
 
       # LƯỚI AN TOÀN PSRC-G2P-LOAD (beta 1.34.0): người dùng import đủ model +
       # sea_g2p.bin + giọng mà engine vẫn chết ở "could not load the sea-g2p
@@ -554,7 +559,12 @@ jobs:
 
       - name: Build Linux Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           # Bắt lỗi ra ANNOTATION (đọc được qua API) — log Actions nằm ở blob
           # storage mà sandbox agent bị chặn egress.
           set +e
@@ -564,6 +574,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_linux.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then
@@ -699,7 +710,12 @@ jobs:
 
       - name: Build Windows Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           set +e
           flutter build windows --release --verbose \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
@@ -707,6 +723,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_windows.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then
@@ -876,7 +893,12 @@ jobs:
 
       - name: Build iOS (no codesign) Release
         shell: bash
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_FACE_TO_FACE_BETA: ${{ inputs.face_to_face_beta }}
         run: |
+          FACE_TO_FACE_BETA=$(python3 scripts/ci/sara_beta_flag.py)
+          echo "Sara face-to-face beta: $FACE_TO_FACE_BETA"
           export IPHONEOS_DEPLOYMENT_TARGET=15.0
           set +e
           flutter build ios --release --no-codesign \
@@ -885,6 +907,7 @@ jobs:
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
             "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            "--dart-define=IN4UP_FACE_TO_FACE_BETA=$FACE_TO_FACE_BETA" \
             2>&1 | tee /tmp/build_ios.log
           code=${PIPESTATUS[0]}
           if [ "$code" != "0" ]; then

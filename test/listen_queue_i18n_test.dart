@@ -24,6 +24,10 @@ void main() {
     'Liên kết dữ liệu cũ',
     'Đã liên kết dữ liệu cũ',
     'Không thể liên kết dữ liệu cũ',
+    // LISTEN-MULTI-FILE-001 — thông báo thêm nhiều bài / bỏ qua tệp lỗi.
+    'Đã thêm {value0} bài vào danh sách phát',
+    'Bỏ qua {value0} tệp không đọc được',
+    'Không lưu được file audio vào thư viện — vui lòng thử lại.',
   ];
 
   test('new queue chrome is native for priority locales and has English fallback', () {

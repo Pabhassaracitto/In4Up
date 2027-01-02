@@ -149,6 +149,7 @@ void main() {
       'concept_nodes_v1',
       'vocabulary_output_v1',
       'vocabulary_form_link_ops_v1',
+      'vocab_topic_ops_v1', // VOCAB-TOPIC-MANAGE-001: journal xoá/gộp chủ đề
       'vocab_sync_pending',
     ]) {
       await Hive.openBox<String>(box, bytes: Uint8List(0));

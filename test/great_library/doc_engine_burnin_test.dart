@@ -936,8 +936,9 @@ void main() {
         handle.close();
 
         final extracted = await runner.runReadOnlyTool(
-          filePath: outPath,
+          path: outPath,
           tool: 'text_extract',
+          argsFor: (doc) => {'doc': doc, 'pages': [1]},
         );
         final text = jsonEncode(extracted);
         expect(

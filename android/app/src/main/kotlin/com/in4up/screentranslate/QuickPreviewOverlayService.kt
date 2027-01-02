@@ -571,7 +571,7 @@ class QuickPreviewOverlayService : Service() {
             val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
             val matrix = Matrix().apply { setScale(scale, scale) }
-            page.render(bitmap, Rect(0, 0, widthPx, heightPx), matrix, PdfRenderer.Page.RenderMode.DISPLAY)
+            page.render(bitmap, Rect(0, 0, widthPx, heightPx), matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             bitmap
         } catch (e: Throwable) {
             // PDF hỏng/mã hoá/quá lạ: không có thumbnail thì hiện nhãn đuôi —

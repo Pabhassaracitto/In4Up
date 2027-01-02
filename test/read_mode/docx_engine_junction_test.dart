@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/tts/tts_settings.dart';
 import 'package:in4up/features/word_reader/services/word_adapter.dart';
@@ -116,14 +117,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory temp;
+  late TranslationService translationService;
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('in4up-docx-junction-');
     Hive.init(temp.path);
     await Hive.openBox<dynamic>('settings');
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    // TextProvider's cache rehydration uses TranslationService even when no
+    // translation is requested. Keep its startup IO out of this file I/O test.
+    translationService = TranslationService.forTest();
+    TranslationService.debugSetInstance(translationService);
   });
 
   tearDown(() async {
+    TranslationService.debugSetInstance(null);
+    translationService.dispose();
     await Hive.close();
     await temp.delete(recursive: true);
   });

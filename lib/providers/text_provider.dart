@@ -237,8 +237,21 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   TextAlign _textAlign = TextAlign.center;
   String? _lastLoadError;
 
+  /// THƯ-42 · WORD-READ-EXPORT-001 — đường dẫn `.docx` đang mở (nếu có).
+  ///
+  /// Đặt khi `loadTextFile` nạp xong chữ thuần của một tệp Word. Chỉ là **cờ
+  /// điều hướng**: pipeline chữ/tra từ/TTS vẫn là đường cũ, không đổi gì.
+  /// Màn Đọc dùng cờ này để hiện lối "Xem gần nguyên bản" (bố cục Word) —
+  /// nhờ vậy mọi cửa vào (chọn tệp, thư viện, tệp gần đây) đều tới được bố
+  /// cục mà không phải sửa từng màn.
+  String? _docxSourcePath;
+
   // ==================== GETTERS ====================
   String? get lastLoadError => _lastLoadError;
+
+  /// Đường dẫn tệp `.docx` đang đọc, hoặc `null` khi nguồn hiện tại không
+  /// phải Word. Dùng cho lối mở "Xem gần nguyên bản" ở tab Đọc.
+  String? get docxSourcePath => _docxSourcePath;
   TextDocument? get currentDocument => _currentDocument;
   @override
   List<TextItem> get lines => _lines;
@@ -638,6 +651,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     List<String>? ocrPages,
   }) {
     _writingSourceRequest = null;
+    // Nguồn chuỗi (web/OCR/dán tay) không phải tệp Word ⇒ bỏ cờ mở bố cục.
+    _docxSourcePath = null;
     _parsePlainText(content, title: title, ocrPages: ocrPages);
     _setSourceMeta(
       sourceType: sourceType,
@@ -676,6 +691,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   Future<bool> loadTextFile(String path, {String? title}) async {
     final revision = translationDocumentRevision;
     _lastLoadError = null;
+    _docxSourcePath = null;
     try {
       _writingSourceRequest = null;
       final file = File(path);
@@ -741,6 +757,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           return false;
         }
         _parsePlainText(extracted, title: docTitle);
+        // Nguồn này còn mở được ở chế độ bố cục gần nguyên bản (màn Word).
+        _docxSourcePath = path;
       } else if (lower.endsWith('.lrc') || lowerTitle.endsWith('.lrc')) {
         _parseLrc(
           TextSourceLoader.decodePlainTextBytes(bytes),

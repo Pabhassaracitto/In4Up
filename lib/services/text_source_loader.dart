@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:in4up/core/files/zip_safety_guard.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 /// TEXT SOURCE LOADER — đọc nguồn text mở rộng (.md, .json, .docx)
@@ -269,19 +270,53 @@ class TextSourceLoader {
   // ── DOCX (ZIP) → plain text ───────────────────────────────
 
   static String? docxToPlainText(List<int> bytes) {
+    // WORD-READ-EXPORT-001 · THƯ-42 (HUB 25/12): chặn TRƯỚC khi giải nén.
+    // Đây là đường thứ hai đi vào cùng một tệp (TextProvider.loadTextFile →
+    // docxToPlainText), nên phải có cùng trần với DocxRichParser. Bảng mục lục
+    // (Central Directory) đọc thô, không giải nén byte nào.
+    final zipReport = ZipSafetyGuard.inspect(bytes);
+    if (!zipReport.canInflate) {
+      debugPrint('TextSourceLoader.docxToPlainText: từ chối gói ZIP — $zipReport');
+      return null;
+    }
     final xml = _extractMainDocxXml(bytes);
     if (xml == null) return null;
     return docxXmlToPlainText(xml);
   }
 
   static String? _extractMainDocxXml(List<int> bytes) {
+    // HUB rà 26/12: khi có Central Directory thì đọc qua `ZipCappedReader` —
+    // trần áp TRONG lúc inflate, đối chiếu khai báo, fail-closed. Đường quét
+    // local header (dưới) chỉ còn là dự phòng cho ZIP tối giản không có bảng
+    // mục lục, và vẫn đi qua `cappedInflate`.
+    final reader = ZipCappedReader.open(bytes);
+    // HUB rà 27/12: CÓ End of Central Directory mà `ZipCappedReader` không mở
+    // được (ZIP64, mục lục hỏng, số mục lạ) ⇒ TỪ CHỐI. Không rơi xuống đường
+    // quét local header, vì như vậy là bỏ qua bảng mục lục đã hỏng — đúng ca
+    // "coi là ZIP streaming hợp lệ" mà HUB cấm.
+    if (reader == null && _findEocdOffset(bytes) >= 0) {
+      debugPrint(
+        'TextSourceLoader._extractMainDocxXml: có mục lục nhưng không đọc được '
+        '⇒ từ chối (fail-closed).',
+      );
+      return null;
+    }
+    String? read(String name) {
+      if (reader != null) {
+        final r = reader.read(name, maxBytes: _maxInflatedPartBytes);
+        // tooLarge/corrupt/thiếu mục ⇒ fail-closed: không trả chữ nào.
+        return r.isOk ? utf8.decode(r.bytes, allowMalformed: true) : null;
+      }
+      return _readZipEntry(bytes, name);
+    }
+
     // 1. Đường chuẩn phổ biến nhất: word/document.xml
-    final standard = _readZipEntry(bytes, 'word/document.xml');
+    final standard = read('word/document.xml');
     if (standard != null) return standard;
 
     // 2. Dò qua [Content_Types].xml (vd Strict OOXML / Google Docs / Pandoc
     //    đặt tên word/document2.xml hoặc main.xml).
-    final contentTypes = _readZipEntry(bytes, '[Content_Types].xml');
+    final contentTypes = read('[Content_Types].xml');
     if (contentTypes != null) {
       final overrideRe = RegExp(
         r'<Override\b[^>]*\bPartName\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*'
@@ -297,13 +332,13 @@ class TextSourceLoader {
           overrideRe.firstMatch(contentTypes) ?? reverseRe.firstMatch(contentTypes);
       final partName = match?.group(1);
       if (partName != null && partName.isNotEmpty) {
-        final byType = _readZipEntry(bytes, _normalizeZipPath(partName));
+        final byType = read(_normalizeZipPath(partName));
         if (byType != null) return byType;
       }
     }
 
     // 3. Dò qua _rels/.rels (Type=".../officeDocument").
-    final rels = _readZipEntry(bytes, '_rels/.rels');
+    final rels = read('_rels/.rels');
     if (rels != null) {
       final relRe = RegExp(
         r'<Relationship\b[^>]*\bType\s*=\s*["\x27][^"\x27]*/officeDocument["\x27][^>]*'
@@ -318,7 +353,7 @@ class TextSourceLoader {
       final match = relRe.firstMatch(rels) ?? revRelRe.firstMatch(rels);
       final target = match?.group(1);
       if (target != null && target.isNotEmpty) {
-        final byRel = _readZipEntry(bytes, _normalizeZipPath(target));
+        final byRel = read(_normalizeZipPath(target));
         if (byRel != null) return byRel;
       }
     }
@@ -443,6 +478,7 @@ class TextSourceLoader {
       final hasDataDescriptor = (gp & 0x08) != 0;
       final method = _u16(bytes, pos + 8);
       final compSize = _u32(bytes, pos + 18);
+      final declaredUncompressed = _u32(bytes, pos + 22);
       final nameLen = _u16(bytes, pos + 26);
       final extraLen = _u16(bytes, pos + 28);
       final nameStart = pos + 30;
@@ -460,15 +496,26 @@ class TextSourceLoader {
             compSize: compSize,
             hasDataDescriptor: hasDataDescriptor,
           );
-          final direct = _inflate(bytes, dataStart, dataEnd, method);
+          final direct = _inflate(
+            bytes,
+            dataStart,
+            dataEnd,
+            method,
+            declared: declaredUncompressed,
+          );
           if (direct != null) return direct;
           // Nếu data descriptor 12 byte (không có chữ ký PK\x07\x08) nằm ngay
           // trước header tiếp theo, thử cắt bớt 12 hoặc 16 byte cuối.
           if (hasDataDescriptor) {
             for (final trim in const [12, 16]) {
               if (dataEnd - trim > dataStart) {
-                final trimmed =
-                    _inflate(bytes, dataStart, dataEnd - trim, method);
+                final trimmed = _inflate(
+                  bytes,
+                  dataStart,
+                  dataEnd - trim,
+                  method,
+                  declared: declaredUncompressed,
+                );
                 if (trimmed != null) return trimmed;
               }
             }
@@ -527,26 +574,51 @@ class TextSourceLoader {
   }
 
   /// method 0 = stored, method 8 = raw deflate (RFC 1951).
+  /// Trần giải nén của MỘT phần khi đọc `.docx` (khớp trần của parser).
+  static const int _maxInflatedPartBytes = 64 * 1024 * 1024;
+
   static String? _inflate(
     List<int> bytes,
     int start,
     int end,
-    int method,
-  ) {
+    int method, {
+    int declared = -1,
+  }) {
     try {
       if (end < start || start < 0 || end > bytes.length) return null;
       if (end == start) return '';
+      // Trần cứng cho phần lưu trữ (không nén) và cho phần nén.
+      if (end - start > _maxInflatedPartBytes) return null;
       final data = Uint8List.fromList(bytes.sublist(start, end));
       if (method == 0) {
+        // Lưu thô: độ dài thật phải khớp khai báo (nếu có khai báo).
+        if (declared > 0 && data.length != declared) {
+          debugPrint(
+            'TextSourceLoader._inflate: lưu thô ${data.length} B ≠ khai báo '
+            '$declared B ⇒ từ chối.',
+          );
+          return null;
+        }
         return utf8.decode(data, allowMalformed: true);
       }
       if (method != 8) return null;
-      List<int> inflated;
-      try {
-        inflated = ZLibDecoder(raw: true).convert(data);
-      } catch (_) {
-        // Một số tool bọc zlib (RFC 1950) thay vì raw deflate.
-        inflated = ZLibCodec().decode(data);
+      // Giải nén CÓ TRẦN (`cappedInflate`): chạm trần là dừng giữa dòng —
+      // đây là lớp chặn duy nhất còn tác dụng khi kích thước khai báo trong
+      // ZIP bị giả mạo.
+      // Trần hiệu dụng: không vượt quá kích thước KHAI BÁO (nếu có) — mục khai
+      // 1 KiB mà dữ liệu 8 MiB bị cắt ngay ở 1 KiB, không cấp phát 8 MiB.
+      final cap = (declared > 0 && declared < _maxInflatedPartBytes)
+          ? declared
+          : _maxInflatedPartBytes;
+      final inflated = ZipSafetyGuard.cappedInflate(data, maxBytes: cap);
+      if (inflated == null) return null;
+      // HUB rà 27/12: khai nhỏ mà giải nén lớn ⇒ từ chối, không đoán.
+      if (declared > 0 && inflated.length != declared) {
+        debugPrint(
+          'TextSourceLoader._inflate: giải nén ${inflated.length} B ≠ khai báo '
+          '$declared B ⇒ từ chối (metadata giả mạo?).',
+        );
+        return null;
       }
       return utf8.decode(inflated, allowMalformed: true);
     } catch (e) {

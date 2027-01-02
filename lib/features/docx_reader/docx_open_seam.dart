@@ -80,7 +80,8 @@ class DocxOpenSeam {
   ///      THƯ-42, không dựng trình đọc thứ hai.
   ///
   /// Fail-closed: engine lỗi/không tương thích ⇒ tự rơi xuống mức kế tiếp.
-  static Route<void>? layoutRouteFor(String? path, {String? preferredName}) {
+  static material.Route<void>? layoutRouteFor(
+      String? path, {String? preferredName}) {
     if (!isDocxPath(path, preferredName: preferredName)) return null;
     final target = path;
     if (target == null || target.trim().isEmpty) return null;

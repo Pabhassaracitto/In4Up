@@ -339,10 +339,10 @@ void main() {
       await tester.tap(find.text('Ôn tập'));
       await tester.pumpAndSettle();
 
-      // Định vị đúng rect nút A trong CustomPaint (padding map = 48).
+      // Định vị đúng rect nút A trong canvas Map (padding map = 48).
       final root = parseMindOutline('Gốc', body);
       final layout = layoutMindTree(root);
-      final paint = find.byType(CustomPaint).last;
+      final paint = find.byKey(const Key('mind-map-canvas'));
       final target = tester.getTopLeft(paint) +
           const Offset(48, 48) +
           layout.rects['n1']!.center;
@@ -409,7 +409,7 @@ void main() {
 
       final root = parseMindOutline('Gốc', body);
       final layout = layoutMindTree(root);
-      final paint = find.byType(CustomPaint).last;
+      final paint = find.byKey(const Key('mind-map-canvas'));
       final target = tester.getTopLeft(paint) +
           const Offset(48, 48) +
           layout.rects['n1']!.center;

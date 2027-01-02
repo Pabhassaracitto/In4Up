@@ -629,60 +629,58 @@ class _MindMapScreenState extends State<MindMapScreen> {
     return InteractiveViewer(
       minScale: 0.25,
       maxScale: 3.5,
+      // Canvas có thể lớn hơn viewport; không ép nó về kích thước viewport.
+      constrained: false,
       child: SizedBox(
         width: canvasSize.width,
         height: canvasSize.height,
-        child: Stack(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (details) {
-                final local =
-                    details.localPosition - const Offset(padding, padding);
-                final node = _nodeAt(layout, local);
-                if (node == null) return;
-                // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
-                // dừng; chế độ ôn tập + nút đã gắn ⇒ lật/chấm điểm;
-                // mọi trường hợp khác ⇒ gập/mở nhánh (khuôn cũ).
-                final thumb = _thumbnailHitRect(node, layout);
-                if (thumb != null && _hitMargin(thumb, 6).contains(local)) {
-                  _openImage(node);
-                  return;
-                }
-                final speaker = _speakerHitRect(node, layout);
-                if (speaker != null && _hitMargin(speaker, 6).contains(local)) {
-                  _toggleNodeAudio(node);
-                  return;
-                }
-                if (_reviewMode && _linkedEntry(node) != null) {
-                  _openNodeReview(node);
-                  return;
-                }
-                _toggleCollapsed(node);
-              },
-              onLongPressStart: (details) {
-                final local =
-                    details.localPosition - const Offset(padding, padding);
-                final node = _nodeAt(layout, local);
-                if (node != null) _showNodeActions(node);
-              },
-              child: CustomPaint(
-                // Không có child thì CustomPaint mặc định Size.zero; đặt
-                // đúng canvas để GestureDetector có vùng hit-test bao lấy
-                // toàn bộ nút (không chỉ phần painter vẽ được).
-                size: canvasSize,
-                painter: _MindMapPainter(
-                  root: _root,
-                  layout: layout,
-                  padding: padding,
-                  images: _nodeImages,
-                  activeAudioRef: _audio.activeRef,
-                  isPlaying: _audio.isPlaying,
-                  reviewTokens: reviewTokens,
-                ),
-              ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) {
+            final local =
+                details.localPosition - const Offset(padding, padding);
+            final node = _nodeAt(layout, local);
+            if (node == null) return;
+            // Phase 4b: chạm thumbnail ⇒ mở ảnh; chạm loa ⇒ phát/
+            // dừng; chế độ ôn tập + nút đã gắn ⇒ lật/chấm điểm;
+            // mọi trường hợp khác ⇒ gập/mở nhánh (khuôn cũ).
+            final thumb = _thumbnailHitRect(node, layout);
+            if (thumb != null && _hitMargin(thumb, 6).contains(local)) {
+              _openImage(node);
+              return;
+            }
+            final speaker = _speakerHitRect(node, layout);
+            if (speaker != null && _hitMargin(speaker, 6).contains(local)) {
+              _toggleNodeAudio(node);
+              return;
+            }
+            if (_reviewMode && _linkedEntry(node) != null) {
+              _openNodeReview(node);
+              return;
+            }
+            _toggleCollapsed(node);
+          },
+          onLongPressStart: (details) {
+            final local =
+                details.localPosition - const Offset(padding, padding);
+            final node = _nodeAt(layout, local);
+            if (node != null) _showNodeActions(node);
+          },
+          child: CustomPaint(
+            key: const Key('mind-map-canvas'),
+            // Không có child thì CustomPaint mặc định Size.zero; đặt đúng
+            // canvas để GestureDetector có vùng hit-test bao lấy toàn bộ nút.
+            size: canvasSize,
+            painter: _MindMapPainter(
+              root: _root,
+              layout: layout,
+              padding: padding,
+              images: _nodeImages,
+              activeAudioRef: _audio.activeRef,
+              isPlaying: _audio.isPlaying,
+              reviewTokens: reviewTokens,
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -13,6 +13,8 @@
 /// ghi `assumed` — không được trộn lẫn với `verified`.
 library;
 
+import '../../../features/grammar/services/sentence_structure_service.dart';
+
 /// Trạng thái một chứng cứ.
 enum EvidenceState {
   /// Kiểm được ngay trong dữ liệu/phiên này.
@@ -197,6 +199,108 @@ const List<UnderstandGateInfo> kUnderstandGates = <UnderstandGateInfo>[
 /// (nhớ tức thời trong phiên — xem ghi chú ở cổng đó).
 int get measuredGateCount =>
     kUnderstandGates.where((gate) => gate.hasMeter).length;
+
+/// **Số đo của phiên này** cho một cổng — khác `UnderstandGateInfo.meter`.
+///
+/// `meter` là *tên máy đo* (có sẵn trong repo hay không). `UnderstandGateReading`
+/// là *con số thật của câu đang mổ xẻ*. Hai thứ này trước đây bị lẫn: cổng hiện
+/// tên máy đo nên đọc như "đã đo", dù chưa có số nào.
+class UnderstandGateReading {
+  const UnderstandGateReading({
+    required this.gate,
+    required this.value,
+    required this.note,
+  });
+
+  final UnderstandGate gate;
+
+  /// 0..1 nếu đo được ngay trong phiên; `null` = **chưa có số**.
+  ///
+  /// Không bao giờ dùng `0.0` để nói "chưa đo": 0.0 nghĩa là **đã đo và trượt**.
+  final double? value;
+
+  /// Luôn có chữ: nguồn của con số, hoặc vì sao chưa có.
+  final String note;
+
+  bool get hasValue => value != null;
+}
+
+/// Đọc số đo 5 cổng từ những gì **có ngay trong phiên Hiểu** — không gọi mạng.
+///
+/// * «Ngữ pháp»: luật chạy tại chỗ ⇒ **có số thật ngay** (độ tin của cấu trúc
+///   quanh từ dài nhất trong câu). Ngôn ngữ chưa được luật hỗ trợ thì nói thẳng.
+/// * «Nhận diện» / «Nhớ»: số hiện ngay trong hai thẻ đo bên dưới.
+/// * «Nói lại» / «Dịch lại»: máy đo nằm ở màn khác ⇒ ở đây **chưa có số**, ghi rõ
+///   đo ở đâu. Không bịa số.
+List<UnderstandGateReading> buildGateReadings({required String sentenceText}) {
+  final text = sentenceText.trim();
+
+  double? grammarValue;
+  String grammarNote;
+  if (text.isEmpty) {
+    grammarNote = 'câu rỗng — chưa có gì để phân tích';
+  } else {
+    // Mỏ neo = từ dài nhất: luật phân tích quanh một từ, giống cách màn Hiểu mổ
+    // xẻ từng từ. Không có từ nào dài ≥2 thì mỏ neo là cả câu.
+    var anchor = text;
+    var anchorStart = 0;
+    var anchorEnd = text.length;
+    String? longest;
+    for (final match in RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text)) {
+      final word = match.group(0) ?? '';
+      if (word.length < 2) continue;
+      if (longest == null || word.length > longest.length) {
+        longest = word;
+        anchor = word;
+        anchorStart = match.start;
+        anchorEnd = match.end;
+      }
+    }
+
+    final analysis = SentenceStructureService.instance.analyzeLine(
+      text,
+      anchorStart: anchorStart,
+      anchorEnd: anchorEnd,
+    );
+    if (analysis.supported) {
+      final value = analysis.confidence.clamp(0.0, 1.0).toDouble();
+      grammarValue = value;
+      grammarNote = 'độ tin cấu trúc quanh «$anchor» = '
+          '${value.toStringAsFixed(2)} (luật, tại chỗ)';
+    } else {
+      grammarNote = 'luật chưa nhận ra cấu trúc câu này '
+          '(precision-first: ngôn ngữ/kiểu câu chưa hỗ trợ)';
+    }
+  }
+
+  return <UnderstandGateReading>[
+    const UnderstandGateReading(
+      gate: UnderstandGate.recognise,
+      value: null,
+      note: 'số hiện ngay trong thẻ «Cổng nhận diện» bên dưới',
+    ),
+    UnderstandGateReading(
+      gate: UnderstandGate.grammar,
+      value: grammarValue,
+      note: grammarNote,
+    ),
+    const UnderstandGateReading(
+      gate: UnderstandGate.paraphrase,
+      value: null,
+      note: 'chưa có số trong phiên Hiểu — máy đo ở màn Nói lại (PhonemeScore)',
+    ),
+    const UnderstandGateReading(
+      gate: UnderstandGate.retranslate,
+      value: null,
+      note: 'chưa có số trong phiên Hiểu — máy đo ở màn Viết (WriteScoreResult)',
+    ),
+    const UnderstandGateReading(
+      gate: UnderstandGate.remember,
+      value: null,
+      note: 'số hiện ngay trong thẻ «Cổng nhớ» bên dưới (gõ lại)',
+    ),
+  ];
+}
 
 /// Câu kết tinh: nói thẳng còn bao nhiêu chứng cứ đã kiểm được.
 String understandReadinessLine(List<UnderstandEvidenceRow> rows) {

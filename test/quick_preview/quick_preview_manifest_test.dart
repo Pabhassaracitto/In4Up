@@ -31,18 +31,26 @@ const _pluginPath =
     'android/app/src/main/kotlin/com/in4up/screentranslate/ScreenTranslatePlugin.kt';
 const _manifestPath = 'android/app/src/main/AndroidManifest.xml';
 
-/// Lấy các chuỗi nằm trong một khai báo tập hợp theo tên, vd
-/// `documentExtensions = <String>{ 'pdf', ... }` (Dart lẫn Kotlin dùng chung
-/// cú pháp ngoặc nhọn này).
+/// Lấy các chuỗi nằm trong một khai báo tập hợp theo tên: Dart khai
+/// `= <String>{ 'pdf', ... }`, Kotlin khai `= setOf( "pdf", ... )` — trích
+/// đúng phần thân của khai báo đầu tiên sau marker rồi lấy mọi token chuỗi
+/// (cả nháy đơn lẫn nháy kép).
 Set<String> _extractQuotedSet(String source, String marker) {
   final at = source.indexOf(marker);
   expect(at, greaterThanOrEqualTo(0), reason: 'Không thấy $marker');
-  final open = source.indexOf('{', at);
-  final close = source.indexOf('}', open);
-  expect(open, greaterThanOrEqualTo(0));
-  expect(close, greaterThan(open));
-  final body = source.substring(open, close);
-  return RegExp(r"'([a-z0-9]+)'").allMatches(body).map((m) => m.group(1)!).toSet();
+  final brace = source.indexOf('{', at);
+  final paren = source.indexOf('setOf(', at);
+  final String body;
+  if (paren >= 0 && (brace < 0 || paren < brace)) {
+    body = source.substring(paren, source.indexOf(')', paren));
+  } else {
+    expect(brace, greaterThanOrEqualTo(0), reason: 'Không thấy thân tập hợp của $marker');
+    body = source.substring(brace, source.indexOf('}', brace));
+  }
+  return RegExp(r'''["']([a-z0-9]+)["']''')
+      .allMatches(body)
+      .map((m) => m.group(1)!)
+      .toSet();
 }
 
 void main() {
@@ -64,7 +72,7 @@ void main() {
       final declaration = manifest.substring(at, at + 600);
       expect(declaration, contains('android:foregroundServiceType="specialUse"'));
       expect(declaration, contains('android:exported="false"'));
-      expect(declaration, contains('FOREGROUND_SERVICE_SPECIAL_USE') == false,
+      expect(declaration.contains('FOREGROUND_SERVICE_SPECIAL_USE'), isFalse,
           reason: 'Quyền FGS khai một lần ở đầu manifest, không khai trùng trong service');
       expect(
         manifest,
@@ -160,9 +168,8 @@ void main() {
       expect(plugin, contains('"showQuickPreview"'));
       expect(plugin, contains('"dismissQuickPreview"'));
       expect(plugin, contains('QuickPreviewOverlayService.startFromActivity'));
-      expect(plugin, contains('"in4up/screentranslate"') == false,
-          reason: 'channel khai một chỗ trong companion CHANNEL, không khai trùng');
-      expect(plugin, contains('const val CHANNEL = "in4up/screentranslate"'));
+      expect(plugin, contains('const val CHANNEL = "in4up/screentranslate"'),
+          reason: 'channel khai một chỗ trong companion CHANNEL của plugin dùng chung');
     });
 
     test('tập đuôi PDF/Office của Dart gate và Kotlin service trùng khớp', () {

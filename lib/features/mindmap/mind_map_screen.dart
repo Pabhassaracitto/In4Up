@@ -868,7 +868,7 @@ class _MindMapPainter extends CustomPainter {
 
   /// Vẽ thumbnail nhỏ (20x20, top-right) — cùng tọa độ với
   /// _thumbnailHitRect. Ảnh có sẵn ⇒ drawImage (clip bo góc); mất/hỏng ⇒
-  /// badge placeholder + icon.
+  /// badge placeholder + icon ảnh (vẽ hình học, không phụ IconPainter).
   void _drawThumbnail(Canvas canvas, Rect rect, ui.Image? image) {
     final thumb = Rect.fromLTWH(rect.right - 24, rect.top + 4, 20, 20);
     final rrect = RRect.fromRectAndRadius(thumb, const Radius.circular(5));
@@ -881,10 +881,7 @@ class _MindMapPainter extends CustomPainter {
         rrect,
         Paint()..color = AppColors.surfaceModal,
       );
-      ui.IconPainter(icon: Icons.image)
-          .paint(canvas, Offset(thumb.left + 2, thumb.top + 2),
-              const Size(16, 16),
-              ui.IconStyle(color: AppColors.textMuted));
+      _drawImageIcon(canvas, thumb, AppColors.textMuted);
     }
     canvas.restore();
     canvas.drawRRect(
@@ -896,16 +893,82 @@ class _MindMapPainter extends CustomPainter {
     );
   }
 
+  /// Vẽ icon ảnh (hình chữ nhật + chấm tròn) vào vùng [box] — vẽ hình
+  /// học thuần, không dùng IconPainter (không có trong dart:ui bản này).
+  void _drawImageIcon(Canvas canvas, Rect box, Color color) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    // Khung ảnh.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(box.left + 4, box.top + 4, 12, 9),
+        const Radius.circular(1.5),
+      ),
+      paint,
+    );
+    // Chấm tròn (mặt trời).
+    canvas.drawCircle(
+      Offset(box.left + 6.5, box.top + 6.5),
+      1.4,
+      Paint()..color = color,
+    );
+  }
+
   /// Vẽ biểu tượng loa (20x20, top-left) — cùng tọa độ với
-  /// _speakerHitRect. Đang phát ⇒ pause + accentListen; ngừng ⇒
-  /// volume_up + ivory.
+  /// _speakerHitRect. Đang phát ⇒ hình pause (hai thanh); ngừng ⇒
+  /// loa + sóng (vẽ hình học, không dùng IconPainter).
   void _drawSpeaker(Canvas canvas, Rect rect, {required bool playing}) {
     final box = Rect.fromLTWH(rect.left + 4, rect.top + 4, 20, 20);
-    ui.IconPainter(icon: playing ? Icons.pause : Icons.volume_up)
-        .paint(canvas, Offset(box.left + 2, box.top + 2), const Size(16, 16),
-            ui.IconStyle(
-              color: playing ? AppColors.accentListen : AppColors.ivory,
-            ));
+    final color = playing ? AppColors.accentListen : AppColors.ivory;
+    final paint = Paint()..color = color;
+    if (playing) {
+      // Pause: hai thanh đứng.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(box.left + 4, box.top + 4, 3.5, 12),
+          const Radius.circular(1),
+        ),
+        paint,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(box.left + 9.5, box.top + 4, 3.5, 12),
+          const Radius.circular(1),
+        ),
+        paint,
+      );
+    } else {
+      // Volume: thân loa (hình thang) + 2 sóng.
+      var path = Path()
+        ..moveTo(box.left + 4, box.top + 7)
+        ..lineTo(box.left + 7, box.top + 7)
+        ..lineTo(box.left + 9, box.top + 4)
+        ..lineTo(box.left + 9, box.top + 16)
+        ..lineTo(box.left + 7, box.top + 13)
+        ..lineTo(box.left + 4, box.top + 13)
+        ..close();
+      canvas.drawPath(path, paint);
+      var wave = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+      canvas.drawArc(
+        Rect.fromLTWH(box.left + 9, box.top + 5, 4, 6),
+        -0.9,
+        1.4,
+        false,
+        wave,
+      );
+      canvas.drawArc(
+        Rect.fromLTWH(box.left + 11, box.top + 3, 6, 10),
+        -0.8,
+        1.2,
+        false,
+        wave,
+      );
+    }
   }
 
   @override

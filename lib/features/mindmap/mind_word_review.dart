@@ -73,30 +73,18 @@ MindReviewStatus mindReviewStatusOf(WordEntry entry) {
 MindReviewTokens mindReviewTokensOf(MindReviewStatus status) => switch (status) {
       MindReviewStatus.newEntry => MindReviewTokens(
           status: status,
-          fill: Color.lerp(
-            AppColors.surfaceElevated,
-            AppColors.accentRead,
-            0.14,
-          )!,
-          border: AppColors.accentRead,
+          fill: AppColors.surfaceElevated,
+          border: AppColors.borderStrong,
         ),
       MindReviewStatus.learning => MindReviewTokens(
           status: status,
-          fill: Color.lerp(
-            AppColors.surfaceElevated,
-            AppColors.warning,
-            0.18,
-          )!,
+          fill: AppColors.warning.withValues(alpha: 0.16),
           border: AppColors.warning,
         ),
       MindReviewStatus.mastered => MindReviewTokens(
           status: status,
-          fill: Color.lerp(
-            AppColors.surfaceElevated,
-            AppColors.accentRemember,
-            0.20,
-          )!,
-          border: AppColors.accentRemember,
+          fill: AppColors.success.withValues(alpha: 0.16),
+          border: AppColors.success,
         ),
     };
 
@@ -110,8 +98,8 @@ MindReviewTokens? mindReviewTokensForEntry(WordEntry? entry) =>
 enum MindReviewRating {
   again('Lại', 1, AppColors.danger),
   hard('Khó', 3, AppColors.warning),
-  good('Tốt', 4, AppColors.accentRemember),
-  easy('Dễ', 5, AppColors.accentRead);
+  good('Tốt', 4, AppColors.success),
+  easy('Dễ', 5, AppColors.jade);
 
   const MindReviewRating(this.label, this.quality, this.color);
 
@@ -150,7 +138,10 @@ class VocabularyMindWordReviewPort implements MindWordReviewPort {
   VocabularyProvider? get _provider => _injected ?? VocabularyBridge.provider;
 
   @override
-  bool get isAvailable => _provider != null;
+  bool get isAvailable {
+    final provider = _provider;
+    return provider != null && provider.allWords.isNotEmpty;
+  }
 
   @override
   Listenable? get changes => _injected ?? VocabularyBridge.notifier;
@@ -161,21 +152,30 @@ class VocabularyMindWordReviewPort implements MindWordReviewPort {
   @override
   List<WordEntry> candidatesFor(String text) {
     final provider = _provider;
+    if (provider == null) return const <WordEntry>[];
     final query = text.trim().toLowerCase();
-    if (provider == null || query.isEmpty) return const <WordEntry>[];
 
     final out = <WordEntry>[];
-    final exact = provider.resolveSurfaceForm(query);
-    if (exact != null) out.add(exact);
+    if (query.isNotEmpty) {
+      final exact = provider.resolveSurfaceForm(query);
+      if (exact != null) out.add(exact);
+      for (final entry in provider.allWords) {
+        if (out.length >= 8) break;
+        if (out.any((e) => e.id == entry.id)) continue;
+        if (entry.word.toLowerCase().contains(query) ||
+            entry.meaning.toLowerCase().contains(query) ||
+            entry.surfaceForms
+                .any((form) => form.toLowerCase().contains(query))) {
+          out.add(entry);
+        }
+      }
+    }
+    // Không bắt người dùng phải đặt nhãn nút trùng từ: sau gợi ý khớp,
+    // vẫn cho chọn bất kỳ mục học sẵn có (tối đa 8) — không tạo entry mới.
     for (final entry in provider.allWords) {
       if (out.length >= 8) break;
       if (out.any((e) => e.id == entry.id)) continue;
-      if (entry.word.toLowerCase().contains(query) ||
-          entry.meaning.toLowerCase().contains(query) ||
-          entry.surfaceForms
-              .any((form) => form.toLowerCase().contains(query))) {
-        out.add(entry);
-      }
+      out.add(entry);
     }
     return out;
   }
@@ -204,8 +204,8 @@ class MindNodeReviewBadge extends StatelessWidget {
       ),
       child: Text(
         context.uiText(tokens.label),
-        style: TextStyle(
-          color: tokens.border,
+        style: const TextStyle(
+          color: AppColors.textSecondary,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
@@ -328,7 +328,8 @@ class _MindNodeReviewCardState extends State<MindNodeReviewCard> {
                       key: ValueKey<String>('mind-review-rate-${rating.name}'),
                       onPressed: () => widget.onRate(rating),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: rating.color,
+                        foregroundColor: AppColors.textPrimary,
+                        backgroundColor: rating.color.withValues(alpha: 0.10),
                         side: BorderSide(color: rating.color),
                         minimumSize: const Size(76, 44),
                       ),

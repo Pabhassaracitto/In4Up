@@ -114,7 +114,7 @@ class MindNode {
   bool get hasMedia => imageRef != null || audioRef != null;
 
   /// Có gắn mục học sẵn có (Phase 4b S2).
-  bool get hasWordLink => wordId != null && wordId!.isNotEmpty;
+  bool get hasWordLink => wordId != null && wordId!.trim().isNotEmpty;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         't': text,
@@ -122,7 +122,7 @@ class MindNode {
         if (collapsed) 'f': true,
         if (imageRef != null && imageRef!.isNotEmpty) 'img': imageRef,
         if (audioRef != null && audioRef!.isNotEmpty) 'aud': audioRef,
-        if (hasWordLink) 'wid': wordId,
+        if (hasWordLink) 'wid': wordId!.trim(),
         if (children.isNotEmpty)
           'k': children.map((c) => c.toJson()).toList(growable: false),
       };
@@ -142,7 +142,7 @@ class MindNode {
       collapsed: raw['f'] == true,
       imageRef: _nonEmptyString(raw['img']),
       audioRef: _nonEmptyString(raw['aud']),
-      wordId: _nonEmptyString(raw['wid']),
+      wordId: _nonEmptyString(raw['wid'])?.trim(),
     );
     final kids = raw['k'];
     if (kids is List) {

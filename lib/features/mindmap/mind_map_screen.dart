@@ -30,6 +30,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:ui' show Offset, Size, decodeImageFromList;
 
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
@@ -108,7 +109,9 @@ class _MindMapScreenState extends State<MindMapScreen> {
   }
 
   void _onWordReviewChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (!_canReview) _reviewMode = false;
+    setState(() {});
   }
 
   @override
@@ -154,7 +157,7 @@ class _MindMapScreenState extends State<MindMapScreen> {
   /// Mục học của nút; null nếu chưa gắn hoặc mục đã không còn ⇒ nút
   /// hiển thị/hành xử như cũ.
   WordEntry? _linkedEntry(MindNode node) =>
-      node.hasWordLink ? _wordPort.entryFor(node.wordId!) : null;
+      node.hasWordLink ? _wordPort.entryFor(node.wordId!.trim()) : null;
 
   /// Bảng màu nền/viền theo trạng thái nhớ cho MỌI nút đã gắn mục học.
   Map<String, MindReviewTokens> _reviewTokens() {
@@ -213,9 +216,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
             itemBuilder: (ctx, index) {
               final entry = candidates[index];
               return ListTile(
-                title: Text(entry.word),
-                subtitle:
-                    entry.meaning.trim().isEmpty ? null : Text(entry.meaning),
+                title: material.Text(entry.word),
+                subtitle: entry.meaning.trim().isEmpty
+                    ? null
+                    : material.Text(entry.meaning),
                 onTap: () => Navigator.of(ctx).pop(entry.id),
               );
             },
@@ -247,17 +251,20 @@ class _MindMapScreenState extends State<MindMapScreen> {
     if (entry == null || !mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) => SafeArea(
         top: false,
-        child: MindNodeReviewCard(
-          entry: entry,
-          onRate: (rating) {
-            final id = node.wordId;
-            if (id == null) return;
-            _wordPort.review(id, rating);
-            if (mounted) setState(() {});
-            Navigator.of(sheetContext).pop();
-          },
+        child: SingleChildScrollView(
+          child: MindNodeReviewCard(
+            entry: entry,
+            onRate: (rating) {
+              final id = node.wordId?.trim();
+              if (id == null || id.isEmpty) return;
+              _wordPort.review(id, rating);
+              if (mounted) setState(() {});
+              Navigator.of(sheetContext).pop();
+            },
+          ),
         ),
       ),
     );
@@ -473,10 +480,10 @@ class _MindMapScreenState extends State<MindMapScreen> {
               ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
                 title: Text(sheetContext.uiText(
-                  node.wordId == null ? 'Gắn từ vựng' : 'Bỏ gắn từ vựng',
+                  node.hasWordLink ? 'Bỏ gắn từ vựng' : 'Gắn từ vựng',
                 )),
                 onTap: () => Navigator.of(sheetContext).pop(
-                  node.wordId == null ? 'word-attach' : 'word-remove',
+                  node.hasWordLink ? 'word-remove' : 'word-attach',
                 ),
               ),
             if (node.id != _root.id)
@@ -688,15 +695,19 @@ class _MindMapScreenState extends State<MindMapScreen> {
         final isRoot = row.depth == 0;
         // Phase 4b S2: nút gắn mục học tô nền/viền theo trạng thái nhớ
         // bằng cùng token với Map painter; nút chưa gắn giữ nguyên.
-        final tokens = mindReviewTokensForEntry(_linkedEntry(node));
+        final linkedEntry = _linkedEntry(node);
+        final tokens = mindReviewTokensForEntry(linkedEntry);
+        final reviewTap = _reviewMode && linkedEntry != null;
         return InkWell(
-          onTap: () {
-            if (_reviewMode && _linkedEntry(node) != null) {
-              _openNodeReview(node);
-            } else if (node.hasChildren) {
-              _toggleCollapsed(node);
-            }
-          },
+          onTap: reviewTap || node.hasChildren
+              ? () {
+                  if (reviewTap) {
+                    _openNodeReview(node);
+                  } else {
+                    _toggleCollapsed(node);
+                  }
+                }
+              : null,
           child: Container(
             decoration: tokens == null
                 ? null

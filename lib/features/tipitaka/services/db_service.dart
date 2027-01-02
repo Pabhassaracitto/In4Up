@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart'
-    show FlutterError, ValueNotifier, debugPrint;
+    show FlutterError, ValueNotifier, debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -32,6 +32,76 @@ class TipitakaDatabaseException implements Exception {
 
   @override
   String toString() => 'TipitakaDatabaseException: $message';
+}
+
+/// Lets the data manager cancel a queued write (e.g. a database deletion)
+/// before it starts. Once the operation has actually started, [cancel]
+/// returns `false`: files may already be gone, so the caller must wait for
+/// the real result instead of pretending nothing happened.
+class TipitakaOperationCancelToken {
+  bool _cancelled = false;
+  bool _started = false;
+  final List<void Function()> _cancelCallbacks = [];
+  final List<void Function()> _startCallbacks = [];
+
+  bool get isCancelled => _cancelled;
+  bool get isStarted => _started;
+
+  /// Registers [callback] to run when the operation is cancelled while still
+  /// queued (or immediately when it is already cancelled).
+  void onCancelled(void Function() callback) {
+    if (_cancelled) {
+      callback();
+      return;
+    }
+    _cancelCallbacks.add(callback);
+  }
+
+  /// Registers [callback] to run when the queued operation actually starts
+  /// touching the database (or immediately when it already started).
+  void onStarted(void Function() callback) {
+    if (_started) {
+      callback();
+      return;
+    }
+    _startCallbacks.add(callback);
+  }
+
+  /// Returns `true` only when the operation had not started yet.
+  bool cancel() {
+    if (_started) return false;
+    if (_cancelled) return true;
+    _cancelled = true;
+    final callbacks = [..._cancelCallbacks];
+    _cancelCallbacks.clear();
+    for (final callback in callbacks) {
+      callback();
+    }
+    return true;
+  }
+
+  /// Called by the service when the queued operation reaches the front.
+  /// Returns `false` when the caller already cancelled it.
+  bool tryStart() {
+    if (_cancelled) return false;
+    _started = true;
+    final callbacks = [..._startCallbacks];
+    _startCallbacks.clear();
+    for (final callback in callbacks) {
+      callback();
+    }
+    return true;
+  }
+}
+
+/// Thrown when a queued database write was cancelled before it started.
+/// Nothing was changed on disk.
+class TipitakaOperationAbortedException implements Exception {
+  const TipitakaOperationAbortedException();
+
+  @override
+  String toString() =>
+      'TipitakaOperationAbortedException: cancelled before start';
 }
 
 enum TipitakaDatabaseSource { installed, bundled }
@@ -69,6 +139,11 @@ class TipitakaDataRemovalResult {
   final int removedFiles;
   final int removedBytes;
 
+  /// Files that could not be removed (locked, read-only folder, ...).
+  /// A non-zero value means the operation only partially succeeded and the
+  /// caller must NOT report full success (TIPI-DB-DELETE-AUDIT-001).
+  final int failedRemovals;
+
   const TipitakaDataRemovalResult({
     this.removedBooks = 0,
     this.removedSegments = 0,
@@ -77,6 +152,7 @@ class TipitakaDataRemovalResult {
     this.removedImports = 0,
     this.removedFiles = 0,
     this.removedBytes = 0,
+    this.failedRemovals = 0,
   });
 
   bool get isEmpty =>
@@ -87,6 +163,11 @@ class TipitakaDataRemovalResult {
       removedImports == 0 &&
       removedFiles == 0 &&
       removedBytes == 0;
+
+  /// True when some files could not be removed. The installed DB file itself
+  /// is verified separately in [TipitakaDb.deleteDatabase] — if it is still
+  /// on disk the operation throws instead of returning a partial result.
+  bool get isPartial => failedRemovals > 0;
 }
 
 /// One imported source package, shown in the data manager so the user can
@@ -437,33 +518,128 @@ class TipitakaDb {
   /// The copy is only made when no installed DB exists. A developer can put a
   /// newer normalized DB in the asset and it will be used on a fresh install;
   /// user-imported data is never overwritten automatically.
+  ///
+  /// `force` only bypasses the sticky deletion marker and replaces a
+  /// KNOWN-BLANK file created by older builds ([_isEmptyAppDatabase]). A real
+  /// or unreadable user database is never overwritten — fail closed
+  /// (TIPI-DB-DELETE-AUDIT-001).
   static Future<String?> copyBundledDatabaseIfPresent({bool force = false}) async {
     // PSRC-160: an explicit deletion/restore decision is sticky. Only the
     // opt-in `restoreBundledDemo()` may force the bundled sample back.
     if (!force && await isBundledDemoDisabled()) return null;
     final target = await installedDatabasePath();
     final targetFile = File(target);
-    if (await targetFile.exists() && !force) return target;
+    if (await targetFile.exists()) {
+      if (!force) return target;
+      if (!await _isEmptyAppDatabase(target)) return target;
+    }
 
+    String? stagedPath;
+    try {
+      stagedPath = await _stageBundledSample(target);
+    } on TipitakaDatabaseException {
+      // The asset is optional for this automatic path: an unusable sample is
+      // reported by the caller's own "no usable database" message. The
+      // explicit restoreBundledDemo() surfaces the specific error instead.
+      return null;
+    }
+    if (stagedPath == null) return null;
+    final staged = File(stagedPath);
+    try {
+      // IN4-80: đóng connection đang mở trên file đích TRƯỚC khi thay —
+      // xoá/rename file khi SQLite còn giữ handle ⇒ SQLITE_READONLY_DBMOVED.
+      await close();
+      if (await targetFile.exists()) {
+        if (!await _isEmptyAppDatabase(target)) {
+          // A real file appeared while the sample was staged: fail closed.
+          await _deleteIfExists(staged);
+          return target;
+        }
+        // Keep the known-blank file in `.swap` until the sample is in place,
+        // so a failed rename never loses the previous file
+        // (TIPI-DB-DELETE-AUDIT-001).
+        final swap = File('$target.swap');
+        if (await swap.exists()) await swap.delete();
+        await targetFile.rename(swap.path);
+        try {
+          await staged.rename(target);
+        } catch (_) {
+          if (await swap.exists() && !await targetFile.exists()) {
+            await swap.rename(target);
+          }
+          rethrow;
+        }
+        if (await swap.exists()) await swap.delete();
+        return target;
+      }
+      await staged.rename(target);
+      return target;
+    } catch (_) {
+      await _deleteIfExists(staged);
+      rethrow;
+    }
+  }
+
+  /// Best-effort removal of a staging file; never masks the real error.
+  static Future<void> _deleteIfExists(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // A read-only folder may refuse the cleanup; the caller reports the
+      // real failure and openReady()/deleteDatabase() clean stale files later.
+    }
+  }
+
+  /// Writes the bundled sample to a uniquely named staging file and verifies
+  /// it is a usable database BEFORE anything can replace the installed file.
+  ///
+  /// Returns `null` when the asset is absent or fails validation; the caller
+  /// decides whether a missing sample is an error. Staging files share the
+  /// `.importing-` prefix, so a crash is cleaned up by
+  /// [_cleanupStaleImportFiles] and by `deleteDatabase`
+  /// (TIPI-DB-DELETE-AUDIT-001).
+  static Future<String?> _stageBundledSample(String targetPath) async {
     ByteData data;
     try {
-      data = await rootBundle.load(bundledAssetPath);
+      data = await _assetLoader(bundledAssetPath);
     } on FlutterError {
       // The asset is optional for production builds.
       return null;
     }
-
-    final directory = Directory(p.dirname(target));
-    await directory.create(recursive: true);
-    final temporary = File('$target.part');
+    final directory = Directory(p.dirname(targetPath));
+    final stagedPath = _importTemporaryPath(targetPath);
+    final staged = File(stagedPath);
     final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    await temporary.writeAsBytes(bytes, flush: true);
-    // IN4-80: đóng connection đang mở trên file đích TRƯỚC khi thay —
-    // xoá/rename file khi SQLite còn giữ handle ⇒ SQLITE_READONLY_DBMOVED.
-    await close();
-    if (await targetFile.exists()) await targetFile.delete();
-    await temporary.rename(target);
-    return target;
+    try {
+      await directory.create(recursive: true);
+      await staged.writeAsBytes(bytes, flush: true);
+      if (!await _isUsableDatabaseFile(stagedPath)) {
+        await _deleteIfExists(staged);
+        throw const TipitakaDatabaseException(
+          'Bản mẫu đi kèm ứng dụng không đọc được.',
+        );
+      }
+      return stagedPath;
+    } on TipitakaDatabaseException {
+      rethrow;
+    } catch (_) {
+      await _deleteIfExists(staged);
+      throw const TipitakaDatabaseException(
+        'Không ghi được bản mẫu đi kèm ứng dụng.',
+      );
+    }
+  }
+
+  /// Test seam: lets a test supply the bundled demo bytes without the
+  /// platform `flutter/assets` channel (widget tests cannot serve assets).
+  @visibleForTesting
+  static Future<ByteData> Function(String key) _assetLoader = rootBundle.load;
+
+  @visibleForTesting
+  static void debugSetBundledAssetLoader(
+    Future<ByteData> Function(String key)? loader,
+  ) {
+    _assetLoader = loader ?? rootBundle.load;
   }
 
   static const String _demoDisabledMarker = '.demo_disabled';
@@ -505,10 +681,87 @@ class TipitakaDb {
   }
 
   /// Opt-in restore of the bundled sample after [deleteDatabase].
-  static Future<void> restoreBundledDemo() async {
-    await _clearBundledDemoMarker();
-    await copyBundledDatabaseIfPresent(force: true);
-    _notifyImportChanged();
+  ///
+  /// Fail-closed (TIPI-DB-DELETE-AUDIT-001):
+  ///  * runs inside the write lock, so an import queued before it finishes
+  ///    first and its database then blocks the restore;
+  ///  * refuses when ANY file exists at the installed path — real, empty or
+  ///    corrupt — so the user's database is never overwritten;
+  ///  * stages and validates the sample BEFORE renaming it into place;
+  ///  * clears the sticky deletion marker only after a usable database is on
+  ///    disk, so a failed restore is never reported as success.
+  static Future<void> restoreBundledDemo({
+    TipitakaOperationCancelToken? cancelToken,
+  }) {
+    return _withImportLock(() async {
+      await _ensureDatabaseFactory();
+      final targetPath = await installedDatabasePath();
+      // An interrupted import may have left a `.swap` holding the real
+      // database: recover it first so the restore below sees it and refuses.
+      await _recoverInterruptedInstall(targetPath);
+      await _cleanupStaleImportFiles(targetPath);
+      if (await File(targetPath).exists()) {
+        throw const TipitakaDatabaseException(
+          'Đã có tệp cơ sở dữ liệu trên máy; không ghi đè. Hãy xóa cơ sở '
+          'dữ liệu trước nếu muốn khôi phục bản mẫu.',
+        );
+      }
+      String? stagedPath;
+      try {
+        stagedPath = await _stageBundledSample(targetPath);
+      } on TipitakaDatabaseException {
+        rethrow;
+      } catch (_) {
+        throw const TipitakaDatabaseException(
+          'Không ghi được bản mẫu đi kèm ứng dụng.',
+        );
+      }
+      if (stagedPath == null) {
+        throw const TipitakaDatabaseException(
+          'Không tìm thấy bản mẫu đi kèm ứng dụng để khôi phục.',
+        );
+      }
+      final staged = File(stagedPath);
+      try {
+        if (await File(targetPath).exists()) {
+          throw const TipitakaDatabaseException(
+            'Đã có tệp cơ sở dữ liệu trên máy; không ghi đè. Hãy xóa cơ sở '
+            'dữ liệu trước nếu muốn khôi phục bản mẫu.',
+          );
+        }
+        await close();
+        await staged.rename(targetPath);
+      } catch (error) {
+        await _deleteIfExists(staged);
+        if (error is TipitakaDatabaseException) rethrow;
+        throw const TipitakaDatabaseException(
+          'Không ghi được bản mẫu đi kèm ứng dụng.',
+        );
+      }
+      if (!await _isUsableDatabaseFile(targetPath)) {
+        await _deleteIfExists(File(targetPath));
+        throw const TipitakaDatabaseException(
+          'Bản mẫu đi kèm ứng dụng không đọc được.',
+        );
+      }
+      await _clearBundledDemoMarker();
+      _notifyImportChanged();
+    }, cancelToken: cancelToken);
+  }
+
+  /// True when a file exists at [installedDatabasePath], whether or not it can
+  /// be opened. The data manager hides "restore the bundled sample" while any
+  /// user file is present: restore is fail-closed and never overwrites an
+  /// existing database, including a corrupt one (TIPI-DB-DELETE-AUDIT-001).
+  static Future<bool> installedDatabaseFileExists() async {
+    // On the web there is no filesystem to inspect: report true so the UI
+    // never offers a bundled-sample restore it cannot perform.
+    if (kIsWeb) return true;
+    try {
+      return await File(await installedDatabasePath()).exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Imported packages recorded in the installed DB. Older databases without
@@ -549,10 +802,12 @@ class TipitakaDb {
   static Future<TipitakaDataRemovalResult> deleteLanguagePack(
     String languageCode, {
     String? destinationPath,
+    TipitakaOperationCancelToken? cancelToken,
   }) {
     final language = _normalizedLanguageCode(languageCode);
     return _withImportLock(
       () => _deleteLanguagePackLocked(language, destinationPath),
+      cancelToken: cancelToken,
     );
   }
 
@@ -675,12 +930,20 @@ class TipitakaDb {
   /// Deletes the installed DB, its backup/staging sidecars and (optionally)
   /// downloaded language-pack archives. A sticky marker prevents the bundled
   /// demo from reappearing until the user imports or restores it.
+  ///
+  /// The operation only reports success after verifying the installed database
+  /// file is really gone. Sidecars and downloaded packs that cannot be removed
+  /// are counted in [TipitakaDataRemovalResult.failedRemovals] so the caller
+  /// can report a partial result instead of a fake success
+  /// (TIPI-DB-DELETE-AUDIT-001).
   static Future<TipitakaDataRemovalResult> deleteDatabase({
     String? destinationPath,
     bool deleteDownloadedPacks = true,
+    TipitakaOperationCancelToken? cancelToken,
   }) {
     return _withImportLock(
       () => _deleteDatabaseLocked(destinationPath, deleteDownloadedPacks),
+      cancelToken: cancelToken,
     );
   }
 
@@ -690,8 +953,22 @@ class TipitakaDb {
   ) async {
     await _ensureDatabaseFactory();
     final targetPath = destinationPath ?? await installedDatabasePath();
-    // Never delete a file that SQLite still has open (SQLITE_READONLY_DBMOVED).
-    await close();
+    final isInstalled = destinationPath == null;
+    if (isInstalled) {
+      // The sticky marker must exist BEFORE any file disappears. If the
+      // process dies mid-delete (or the marker cannot be written), openReady()
+      // would otherwise re-seed the bundled demo and the deletion would look
+      // like it silently failed.
+      await _disableBundledDemo();
+      if (!await isBundledDemoDisabled()) {
+        throw const TipitakaDatabaseException(
+          'Không ghi được dấu đã xóa; dữ liệu chưa bị xóa.',
+        );
+      }
+    }
+    // Never delete a file that SQLite still holds open. Only the connection
+    // to the target DB is closed; a reader on another path keeps its handle.
+    if (_openPath == targetPath) await close();
 
     final paths = <String>{
       targetPath,
@@ -718,14 +995,17 @@ class TipitakaDb {
 
     var removedFiles = 0;
     var removedBytes = 0;
+    var failedRemovals = 0;
     Future<void> remove(File file) async {
       try {
         if (!await file.exists()) return;
-        removedBytes += await file.length();
+        final length = await file.length();
         await file.delete();
+        removedBytes += length;
         removedFiles++;
       } on FileSystemException {
-        // Best-effort cleanup; the DB itself must still be reported as gone.
+        // Report the failure instead of counting the file as removed.
+        failedRemovals++;
       }
     }
 
@@ -733,37 +1013,44 @@ class TipitakaDb {
       await remove(File(path));
     }
 
-    if (destinationPath == null) {
+    if (isInstalled && deleteDownloadedPacks) {
       try {
-        await _disableBundledDemo();
-        if (deleteDownloadedPacks) {
-          final packs = Directory(
-            p.join(
-              (await getApplicationDocumentsDirectory()).path,
-              _appDirectoryName,
-              'packs',
-            ),
-          );
-          if (await packs.exists()) {
-            await for (final entity in packs.list(followLinks: false)) {
-              if (entity is! File) continue;
-              if (!const ['.zip', '.db', '.sqlite', '.sqlite3', '.part']
-                  .contains(p.extension(entity.path).toLowerCase())) {
-                continue;
-              }
-              await remove(entity);
+        final packs = Directory(
+          p.join(
+            (await getApplicationDocumentsDirectory()).path,
+            _appDirectoryName,
+            'packs',
+          ),
+        );
+        if (await packs.exists()) {
+          await for (final entity in packs.list(followLinks: false)) {
+            if (entity is! File) continue;
+            if (!const ['.zip', '.db', '.sqlite', '.sqlite3', '.part']
+                .contains(p.extension(entity.path).toLowerCase())) {
+              continue;
             }
+            await remove(entity);
           }
         }
       } catch (_) {
-        // Marker/pack cleanup is best effort; deletion of installed DB stands.
+        // An unreadable packs folder means downloaded packs may still exist;
+        // surface that as a partial result rather than claiming full success.
+        failedRemovals++;
       }
     }
 
+    final targetStillExists = await File(targetPath).exists();
+    if (targetStillExists) {
+      // The installed database is still on disk: NEVER report success.
+      throw const TipitakaDatabaseException(
+        'Không thể xóa tệp cơ sở dữ liệu đang cài.',
+      );
+    }
     _notifyImportChanged();
     return TipitakaDataRemovalResult(
       removedFiles: removedFiles,
       removedBytes: removedBytes,
+      failedRemovals: failedRemovals,
     );
   }
 
@@ -796,8 +1083,12 @@ class TipitakaDb {
   /// New imports call [_purgeDemoCatalog] directly, before any rows are copied.
   static Future<TipitakaDataRemovalResult> purgeDemoData({
     String? destinationPath,
+    TipitakaOperationCancelToken? cancelToken,
   }) {
-    return _withImportLock(() => _purgeDemoDataLocked(destinationPath));
+    return _withImportLock(
+      () => _purgeDemoDataLocked(destinationPath),
+      cancelToken: cancelToken,
+    );
   }
 
   static Future<TipitakaDataRemovalResult> _purgeDemoDataLocked(
@@ -1467,18 +1758,60 @@ class TipitakaDb {
   /// nhau xoá/đổi file đích).
   static Future<void> _importQueue = Future<void>.value();
 
-  static Future<T> _withImportLock<T>(Future<T> Function() action) {
+  /// Write operations (imports, pack deletes, demo cleanup, DB deletion) that
+  /// are queued or running right now. The data manager shows this so a
+  /// destruction request that is waiting behind an import explains itself
+  /// instead of appearing frozen (TIPI-DB-DELETE-AUDIT-001).
+  static final ValueNotifier<int> pendingWriteOperations = ValueNotifier<int>(0);
+
+  static Future<T> _withImportLock<T>(
+    Future<T> Function() action, {
+    TipitakaOperationCancelToken? cancelToken,
+  }) {
     final completer = Completer<T>();
+    pendingWriteOperations.value += 1;
+    var counted = true;
+    void release() {
+      if (!counted) return;
+      counted = false;
+      pendingWriteOperations.value -= 1;
+    }
+
+    // A queued operation can be abandoned before it starts. Completing the
+    // caller's future right away keeps the UI from staying "busy" while an
+    // unrelated import is still finishing.
+    cancelToken?.onCancelled(() {
+      release();
+      if (!completer.isCompleted) {
+        completer.completeError(const TipitakaOperationAbortedException());
+      }
+    });
+
     final previous = _importQueue;
     _importQueue = previous.then((_) {}, onError: (_) {}).then((_) async {
       try {
-        completer.complete(await action());
+        if (cancelToken != null && !cancelToken.tryStart()) {
+          if (!completer.isCompleted) {
+            completer.completeError(const TipitakaOperationAbortedException());
+          }
+          return;
+        }
+        final value = await action();
+        if (!completer.isCompleted) completer.complete(value);
       } catch (error, stack) {
-        completer.completeError(error, stack);
+        if (!completer.isCompleted) completer.completeError(error, stack);
+      } finally {
+        release();
       }
     });
     return completer.future;
   }
+
+  /// Test seam: lets a test hold the write queue long enough to exercise a
+  /// queued (and cancellable) destructive operation without a real import.
+  @visibleForTesting
+  static Future<T> debugWithImportLock<T>(Future<T> Function() action) =>
+      _withImportLock(action);
 
   /// Sao lưu DB đang cài trước khi thay thế (IN4-80: "bảo toàn dữ liệu
   /// trước mọi thao tác phá hủy"). Giữ 1 bản `.bak` — nếu lần import sau hỏng,
@@ -2590,11 +2923,19 @@ class TipitakaDb {
     _clearCatalogCaches();
   }
 
+  /// Test seam: when `true`, the desktop bootstrap leaves the global sqflite
+  /// [databaseFactory] alone so a widget test can install the in-process
+  /// `databaseFactoryFfiNoIsolate` factory instead of the isolate one.
+  @visibleForTesting
+  static bool debugSkipDesktopFactoryBootstrap = false;
+
   static Future<void> _ensureDatabaseFactory() async {
     if (_databaseFactoryReady) return;
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      ffi.sqfliteFfiInit();
-      databaseFactory = ffi.databaseFactoryFfi;
+      if (!debugSkipDesktopFactoryBootstrap) {
+        ffi.sqfliteFfiInit();
+        databaseFactory = ffi.databaseFactoryFfi;
+      }
     }
     _databaseFactoryReady = true;
   }

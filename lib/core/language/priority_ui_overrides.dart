@@ -4555,6 +4555,7 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'en': 'This removes the installed database, its backup, partial import files and downloaded language packs. Highlights, notes and learning progress stored in the database are removed too. Reading positions and display settings are kept. You will need to import again to keep reading.',
   },
   'Đã hủy thao tác xóa.': {'en': 'The delete operation was cancelled.'},
+  'Đã hủy thao tác.': {'en': 'The operation was cancelled.'},
   'Đã xóa một phần dữ liệu.': {
     'en': 'Some data was deleted, but part of it could not be removed.',
   },
@@ -4568,6 +4569,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
   'Đang khôi phục bản mẫu…': {'en': 'Restoring the bundled sample…'},
   'Đang xóa cơ sở dữ liệu…': {'en': 'Deleting the database…'},
   'Đang xóa gói ngôn ngữ…': {'en': 'Removing the language pack…'},
+  'Đã có tệp cơ sở dữ liệu trên máy nhưng không đọc được. Ứng dụng không ghi đè tệp này: hãy import lại, hoặc xóa cơ sở dữ liệu rồi khôi phục bản mẫu.': {
+    'en': 'A database file already exists on this device but it cannot be read. The app will not overwrite it: import a database again, or delete the database and then restore the bundled sample.',
+  },
 
   'Dữ liệu đi kèm ứng dụng': {'en': 'Bundled with the app'},
   // ── I4U18-READ-IPA-001 (Agent F · F1) — hướng dẫn chế độ dòng tab Đọc ──

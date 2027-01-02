@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart'
-    show FlutterError, ValueNotifier, debugPrint, visibleForTesting;
+    show FlutterError, ValueNotifier, debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -518,14 +518,87 @@ class TipitakaDb {
   /// The copy is only made when no installed DB exists. A developer can put a
   /// newer normalized DB in the asset and it will be used on a fresh install;
   /// user-imported data is never overwritten automatically.
+  ///
+  /// `force` only bypasses the sticky deletion marker and replaces a
+  /// KNOWN-BLANK file created by older builds ([_isEmptyAppDatabase]). A real
+  /// or unreadable user database is never overwritten — fail closed
+  /// (TIPI-DB-DELETE-AUDIT-001).
   static Future<String?> copyBundledDatabaseIfPresent({bool force = false}) async {
     // PSRC-160: an explicit deletion/restore decision is sticky. Only the
     // opt-in `restoreBundledDemo()` may force the bundled sample back.
     if (!force && await isBundledDemoDisabled()) return null;
     final target = await installedDatabasePath();
     final targetFile = File(target);
-    if (await targetFile.exists() && !force) return target;
+    if (await targetFile.exists()) {
+      if (!force) return target;
+      if (!await _isEmptyAppDatabase(target)) return target;
+    }
 
+    String? stagedPath;
+    try {
+      stagedPath = await _stageBundledSample(target);
+    } on TipitakaDatabaseException {
+      // The asset is optional for this automatic path: an unusable sample is
+      // reported by the caller's own "no usable database" message. The
+      // explicit restoreBundledDemo() surfaces the specific error instead.
+      return null;
+    }
+    if (stagedPath == null) return null;
+    final staged = File(stagedPath);
+    try {
+      // IN4-80: đóng connection đang mở trên file đích TRƯỚC khi thay —
+      // xoá/rename file khi SQLite còn giữ handle ⇒ SQLITE_READONLY_DBMOVED.
+      await close();
+      if (await targetFile.exists()) {
+        if (!await _isEmptyAppDatabase(target)) {
+          // A real file appeared while the sample was staged: fail closed.
+          await _deleteIfExists(staged);
+          return target;
+        }
+        // Keep the known-blank file in `.swap` until the sample is in place,
+        // so a failed rename never loses the previous file
+        // (TIPI-DB-DELETE-AUDIT-001).
+        final swap = File('$target.swap');
+        if (await swap.exists()) await swap.delete();
+        await targetFile.rename(swap.path);
+        try {
+          await staged.rename(target);
+        } catch (_) {
+          if (await swap.exists() && !await targetFile.exists()) {
+            await swap.rename(target);
+          }
+          rethrow;
+        }
+        if (await swap.exists()) await swap.delete();
+        return target;
+      }
+      await staged.rename(target);
+      return target;
+    } catch (_) {
+      await _deleteIfExists(staged);
+      rethrow;
+    }
+  }
+
+  /// Best-effort removal of a staging file; never masks the real error.
+  static Future<void> _deleteIfExists(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // A read-only folder may refuse the cleanup; the caller reports the
+      // real failure and openReady()/deleteDatabase() clean stale files later.
+    }
+  }
+
+  /// Writes the bundled sample to a uniquely named staging file and verifies
+  /// it is a usable database BEFORE anything can replace the installed file.
+  ///
+  /// Returns `null` when the asset is absent or fails validation; the caller
+  /// decides whether a missing sample is an error. Staging files share the
+  /// `.importing-` prefix, so a crash is cleaned up by
+  /// [_cleanupStaleImportFiles] and by `deleteDatabase`
+  /// (TIPI-DB-DELETE-AUDIT-001).
+  static Future<String?> _stageBundledSample(String targetPath) async {
     ByteData data;
     try {
       data = await _assetLoader(bundledAssetPath);
@@ -533,18 +606,28 @@ class TipitakaDb {
       // The asset is optional for production builds.
       return null;
     }
-
-    final directory = Directory(p.dirname(target));
-    await directory.create(recursive: true);
-    final temporary = File('$target.part');
+    final directory = Directory(p.dirname(targetPath));
+    final stagedPath = _importTemporaryPath(targetPath);
+    final staged = File(stagedPath);
     final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    await temporary.writeAsBytes(bytes, flush: true);
-    // IN4-80: đóng connection đang mở trên file đích TRƯỚC khi thay —
-    // xoá/rename file khi SQLite còn giữ handle ⇒ SQLITE_READONLY_DBMOVED.
-    await close();
-    if (await targetFile.exists()) await targetFile.delete();
-    await temporary.rename(target);
-    return target;
+    try {
+      await directory.create(recursive: true);
+      await staged.writeAsBytes(bytes, flush: true);
+      if (!await _isUsableDatabaseFile(stagedPath)) {
+        await _deleteIfExists(staged);
+        throw const TipitakaDatabaseException(
+          'Bản mẫu đi kèm ứng dụng không đọc được.',
+        );
+      }
+      return stagedPath;
+    } on TipitakaDatabaseException {
+      rethrow;
+    } catch (_) {
+      await _deleteIfExists(staged);
+      throw const TipitakaDatabaseException(
+        'Không ghi được bản mẫu đi kèm ứng dụng.',
+      );
+    }
   }
 
   /// Test seam: lets a test supply the bundled demo bytes without the
@@ -599,22 +682,86 @@ class TipitakaDb {
 
   /// Opt-in restore of the bundled sample after [deleteDatabase].
   ///
-  /// Serialized with imports and verified: the sticky deletion marker is
-  /// cleared only after a usable database is actually on disk, so a failed
-  /// restore can never be reported as success (TIPI-DB-DELETE-AUDIT-001).
+  /// Fail-closed (TIPI-DB-DELETE-AUDIT-001):
+  ///  * runs inside the write lock, so an import queued before it finishes
+  ///    first and its database then blocks the restore;
+  ///  * refuses when ANY file exists at the installed path — real, empty or
+  ///    corrupt — so the user's database is never overwritten;
+  ///  * stages and validates the sample BEFORE renaming it into place;
+  ///  * clears the sticky deletion marker only after a usable database is on
+  ///    disk, so a failed restore is never reported as success.
   static Future<void> restoreBundledDemo({
     TipitakaOperationCancelToken? cancelToken,
   }) {
     return _withImportLock(() async {
-      final restoredPath = await copyBundledDatabaseIfPresent(force: true);
-      if (restoredPath == null || !await _isUsableDatabaseFile(restoredPath)) {
+      await _ensureDatabaseFactory();
+      final targetPath = await installedDatabasePath();
+      // An interrupted import may have left a `.swap` holding the real
+      // database: recover it first so the restore below sees it and refuses.
+      await _recoverInterruptedInstall(targetPath);
+      await _cleanupStaleImportFiles(targetPath);
+      if (await File(targetPath).exists()) {
+        throw const TipitakaDatabaseException(
+          'Đã có tệp cơ sở dữ liệu trên máy; không ghi đè. Hãy xóa cơ sở '
+          'dữ liệu trước nếu muốn khôi phục bản mẫu.',
+        );
+      }
+      String? stagedPath;
+      try {
+        stagedPath = await _stageBundledSample(targetPath);
+      } on TipitakaDatabaseException {
+        rethrow;
+      } catch (_) {
+        throw const TipitakaDatabaseException(
+          'Không ghi được bản mẫu đi kèm ứng dụng.',
+        );
+      }
+      if (stagedPath == null) {
         throw const TipitakaDatabaseException(
           'Không tìm thấy bản mẫu đi kèm ứng dụng để khôi phục.',
+        );
+      }
+      final staged = File(stagedPath);
+      try {
+        if (await File(targetPath).exists()) {
+          throw const TipitakaDatabaseException(
+            'Đã có tệp cơ sở dữ liệu trên máy; không ghi đè. Hãy xóa cơ sở '
+            'dữ liệu trước nếu muốn khôi phục bản mẫu.',
+          );
+        }
+        await close();
+        await staged.rename(targetPath);
+      } catch (error) {
+        await _deleteIfExists(staged);
+        if (error is TipitakaDatabaseException) rethrow;
+        throw const TipitakaDatabaseException(
+          'Không ghi được bản mẫu đi kèm ứng dụng.',
+        );
+      }
+      if (!await _isUsableDatabaseFile(targetPath)) {
+        await _deleteIfExists(File(targetPath));
+        throw const TipitakaDatabaseException(
+          'Bản mẫu đi kèm ứng dụng không đọc được.',
         );
       }
       await _clearBundledDemoMarker();
       _notifyImportChanged();
     }, cancelToken: cancelToken);
+  }
+
+  /// True when a file exists at [installedDatabasePath], whether or not it can
+  /// be opened. The data manager hides "restore the bundled sample" while any
+  /// user file is present: restore is fail-closed and never overwrites an
+  /// existing database, including a corrupt one (TIPI-DB-DELETE-AUDIT-001).
+  static Future<bool> installedDatabaseFileExists() async {
+    // On the web there is no filesystem to inspect: report true so the UI
+    // never offers a bundled-sample restore it cannot perform.
+    if (kIsWeb) return true;
+    try {
+      return await File(await installedDatabasePath()).exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Imported packages recorded in the installed DB. Older databases without

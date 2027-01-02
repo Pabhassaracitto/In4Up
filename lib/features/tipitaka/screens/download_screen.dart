@@ -24,6 +24,12 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
   List<TipitakaImportRecord> _imports = const [];
   bool _demoPresent = false;
   bool _demoDisabled = false;
+
+  /// True when ANY file exists at the installed database path, readable or
+  /// not. "Restore the bundled sample" is fail-closed (it never overwrites an
+  /// existing database), so it is only offered when this is false
+  /// (TIPI-DB-DELETE-AUDIT-001).
+  bool _installedFileExists = false;
   bool _loading = true;
   bool _importing = false;
   bool _scanning = false;
@@ -64,18 +70,22 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
       final info = await TipitakaDb.info(db);
       final imports = await TipitakaDb.importHistory(db);
       final demoPresent = await TipitakaDb.hasDemoData(db);
+      final installedFileExists = await TipitakaDb.installedDatabaseFileExists();
       if (mounted) {
         setState(() {
           _info = info;
           _imports = imports;
           _demoPresent = demoPresent;
           _demoDisabled = false;
+          _installedFileExists = installedFileExists;
         });
       }
     } catch (error) {
       var demoDisabled = false;
+      var installedFileExists = false;
       try {
         demoDisabled = await TipitakaDb.isBundledDemoDisabled();
+        installedFileExists = await TipitakaDb.installedDatabaseFileExists();
       } catch (_) {
         // Platform without a documents directory: keep the generic message.
       }
@@ -85,6 +95,7 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
           _imports = const [];
           _demoPresent = false;
           _demoDisabled = demoDisabled;
+          _installedFileExists = installedFileExists;
           _error = error.toString();
         });
       }
@@ -299,18 +310,28 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
     if (_busy) return;
     final successText = context.uiText('Đã khôi phục bản mẫu.');
     final failureText = context.uiText('Không thể khôi phục bản mẫu.');
+    final token = TipitakaOperationCancelToken();
     setState(() {
       _pendingAction = _PendingAction.restoreDemo;
-      _cancelToken = null;
+      _cancelToken = token;
       _pendingStarted = false;
       _pendingConfirmed = true;
     });
+    token.onStarted(() {
+      if (!mounted) return;
+      setState(() => _pendingStarted = true);
+    });
     try {
-      await TipitakaDb.restoreBundledDemo();
+      await TipitakaDb.restoreBundledDemo(cancelToken: token);
       await _refresh();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(successText)));
+    } on TipitakaOperationAbortedException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Đã hủy thao tác.'))),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -534,6 +555,7 @@ class _TipitakaDownloadScreenState extends State<TipitakaDownloadScreen> {
                     languages: _installedLanguages,
                     demoPresent: _demoPresent,
                     demoDisabled: _demoDisabled,
+                    installedFileExists: _installedFileExists,
                     busy: _busy,
                     writesPending: pendingWrites > 0 && pending == null,
                     onDeleteLanguage: _deleteLanguage,
@@ -741,6 +763,7 @@ class _DatabaseManagementCard extends StatelessWidget {
   final List<String> languages;
   final bool demoPresent;
   final bool demoDisabled;
+  final bool installedFileExists;
   final bool busy;
   final bool writesPending;
   final ValueChanged<String> onDeleteLanguage;
@@ -754,6 +777,7 @@ class _DatabaseManagementCard extends StatelessWidget {
     required this.languages,
     required this.demoPresent,
     required this.demoDisabled,
+    required this.installedFileExists,
     required this.busy,
     required this.writesPending,
     required this.onDeleteLanguage,
@@ -823,6 +847,15 @@ class _DatabaseManagementCard extends StatelessWidget {
                   );
                 }),
             ],
+            if (installedFileExists && (current == null || !current.isReady)) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.uiText(
+                  'Đã có tệp cơ sở dữ liệu trên máy nhưng không đọc được. Ứng dụng không ghi đè tệp này: hãy import lại, hoặc xóa cơ sở dữ liệu rồi khôi phục bản mẫu.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             if (writesPending) ...[
               const SizedBox(height: 8),
               Text(
@@ -843,7 +876,11 @@ class _DatabaseManagementCard extends StatelessWidget {
                     icon: const Icon(Icons.cleaning_services_outlined),
                     label: Text(context.uiText('Dọn bản Demo')),
                   ),
-                if (demoDisabled || current == null || !current.isReady)
+                // Fail-closed: never offer "restore" while a database file
+                // exists — it would overwrite real (or corrupt, recoverable)
+                // user data. The user must delete first, explicitly.
+                if (!installedFileExists &&
+                    (demoDisabled || current == null || !current.isReady))
                   OutlinedButton.icon(
                     onPressed: busy ? null : onRestoreDemo,
                     icon: const Icon(Icons.restore_outlined),

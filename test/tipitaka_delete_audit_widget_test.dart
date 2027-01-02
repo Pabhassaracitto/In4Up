@@ -13,6 +13,12 @@
 //   * the result of the operation was never inspected: success was shown even
 //     when the service reported nothing removed or a partial failure.
 //
+// HUB review round 2: the repaired screen offered "restore the bundled
+// sample" whenever the DB was not ready — including when a REAL (or corrupt)
+// database file was on disk, because `restoreBundledDemo()` forced a copy
+// over it. Restore is now fail-closed AND hidden while any file exists; the
+// screen explains instead of offering an overwrite.
+//
 // The screen runs against a REAL SQLite database created in a temp folder,
 // with:
 //   * a fake `PathProviderPlatform` pointing at that folder;
@@ -25,6 +31,7 @@
 // `.github/workflows/**`; the HUB extends the step list.
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -268,6 +275,7 @@ void main() {
     // or missing database had no way back without import.
     expect(find.text('Quản lý dữ liệu'), findsOneWidget);
     expect(find.text('Cơ sở dữ liệu chưa sẵn sàng'), findsOneWidget);
+    // No file is left, so the fail-closed restore is allowed.
     expect(find.text('Khôi phục bản mẫu'), findsOneWidget);
     expect(find.text('Xóa toàn bộ cơ sở dữ liệu'), findsOneWidget);
 
@@ -424,6 +432,99 @@ void main() {
     );
     expect(await _exists(tester, installedPath), isTrue,
         reason: 'demo cleanup keeps the database file, only rows are purged');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('restore brings the sample back only when no file exists',
+      (tester) async {
+    // No DB file at all (the post-delete state) + the deletion marker present.
+    await tester.runAsync(() async {
+      await TipitakaDb.close();
+      final f = File(installedPath);
+      if (await f.exists()) await f.delete();
+      await File(p.join(appDir, '.demo_disabled')).writeAsString('deleted');
+    });
+    // Serve a valid sample through the test seam (widget tests cannot load
+    // the real asset bundle channel from a real asset on disk without the
+    // Flutter engine setup).
+    final samplePath = p.join(sandbox.path, 'sample.sqlite');
+    await _seedInstalled(samplePath);
+    final sampleBytes = await File(samplePath).readAsBytes();
+    TipitakaDb.debugSetBundledAssetLoader(
+      (key) async => ByteData.sublistView(Uint8List.fromList(sampleBytes)),
+    );
+
+    await _pumpScreen(tester);
+    await _wait(
+      tester,
+      () => find.text('Quản lý dữ liệu').evaluate().isNotEmpty,
+    );
+    expect(find.text('Khôi phục bản mẫu'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Khôi phục bản mẫu'));
+    await tester.tap(find.text('Khôi phục bản mẫu'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await _wait(
+      tester,
+      () => find.text('Đã khôi phục bản mẫu.').evaluate().isNotEmpty,
+    );
+    expect(await _exists(tester, installedPath), isTrue);
+    expect(await _exists(tester, p.join(appDir, '.demo_disabled')), isFalse,
+        reason: 'the marker is cleared only after a verified restore');
+    await _wait(
+      tester,
+      () => find.text('Cơ sở dữ liệu đã sẵn sàng').evaluate().isNotEmpty,
+    );
+    // With the DB present again, the restore button is gone.
+    expect(find.text('Khôi phục bản mẫu'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a corrupt database file is never offered for overwrite',
+      (tester) async {
+    // Simulate the HUB-reported hazard: the user's real database is corrupt
+    // and the old screen offered "restore the bundled sample", which silently
+    // replaced the file. The screen must now explain instead.
+    await tester.runAsync(() async {
+      await TipitakaDb.close();
+      await File(installedPath).writeAsBytes(
+        List<int>.generate(4096, (i) => (i * 37) % 251),
+      );
+    });
+
+    await _pumpScreen(tester);
+    await _wait(
+      tester,
+      () => find.text('Quản lý dữ liệu').evaluate().isNotEmpty,
+    );
+    expect(find.text('Khôi phục bản mẫu'), findsNothing,
+        reason: 'a file exists at the installed path — restore would overwrite it');
+    expect(
+      find.textContaining('Đã có tệp cơ sở dữ liệu trên máy nhưng không đọc được.'),
+      findsOneWidget,
+    );
+    expect(find.text('Xóa toàn bộ cơ sở dữ liệu'), findsOneWidget,
+        reason: 'the explicit delete stays available as the recovery path');
+
+    // A real restore attempt through the service must also fail closed.
+    Object? restoreError;
+    await tester.runAsync(() async {
+      try {
+        await TipitakaDb.restoreBundledDemo();
+      } catch (error) {
+        restoreError = error;
+      }
+    });
+    expect(restoreError, isA<TipitakaDatabaseException>());
+
+    final bytes = await tester.runAsync(() => File(installedPath).readAsBytes());
+    expect(bytes, isNotNull);
+    expect(bytes!.length, 4096,
+        reason: 'the corrupt file is preserved byte-for-byte');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));

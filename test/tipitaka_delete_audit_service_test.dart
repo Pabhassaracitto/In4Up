@@ -6,6 +6,13 @@
 // `.demo_disabled` marker was written AFTER the files were gone (a crash or a
 // failed marker write let `openReady()` re-seed the bundled demo).
 //
+// HUB review round 2 (safety): `restoreBundledDemo()` used to call
+// `copyBundledDatabaseIfPresent(force: true)`, which DELETED whatever file
+// was at the installed path and validated the sample afterwards — a real or
+// corrupt user database could be wiped by "restore the bundled sample".
+// Restore is now FAIL-CLOSED: it stages + validates the sample first and
+// refuses whenever any file exists at the installed path.
+//
 // These tests run the REAL SQLite (sqflite_common_ffi) against a throw-away
 // temp database installed through a fake `PathProviderPlatform`. They are
 // plain `test()` (never `testWidgets`) because a widget + real sqflite plugin
@@ -240,10 +247,13 @@ void main() {
     });
 
     test('nothing is deleted when the sticky marker cannot be written', () async {
-      // The marker lives next to the installed DB. If the folder is read-only
-      // the marker cannot be written, and deleting files anyway would let
-      // openReady() re-seed the bundled demo on the next open.
-      await Process.run('chmod', ['555', appDir]);
+      // Fresh, EMPTY documents folder: if it cannot be written at all, the
+      // marker can never exist, while the installed DB file (inside
+      // `in4up/tipitaka`) cannot be removed either. Must throw, not pretend.
+      final emptyDocs = Directory(p.join(sandbox.path, 'empty-docs'));
+      await emptyDocs.create();
+      PathProviderPlatform.instance = _Documents(emptyDocs.path);
+      await Process.run('chmod', ['555', emptyDocs.path]);
       try {
         await expectLater(
           TipitakaDb.deleteDatabase(),
@@ -253,8 +263,23 @@ void main() {
             reason: 'no file may disappear before the deletion is recorded');
         expect(await File(markerPath).exists(), isFalse);
       } finally {
-        await Process.run('chmod', ['755', appDir]);
+        await Process.run('chmod', ['755', emptyDocs.path]);
+        PathProviderPlatform.instance = _Documents(documents.path);
       }
+    });
+
+    test('nothing is deleted when the marker file itself cannot be written',
+        () async {
+      // The marker path is occupied by a directory: writing the marker fails
+      // even though the app folder itself is writable.
+      await Directory(markerPath).create();
+      await expectLater(
+        TipitakaDb.deleteDatabase(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+      expect(await File(installedPath).exists(), isTrue);
+      expect(await Directory(markerPath).exists(), isTrue,
+          reason: 'the blocking directory is not papered over');
     });
   });
 
@@ -318,7 +343,11 @@ void main() {
   });
 
   group('purgeDemoData — re-checked result', () {
-    test('removes demo rows', () async {
+    test('removes demo rows (kept table + columns from the leaker subset)',
+        () async {
+      // A readable DB (what the usability probe requires) whose only book is
+      // the demo one. The minimal 5-table schema is used on purpose: it has no
+      // tipitaka_user_notes / tipitaka_learning_items, like assets/db/tipitaka.sqlite.
       final demoPath = p.join(sandbox.path, 'demo-only.sqlite');
       await _seedInstalled(demoPath, demoBook: true);
       final result = await TipitakaDb.purgeDemoData(destinationPath: demoPath);
@@ -327,6 +356,118 @@ void main() {
       final db = await databaseFactoryFfi.openDatabase(demoPath);
       expect(await TipitakaDb.hasDemoData(db), isFalse);
       await db.close();
+    });
+
+    test('purgeDemoData keeps real books while removing the demo catalogue',
+        () async {
+      final mixedPath = p.join(sandbox.path, 'mixed.sqlite');
+      final db = await databaseFactoryFfi.openDatabase(mixedPath);
+      await db.execute('''
+        CREATE TABLE tipitaka_collections (
+          id INTEGER PRIMARY KEY, name_pali TEXT, name_en TEXT, name_vi TEXT,
+          order_index INTEGER
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_books (
+          id INTEGER PRIMARY KEY, collection_id INTEGER, code TEXT,
+          name_pali TEXT, name_en TEXT, name_vi TEXT, order_index INTEGER,
+          metadata_json TEXT
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_segments (
+          id INTEGER PRIMARY KEY, book_id INTEGER, section_id INTEGER,
+          reference TEXT, paragraph_no INTEGER, block_type TEXT, pali_text TEXT,
+          translation_en TEXT, translation_vi TEXT, translation_my TEXT,
+          translation_th TEXT, source_table TEXT, source_row_key TEXT,
+          order_index INTEGER
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_translations (
+          segment_id INTEGER, language_code TEXT, text TEXT,
+          PRIMARY KEY (segment_id, language_code)
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_user_notes (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL DEFAULT 1,
+          segment_id INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', tags TEXT,
+          created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_learning_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL DEFAULT 1,
+          segment_id INTEGER NOT NULL, next_review_at INTEGER,
+          memory_strength REAL NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE tipitaka_highlights (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, book_id INTEGER NOT NULL,
+          segment_id INTEGER NOT NULL, color TEXT NOT NULL DEFAULT 'yellow',
+          note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.insert('tipitaka_collections', {
+        'id': 1, 'name_pali': 'Tipiṭaka — bản demo', 'name_en': 'Demo',
+        'name_vi': 'Tipiṭaka — bản demo', 'order_index': 0,
+      });
+      await db.insert('tipitaka_collections', {
+        'id': 2, 'name_pali': 'Sutta Piṭaka', 'name_en': 'Sutta Piṭaka',
+        'name_vi': 'Tạng Kinh', 'order_index': 1,
+      });
+      await db.insert('tipitaka_books', {
+        'id': 1, 'collection_id': 1, 'code': 'DEMO', 'name_pali': 'Demo book',
+        'name_en': '', 'name_vi': '', 'order_index': 0, 'metadata_json': null,
+      });
+      await db.insert('tipitaka_books', {
+        'id': 2, 'collection_id': 2, 'code': 'MN01M_MUL',
+        'name_pali': 'Mūlapariyāyasuttaṃ', 'name_en': '', 'name_vi': '',
+        'order_index': 0, 'metadata_json': null,
+      });
+      await db.insert('tipitaka_segments', {
+        'id': 1, 'book_id': 1, 'reference': 'DEMO 1', 'block_type': 'paragraph',
+        'pali_text': 'demo', 'order_index': 0,
+      });
+      await db.insert('tipitaka_segments', {
+        'id': 2, 'book_id': 2, 'reference': 'MN 1', 'block_type': 'paragraph',
+        'pali_text': 'Evaṃ me sutaṃ.', 'translation_vi': 'Ta đã nghe như vầy.',
+        'order_index': 0,
+      });
+      await db.insert('tipitaka_translations', {
+        'segment_id': 2, 'language_code': 'zh_TW', 'text': '如是我聞',
+      });
+      await db.insert('tipitaka_highlights', {
+        'id': 1, 'book_id': 2, 'segment_id': 2, 'color': 'yellow',
+        'note': 'ghi chú', 'updated_at': 1,
+      });
+      await db.insert('tipitaka_user_notes', {
+        'id': 1, 'segment_id': 2, 'note': 'ghi chú riêng',
+      });
+      await db.insert('tipitaka_learning_items', {
+        'id': 1, 'segment_id': 2, 'memory_strength': 1.0,
+      });
+      await db.close();
+
+      final result = await TipitakaDb.purgeDemoData(destinationPath: mixedPath);
+      expect(result.removedBooks, 1);
+      expect(result.removedSegments, 1);
+
+      final after = await databaseFactoryFfi.openDatabase(mixedPath);
+      final books = await after.query('tipitaka_books');
+      expect(books.map((r) => r['code']), ['MN01M_MUL'],
+          reason: 'the real book survives the demo cleanup');
+      final segments = await after.query('tipitaka_segments');
+      expect(segments.single['pali_text'], 'Evaṃ me sutaṃ.');
+      expect((await after.query('tipitaka_translations')).length, 1);
+      expect((await after.query('tipitaka_highlights')).length, 1);
+      expect((await after.query('tipitaka_user_notes')).length, 1);
+      expect((await after.query('tipitaka_learning_items')).length, 1);
+      await after.close();
     });
   });
 
@@ -420,7 +561,24 @@ void main() {
     });
   });
 
-  group('restoreBundledDemo — verified, serialized', () {
+  group('restoreBundledDemo — fail-closed, staged, serialized', () {
+    Future<ByteData> sampleLoader() async {
+      final samplePath = p.join(sandbox.path, 'bundled-sample.sqlite');
+      final stale = File(samplePath);
+      if (await stale.exists()) await stale.delete();
+      await _seedInstalled(samplePath);
+      final bytes = await File(samplePath).readAsBytes();
+      return ByteData.sublistView(Uint8List.fromList(bytes));
+    }
+
+    Future<void> snapshotTree(String root, Map<String, List<int>> into) async {
+      await for (final entity in Directory(root).list(recursive: true)) {
+        if (entity is File) {
+          into[entity.path] = await entity.readAsBytes();
+        }
+      }
+    }
+
     test('refuses to claim success when no bundled sample is available',
         () async {
       await TipitakaDb.deleteDatabase();
@@ -435,6 +593,134 @@ void main() {
       expect(await TipitakaDb.isBundledDemoDisabled(), isTrue,
           reason: 'a failed restore must keep the deletion marker so openReady '
               'does not re-seed a half-restored DB');
+      expect(await File(installedPath).exists(), isFalse);
+    });
+
+    test('never overwrites an existing REAL database (bytes + sidecars intact)',
+        () async {
+      // A user database is installed and the user asks to "restore the sample"
+      // to rescue it: the operation must fail closed.
+      await File('$installedPath.bak').writeAsString('user-backup');
+      await File('$installedPath-wal').writeAsString('user-wal');
+      final before = <String, List<int>>{};
+      await snapshotTree(documents.path, before);
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+
+      await expectLater(
+        TipitakaDb.restoreBundledDemo(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+
+      final after = <String, List<int>>{};
+      await snapshotTree(documents.path, after);
+      expect(after.keys.toSet(), before.keys.toSet(),
+          reason: 'no file may appear, disappear or be renamed');
+      for (final entry in before.entries) {
+        expect(after[entry.key], entry.value,
+            reason: '${entry.key} bytes must be unchanged');
+      }
+      expect(await TipitakaDb.installedDatabaseFileExists(), isTrue);
+      expect(await TipitakaDb.isBundledDemoDisabled(), isFalse);
+    });
+
+    test('never overwrites a CORRUPT database the user may still recover',
+        () async {
+      await TipitakaDb.deleteDatabase();
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue);
+      // A truncated / garbage file sits exactly where the installed DB lives.
+      final corrupt = List<int>.generate(4096, (i) => (i * 37) % 251);
+      await File(installedPath).writeAsBytes(corrupt);
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+
+      await expectLater(
+        TipitakaDb.restoreBundledDemo(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+
+      expect(await File(installedPath).readAsBytes(), corrupt,
+          reason: 'the corrupt file is the user\'s only copy — keep it');
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue,
+          reason: 'marker stays: nothing was restored');
+      // No staging leftover from the aborted restore.
+      final leftovers = Directory(appDir)
+          .listSync()
+          .whereType<File>()
+          .where((f) => p.basename(f.path).contains('.importing-'))
+          .toList();
+      expect(leftovers, isEmpty);
+    });
+
+    test('a corrupt bundled sample fails BEFORE touching the installed path',
+        () async {
+      await TipitakaDb.deleteDatabase();
+      TipitakaDb.debugSetBundledAssetLoader(
+        (key) async => ByteData.sublistView(
+          Uint8List.fromList(List<int>.filled(2048, 7)),
+        ),
+      );
+      await expectLater(
+        TipitakaDb.restoreBundledDemo(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+      expect(await File(installedPath).exists(), isFalse,
+          reason: 'an unusable sample must never be renamed into place');
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue);
+      final leftovers = Directory(appDir)
+          .listSync()
+          .whereType<File>()
+          .where((f) => p.basename(f.path).contains('.importing-'))
+          .toList();
+      expect(leftovers, isEmpty,
+          reason: 'the rejected staging file is cleaned up');
+    });
+
+    test('an interrupted install (.swap) is recovered and blocks the restore',
+        () async {
+      // Simulate a crash in the middle of an atomic install: the real DB is
+      // still inside `.swap` while the destination is missing.
+      await File(installedPath).rename('$installedPath.swap');
+      final swapBytes = await File('$installedPath.swap').readAsBytes();
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+
+      await expectLater(
+        TipitakaDb.restoreBundledDemo(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+
+      expect(await File(installedPath).exists(), isTrue,
+          reason: 'the interrupted install is recovered, not overwritten');
+      expect(await File(installedPath).readAsBytes(), swapBytes);
+    });
+
+    test('an import that lands while the restore is queued wins (no overwrite)',
+        () async {
+      await TipitakaDb.deleteDatabase();
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue);
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+
+      // Queue an import first, then a restore: the import creates the DB and
+      // the restore must then refuse instead of replacing fresh data.
+      final sourcePath = p.join(sandbox.path, 'vi-source.sqlite');
+      await _seedInstalled(sourcePath);
+      final imported = TipitakaDb.installDatabaseFile(
+        sourcePath,
+        destinationPath: installedPath,
+      );
+      final restore = TipitakaDb.restoreBundledDemo();
+      // Attach the expectation BEFORE awaiting the import: the restore can
+      // complete with its error the moment the import releases the lock.
+      final restoreFuture =
+          expectLater(restore, throwsA(isA<TipitakaDatabaseException>()));
+
+      await imported;
+      await restoreFuture;
+
+      final db = await TipitakaDb.openAt(installedPath);
+      final segments = await TipitakaDb.getSegmentsByBook(db, 1);
+      expect(segments.single.canonicalPaliText, 'Evaṃ me sutaṃ.',
+          reason: 'the imported database is what stays on disk');
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue,
+          reason: 'the restore did not happen, so the marker stays');
     });
 
     test('a usable bundled sample restores the DB and clears the marker',
@@ -452,6 +738,100 @@ void main() {
       await TipitakaDb.restoreBundledDemo();
       expect(await TipitakaDb.isBundledDemoDisabled(), isFalse);
       expect(await File(installedPath).exists(), isTrue);
+      // Re-open: the restored sample is what openReady() serves from now on.
+      final db = await TipitakaDb.openReady();
+      final info = await TipitakaDb.info(db);
+      expect(info.isReady, isTrue);
+      expect(info.segmentCount, 1);
+      expect(info.source.name, 'installed');
+    });
+
+    test('a failed rename leaves the directory and the marker untouched',
+        () async {
+      // Make the destination path a non-empty directory: writing the staging
+      // file works, renaming it over a directory does not.
+      await TipitakaDb.deleteDatabase();
+      final blocker = Directory(installedPath);
+      await blocker.create();
+      await File(p.join(blocker.path, 'keep.txt')).writeAsString('keep');
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+
+      await expectLater(
+        TipitakaDb.restoreBundledDemo(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+
+      expect(await blocker.exists(), isTrue,
+          reason: 'the blocking path is not deleted as a side effect');
+      expect(await File(p.join(blocker.path, 'keep.txt')).exists(), isTrue);
+      expect(await TipitakaDb.isBundledDemoDisabled(), isTrue,
+          reason: 'the marker is only cleared after a verified restore');
+      final leftovers = Directory(appDir)
+          .listSync()
+          .whereType<File>()
+          .where((f) => p.basename(f.path).contains('.importing-'))
+          .toList();
+      expect(leftovers, isEmpty, reason: 'the staged sample is cleaned up');
+    });
+
+    test('copyBundledDatabaseIfPresent(force: true) never replaces a real DB',
+        () async {
+      final before = await File(installedPath).readAsBytes();
+      // The asset loader would return a valid sample, yet the real seeded DB
+      // on disk must win.
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+      final result = await TipitakaDb.copyBundledDatabaseIfPresent(force: true);
+      expect(result, installedPath);
+      expect(await File(installedPath).readAsBytes(), before,
+          reason: 'force must never overwrite a real user database');
+    });
+
+    test('a staging write failure keeps the marker and leaves no partial file',
+        () async {
+      await TipitakaDb.deleteDatabase();
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+      await Process.run('chmod', ['555', appDir]);
+      try {
+        await expectLater(
+          TipitakaDb.restoreBundledDemo(),
+          throwsA(isA<TipitakaDatabaseException>()),
+        );
+        expect(await File(installedPath).exists(), isFalse);
+        expect(await TipitakaDb.isBundledDemoDisabled(), isTrue,
+            reason: 'nothing was restored, so the marker must stay');
+      } finally {
+        await Process.run('chmod', ['755', appDir]);
+      }
+      final leftovers = Directory(appDir)
+          .listSync()
+          .whereType<File>()
+          .where((f) => p.basename(f.path).contains('.importing-'))
+          .toList();
+      expect(leftovers, isEmpty);
+    });
+
+    test('installedDatabaseFileExists reports a corrupt file as present',
+        () async {
+      expect(await TipitakaDb.installedDatabaseFileExists(), isTrue);
+      await File(installedPath).writeAsBytes(List<int>.filled(512, 3));
+      expect(await TipitakaDb.installedDatabaseFileExists(), isTrue);
+      await TipitakaDb.deleteDatabase();
+      expect(await TipitakaDb.installedDatabaseFileExists(), isFalse);
+    });
+
+    test('after delete, openReady does not re-seed the demo until restored',
+        () async {
+      await TipitakaDb.deleteDatabase();
+      TipitakaDb.debugSetBundledAssetLoader((key) => sampleLoader());
+      await expectLater(
+        TipitakaDb.openReady(),
+        throwsA(isA<TipitakaDatabaseException>()),
+      );
+      expect(await File(installedPath).exists(), isFalse,
+          reason: 'the deleted database must not silently come back');
+      await TipitakaDb.restoreBundledDemo();
+      final db = await TipitakaDb.openReady();
+      expect((await TipitakaDb.info(db)).isReady, isTrue);
     });
   });
 }
